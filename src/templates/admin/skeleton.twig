@@ -1,169 +1,104 @@
 <!doctype html>
-<html lang="en">
+<html lang="el">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Admin | {{siteName}}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700;800&family=Mulish:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link
         href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
         rel="stylesheet"
         integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
         crossorigin="anonymous"
 	>
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
 	<link href="/assets/admin/css/dashboard.css" rel="stylesheet">
 	{% block pageCss %}{% endblock %}
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
 </head>
 <body>
-<header class="navbar navbar-dark sticky-top bg-dark flex-md-nowrap p-0 shadow">
-  	<a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 fs-6" href="/">{{siteName}}</a>
-  	<button class="navbar-toggler position-absolute d-md-none collapsed" data-bs-toggle="collapse" data-bs-target="#sidebarMenu">
-    	<span class="navbar-toggler-icon"></span>
-  	</button>
-  	<!--
-	  	<input class="form-control form-control-dark w-100 rounded-0 border-0" type="text" placeholder="Search" aria-label="Search">
-	  	<div class="navbar-nav">
-	    	<div class="nav-item text-nowrap">
-	      		<a class="nav-link px-3" href="/logout">Αποσύνδεση</a>
-	    	</div>
-	  	</div>
-	-->
-</header>
-<div class="container-fluid">
-	<div class="row">
-		{% block sidebar %}
-			<nav id="sidebarMenu" class="col-lg-2 col-md-3 d-md-block bg-light sidebar collapse">
-				<div class="position-sticky pt-3 sidebar-sticky">
-	        		<ul class="nav flex-column">
-						<li class="nav-item">
-							<a class="nav-link {{activeNavLink == 'dashboard' ? 'active' : ''}}" href="/admin/">
-						  		Αρχική
-							</a>
-						</li>
-						<li class="nav-item">
-							<a class="nav-link {{activeNavLink == 'menus' ? 'active' : ''}}" href="/admin/menus">
-						  		Μενού
-							</a>
-							{% if menus is defined %}
-								<ul class="nav flex-column">
-									{% for menu in menus|filter(m => m.getIsActive) %}
-										<li class="nav-item">
-											<a 
-                                                class="nav-link {{activeNavLink == menu.getName ? 'active' : ''}}"
-                                                style="padding-left:32px"
-                                                href="/admin/menu?id={{menu.getId}}"
-                                            >
-												{{menu.getName}}
-											</a>
-										</li>
-									{% endfor %}
-								</ul>
-							{% endif %}
-						</li>
-						<li class="nav-item">
-							<a class="nav-link {{activeNavLink == 'tables' ? 'active' : ''}}" href="/admin/tables">
-								Τραπέζια
-							</a>
-						</li>
-                        <li class="nav-item">
-							<a class="nav-link {{activeNavLink == 'supplies' ? 'active' : ''}}" href="/admin/supplies">
-								Προμήθειες
-							</a>
-						</li>
-						<li class="nav-item">
-							<a class="nav-link {{activeNavLink == 'suppliers' ? 'active' : ''}}" href="/admin/suppliers">
-								Προμηθευτές
-							</a>
-						</li>
-						<li class="nav-item">
-							<a class="nav-link {{activeNavLink == 'invoices' ? 'active' : ''}}" href="/admin/invoices">
-								Τιμολόγια
-							</a>
-						</li>
-						<li class="nav-item">
-							<a class="nav-link {{activeNavLink == 'supply-aliases' ? 'active' : ''}}" href="/admin/supply-aliases">
-								Ψευδώνυμα προμηθειών
-							</a>
-						</li>
-						<li class="nav-item">
-							<a class="nav-link {{activeNavLink == 'recipes' ? 'active' : ''}}" href="/admin/recipes">
-								Συνταγές
-							</a>
-						</li>
-						<li class="nav-item">
-							<a class="nav-link {{activeNavLink == 'printers' ? 'active' : ''}}" href="/admin/printers">
-								Εκτυπωτές
-							</a>
-                            <ul class="nav">
-                                <li class="nav-item">
-                                    <a 
-                                        class="nav-link {{activeNavLink == 'printJobs' ? 'active' : ''}}"
-                                        style="padding-left:32px"
-                                        href="/admin/print-jobs"
-                                    >
-                                        Εκτυπώσεις
-                                    </a>
-                                </li>
-                            </ul>
-						</li>
-						<li class="nav-item">
-							<a class="nav-link {{activeNavLink == 'scans' ? 'active' : ''}}" href="/admin/scans">
-								Ωράρια
-							</a>
-						</li>
-						<li class="nav-item">
-							<a class="nav-link {{activeNavLink == 'work-schedule' ? 'active' : ''}}" href="/admin/work-schedule">
-								Πρόγραμμα εργασίας
-							</a>
-						</li>
-                        <li class="nav-item">
-							<a class="nav-link {{activeNavLink == 'predict' ? 'active' : ''}}" href="/admin/predict">
-								Πρόβλεψη
-							</a>
-						</li>
-                        <li class="nav-item">
-							<a class="nav-link {{activeNavLink == 'report' ? 'active' : ''}}" href="/admin/report">
-								Αναφορές
-							</a>
-						</li>
-						<li class="nav-item">
-							<a class="nav-link {{activeNavLink == 'users' ? 'active' : ''}}" href="/admin/users">
-								Χρήστες
-							</a>
-						</li>
-						<li class="nav-item">
-							<a class="nav-link {{activeNavLink == 'roles' ? 'active' : ''}}" href="/admin/roles">
-								Ρόλοι
-							</a>
-						</li>
-						<li class="nav-item">
-							<a class="nav-link {{activeNavLink == 'permissions' ? 'active' : ''}}" href="/admin/permissions">
-								Άδειες
-							</a>
-						</li>
-						<li class="nav-item">
-							<a class="nav-link {{activeNavLink == 'languages' ? 'active' : ''}}" href="/admin/languages">
-								Γλώσσες
-							</a>
-						</li>
-						<li class="nav-item">
-							<a class="nav-link" href="/logout">
-								Αποσύνδεση
-							</a>
-						</li>
-	        		</ul>
-	      		</div>
-	    	</nav>
-	    {% endblock %}
-    	<main class="col-md-10 ms-sm-auto px-md-4">
-    		{% block content %}{% endblock %}
-    	</main>
+{% macro navlink(active, current, href, icon, label, sub) %}
+    <a class="admin-nav-link {{ active == current ? 'is-active' : '' }}{{ sub ? ' is-sub' : '' }}" href="{{ href }}">
+        <i class="bi {{ icon }}"></i><span>{{ label }}</span>
+    </a>
+{% endmacro %}
+{% import _self as nav %}
+
+<div class="admin-shell">
+    <aside class="admin-sidebar collapse d-md-flex" id="sidebarMenu">
+        <a class="admin-brand" href="/admin/">
+            <span class="admin-brand-mark">{{ siteName|slice(0,1)|upper }}</span>
+            <span class="admin-brand-text">
+                <span class="admin-brand-name">{{ siteName }}</span>
+                <span class="admin-brand-sub">Πίνακας διαχείρισης</span>
+            </span>
+        </a>
+
+        <nav class="admin-nav">
+            {{ nav.navlink(activeNavLink, 'dashboard', '/admin/', 'bi-grid-1x2', 'Επισκόπηση') }}
+
+            <div class="admin-nav-group">Κατάλογος</div>
+            {{ nav.navlink(activeNavLink, 'menus', '/admin/menus', 'bi-card-list', 'Μενού') }}
+            {% if menus is defined %}
+                {% for menu in menus|filter(m => m.getIsActive) %}
+                    {{ nav.navlink(activeNavLink, menu.getName, '/admin/menu?id=' ~ menu.getId, 'bi-dot', menu.getName, true) }}
+                {% endfor %}
+            {% endif %}
+            {{ nav.navlink(activeNavLink, 'recipes', '/admin/recipes', 'bi-journal-text', 'Συνταγές') }}
+            {{ nav.navlink(activeNavLink, 'tables', '/admin/tables', 'bi-grid-3x3-gap', 'Τραπέζια') }}
+
+            <div class="admin-nav-group">Προμήθειες</div>
+            {{ nav.navlink(activeNavLink, 'supplies', '/admin/supplies', 'bi-box-seam', 'Προμήθειες') }}
+            {{ nav.navlink(activeNavLink, 'suppliers', '/admin/suppliers', 'bi-truck', 'Προμηθευτές') }}
+            {{ nav.navlink(activeNavLink, 'invoices', '/admin/invoices', 'bi-receipt', 'Τιμολόγια') }}
+            {{ nav.navlink(activeNavLink, 'supply-aliases', '/admin/supply-aliases', 'bi-tags', 'Ψευδώνυμα προμηθειών') }}
+
+            <div class="admin-nav-group">Προσωπικό</div>
+            {{ nav.navlink(activeNavLink, 'scans', '/admin/scans', 'bi-clock', 'Ωράρια') }}
+            {{ nav.navlink(activeNavLink, 'work-schedule', '/admin/work-schedule', 'bi-calendar-week', 'Πρόγραμμα εργασίας') }}
+            {{ nav.navlink(activeNavLink, 'users', '/admin/users', 'bi-people', 'Χρήστες') }}
+            {{ nav.navlink(activeNavLink, 'roles', '/admin/roles', 'bi-person-badge', 'Ρόλοι') }}
+            {{ nav.navlink(activeNavLink, 'permissions', '/admin/permissions', 'bi-shield-check', 'Άδειες') }}
+
+            <div class="admin-nav-group">Σύστημα</div>
+            {{ nav.navlink(activeNavLink, 'printers', '/admin/printers', 'bi-printer', 'Εκτυπωτές') }}
+            {{ nav.navlink(activeNavLink, 'printJobs', '/admin/print-jobs', 'bi-printer-fill', 'Εκτυπώσεις', true) }}
+            {{ nav.navlink(activeNavLink, 'predict', '/admin/predict', 'bi-graph-up-arrow', 'Πρόβλεψη') }}
+            {{ nav.navlink(activeNavLink, 'report', '/admin/report', 'bi-bar-chart', 'Αναφορές') }}
+            {{ nav.navlink(activeNavLink, 'languages', '/admin/languages', 'bi-translate', 'Γλώσσες') }}
+        </nav>
+
+        <div class="admin-user">
+            <span class="admin-user-avatar">{{ (currentUser.getFullName|default('Δ'))|slice(0,2)|upper }}</span>
+            <span class="admin-user-meta">
+                <span class="admin-user-name">{{ currentUser.getFullName|default('Διαχειριστής') }}</span>
+                <span class="admin-user-role">Διαχειριστής</span>
+            </span>
+            <a class="admin-user-logout" href="/logout" title="Αποσύνδεση"><i class="bi bi-box-arrow-right"></i></a>
+        </div>
+    </aside>
+
+    <div class="admin-main">
+        <header class="admin-header">
+            <button class="admin-burger d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#sidebarMenu" aria-label="Menu">
+                <i class="bi bi-list"></i>
+            </button>
+            <a class="admin-header-brand d-md-none" href="/admin/">{{ siteName }}</a>
+            <div class="admin-header-status">
+                <span class="dot"></span>Σε λειτουργία
+            </div>
+        </header>
+        <main class="admin-content">
+            {% block content %}{% endblock %}
+        </main>
     </div>
 </div>
+
 {% block javascript %}
-	<script 
-        src="https://code.jquery.com/jquery-3.6.3.min.js" 
-        integrity="sha256-pvPw+upLPUjgMXY0G+8O0xUf+/Im1MZjXxxgOcBQBXU=" 
+	<script
+        src="https://code.jquery.com/jquery-3.6.3.min.js"
+        integrity="sha256-pvPw+upLPUjgMXY0G+8O0xUf+/Im1MZjXxxgOcBQBXU="
         crossorigin="anonymous"
     ></script>
     <script
@@ -203,7 +138,7 @@
             });
         });
         $('button.confirm').on('click', function() {
-        
+
     });
 	</script>
 {%  endblock %}
