@@ -42,6 +42,7 @@ use Application\Actions\Admin\DeleteScan;
 use Application\Actions\Admin\DeleteSupply;
 use Application\Actions\Admin\GraphQl;
 use Application\Actions\Admin\Homepage as AdminHomepage;
+use Application\Actions\Admin\Orders as AdminOrders;
 use Application\Actions\Admin\Languages;
 use Application\Actions\Admin\Menu as AdminMenu;
 use Application\Actions\Admin\Menus as AdminMenus;
@@ -154,6 +155,7 @@ return function (App $app, $container) {
     $app->group('/admin', function (RouteCollectorProxy $group) {
         $group->get('/', AdminHomepage::class);
 
+        $group->get('/orders', AdminOrders::class);
         $group->get('/orders/open', OpenOrder::class);
         $group->get('/orders/view', ViewOrder::class);
         $group->get('/orders/delete', DeleteOrder::class);
