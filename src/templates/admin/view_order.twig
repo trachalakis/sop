@@ -8,9 +8,39 @@
 			/ {{order.getMinors}}
 			/ &euro;{{order.getPrice}}
 	    </h1>
-    	<div class="btn-toolbar">
-	    </div>
+    	<div class="btn-toolbar" id="order-actions">{% verbatim %}
+    		<div class="dropdown me-2" v-if="languages.length > 1">
+    			<button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+    				<i class="fa-solid fa-language"></i> {{activeLanguage.name}}
+    			</button>
+    			<ul class="dropdown-menu">
+    				<li v-for="language in languages">
+    					<a class="dropdown-item" href="#" @click.prevent="activeLanguage = language">{{language.name}}</a>
+    				</li>
+    			</ul>
+    		</div>
+    		<div class="btn-group me-2" v-if="orderHasManyFamilies">
+    			<button type="button" class="btn btn-outline-primary" :class="{active: allFamiliesSelected}" @click="toggleAll()">Όλες</button>
+    			<button type="button" class="btn btn-outline-primary" v-for="family in orderFamilies" :class="{active: selectedFamilies.includes(family)}" @click="toggleFamily(family)">[{{family}}]</button>
+    		</div>
+    		<template v-if="receiptPrinters.length == 1">
+    			<button type="button" class="btn btn-primary me-2" :disabled="!canAct" @click="print(receiptPrinters[0])">
+    				<i class="bi bi-printer"></i> {{receiptPrinters[0].name}}
+    			</button>
+    		</template>
+    		<div class="btn-group me-2" v-else-if="receiptPrinters.length > 1">
+    			<button type="button" class="btn btn-primary dropdown-toggle" :disabled="!canAct" data-bs-toggle="dropdown"><i class="bi bi-printer"></i></button>
+    			<ul class="dropdown-menu">
+    				<li v-for="printer in receiptPrinters"><a class="dropdown-item" href="#" @click.prevent="print(printer)">{{printer.name}}</a></li>
+    			</ul>
+    		</div>
+    		<button type="button" class="btn btn-outline-secondary" :disabled="!canAct" @click="exportPdf()">
+    			<i class="bi bi-file-earmark-pdf"></i> PDF
+    		</button>
+    		<span class="ms-2 align-self-center text-success" v-if="message">{{message}}</span>
+    	{% endverbatim %}</div>
 	</div>
+	<canvas width="576" height="5000" class="d-none" id="receipt-canvas"></canvas>
 	{% if order.getOrderEntryGroups|length > 0 %}
 		{% for orderEntryGroup in order.getOrderEntryGroups %}
 			<div class="border rounded mb-3">
@@ -27,10 +57,7 @@
 				{% for i in 1..7 %}
 					{% for orderEntry in orderEntryGroup.getOrderEntries|filter(o => o.getTiming == i) %}
 						<div class="mb-1 p-1 ps-2 pe-2">
-							<div
-								class="mb-2"
-								v-for="(orderEntry, index) in filterGroupEntries(orderEntryGroup, i)"
-							>
+							<div class="mb-2">
 				      			<div class="d-flex w-100 justify-content-between">
 					      			<div class="fs-5">
 					      				{{orderEntry.getQuantity}} &times;
@@ -103,9 +130,7 @@
 				      			<div class="fs-5">
 				      				{{orderEntry.getQuantity}} &times;
 				      				{{orderEntry.getMenuItem.getTranslation('el').name}}
-				      				<span v-if="orderEntry.quantity > 0">
 				      				 / &euro;{{orderEntry.getPrice}}
-				      				</span>
 				      				{% if orderEntry.getDiscount != 0 %}
 					      				<span class="text-danger">
 					      					(-&euro;{{orderEntry.getDiscount}})
@@ -145,4 +170,111 @@
 			{% endfor %}
 		</div>
 	{% endif %}
+{% endblock %}
+{% block javascript %}
+	{{ parent() }}
+	<script src="/assets/js/vue.global.prod.js"></script>
+	<script src="/assets/js/axios.min.js"></script>
+	<script src="/assets/js/lodash.min.js"></script>
+	<script src="/assets/js/epos-2.24.0.js"></script>
+	<script src="/assets/js/jspdf.umd.min.js"></script>
+	<script src="/assets/js/translations.js"></script>
+	<script src="/assets/js/receipt-builder.js"></script>
+	<script>
+		const receiptLogo = new Image();
+		receiptLogo.src = '/assets/logo.webp';
+	</script>
+	<script>
+		Vue.createApp({
+			data() {
+				return {
+					order: { table: {}, orderEntryGroups: [] },
+					languages: [],
+					activeLanguage: {},
+					printers: [],
+					selectedFamilies: [],
+					working: false,
+					message: '',
+					canvasCtx: null,
+				};
+			},
+			mounted() {
+				this.canvasCtx = document.getElementById('receipt-canvas').getContext('2d');
+				const id = new URLSearchParams(window.location.search).get('id');
+
+				axios.post('/admin/graph-ql', `{
+					order (id: ${id}) {
+						id, uuid
+						table { id, name },
+						adults, minors
+						orderEntryGroups {
+							createdAt, notes
+							orderEntries {
+								id, discount, timing, family, quantity, notes, menuItemPrice, weight, isPaid
+								menuItem { id, price, translations { name, language }, printers { id, name, printerAddress } },
+								orderEntryExtras { name, price },
+								orderEntryCancellations { id, createdAt, cancellationReason }
+							}
+						}
+					}
+				}`).then(response => {
+					this.order = response.data.data.order;
+					this.selectedFamilies = [...this.orderFamilies];
+				});
+
+				axios.post('/admin/graph-ql?useCachedResults=true', `{
+					languages { id, name, isoCode },
+					printers { id, name, printerAddress, isReceiptPrinter }
+				}`).then(response => {
+					this.languages = response.data.data.languages;
+					this.activeLanguage = this.languages[0];
+					this.printers = response.data.data.printers;
+				});
+			},
+			computed: {
+				receiptPrinters() { return _.filter(this.printers, p => p.isReceiptPrinter); },
+				orderFamilies() { return ReceiptBuilder.orderFamilies(this.order); },
+				orderHasManyFamilies() { return this.orderFamilies.length > 1; },
+				allFamiliesSelected() { return _.isEqual([...this.selectedFamilies].sort(), [...this.orderFamilies].sort()); },
+				canAct() { return !this.working && this.selectedFamilies.length > 0; },
+			},
+			methods: {
+				toggleFamily(family) {
+					const idx = this.selectedFamilies.indexOf(family);
+					if (idx === -1) { this.selectedFamilies.push(family); this.selectedFamilies.sort(); }
+					else { this.selectedFamilies.splice(idx, 1); }
+				},
+				toggleAll() {
+					this.selectedFamilies = this.allFamiliesSelected ? [] : [...this.orderFamilies];
+				},
+				buildXml(family) {
+					const height = ReceiptBuilder.buildReceiptCanvas(this.canvasCtx, {
+						order: this.order,
+						family,
+						language: this.activeLanguage,
+						hasManyFamilies: this.orderHasManyFamilies,
+						img: receiptLogo,
+					});
+					return ReceiptBuilder.canvasToEposXml(this.canvasCtx, height);
+				},
+				async print(printer) {
+					if (!this.canAct) { return; }
+					this.working = true;
+					this.message = '';
+					const xmls = this.selectedFamilies.map(family => this.buildXml(family));
+					try {
+						await Promise.all(xmls.map(xml =>
+							axios.post('/admin/print-jobs/create', { printer: printer.name, xml })
+						));
+						this.message = 'Στάλθηκε στον εκτυπωτή.';
+					} catch (error) {
+						alert(error);
+					} finally {
+						this.working = false;
+					}
+				},
+				exportPdf() { /* implemented in Task 5 */ },
+			},
+		}).mount('#order-actions');
+	</script>
 {% endblock %}
