@@ -275,36 +275,41 @@
 				},
 				exportPdf() {
 					if (!this.canAct) { return; }
-					const { jsPDF } = window.jspdf;
-					let pdf = null;
+					this.working = true;
+					try {
+						const { jsPDF } = window.jspdf;
+						let pdf = null;
 
-					this.selectedFamilies.forEach((family, index) => {
-						const height = ReceiptBuilder.buildReceiptCanvas(this.canvasCtx, {
-							order: this.order,
-							family,
-							language: this.activeLanguage,
-							hasManyFamilies: this.orderHasManyFamilies,
-							img: receiptLogo,
+						this.selectedFamilies.forEach((family, index) => {
+							const height = ReceiptBuilder.buildReceiptCanvas(this.canvasCtx, {
+								order: this.order,
+								family,
+								language: this.activeLanguage,
+								hasManyFamilies: this.orderHasManyFamilies,
+								img: receiptLogo,
+							});
+							const canvas = this.canvasCtx.canvas;
+							// Export only the used region (full-width, actual height).
+							const slice = document.createElement('canvas');
+							slice.width = ReceiptBuilder.W;
+							slice.height = height;
+							slice.getContext('2d').drawImage(
+								canvas, 0, 0, ReceiptBuilder.W, height, 0, 0, ReceiptBuilder.W, height
+							);
+							const imgData = slice.toDataURL('image/png');
+
+							if (index === 0) {
+								pdf = new jsPDF({ unit: 'px', format: [ReceiptBuilder.W, height] });
+							} else {
+								pdf.addPage([ReceiptBuilder.W, height]);
+							}
+							pdf.addImage(imgData, 'PNG', 0, 0, ReceiptBuilder.W, height);
 						});
-						const canvas = this.canvasCtx.canvas;
-						// Export only the used region (full-width, actual height).
-						const slice = document.createElement('canvas');
-						slice.width = ReceiptBuilder.W;
-						slice.height = height;
-						slice.getContext('2d').drawImage(
-							canvas, 0, 0, ReceiptBuilder.W, height, 0, 0, ReceiptBuilder.W, height
-						);
-						const imgData = slice.toDataURL('image/png');
 
-						if (index === 0) {
-							pdf = new jsPDF({ unit: 'px', format: [ReceiptBuilder.W, height] });
-						} else {
-							pdf.addPage([ReceiptBuilder.W, height]);
-						}
-						pdf.addImage(imgData, 'PNG', 0, 0, ReceiptBuilder.W, height);
-					});
-
-					pdf.save(`order-${this.order.id}.pdf`);
+						pdf.save(`order-${this.order.id}.pdf`);
+					} finally {
+						this.working = false;
+					}
 				},
 			},
 		}).mount('#order-actions');
