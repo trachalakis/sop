@@ -216,6 +216,7 @@
 	<script src="/assets/js/lodash.min.js"></script>
 	<script src="/assets/js/epos-2.24.0.js"></script>
 	<script src="/assets/js/translations.js"></script>
+	<script src="/assets/js/receipt-builder.js"></script>
 	<script>
         const img = new Image();
         img.onload = () => {
@@ -224,52 +225,6 @@
         };
         img.src = '/assets/logo.webp';
 	</script>
-    <script>
-        const W = 576;
-        const PAD = 3;
-        const INDENT = 40;
-        let y = 0;
-
-        const centerText = (ctx, text, fontSize, bold = false) => {
-            ctx.font = `${bold ? 'bold ' : ''}${fontSize}px monospace`;
-            ctx.textAlign = 'center';
-            y += fontSize;
-            ctx.fillText(text, W / 2, y);
-            y += 8;
-        };
-
-        const leftText = (ctx, text, fontSize, bold = false, indent = 0) => {
-            ctx.font = `${bold ? 'bold ' : ''}${fontSize}px monospace`;
-            ctx.textAlign = 'left';
-            y += fontSize;
-            ctx.fillText(text, PAD + indent, y);
-            y += 8;
-        };
-
-        const rightText = (ctx, text, fontSize, bold = false, indent = 0) => {
-            ctx.font = `${bold ? 'bold ' : ''}${fontSize}px monospace`;
-            ctx.textAlign = 'right';
-            y += fontSize;
-            ctx.fillText(text, W - PAD - indent, y);
-            y += 8;
-        };
-
-        const separator = (ctx) => {
-            y += 8;
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(0, y);
-            ctx.lineTo(W, y);
-            ctx.stroke();
-            y += 12;
-        };
-
-        const addImage = (ctx, img, imgWidth, imgHeight, centered = true) => {
-            const x = centered ? (W - imgWidth) / 2 : PAD;
-            ctx.drawImage(img, x, y, imgWidth, imgHeight);
-            y += imgHeight + 8;
-        };
-    </script>
 	<script>
 		vueApp = Vue.createApp({
 		    data() {
@@ -385,36 +340,10 @@
 		    },
 		    methods: {
                 familyOrderEntries (orderEntries, family) {
-		    		return _.filter(orderEntries, entry => {
-		    			return family == entry.family;
-		    		});
+		    		return ReceiptBuilder.familyOrderEntries(orderEntries, family);
 		    	},
                 groupedOrderEntries (orderEntries) {
-					let entries = [];
-
-					_.each(orderEntries, orderEntry => {
-						if (orderEntry.quantity > 0 && orderEntry.menuItemPrice > 0) {
-							let x = _.find(entries, function(e) { return e.id == orderEntry.menuItem.id; });
-
-							if (_.isUndefined(x)) {
-								entries.push({
-									id: orderEntry.menuItem.id,
-									menuItem: orderEntry.menuItem,
-									quantity: orderEntry.quantity,
-									price: this.calculateOrderEntryPrice(orderEntry)
-								})
-							} else {
-								x.quantity += orderEntry.quantity
-								x.price += this.calculateOrderEntryPrice(orderEntry)
-							}
-						}
-					})
-
-					return entries;
-				},
-		    	getHm() {
-		    		var today = new Date();
-		    		return `${today.getHours()}:${today.getMinutes() < 10 ? '0' + today.getMinutes() : today.getMinutes()}\n`
+		    		return ReceiptBuilder.groupedOrderEntries(orderEntries);
 		    	},
 		    	filterGroupEntries(orderGroup, timing) {
 		    		return orderGroup.orderEntries.filter(
@@ -423,26 +352,7 @@
 		    		);
 		    	},
 		    	calculateOrderEntryPrice(orderEntry) {
-		    		let price = orderEntry.menuItemPrice;
-		    		let weight = orderEntry.weight;
-                    
-                    if (orderEntry.quantity <= 0) {
-                        return 0;
-                    }
-                    
-		    		if (weight > 0) {
-		    			if (weight < 1000) {
-		    				price -= (price * ((1000 - weight) / 1000));
-		    			} else {
-		    				price += price * ((weight - 1000) / 1000);
-		    			}
-		    		}
-
-		    		_.each(orderEntry.orderEntryExtras, extra => {
-		    			price += extra.price;
-		    		})
-
-		    		return _.round((price * orderEntry.quantity) - orderEntry.discount, 1);
+		    		return ReceiptBuilder.calculateOrderEntryPrice(orderEntry);
 		    	},
 		    	isDeleted(orderEntry) {
 		    		return orderEntry.quantity == 0;
@@ -464,72 +374,14 @@
 		    		}
 		    	},
 		    	buildReceiptXml(family) {
-		    		y = 0;
-		    		this.canvasCtx.clearRect(0, 0, W, 5000);
-		    		this.canvasCtx.fillStyle = 'white';
-		    		this.canvasCtx.fillRect(0, 0, W, 5000);
-		    		this.canvasCtx.fillStyle = 'black';
-
-		    		const familyBlock = this.orderHasManyFamilies ? family + '/' : '';
-		    		centerText(
-		    			this.canvasCtx,
-		    			this.order.table.name + '/' + familyBlock + this.getHm(),
-		    			18
-		    		);
-		    		y += 16;
-
-		    		addImage(this.canvasCtx, img, 500, 148, true);
-                    y += 16;
-		    		separator(this.canvasCtx);
-
-		    		const entries = this.familyOrderEntries(this.allOrdeEntries, family);
-		    		const grouped = this.groupedOrderEntries(entries);
-		    		const familyTotal = _.round(_.sum(_.map(grouped, 'price')), 1);
-
-		    		_.each(grouped, orderEntry => {
-		    			let quantity = orderEntry.quantity;
-		    			let name = this.getTranslation(orderEntry.menuItem, this.activeLanguage.isoCode).name;
-		    			let menuItemBlock = `${quantity} x ${name}`;
-		    			if (menuItemBlock.length >= 31) {
-		    				name = name.substring(
-		    					0, name.indexOf('/') - (quantity.toString().length - 1)
-		    				);
-		    				menuItemBlock = `${quantity} x ${name}`;
-		    			}
-		    			let priceBlock = '€' + orderEntry.price;
-		    			let dotsBlock = '';
-		    			if ((menuItemBlock.length + priceBlock.length) <= 31) {
-		    				dotsBlock = '.'.repeat(31 - (menuItemBlock.length + priceBlock.length));
-		    			}
-		    			leftText(this.canvasCtx, `${menuItemBlock}${dotsBlock}${priceBlock}\n`, 30, true);
+		    		const height = ReceiptBuilder.buildReceiptCanvas(this.canvasCtx, {
+		    			order: this.order,
+		    			family,
+		    			language: this.activeLanguage,
+		    			hasManyFamilies: this.orderHasManyFamilies,
+		    			img,
 		    		});
-
-		    		separator(this.canvasCtx);
-		    		rightText(
-		    			this.canvasCtx,
-		    			_.replace(i18n._("Total %s€\n", this.activeLanguage.isoCode), '%s', familyTotal),
-		    			32, false
-		    		);
-		    		y += 48;
-		    		centerText(
-		    			this.canvasCtx,
-		    			i18n._("Thank you!", this.activeLanguage.isoCode),
-		    			44
-		    		);
-		    		y += 16;
-		    		if (this.activeLanguage.isoCode == 'en') {
-		    			centerText(
-		    				this.canvasCtx,
-		    				'Tips not required but greatly appreciated.',
-		    				20
-		    			);
-		    		}
-
-		    		let ePOSBuilder = new epson.ePOSBuilder();
-		    		ePOSBuilder.addImage(this.canvasCtx, 0, 0, 576, y, ePOSBuilder.COLOR_1, ePOSBuilder.MODE_MONO);
-		    		ePOSBuilder.addFeedLine(3);
-		    		ePOSBuilder.addCut(ePOSBuilder.CUT_FEED);
-		    		return ePOSBuilder.toString();
+		    		return ReceiptBuilder.canvasToEposXml(this.canvasCtx, height);
 		    	},
 		    	async print(printer) {
 		    		if (this.printingOrder) {
@@ -554,9 +406,7 @@
 		    		}
 		    	},
 		    	getTranslation(object, language) {
-		    		return _.find(object.translations, translation => {
-		    			return translation.language == language;
-		    		});
+		    		return ReceiptBuilder.getTranslation(object, language);
 		    	},
 		    	isEqual (value, other) {
 		    		return _.isEqual(value, other);
