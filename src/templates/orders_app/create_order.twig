@@ -5,10 +5,6 @@
 		.mt-n1 {
 	  		margin-top: -0.25rem !important;
 		}
-		.btn:active {
-			transform: scale(0.93);
-			transition: transform 0.08s ease-in-out;
-		}
 	</style>
 {% endblock %}
 
@@ -153,9 +149,6 @@
 	  								>
 	  									{{getTranslation(menuItem, 'el').name}}
 	  									<span class="text-body-secondary">(&euro;{{menuItem.price}}/Kg)</span>
-	  									<span v-if="menuItemOrderedCount(menuItem) > 0" class="badge rounded-pill text-bg-success ms-1">
-	  										{{menuItemOrderedCount(menuItem)}}
-	  									</span>
 	  								</button>
 	  								<button v-else
 	  									type="button"
@@ -178,9 +171,6 @@
 	  										class="badge rounded-pill text-bg-danger ms-1"
 	  									>
 	  										{{menuItem.availableQuantity}}
-	  									</span>
-	  									<span v-if="menuItemOrderedCount(menuItem) > 0" class="badge rounded-pill text-bg-success ms-1">
-	  										{{menuItemOrderedCount(menuItem)}}
 	  									</span>
 	  								</button>
 	  								<button
@@ -878,11 +868,6 @@
 		    	},
 		    	isDrink(menuItem) {
 		    		return menuItem.isDrink;
-		    	},
-		    	menuItemOrderedCount(menuItem) {
-		    		return this.order.orderEntries
-		    			.filter(e => e.menuItem.id == menuItem.id)
-		    			.reduce((sum, e) => sum + e.quantity, 0);
 		    	},
 		    	calculateOrderEntryPrice(orderEntry) {
 		    		let price = orderEntry.menuItem.price;
