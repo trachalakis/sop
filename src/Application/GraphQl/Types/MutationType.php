@@ -35,6 +35,11 @@ class MutationType extends ObjectType
                             throw new Error('Invalid credentials.');
                         }
 
+                        $authorizer = new \Application\Services\RoleAuthorizer();
+                        if (!$authorizer->hasAnyRole($user, \Application\Services\RoleAuthorizer::ORDERS_ROLES)) {
+                            throw new Error('This account is not permitted to use the orders app.');
+                        }
+
                         $rawToken = $context->get(ApiTokenService::class)->createForUser(
                             $user,
                             $args['deviceName'] ?? null,

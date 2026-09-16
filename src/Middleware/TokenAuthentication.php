@@ -32,8 +32,14 @@ final class TokenAuthentication implements MiddlewareInterface
             return $this->unauthorized();
         }
 
+        $user = $apiToken->getUser();
+        $authorizer = new \Application\Services\RoleAuthorizer();
+        if (!$authorizer->hasAnyRole($user, \Application\Services\RoleAuthorizer::ORDERS_ROLES)) {
+            return $this->forbidden();
+        }
+
         // Make the token's user available to resolvers/actions that read $_SESSION['user'].
-        $_SESSION['user'] = $apiToken->getUser();
+        $_SESSION['user'] = $user;
         $_SESSION['apiToken'] = $apiToken;
 
         return $handler->handle($request);
@@ -44,5 +50,12 @@ final class TokenAuthentication implements MiddlewareInterface
         $response = new Response();
         $response->getBody()->write(json_encode(['error' => 'Unauthorized']));
         return $response->withStatus(401)->withHeader('Content-Type', 'application/json');
+    }
+
+    private function forbidden(): \Psr\Http\Message\ResponseInterface
+    {
+        $response = new Response();
+        $response->getBody()->write(json_encode(['error' => 'Forbidden']));
+        return $response->withStatus(403)->withHeader('Content-Type', 'application/json');
     }
 }
