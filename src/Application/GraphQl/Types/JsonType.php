@@ -14,7 +14,7 @@ use GraphQL\Type\Definition\ScalarType;
  */
 final class JsonType extends ScalarType
 {
-    public string $name = 'Json';
+    public $name = 'Json';
 
     public function serialize($value)
     {
