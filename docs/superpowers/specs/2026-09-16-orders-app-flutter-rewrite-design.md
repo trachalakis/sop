@@ -17,6 +17,27 @@ at the domain level**. Backend changes are **additive only**: a new
 token-authenticated GraphQL endpoint with mutations. The current web orders
 app continues to work untouched; the Flutter app is an additional client.
 
+### Hard constraint: the current web orders app stays intact
+
+The existing web orders app **must not be modified in any way**. This is a
+non-negotiable constraint that governs the whole design:
+
+- **Do not touch** the orders-app Twig templates
+  (`src/templates/orders_app/*`), the existing Action classes
+  (`src/Application/Actions/OrdersApp/*`, `Admin\CreatePrintJob`, etc.),
+  the existing `/orders-app/*` routes, or `Admin\GraphQl` / its
+  `/admin/graph-ql` route.
+- **Do not refactor** write logic out of the existing Action `__invoke()`
+  methods into shared services. That logic currently lives inline in the
+  actions; extracting it would modify the web app. Instead, the new
+  mutation resolvers call the **same Doctrine repositories/entities
+  directly** and re-implement equivalent write steps. Minor logic
+  duplication between the actions and the resolvers is accepted as the
+  price of leaving the web app untouched.
+- All new backend code is **new files**: a new route, a new endpoint
+  action, a new `MutationType`, new mutation resolvers, a new middleware,
+  a new migration. Existing files are not edited.
+
 ## 2. Scope
 
 ### In scope (v1)
@@ -69,9 +90,11 @@ Existing Doctrine repositories / services  →  PostgreSQL
 - Guarded by a new `TokenAuthentication` middleware (Bearer token), **not**
   the session-based `Authentication` middleware.
 - The `login` mutation is exempt from the auth requirement.
-- Reuses the same GraphQL execution logic as the existing
-  `Admin\GraphQl` action, with the schema extended to include a mutation
-  root.
+- Implemented as a **new endpoint action** (new file) that composes its own
+  `Schema { query: AdminQueryType, mutation: MutationType }`. It **reuses**
+  the existing `AdminQueryType` (read-only — reusing does not modify it) but
+  does **not** edit the existing `Admin\GraphQl` action or its
+  `/admin/graph-ql` route.
 
 ### 4.2 GraphQL schema changes
 
