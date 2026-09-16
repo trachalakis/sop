@@ -109,6 +109,16 @@ class Types
         return static::get(UserType::class);
     }
 
+    public static function authPayload()
+    {
+        return static::get(AuthPayloadType::class);
+    }
+
+    public static function json()
+    {
+        return static::get(JsonType::class);
+    }
+
     public static function get($className)
     {
         $parts = explode("\\", $className);
