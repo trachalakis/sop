@@ -141,6 +141,103 @@ class MutationType extends ObjectType
                         return $order;
                     },
                 ],
+                'updateOrder' => [
+                    'type' => Types::order(),
+                    'args' => [
+                        'input' => Type::nonNull(Types::json()),
+                    ],
+                    'resolve' => function ($root, $args, $context, $info) {
+                        $this->assertOrdersRole($context);
+
+                        $requestData = $args['input'];
+
+                        $table = $context->get(\Domain\Repositories\TablesRepository::class)
+                            ->find($requestData['order']['table']['id']);
+                        $order = $context->get(\Domain\Repositories\OrdersRepository::class)
+                            ->find($requestData['order']['id']);
+
+                        $order->setTable($table);
+                        $order->setAdults((int) $requestData['order']['adults']);
+                        $order->setMinors((int) $requestData['order']['minors']);
+
+                        if (count($requestData['newOrderEntryGroup']['orderEntries']) > 0) {
+                            $orderEntryGroup = new \Domain\Entities\OrderEntryGroup();
+                            $orderEntryGroup->setCreatedAt(new \DateTimeImmutable());
+                            $orderEntryGroup->setNotes($requestData['newOrderEntryGroup']['notes']);
+                            $orderEntryGroup->setOrder($order);
+                            $context->get(\Domain\Repositories\OrderEntryGroupsRepository::class)->persist($orderEntryGroup);
+
+                            foreach ($requestData['newOrderEntryGroup']['orderEntries'] as $entry) {
+                                $menuItem = $context->get(\Domain\Repositories\MenuItemsRepository::class)
+                                    ->find($entry['menuItem']['id']);
+
+                                if ($menuItem->getTrackAvailableQuantity()) {
+                                    $menuItem->setAvailableQuantity(
+                                        $menuItem->getAvailableQuantity() - (int) $entry['quantity']
+                                    );
+                                    $context->get(\Domain\Repositories\MenuItemsRepository::class)->persist($menuItem);
+                                    if (function_exists('apcu_clear_cache')) {
+                                        apcu_clear_cache();
+                                    }
+                                }
+
+                                $orderEntry = new \Domain\Entities\OrderEntry();
+                                $orderEntry->setMenuItem($menuItem);
+                                $orderEntry->setMenuItemPrice($menuItem->getPrice());
+                                $orderEntry->setQuantity((int) $entry['quantity']);
+                                $orderEntry->setIsPaid(false);
+                                if ($menuItem->getPriceUnit() === 'kg') {
+                                    $orderEntry->setWeight((int) $entry['weight']);
+                                } else {
+                                    $orderEntry->setWeight(null);
+                                }
+                                $orderEntry->setDiscount((int) $entry['discount']);
+                                $orderEntry->setOrder($order);
+                                $orderEntry->setFamily((int) $entry['family']);
+                                $orderEntry->setTiming((int) $entry['timing']);
+                                $orderEntry->setNotes($entry['notes']);
+
+                                $orderEntryExtras = [];
+                                foreach ($entry['orderEntryExtras'] as $extra) {
+                                    $orderEntryExtra = new \Domain\Entities\OrderEntryExtra();
+                                    $orderEntryExtra->setName($extra['name']);
+                                    $orderEntryExtra->setPrice((float) $extra['price']);
+                                    $orderEntryExtra->setOrderEntry($orderEntry);
+                                    $orderEntryExtras[] = $orderEntryExtra;
+                                }
+                                $orderEntry->setOrderEntryExtras($orderEntryExtras);
+                                $orderEntry->setOrderEntryGroup($orderEntryGroup);
+
+                                $context->get(\Domain\Repositories\OrderEntriesRepository::class)->persist($orderEntry);
+                            }
+                        }
+
+                        foreach ($requestData['order']['orderEntryGroups'] as $group) {
+                            foreach ($group['orderEntries'] as $entry) {
+                                $orderEntry = $context->get(\Domain\Repositories\OrderEntriesRepository::class)
+                                    ->find($entry['id']);
+                                $orderEntry->setQuantity((int) $entry['quantity']);
+                                $orderEntry->setDiscount((float) $entry['discount']);
+                                $orderEntry->setDiscountReason($entry['discountReason']);
+                                $context->get(\Domain\Repositories\OrderEntriesRepository::class)->persist($orderEntry);
+
+                                foreach ($entry['orderEntryCancellations'] as $entryCancellation) {
+                                    if (!isset($entryCancellation['id'])) {
+                                        $cancellation = new \Domain\Entities\OrderEntryCancellation();
+                                        $cancellation->setCreatedAt(new \DateTimeImmutable());
+                                        $cancellation->setCancellationReason($entryCancellation['cancellationReason']);
+                                        $cancellation->setOrderEntry($orderEntry);
+                                        $context->get(\Domain\Repositories\OrderEntryCancellationsRepository::class)->persist($cancellation);
+                                    }
+                                }
+                            }
+                        }
+
+                        $context->get(\Domain\Repositories\OrdersRepository::class)->persist($order);
+
+                        return $order;
+                    },
+                ],
             ],
         ]);
     }

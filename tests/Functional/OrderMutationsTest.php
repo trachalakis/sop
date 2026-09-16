@@ -89,4 +89,48 @@ final class OrderMutationsTest extends DatabaseTestCase
         $this->assertNotEmpty($result['errors'] ?? [], 'expected a GraphQL error');
         $this->assertStringContainsString('Unauthorized', $result['errors'][0]['message']);
     }
+
+    public function test_update_order_changes_cover_counts(): void
+    {
+        $this->loginAsWaiter();
+
+        // Reuse createOrder to make a fresh order to update (kept inside the test transaction).
+        $table = $this->container->get(TablesRepository::class)->findAll()[0] ?? null;
+        $menuItem = $this->container->get(MenuItemsRepository::class)->findOneBy(['isActive' => true]);
+        if ($table === null || $menuItem === null) {
+            $this->markTestSkipped('Need a table and an active menu item.');
+        }
+
+        $created = $this->execute(
+            'mutation($i: Json!) { createOrder(input: $i) { id } }',
+            ['i' => [
+                'table' => ['id' => $table->getId()],
+                'reservationId' => null, 'adults' => 1, 'minors' => 0, 'notes' => '',
+                'orderEntries' => [[
+                    'menuItem' => ['id' => $menuItem->getId()],
+                    'quantity' => 1, 'family' => 1, 'timing' => 1, 'notes' => '', 'weight' => 0,
+                    'orderEntryExtras' => [],
+                ]],
+            ]]
+        );
+        $orderId = $created['data']['createOrder']['id'];
+
+        $result = $this->execute(
+            'mutation($i: Json!) { updateOrder(input: $i) { id adults minors } }',
+            ['i' => [
+                'order' => [
+                    'id' => $orderId,
+                    'table' => ['id' => $table->getId()],
+                    'adults' => 4,
+                    'minors' => 2,
+                    'orderEntryGroups' => [],
+                ],
+                'newOrderEntryGroup' => ['notes' => '', 'orderEntries' => []],
+            ]]
+        );
+
+        $this->assertArrayNotHasKey('errors', $result, json_encode($result));
+        $this->assertSame(4, $result['data']['updateOrder']['adults']);
+        $this->assertSame(2, $result['data']['updateOrder']['minors']);
+    }
 }
