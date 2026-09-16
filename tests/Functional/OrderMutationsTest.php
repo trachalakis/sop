@@ -86,5 +86,7 @@ final class OrderMutationsTest extends DatabaseTestCase
         );
 
         $this->assertNull($result['data']['createOrder'] ?? null);
+        $this->assertNotEmpty($result['errors'] ?? [], 'expected a GraphQL error');
+        $this->assertStringContainsString('Unauthorized', $result['errors'][0]['message']);
     }
 }
