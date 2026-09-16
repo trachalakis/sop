@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Functional;
+
+use Application\GraphQl\Types\AdminQueryType;
+use Application\GraphQl\Types\MutationType;
+use Domain\Repositories\MenuItemsRepository;
+use Domain\Repositories\TablesRepository;
+use Domain\Repositories\UsersRepository;
+use GraphQL\GraphQL;
+use GraphQL\Type\Schema;
+use Tests\Support\DatabaseTestCase;
+
+final class OrderMutationsTest extends DatabaseTestCase
+{
+    private function execute(string $query, array $vars = []): array
+    {
+        $schema = new Schema([
+            'query' => new AdminQueryType(),
+            'mutation' => new MutationType(),
+        ]);
+        return GraphQL::executeQuery($schema, $query, null, $this->container, $vars)->toArray();
+    }
+
+    private function loginAsWaiter(): void
+    {
+        // The mutations read $_SESSION['user']; set it to an active terminal/webmaster user.
+        $users = $this->container->get(UsersRepository::class)->findBy(['isActive' => true]);
+        foreach ($users as $user) {
+            foreach ($user->getRoles() as $role) {
+                if (in_array($role->getName(), ['terminal', 'webmaster'], true)) {
+                    $_SESSION['user'] = $user;
+                    return;
+                }
+            }
+        }
+        $this->markTestSkipped('No active terminal/webmaster user available.');
+    }
+
+    public function test_create_order_persists_and_returns_order(): void
+    {
+        $this->loginAsWaiter();
+
+        $table = $this->container->get(TablesRepository::class)->findAll()[0] ?? null;
+        $menuItem = $this->container->get(MenuItemsRepository::class)->findOneBy(['isActive' => true]);
+        if ($table === null || $menuItem === null) {
+            $this->markTestSkipped('Need at least one table and one active menu item.');
+        }
+
+        $input = [
+            'table' => ['id' => $table->getId()],
+            'reservationId' => null,
+            'adults' => 2,
+            'minors' => 0,
+            'notes' => 'phpunit test order',
+            'orderEntries' => [[
+                'menuItem' => ['id' => $menuItem->getId()],
+                'quantity' => 1,
+                'family' => 1,
+                'timing' => 1,
+                'notes' => '',
+                'weight' => 0,
+                'orderEntryExtras' => [],
+            ]],
+        ];
+
+        $result = $this->execute(
+            'mutation($i: Json!) { createOrder(input: $i) { id status adults } }',
+            ['i' => $input]
+        );
+
+        $this->assertArrayNotHasKey('errors', $result, json_encode($result));
+        $this->assertSame('OPEN', $result['data']['createOrder']['status']);
+        $this->assertSame(2, $result['data']['createOrder']['adults']);
+    }
+
+    public function test_create_order_without_authorized_user_errors(): void
+    {
+        $_SESSION = []; // no user
+
+        $result = $this->execute(
+            'mutation($i: Json!) { createOrder(input: $i) { id } }',
+            ['i' => ['table' => ['id' => 1], 'reservationId' => null, 'adults' => 1, 'minors' => 0, 'notes' => '', 'orderEntries' => []]]
+        );
+
+        $this->assertNull($result['data']['createOrder'] ?? null);
+    }
+}
