@@ -17,6 +17,23 @@ at the domain level**. Backend changes are **additive only**: a new
 token-authenticated GraphQL endpoint with mutations. The current web orders
 app continues to work untouched; the Flutter app is an additional client.
 
+### Hard constraint: web and Flutter apps run simultaneously on shared data
+
+Both clients must be **fully functional at the same time**, operating on the
+**same live backend data** concurrently:
+
+- An order created/edited on the **web** app is immediately visible and
+  editable in the **Flutter** app, and vice versa — they read and write the
+  same Postgres rows through the same Doctrine repositories.
+- Both clients feed the **same print-job queue** (`print_jobs` +
+  Server Direct Print), so receipts print identically regardless of origin.
+- Concurrency is not a new problem: the web app already supports multiple
+  simultaneous waiters. The Flutter app is simply another concurrent client
+  of the same backend, subject to the same last-write-wins behavior the web
+  app has today. No new locking/merge layer is introduced in v1.
+- Neither client depends on the other being present; either can be used
+  alone or both together.
+
 ### Hard constraint: the current web orders app stays intact
 
 The existing web orders app **must not be modified in any way**. This is a
