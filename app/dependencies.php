@@ -60,6 +60,8 @@ use Domain\Repositories\SupplyGroupsRepository;
 use Domain\Repositories\InvoicesRepository;
 use Domain\Repositories\InvoiceEntriesRepository;
 use Domain\Repositories\SupplyAliasesRepository;
+use Domain\Repositories\ApiTokensRepository;
+use Domain\Entities\ApiToken;
 use DI\ContainerBuilder;
 use Psr\Container\ContainerInterface;
 use Slim\Views\Twig;
@@ -170,6 +172,11 @@ return function (ContainerBuilder $containerBuilder) {
             $em = $c->get(EntityManager::class);
 
             return $em->getRepository(Order::class);
+        },
+        ApiTokensRepository::class => function (ContainerInterface $c) {
+            $em = $c->get(EntityManager::class);
+
+            return $em->getRepository(ApiToken::class);
         },
         OrderEntriesRepository::class => function (ContainerInterface $c) {
             $em = $c->get(EntityManager::class);
