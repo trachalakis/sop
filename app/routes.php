@@ -133,11 +133,13 @@ use Application\Actions\UsersApp\UpdatePin as UsersAppUpdatePin;
 use Application\Actions\UsersApp\Clock;
 use Application\Actions\Api\EcrJobs;
 use Application\Actions\Api\AckEcrJob;
+use Application\Actions\Api\ApiGraphQl;
 use Domain\Repositories\UserPermissionsRepository;
 use Middleware\Authentication;
 use Middleware\Authorization;
 use Middleware\Globals;
 use Middleware\Menus;
+use Middleware\TokenAuthentication;
 use Slim\App;
 use Slim\Routing\RouteCollectorProxy;
 
@@ -333,6 +335,15 @@ return function (App $app, $container) {
         $group->get('/ecr/jobs', EcrJobs::class);
         $group->post('/ecr/jobs/{id}/ack', AckEcrJob::class);
     });
+
+    // Unauthenticated: login only. The schema is shared; other operations
+    // fail without a session user / role, so this is safe.
+    $app->post('/api/login', ApiGraphQl::class);
+
+    $app->group('/api', function (RouteCollectorProxy $group) {
+        $group->post('/graph-ql', ApiGraphQl::class);
+    })
+    ->add(new TokenAuthentication($container->get(Application\Services\ApiTokenService::class)));
 
     $app->add(\Middleware\Globals::class);
 };
