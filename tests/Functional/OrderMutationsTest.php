@@ -133,4 +133,49 @@ final class OrderMutationsTest extends DatabaseTestCase
         $this->assertSame(4, $result['data']['updateOrder']['adults']);
         $this->assertSame(2, $result['data']['updateOrder']['minors']);
     }
+
+    public function test_transfer_order_entry_moves_entry_to_target_order(): void
+    {
+        $this->loginAsWaiter();
+
+        $tables = $this->container->get(TablesRepository::class)->findAll();
+        $menuItem = $this->container->get(MenuItemsRepository::class)->findOneBy(['isActive' => true]);
+        if (count($tables) < 2 || $menuItem === null) {
+            $this->markTestSkipped('Need two tables and an active menu item.');
+        }
+
+        // Source order with one entry.
+        $source = $this->execute(
+            'mutation($i: Json!) { createOrder(input: $i) { id orderEntries { id } } }',
+            ['i' => [
+                'table' => ['id' => $tables[0]->getId()],
+                'reservationId' => null, 'adults' => 1, 'minors' => 0, 'notes' => '',
+                'orderEntries' => [[
+                    'menuItem' => ['id' => $menuItem->getId()],
+                    'quantity' => 1, 'family' => 1, 'timing' => 1, 'notes' => '', 'weight' => 0,
+                    'orderEntryExtras' => [],
+                ]],
+            ]]
+        );
+        $entryId = $source['data']['createOrder']['orderEntries'][0]['id'];
+
+        // Target order (empty).
+        $target = $this->execute(
+            'mutation($i: Json!) { createOrder(input: $i) { id } }',
+            ['i' => [
+                'table' => ['id' => $tables[1]->getId()],
+                'reservationId' => null, 'adults' => 1, 'minors' => 0, 'notes' => '',
+                'orderEntries' => [],
+            ]]
+        );
+        $targetId = $target['data']['createOrder']['id'];
+
+        $result = $this->execute(
+            'mutation($i: Json!) { transferOrderEntry(input: $i) { id } }',
+            ['i' => ['orderEntryId' => $entryId, 'targetOrderId' => $targetId]]
+        );
+
+        $this->assertArrayNotHasKey('errors', $result, json_encode($result));
+        $this->assertSame((string) $targetId, (string) $result['data']['transferOrderEntry']['id']);
+    }
 }

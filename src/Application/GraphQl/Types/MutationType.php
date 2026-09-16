@@ -238,6 +238,39 @@ class MutationType extends ObjectType
                         return $order;
                     },
                 ],
+                'transferOrderEntry' => [
+                    'type' => Types::order(),
+                    'args' => [
+                        'input' => Type::nonNull(Types::json()),
+                    ],
+                    'resolve' => function ($root, $args, $context, $info) {
+                        $this->assertOrdersRole($context);
+
+                        $requestData = $args['input'];
+
+                        $orderEntry = $context->get(\Domain\Repositories\OrderEntriesRepository::class)
+                            ->find($requestData['orderEntryId']);
+                        $sourceOrder = $orderEntry->getOrder();
+                        $targetOrder = $context->get(\Domain\Repositories\OrdersRepository::class)
+                            ->find($requestData['targetOrderId']);
+
+                        $sourceTableName = $sourceOrder->getTable()
+                            ? $sourceOrder->getTable()->getName()
+                            : 'take-out';
+
+                        $orderEntryGroup = new \Domain\Entities\OrderEntryGroup();
+                        $orderEntryGroup->setCreatedAt(new \DateTimeImmutable());
+                        $orderEntryGroup->setNotes('Μεταφορά από τραπέζι ' . $sourceTableName);
+                        $orderEntryGroup->setOrder($targetOrder);
+                        $context->get(\Domain\Repositories\OrderEntryGroupsRepository::class)->persist($orderEntryGroup);
+
+                        $orderEntry->setOrder($targetOrder);
+                        $orderEntry->setOrderEntryGroup($orderEntryGroup);
+                        $context->get(\Domain\Repositories\OrderEntriesRepository::class)->persist($orderEntry);
+
+                        return $targetOrder;
+                    },
+                ],
             ],
         ]);
     }
