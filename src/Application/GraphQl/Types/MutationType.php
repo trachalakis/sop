@@ -320,6 +320,18 @@ class MutationType extends ObjectType
                         return true;
                     },
                 ],
+                'logout' => [
+                    'type' => Type::boolean(),
+                    'resolve' => function ($root, $args, $context, $info) {
+                        $apiToken = $_SESSION['apiToken'] ?? null;
+                        if ($apiToken === null) {
+                            return false;
+                        }
+                        $context->get(ApiTokenService::class)->revoke($apiToken);
+                        unset($_SESSION['apiToken'], $_SESSION['user']);
+                        return true;
+                    },
+                ],
             ],
         ]);
     }

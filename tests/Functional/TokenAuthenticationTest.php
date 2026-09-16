@@ -60,4 +60,31 @@ final class TokenAuthenticationTest extends DatabaseTestCase
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame('handled:' . $user->getId(), $response->getBody()->getContents());
     }
+
+    public function test_logout_revokes_current_token(): void
+    {
+        $users = $this->container->get(\Domain\Repositories\UsersRepository::class)->findBy(['isActive' => true]);
+        if (count($users) === 0) {
+            $this->markTestSkipped('No active users to test with.');
+        }
+        $user = $users[0];
+
+        $tokenService = $this->container->get(\Application\Services\ApiTokenService::class);
+        $raw = $tokenService->createForUser($user, 'test', new \DateTimeImmutable());
+
+        // Simulate what the middleware does for a valid token.
+        $_SESSION['user'] = $user;
+        $_SESSION['apiToken'] = $tokenService->resolveValidToken($raw, new \DateTimeImmutable());
+
+        $schema = new \GraphQL\Type\Schema([
+            'query' => new \Application\GraphQl\Types\AdminQueryType(),
+            'mutation' => new \Application\GraphQl\Types\MutationType(),
+        ]);
+        $result = \GraphQL\GraphQL::executeQuery($schema, 'mutation { logout }', null, $this->container)->toArray();
+
+        $this->assertArrayNotHasKey('errors', $result, json_encode($result));
+        $this->assertTrue($result['data']['logout']);
+        // Token no longer resolves.
+        $this->assertNull($tokenService->resolveValidToken($raw, new \DateTimeImmutable()));
+    }
 }

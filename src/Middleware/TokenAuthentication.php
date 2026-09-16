@@ -34,6 +34,7 @@ final class TokenAuthentication implements MiddlewareInterface
 
         // Make the token's user available to resolvers/actions that read $_SESSION['user'].
         $_SESSION['user'] = $apiToken->getUser();
+        $_SESSION['apiToken'] = $apiToken;
 
         return $handler->handle($request);
     }
