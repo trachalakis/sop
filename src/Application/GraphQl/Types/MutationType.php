@@ -271,6 +271,35 @@ class MutationType extends ObjectType
                         return $targetOrder;
                     },
                 ],
+                'processPayment' => [
+                    'type' => Types::order(),
+                    'args' => [
+                        'input' => Type::nonNull(Types::json()),
+                    ],
+                    'resolve' => function ($root, $args, $context, $info) {
+                        $this->assertOrdersRole($context);
+
+                        $requestData = $args['input'];
+
+                        $order = $context->get(\Domain\Repositories\OrdersRepository::class)
+                            ->find($requestData['orderId']);
+
+                        foreach ($requestData['orderEntries'] as $entry) {
+                            $orderEntry = $context->get(\Domain\Repositories\OrderEntriesRepository::class)
+                                ->find($entry['id']);
+                            $orderEntry->setIsPaid(true);
+                            $context->get(\Domain\Repositories\OrderEntriesRepository::class)->persist($orderEntry);
+                        }
+
+                        if ($order->IsPaid()) {
+                            $order->setStatus('PAID');
+                            $order->setPaidAt(new \DateTimeImmutable());
+                            $context->get(\Domain\Repositories\OrdersRepository::class)->persist($order);
+                        }
+
+                        return $order;
+                    },
+                ],
             ],
         ]);
     }

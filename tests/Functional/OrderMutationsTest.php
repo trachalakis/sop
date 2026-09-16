@@ -178,4 +178,39 @@ final class OrderMutationsTest extends DatabaseTestCase
         $this->assertArrayNotHasKey('errors', $result, json_encode($result));
         $this->assertSame((string) $targetId, (string) $result['data']['transferOrderEntry']['id']);
     }
+
+    public function test_process_payment_marks_entries_paid(): void
+    {
+        $this->loginAsWaiter();
+
+        $table = $this->container->get(TablesRepository::class)->findAll()[0] ?? null;
+        $menuItem = $this->container->get(MenuItemsRepository::class)->findOneBy(['isActive' => true]);
+        if ($table === null || $menuItem === null) {
+            $this->markTestSkipped('Need a table and an active menu item.');
+        }
+
+        $created = $this->execute(
+            'mutation($i: Json!) { createOrder(input: $i) { id orderEntries { id isPaid } } }',
+            ['i' => [
+                'table' => ['id' => $table->getId()],
+                'reservationId' => null, 'adults' => 1, 'minors' => 0, 'notes' => '',
+                'orderEntries' => [[
+                    'menuItem' => ['id' => $menuItem->getId()],
+                    'quantity' => 1, 'family' => 1, 'timing' => 1, 'notes' => '', 'weight' => 0,
+                    'orderEntryExtras' => [],
+                ]],
+            ]]
+        );
+        $orderId = $created['data']['createOrder']['id'];
+        $entryId = $created['data']['createOrder']['orderEntries'][0]['id'];
+
+        $result = $this->execute(
+            'mutation($i: Json!) { processPayment(input: $i) { id status } }',
+            ['i' => ['orderId' => $orderId, 'orderEntries' => [['id' => $entryId]]]]
+        );
+
+        $this->assertArrayNotHasKey('errors', $result, json_encode($result));
+        // Single entry, now paid → the order should be PAID.
+        $this->assertSame('PAID', $result['data']['processPayment']['status']);
+    }
 }
