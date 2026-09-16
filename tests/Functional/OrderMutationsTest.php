@@ -213,4 +213,22 @@ final class OrderMutationsTest extends DatabaseTestCase
         // Single entry, now paid → the order should be PAID.
         $this->assertSame('PAID', $result['data']['processPayment']['status']);
     }
+
+    public function test_create_print_job_returns_true_and_persists(): void
+    {
+        $this->loginAsWaiter();
+
+        $before = count($this->container->get(\Domain\Repositories\PrintJobsRepository::class)->findAll());
+
+        $result = $this->execute(
+            'mutation($p: String!, $x: String!) { createPrintJob(printer: $p, xml: $x) }',
+            ['p' => 'Test Printer', 'x' => '<epos-print/>']
+        );
+
+        $this->assertArrayNotHasKey('errors', $result, json_encode($result));
+        $this->assertTrue($result['data']['createPrintJob']);
+
+        $after = count($this->container->get(\Domain\Repositories\PrintJobsRepository::class)->findAll());
+        $this->assertSame($before + 1, $after);
+    }
 }

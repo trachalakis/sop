@@ -300,6 +300,26 @@ class MutationType extends ObjectType
                         return $order;
                     },
                 ],
+                'createPrintJob' => [
+                    'type' => Type::boolean(),
+                    'args' => [
+                        'printer' => Type::nonNull(Type::string()),
+                        'xml' => Type::nonNull(Type::string()),
+                    ],
+                    'resolve' => function ($root, $args, $context, $info) {
+                        $this->assertOrdersRole($context);
+
+                        $printJob = new \Domain\Entities\PrintJob();
+                        $printJob->setPrinter($args['printer']);
+                        $printJob->setXml($args['xml']);
+                        $printJob->setStatus(\Domain\Enums\PrintJobStatus::pending);
+                        $printJob->setCreatedAt(new \DateTimeImmutable());
+
+                        $context->get(\Domain\Repositories\PrintJobsRepository::class)->persist($printJob);
+
+                        return true;
+                    },
+                ],
             ],
         ]);
     }
