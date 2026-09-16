@@ -69,6 +69,7 @@ use Application\Settings\Settings;
 use Application\Services\OrdersReportService;
 use Application\Services\ScansReportService;
 use Application\Services\InvoiceParserService;
+use Application\Services\ApiTokenService;
 use Application\Services\TakeOutOrderFactory;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\ORM\EntityManager;
@@ -313,6 +314,11 @@ return function (ContainerBuilder $containerBuilder) {
         },
         InvoiceParserService::class => function (ContainerInterface $c) {
             return new InvoiceParserService($_ENV['ANTHROPIC_API_KEY']);
+        },
+        ApiTokenService::class => function (ContainerInterface $c) {
+            return new ApiTokenService(
+                $c->get(ApiTokensRepository::class)
+            );
         },
         'SessionUser' => function (ContainerInterface $c) {
             return $_SESSION['user'] ?? null;
