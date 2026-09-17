@@ -5,6 +5,7 @@ import 'core/graphql_client.dart';
 import 'data/token_store.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/auth/auth_controller.dart';
+import 'features/orders/orders_repository.dart';
 
 final graphQlClientProvider = Provider<GraphQlClient>(
   (ref) => GraphQlClient(baseUrl: AppConfig.baseUrl),
@@ -18,3 +19,7 @@ final authRepositoryProvider = Provider<AuthRepository>(
 
 final authControllerProvider =
     NotifierProvider<AuthController, AuthState>(AuthController.new);
+
+final ordersRepositoryProvider = Provider<OrdersRepository>(
+  (ref) => OrdersRepository(ref.watch(graphQlClientProvider), ref.watch(tokenStoreProvider)),
+);
