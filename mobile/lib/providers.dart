@@ -3,9 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/app_config.dart';
 import 'core/graphql_client.dart';
 import 'data/token_store.dart';
+import 'features/auth/auth_repository.dart';
+import 'features/auth/auth_controller.dart';
 
 final graphQlClientProvider = Provider<GraphQlClient>(
   (ref) => GraphQlClient(baseUrl: AppConfig.baseUrl),
 );
 
 final tokenStoreProvider = Provider<TokenStore>((ref) => SecureTokenStore());
+
+final authRepositoryProvider = Provider<AuthRepository>(
+  (ref) => AuthRepository(ref.watch(graphQlClientProvider), ref.watch(tokenStoreProvider)),
+);
+
+final authControllerProvider =
+    NotifierProvider<AuthController, AuthState>(AuthController.new);
