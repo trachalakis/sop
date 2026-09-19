@@ -7,6 +7,7 @@ import 'data/token_store.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/orders/orders_repository.dart';
+import 'features/orders/menu_repository.dart';
 
 final graphQlClientProvider = Provider<GraphQlClient>(
   (ref) => GraphQlClient(
@@ -26,4 +27,8 @@ final authControllerProvider =
 
 final ordersRepositoryProvider = Provider<OrdersRepository>(
   (ref) => OrdersRepository(ref.watch(graphQlClientProvider), ref.watch(tokenStoreProvider)),
+);
+
+final menuRepositoryProvider = Provider<MenuRepository>(
+  (ref) => MenuRepository(ref.watch(graphQlClientProvider), ref.watch(tokenStoreProvider)),
 );
