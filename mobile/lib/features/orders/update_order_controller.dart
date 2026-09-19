@@ -124,7 +124,7 @@ Map<String, dynamic> buildUpdateInput({
   };
 }
 
-class UpdateOrderController extends FamilyNotifier<UpdateOrderState, String> {
+class UpdateOrderController extends AutoDisposeFamilyNotifier<UpdateOrderState, String> {
   @override
   UpdateOrderState build(String orderId) {
     _load(orderId);

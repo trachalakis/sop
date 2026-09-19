@@ -52,11 +52,13 @@ class OrderListScreen extends ConsumerWidget {
                   return ListTile(
                     title: Text(o.isTakeAway ? 'Take away' : o.table!.name),
                     trailing: Text('€${o.price.toStringAsFixed(2)}'),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => UpdateOrderScreen(orderId: o.id),
-                      ),
-                    ),
+                    onTap: o.isTakeAway
+                        ? null
+                        : () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => UpdateOrderScreen(orderId: o.id),
+                              ),
+                            ),
                   );
                 },
               ),

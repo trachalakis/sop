@@ -34,7 +34,7 @@ final menuRepositoryProvider = Provider<MenuRepository>(
   (ref) => MenuRepository(ref.watch(graphQlClientProvider), ref.watch(tokenStoreProvider)),
 );
 
-final updateOrderControllerProvider =
-    NotifierProvider.family<UpdateOrderController, UpdateOrderState, String>(
+final updateOrderControllerProvider = NotifierProvider.autoDispose
+    .family<UpdateOrderController, UpdateOrderState, String>(
   UpdateOrderController.new,
 );
