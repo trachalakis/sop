@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers.dart';
 import 'orders_providers.dart';
+import 'update_order_screen.dart';
 
 class OrderListScreen extends ConsumerWidget {
   const OrderListScreen({super.key});
@@ -51,6 +52,11 @@ class OrderListScreen extends ConsumerWidget {
                   return ListTile(
                     title: Text(o.isTakeAway ? 'Take away' : o.table!.name),
                     trailing: Text('€${o.price.toStringAsFixed(2)}'),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => UpdateOrderScreen(orderId: o.id),
+                      ),
+                    ),
                   );
                 },
               ),
