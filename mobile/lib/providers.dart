@@ -8,6 +8,7 @@ import 'features/auth/auth_repository.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/orders/orders_repository.dart';
 import 'features/orders/menu_repository.dart';
+import 'features/orders/update_order_controller.dart';
 
 final graphQlClientProvider = Provider<GraphQlClient>(
   (ref) => GraphQlClient(
@@ -31,4 +32,9 @@ final ordersRepositoryProvider = Provider<OrdersRepository>(
 
 final menuRepositoryProvider = Provider<MenuRepository>(
   (ref) => MenuRepository(ref.watch(graphQlClientProvider), ref.watch(tokenStoreProvider)),
+);
+
+final updateOrderControllerProvider =
+    NotifierProvider.family<UpdateOrderController, UpdateOrderState, String>(
+  UpdateOrderController.new,
 );
