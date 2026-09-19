@@ -6,6 +6,7 @@ class AppConfig {
   static const String baseUrl =
       String.fromEnvironment('API_BASE_URL', defaultValue: 'https://sop.ddev.site');
 
+  static const String defaultMenuName = 'Default';
   static const String loginPath = '/api/login';
   static const String graphQlPath = '/api/graph-ql';
 }
