@@ -1,0 +1,4 @@
+OrdersApp.xcodeproj/
+DerivedData/
+.build/
+*.xcuserstate
