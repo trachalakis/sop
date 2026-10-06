@@ -2,3 +2,4 @@ OrdersApp.xcodeproj/
 DerivedData/
 .build/
 *.xcuserstate
+Sources/OrdersApp/Info.plist

@@ -15,12 +15,21 @@ targets:
     platform: iOS
     sources:
       - Sources/OrdersApp
+    info:
+      path: Sources/OrdersApp/Info.plist
+      properties:
+        CFBundleDisplayName: Orders
+        UILaunchScreen: {}
+        # ATS cleartext exception scoped to the local DDEV dev host ONLY.
+        # Production/staging hosts (set via API_BASE_URL) keep full ATS + HTTPS.
+        NSAppTransportSecurity:
+          NSExceptionDomains:
+            sop.ddev.site:
+              NSExceptionAllowsInsecureHTTPLoads: true
+              NSIncludesSubdomains: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: gr.trachalakis.ordersapp
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_CFBundleDisplayName: Orders
         TARGETED_DEVICE_FAMILY: "1"
   OrdersAppTests:
     type: bundle.unit-test
