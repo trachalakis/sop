@@ -69,6 +69,22 @@ final class CreateOrderServiceTests: XCTestCase {
         XCTAssertEqual(entries[1]["weight"] as? Int, 500)
     }
 
+    func test_createOrder_kg_item_nil_weight_serializes_zero() async throws {
+        var captured: URLRequest?
+        MockURLProtocol.handler = { req in captured = req; return (self.http(200), Data(#"{"data":{"createOrder":{"id":"1"}}}"#.utf8)) }
+        let store = InMemoryTokenStore(); store.write("T")
+        let client = GraphQLClient(baseURL: "https://example.test", session: MockURLProtocol.session())
+        let kg = MenuItem(id: "8", nameEl: "Τυρί", nameEn: "Cheese", price: 10, priceUnit: "kg", isDrink: false, trackAvailableQuantity: false, availableQuantity: 0, menuPosition: 0, extras: [])
+        let entry = DraftOrderEntry(menuItem: kg, quantity: 1, family: 1, timing: 1, notes: "", weight: nil, extras: [])
+        let draft = DraftOrder(table: RestaurantTable(id: "2", name: "B2"), adults: 1, minors: 0, notes: "", entries: [entry])
+        _ = try await CreateOrderService(client: client, tokenStore: store).createOrder(draft: draft)
+        let body = try XCTUnwrap(captured?.bodyData)
+        let json = try XCTUnwrap(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+        let input = try XCTUnwrap((json["variables"] as? [String: Any])?["input"] as? [String: Any])
+        let entries = try XCTUnwrap(input["orderEntries"] as? [[String: Any]])
+        XCTAssertEqual(entries[0]["weight"] as? Int, 0)
+    }
+
     func test_createOrder_maps_graphql_error() async {
         MockURLProtocol.handler = { _ in (self.http(200), Data(#"{"errors":[{"message":"boom"}]}"#.utf8)) }
         let store = InMemoryTokenStore(); store.write("T")

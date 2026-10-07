@@ -131,10 +131,15 @@ private struct OrderBuilderView: View {
             .background(.bar)
         }
         .sheet(isPresented: $showSectionPicker) {
-            MenuSectionPickerView(model: model, onPickItem: { item in
-                showSectionPicker = false
-                handlePick(item)
-            })
+            MenuSectionPickerView(model: model,
+                onPickItem: { item in
+                    showSectionPicker = false
+                    handlePick(item)
+                },
+                onOptionsItem: { item in
+                    showSectionPicker = false
+                    optionsItem = item
+                })
         }
         .sheet(item: $optionsItem) { item in
             ItemOptionsView(model: model, menuItem: item) { optionsItem = nil }
@@ -210,6 +215,7 @@ private struct OrderEntryRow: View {
 private struct MenuSectionPickerView: View {
     @Bindable var model: CreateOrderViewModel
     let onPickItem: (MenuItem) -> Void
+    let onOptionsItem: (MenuItem) -> Void
     @State private var activeSection: MenuSection?
 
     var body: some View {
@@ -217,25 +223,31 @@ private struct MenuSectionPickerView: View {
             List {
                 if let section = activeSection {
                     ForEach(section.menuItems) { item in
-                        Button {
-                            onPickItem(item)
-                        } label: {
-                            HStack {
-                                Text(item.nameEl)
-                                if item.priceUnit == "kg" {
-                                    Text(String(format: "(€%.2f/Kg)", item.price)).foregroundStyle(.secondary)
-                                } else {
-                                    Text(String(format: "(€%.2f)", item.price)).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                if item.trackAvailableQuantity && item.availableQuantity <= 7 {
-                                    Text("\(item.availableQuantity)")
-                                        .font(.caption).padding(.horizontal, 6).padding(.vertical, 2)
-                                        .background(.red, in: Capsule()).foregroundStyle(.white)
+                        HStack {
+                            Button {
+                                onPickItem(item)
+                            } label: {
+                                HStack {
+                                    Text(item.nameEl)
+                                    if item.priceUnit == "kg" {
+                                        Text(String(format: "(€%.2f/Kg)", item.price)).foregroundStyle(.secondary)
+                                    } else {
+                                        Text(String(format: "(€%.2f)", item.price)).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    if item.trackAvailableQuantity && item.availableQuantity <= 7 {
+                                        Text("\(item.availableQuantity)")
+                                            .font(.caption).padding(.horizontal, 6).padding(.vertical, 2)
+                                            .background(.red, in: Capsule()).foregroundStyle(.white)
+                                    }
                                 }
                             }
+                            .disabled(item.trackAvailableQuantity && item.availableQuantity == 0)
+                            Spacer()
+                            Button { onOptionsItem(item) } label: { Image(systemName: "ellipsis") }
+                                .buttonStyle(.borderless)
+                                .disabled(item.trackAvailableQuantity && item.availableQuantity == 0)
                         }
-                        .disabled(item.trackAvailableQuantity && item.availableQuantity == 0)
                     }
                 } else {
                     ForEach(model.menuSections) { section in
@@ -266,6 +278,10 @@ private struct ItemOptionsView: View {
     @State private var notes = ""
 
     private var forcedTiming: Bool { menuItem.isBread || menuItem.isDrink }
+
+    private var okDisabled: Bool {
+        menuItem.priceUnit == "kg" && (Int(weightText) ?? 0) <= 0
+    }
 
     var body: some View {
         NavigationStack {
@@ -312,6 +328,7 @@ private struct ItemOptionsView: View {
                         model.addEntry(menuItem: menuItem, timing: timing, family: family, notes: notes, extras: selectedExtras, weight: weight)
                         onDone()
                     }
+                    .disabled(okDisabled)
                 }
             }
             .onAppear { timing = model.timing; family = model.family }
