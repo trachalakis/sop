@@ -62,7 +62,10 @@ final class UpdateOrderService {
         let tables = ((data["tables"] as? [[String: Any]]) ?? []).map { RestaurantTable(json: $0) }
         let activeRaw = (data["activeOrders"] as? [[String: Any]]) ?? []
         var occupied = Set<String>()
-        for o in activeRaw { if let t = o["table"] as? [String: Any] { occupied.insert(stringId(t["id"])) } }
+        for o in activeRaw {
+            if stringId(o["id"]) == id { continue }
+            if let t = o["table"] as? [String: Any] { occupied.insert(stringId(t["id"])) }
+        }
         let activeOrders = activeRaw.map { OrderSummary(json: $0) }
         let waiter = (data["activeUser"] as? [String: Any]).map { AppUser(json: $0) }
         return UpdateOrderData(order: order, menuSections: sections, tables: tables, occupiedTableIds: occupied, activeOrders: activeOrders, waiter: waiter)

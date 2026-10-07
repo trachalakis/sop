@@ -234,7 +234,7 @@ private struct NewEntryEditView: View {
         NavigationStack {
             Form {
                 Section("Οικογένεια") { Picker("Οικογένεια", selection: $family) { ForEach(1...25, id: \.self) { Text("\($0)") } } }
-                Section("Έκπτωση") { TextField("0", text: $discountText).keyboardType(.decimalPad) }
+                Section("Έκπτωση") { TextField("0", text: $discountText).keyboardType(.numberPad) }
                 Section("Σχόλια") { TextField("Σχόλια", text: $notes, axis: .vertical).lineLimit(2...4) }
                 Section { Button("Διαγραφή", role: .destructive) { model.deleteNew(entry); onDone() } }
             }

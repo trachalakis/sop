@@ -31,7 +31,9 @@ final class UpdateOrderServiceTests: XCTestCase {
         XCTAssertEqual(data.order.groups[0].entries[0].menuItem.nameEl, "Σαλάτα")
         XCTAssertEqual(data.menuSections.count, 1)
         XCTAssertEqual(data.tables.map(\.name), ["B2", "B3"])
-        XCTAssertEqual(data.occupiedTableIds, ["2", "3"])
+        XCTAssertFalse(data.occupiedTableIds.contains("2"), "edited order 50 own table must not be occupied")
+        XCTAssertTrue(data.occupiedTableIds.contains("3"))
+        XCTAssertEqual(data.occupiedTableIds, ["3"])
         XCTAssertEqual(data.activeOrders.count, 2)
         XCTAssertEqual(data.waiter?.fullName, "W")
     }

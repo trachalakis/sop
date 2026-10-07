@@ -31,6 +31,7 @@ struct OrderListView: View {
                                     Spacer()
                                     Text(String(format: "€%.2f", order.price)).foregroundStyle(.secondary)
                                 }
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                         }
