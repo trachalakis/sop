@@ -140,14 +140,21 @@ final class CreateOrderViewModelTests: XCTestCase {
         XCTAssertFalse(m.didSave)
         XCTAssertEqual(m.saveError, "nope")
         XCTAssertEqual(m.draft.entries.count, 1)
+        XCTAssertFalse(m.isSaving)
         MockURLProtocol.handler = nil
     }
 
     @MainActor
     func test_save_noop_when_no_entries() async {
+        MockURLProtocol.handler = { _ in
+            XCTFail("save() with no entries must not make a network call")
+            return (HTTPURLResponse(url: URL(string: "https://example.test")!, statusCode: 200, httpVersion: nil, headerFields: nil)!, Data("{}".utf8))
+        }
         let client = GraphQLClient(baseURL: "https://example.test", session: MockURLProtocol.session())
         let m = CreateOrderViewModel(service: CreateOrderService(client: client, tokenStore: InMemoryTokenStore()), onUnauthorized: {})
         await m.save()
         XCTAssertFalse(m.didSave)
+        XCTAssertFalse(m.isSaving)
+        MockURLProtocol.handler = nil
     }
 }
