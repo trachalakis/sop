@@ -45,52 +45,13 @@ struct CreateOrderView: View {
 
     @ViewBuilder private var content: some View {
         if model.draft.table == nil {
-            TablePickerView(model: model)
+            TablePickerView(tables: model.tables, isOccupied: { model.isTableOccupied($0) }, onPick: { model.draft.table = $0 })
         } else if model.draft.adults == nil {
             CoversPickerView(title: "Ενήλικες", range: Array(1...25)) { model.draft.adults = $0 }
         } else if model.draft.minors == nil {
             CoversPickerView(title: "Aνήλικοι", range: Array(0...25)) { model.draft.minors = $0 }
         } else {
             OrderBuilderView(model: model)
-        }
-    }
-}
-
-private struct TablePickerView: View {
-    @Bindable var model: CreateOrderViewModel
-    private let columns = [GridItem(.adaptive(minimum: 100), spacing: 8)]
-
-    var body: some View {
-        ScrollView {
-            Text("Τραπέζι").font(.headline).padding(.top)
-            LazyVGrid(columns: columns, spacing: 8) {
-                ForEach(model.tables, id: \.id) { table in
-                    Button(table.name) { model.draft.table = table }
-                        .buttonStyle(.bordered)
-                        .frame(maxWidth: .infinity)
-                        .disabled(model.isTableOccupied(table))
-                }
-            }.padding()
-        }
-    }
-}
-
-private struct CoversPickerView: View {
-    let title: String
-    let range: [Int]
-    let onPick: (Int) -> Void
-    private let columns = [GridItem(.adaptive(minimum: 70), spacing: 8)]
-
-    var body: some View {
-        ScrollView {
-            Text(title).font(.headline).padding(.top)
-            LazyVGrid(columns: columns, spacing: 8) {
-                ForEach(range, id: \.self) { n in
-                    Button("\(n)") { onPick(n) }
-                        .buttonStyle(.bordered)
-                        .frame(maxWidth: .infinity)
-                }
-            }.padding()
         }
     }
 }
@@ -131,18 +92,17 @@ private struct OrderBuilderView: View {
             .background(.bar)
         }
         .sheet(isPresented: $showSectionPicker) {
-            MenuSectionPickerView(model: model,
-                onPickItem: { item in
-                    showSectionPicker = false
-                    handlePick(item)
-                },
-                onOptionsItem: { item in
-                    showSectionPicker = false
-                    optionsItem = item
-                })
+            MenuSectionPickerView(menuSections: model.menuSections,
+                onPickItem: { item in showSectionPicker = false; handlePick(item) },
+                onOptionsItem: { item in showSectionPicker = false; optionsItem = item })
         }
         .sheet(item: $optionsItem) { item in
-            ItemOptionsView(model: model, menuItem: item) { optionsItem = nil }
+            ItemOptionsView(menuItem: item, defaultTiming: model.timing, defaultFamily: model.family,
+                onAdd: { weight, extras, timing, family, notes in
+                    model.addEntry(menuItem: item, timing: timing, family: family, notes: notes, extras: extras, weight: weight)
+                    optionsItem = nil
+                },
+                onCancel: { optionsItem = nil })
         }
         .sheet(item: $editingEntry) { entry in
             EditEntryView(model: model, entry: entry) { editingEntry = nil }
@@ -212,135 +172,6 @@ private struct OrderEntryRow: View {
     }
 }
 
-private struct MenuSectionPickerView: View {
-    @Bindable var model: CreateOrderViewModel
-    let onPickItem: (MenuItem) -> Void
-    let onOptionsItem: (MenuItem) -> Void
-    @State private var activeSection: MenuSection?
-
-    var body: some View {
-        NavigationStack {
-            List {
-                if let section = activeSection {
-                    ForEach(section.menuItems) { item in
-                        HStack {
-                            Button {
-                                onPickItem(item)
-                            } label: {
-                                HStack {
-                                    Text(item.nameEl)
-                                    if item.priceUnit == "kg" {
-                                        Text(String(format: "(€%.2f/Kg)", item.price)).foregroundStyle(.secondary)
-                                    } else {
-                                        Text(String(format: "(€%.2f)", item.price)).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    if item.trackAvailableQuantity && item.availableQuantity <= 7 {
-                                        Text("\(item.availableQuantity)")
-                                            .font(.caption).padding(.horizontal, 6).padding(.vertical, 2)
-                                            .background(.red, in: Capsule()).foregroundStyle(.white)
-                                    }
-                                }
-                            }
-                            .disabled(item.trackAvailableQuantity && item.availableQuantity == 0)
-                            Spacer()
-                            Button { onOptionsItem(item) } label: { Image(systemName: "ellipsis") }
-                                .buttonStyle(.borderless)
-                                .disabled(item.trackAvailableQuantity && item.availableQuantity == 0)
-                        }
-                    }
-                } else {
-                    ForEach(model.menuSections) { section in
-                        Button(section.name) { activeSection = section }
-                    }
-                }
-            }
-            .navigationTitle(activeSection?.name ?? "Επιλογή κατηγορίας")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if activeSection != nil {
-                    ToolbarItem(placement: .topBarLeading) { Button("Πίσω") { activeSection = nil } }
-                }
-            }
-        }
-    }
-}
-
-private struct ItemOptionsView: View {
-    @Bindable var model: CreateOrderViewModel
-    let menuItem: MenuItem
-    let onDone: () -> Void
-
-    @State private var weightText = ""
-    @State private var selectedExtras: [Extra] = []
-    @State private var timing = 1
-    @State private var family = 1
-    @State private var notes = ""
-
-    private var forcedTiming: Bool { menuItem.isBread || menuItem.isDrink }
-
-    private var okDisabled: Bool {
-        menuItem.priceUnit == "kg" && (Int(weightText) ?? 0) <= 0
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                if menuItem.priceUnit == "kg" {
-                    Section("Βάρος (γρ)") {
-                        TextField("500", text: $weightText).keyboardType(.numberPad)
-                    }
-                }
-                if !menuItem.extras.isEmpty {
-                    Section("Επιλογές") {
-                        ForEach(menuItem.extras) { extra in
-                            Button {
-                                toggle(extra)
-                            } label: {
-                                HStack {
-                                    Image(systemName: selectedExtras.contains(extra) ? "checkmark.square" : "square")
-                                    Text(extra.name)
-                                    if extra.price != 0 { Text(String(format: "(€%.2f)", extra.price)).foregroundStyle(.secondary) }
-                                }
-                            }
-                        }
-                    }
-                }
-                if !forcedTiming {
-                    Section("Χρόνος") {
-                        Picker("Χρόνος", selection: $timing) { ForEach(1...5, id: \.self) { Text("\($0)") } }
-                    }
-                }
-                Section("Οικογένεια") {
-                    Picker("Οικογένεια", selection: $family) { ForEach(1...25, id: \.self) { Text("\($0)") } }
-                }
-                Section("Σχόλια") {
-                    TextField("Σχόλια", text: $notes, axis: .vertical).lineLimit(2...4)
-                }
-            }
-            .navigationTitle(menuItem.nameEl)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Πίσω") { onDone() } }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Ok") {
-                        let weight = menuItem.priceUnit == "kg" ? Int(weightText) : nil
-                        model.addEntry(menuItem: menuItem, timing: timing, family: family, notes: notes, extras: selectedExtras, weight: weight)
-                        onDone()
-                    }
-                    .disabled(okDisabled)
-                }
-            }
-            .onAppear { timing = model.timing; family = model.family }
-        }
-    }
-
-    private func toggle(_ extra: Extra) {
-        if let i = selectedExtras.firstIndex(of: extra) { selectedExtras.remove(at: i) }
-        else { selectedExtras.append(extra) }
-    }
-}
-
 private struct EditEntryView: View {
     @Bindable var model: CreateOrderViewModel
     let entry: DraftOrderEntry
@@ -380,29 +211,3 @@ private struct EditEntryView: View {
     }
 }
 
-private struct OrderNotesView: View {
-    @Binding var notes: String
-    let onDone: () -> Void
-
-    private let presets = ["!!!ΠΡΟΣΟΧΗ!!!", "Ότι βγαίνει πάει", "Όλα μαζί", "Πρώτα δεύτερα μαζί", "Κυρίως μαζί"]
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    ForEach(presets, id: \.self) { preset in
-                        Button(preset) { notes = preset }
-                    }
-                }
-                Section("Σχόλια") {
-                    TextField("Σχόλια", text: $notes, axis: .vertical).lineLimit(3...6)
-                }
-            }
-            .navigationTitle("Σχόλια")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { Button("Κλείσιμο") { onDone() } }
-            }
-        }
-    }
-}
