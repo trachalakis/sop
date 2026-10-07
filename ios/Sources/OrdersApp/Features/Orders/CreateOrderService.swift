@@ -45,4 +45,39 @@ final class CreateOrderService {
         let waiter = (data["activeUser"] as? [String: Any]).map { AppUser(json: $0) }
         return CreateOrderData(menuSections: sections, tables: tables, occupiedTableIds: occupied, waiter: waiter)
     }
+
+    func createOrder(draft: DraftOrder) async throws -> String {
+        let token = tokenStore.read()
+
+        var orderEntries: [[String: Any]] = []
+        for entry in draft.entries {
+            var dict: [String: Any] = [
+                "menuItem": ["id": entry.menuItem.id],
+                "quantity": entry.quantity,
+                "family": entry.family,
+                "timing": entry.timing,
+                "notes": entry.notes,
+                "orderEntryExtras": entry.extras.map { ["name": $0.name, "price": $0.price] },
+            ]
+            if entry.menuItem.priceUnit == "kg" {
+                dict["weight"] = entry.weight ?? 0
+            } else {
+                dict["weight"] = NSNull()
+            }
+            orderEntries.append(dict)
+        }
+
+        let input: [String: Any] = [
+            "table": ["id": draft.table?.id ?? ""],
+            "adults": draft.adults ?? 0,
+            "minors": draft.minors ?? 0,
+            "notes": draft.notes,
+            "reservationId": NSNull(),
+            "orderEntries": orderEntries,
+        ]
+
+        let mutation = "mutation($input: Json!) { createOrder(input: $input) { id } }"
+        let data = try await client.execute(path: AppConfig.graphQLPath, query: mutation, variables: ["input": input], bearerToken: token)
+        return stringId((data["createOrder"] as? [String: Any])?["id"])
+    }
 }
