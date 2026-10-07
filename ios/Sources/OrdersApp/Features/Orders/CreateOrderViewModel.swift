@@ -102,4 +102,39 @@ final class CreateOrderViewModel {
     func entries(forTiming timing: Int) -> [DraftOrderEntry] {
         draft.entries.filter { $0.timing == timing }
     }
+
+    @MainActor
+    func load() async {
+        loadState = .loading
+        do {
+            let data = try await service.fetchCreateOrderData()
+            menuSections = data.menuSections
+            tables = data.tables
+            occupiedTableIds = data.occupiedTableIds
+            waiter = data.waiter
+            loadState = .loaded
+        } catch let error as GraphQLError {
+            if case .unauthorized = error { onUnauthorized() }
+            loadState = .failed(error.errorDescription ?? "Σφάλμα φόρτωσης.")
+        } catch {
+            loadState = .failed("Σφάλμα φόρτωσης.")
+        }
+    }
+
+    @MainActor
+    func save() async {
+        guard !draft.entries.isEmpty, !isSaving else { return }
+        isSaving = true
+        saveError = nil
+        do {
+            _ = try await service.createOrder(draft: draft)
+            didSave = true
+        } catch let error as GraphQLError {
+            if case .unauthorized = error { onUnauthorized() }
+            saveError = error.errorDescription ?? "Σφάλμα αποθήκευσης."
+        } catch {
+            saveError = "Σφάλμα αποθήκευσης."
+        }
+        isSaving = false
+    }
 }

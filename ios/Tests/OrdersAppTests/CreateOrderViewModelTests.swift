@@ -81,4 +81,73 @@ final class CreateOrderViewModelTests: XCTestCase {
         XCTAssertTrue(m.isTableOccupied(RestaurantTable(id: "3", name: "B3")))
         XCTAssertFalse(m.isTableOccupied(RestaurantTable(id: "2", name: "B2")))
     }
+
+    @MainActor
+    func test_load_success_populates_and_sets_loaded() async {
+        MockURLProtocol.handler = { _ in
+            (HTTPURLResponse(url: URL(string: "https://example.test")!, statusCode: 200, httpVersion: nil, headerFields: nil)!,
+             Data(#"{"data":{"menuSections":[],"tables":[{"id":"2","name":"B2"}],"activeOrders":[],"activeUser":{"id":"1","fullName":"W"}}}"#.utf8))
+        }
+        let client = GraphQLClient(baseURL: "https://example.test", session: MockURLProtocol.session())
+        let m = CreateOrderViewModel(service: CreateOrderService(client: client, tokenStore: InMemoryTokenStore()), onUnauthorized: {})
+        await m.load()
+        XCTAssertEqual(m.loadState, .loaded)
+        XCTAssertEqual(m.tables.map(\.name), ["B2"])
+        MockURLProtocol.handler = nil
+    }
+
+    @MainActor
+    func test_load_unauthorized_triggers_callback_and_failed() async {
+        MockURLProtocol.handler = { _ in
+            (HTTPURLResponse(url: URL(string: "https://example.test")!, statusCode: 401, httpVersion: nil, headerFields: nil)!, Data("{}".utf8))
+        }
+        var loggedOut = false
+        let client = GraphQLClient(baseURL: "https://example.test", session: MockURLProtocol.session())
+        let m = CreateOrderViewModel(service: CreateOrderService(client: client, tokenStore: InMemoryTokenStore()), onUnauthorized: { loggedOut = true })
+        await m.load()
+        XCTAssertTrue(loggedOut)
+        if case .failed = m.loadState {} else { XCTFail("expected failed") }
+        MockURLProtocol.handler = nil
+    }
+
+    @MainActor
+    func test_save_success_sets_didSave() async {
+        MockURLProtocol.handler = { _ in
+            (HTTPURLResponse(url: URL(string: "https://example.test")!, statusCode: 200, httpVersion: nil, headerFields: nil)!,
+             Data(#"{"data":{"createOrder":{"id":"42"}}}"#.utf8))
+        }
+        let client = GraphQLClient(baseURL: "https://example.test", session: MockURLProtocol.session())
+        let m = CreateOrderViewModel(service: CreateOrderService(client: client, tokenStore: InMemoryTokenStore()), onUnauthorized: {})
+        m.draft.table = RestaurantTable(id: "2", name: "B2"); m.draft.adults = 2; m.draft.minors = 0
+        m.addEntry(menuItem: item("1", "Food"), timing: 1, family: 1, notes: "", extras: [], weight: nil)
+        await m.save()
+        XCTAssertTrue(m.didSave)
+        XCTAssertNil(m.saveError)
+        XCTAssertFalse(m.isSaving)
+        MockURLProtocol.handler = nil
+    }
+
+    @MainActor
+    func test_save_error_sets_saveError_and_preserves_draft() async {
+        MockURLProtocol.handler = { _ in
+            (HTTPURLResponse(url: URL(string: "https://example.test")!, statusCode: 200, httpVersion: nil, headerFields: nil)!,
+             Data(#"{"errors":[{"message":"nope"}]}"#.utf8))
+        }
+        let client = GraphQLClient(baseURL: "https://example.test", session: MockURLProtocol.session())
+        let m = CreateOrderViewModel(service: CreateOrderService(client: client, tokenStore: InMemoryTokenStore()), onUnauthorized: {})
+        m.addEntry(menuItem: item("1", "Food"), timing: 1, family: 1, notes: "", extras: [], weight: nil)
+        await m.save()
+        XCTAssertFalse(m.didSave)
+        XCTAssertEqual(m.saveError, "nope")
+        XCTAssertEqual(m.draft.entries.count, 1)
+        MockURLProtocol.handler = nil
+    }
+
+    @MainActor
+    func test_save_noop_when_no_entries() async {
+        let client = GraphQLClient(baseURL: "https://example.test", session: MockURLProtocol.session())
+        let m = CreateOrderViewModel(service: CreateOrderService(client: client, tokenStore: InMemoryTokenStore()), onUnauthorized: {})
+        await m.save()
+        XCTAssertFalse(m.didSave)
+    }
 }
