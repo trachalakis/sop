@@ -21,8 +21,8 @@ final class UpdateOrderService {
     func fetchOrder(id: String) async throws -> UpdateOrderData {
         let token = tokenStore.read()
         let query = """
-        {
-          order(id: \(id)) {
+        query($id: ID!) {
+          order(id: $id) {
             id status
             table { id name }
             adults minors
@@ -54,7 +54,7 @@ final class UpdateOrderService {
           activeUser { id fullName }
         }
         """
-        let data = try await client.execute(path: AppConfig.graphQLPath, query: query, variables: nil, bearerToken: token)
+        let data = try await client.execute(path: AppConfig.graphQLPath, query: query, variables: ["id": id], bearerToken: token)
         guard let orderJson = data["order"] as? [String: Any] else { throw GraphQLError.malformed }
         if (orderJson["status"] as? String) != "OPEN" { throw GraphQLError.message("Η παραγγελία δεν είναι ανοιχτή.") }
         let order = OrderDetail(json: orderJson)

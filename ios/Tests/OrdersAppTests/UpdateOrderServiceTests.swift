@@ -48,4 +48,16 @@ final class UpdateOrderServiceTests: XCTestCase {
             if case .message = error {} else { XCTFail("expected .message") }
         } catch { XCTFail("wrong error type") }
     }
+
+    func test_fetchOrder_malformed_when_no_order() async {
+        MockURLProtocol.handler = { _ in (self.http(200), Data(#"{"data":{"menuSections":[],"tables":[],"activeOrders":[],"activeUser":null}}"#.utf8)) }
+        let store = InMemoryTokenStore(); store.write("T")
+        let client = GraphQLClient(baseURL: "https://example.test", session: MockURLProtocol.session())
+        do {
+            _ = try await UpdateOrderService(client: client, tokenStore: store).fetchOrder(id: "50")
+            XCTFail("expected error")
+        } catch let error as GraphQLError {
+            if case .malformed = error {} else { XCTFail("expected .malformed") }
+        } catch { XCTFail("wrong error type") }
+    }
 }
