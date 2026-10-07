@@ -3,6 +3,8 @@ import SwiftUI
 struct OrderListView: View {
     @Bindable var auth: AuthViewModel
     @State var model: OrderListViewModel
+    let makeCreateOrderModel: () -> CreateOrderViewModel
+    @State private var creatingOrder = false
 
     var body: some View {
         NavigationStack {
@@ -32,11 +34,20 @@ struct OrderListView: View {
             }
             .navigationTitle("Παραγγελίες")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { creatingOrder = true } label: { Image(systemName: "plus") }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Έξοδος") { Task { await auth.logout() } }
                 }
             }
             .task { await model.load() }
+            .fullScreenCover(isPresented: $creatingOrder) {
+                CreateOrderView(model: makeCreateOrderModel()) {
+                    creatingOrder = false
+                    Task { await model.load() }
+                }
+            }
         }
     }
 }

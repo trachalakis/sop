@@ -4,6 +4,7 @@ import SwiftUI
 struct OrdersAppApp: App {
     private let auth: AuthViewModel
     private let makeOrderListModel: () -> OrderListViewModel
+    private let makeCreateOrderModel: () -> CreateOrderViewModel
 
     init() {
         let session = makeAppSession()
@@ -18,11 +19,17 @@ struct OrdersAppApp: App {
                 onUnauthorized: { Task { await authVM.logout() } }
             )
         }
+        self.makeCreateOrderModel = {
+            CreateOrderViewModel(
+                service: CreateOrderService(client: client, tokenStore: tokenStore),
+                onUnauthorized: { Task { await authVM.logout() } }
+            )
+        }
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView(auth: auth, makeOrderListModel: makeOrderListModel)
+            RootView(auth: auth, makeOrderListModel: makeOrderListModel, makeCreateOrderModel: makeCreateOrderModel)
                 .onAppear { auth.restore() }
         }
     }
