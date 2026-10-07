@@ -64,4 +64,58 @@ final class UpdateOrderViewModelTests: XCTestCase {
         XCTAssertEqual(m.order.adults, 3)
         XCTAssertEqual(m.tables.map(\.name), ["B2"])
     }
+
+    func test_incrementExisting_clones_into_new_group_not_saved() {
+        let e = loaded("1", "Food", price: 4, qty: 2, family: 3)
+        let group = LoadedEntryGroup(id: "70", createdAt: "x", notes: "", entries: [e])
+        let m = vm(order: OrderDetail(id: "50", table: RestaurantTable(id: "2", name: "B2"), adults: 2, minors: 0, groups: [group]))
+        m.incrementExisting(e)
+        XCTAssertEqual(m.order.groups[0].entries[0].quantity, 2)   // unchanged
+        XCTAssertEqual(m.newEntries.count, 1)
+        XCTAssertEqual(m.newEntries[0].menuItem.id, "m1")
+        XCTAssertEqual(m.newEntries[0].family, 3)
+    }
+
+    func test_cancelExisting_adds_nil_cancellation_and_decrements() {
+        let e = loaded("1", "Food", price: 4, qty: 2)
+        let group = LoadedEntryGroup(id: "70", createdAt: "x", notes: "", entries: [e])
+        let m = vm(order: OrderDetail(id: "50", table: RestaurantTable(id: "2", name: "B2"), adults: 2, minors: 0, groups: [group]))
+        m.cancelExisting(e, reason: "λάθος")
+        XCTAssertEqual(m.order.groups[0].entries[0].quantity, 1)
+        XCTAssertEqual(m.order.groups[0].entries[0].cancellations.count, 1)
+        XCTAssertNil(m.order.groups[0].entries[0].cancellations[0].id)
+    }
+
+    func test_onTheHouse_sets_full_discount_and_reason() {
+        let e = loaded("1", "Food", price: 10, qty: 2)
+        let group = LoadedEntryGroup(id: "70", createdAt: "x", notes: "", entries: [e])
+        let m = vm(order: OrderDetail(id: "50", table: RestaurantTable(id: "2", name: "B2"), adults: 2, minors: 0, groups: [group]))
+        m.onTheHouse(e)
+        XCTAssertEqual(m.order.groups[0].entries[0].discount, 20.0, accuracy: 0.001)
+        XCTAssertEqual(m.order.groups[0].entries[0].discountReason, "ON_THE_HOUSE")
+    }
+
+    @MainActor
+    func test_save_success_sets_didSave() async {
+        MockURLProtocol.handler = { _ in (HTTPURLResponse(url: URL(string: "https://example.test")!, statusCode: 200, httpVersion: nil, headerFields: nil)!, Data(#"{"data":{"updateOrder":{"id":"50"}}}"#.utf8)) }
+        let client = GraphQLClient(baseURL: "https://example.test", session: MockURLProtocol.session())
+        let m = UpdateOrderViewModel(orderId: "50", service: UpdateOrderService(client: client, tokenStore: InMemoryTokenStore()), onUnauthorized: {})
+        m.order = OrderDetail(id: "50", table: RestaurantTable(id: "2", name: "B2"), adults: 2, minors: 0, groups: [])
+        await m.save()
+        XCTAssertTrue(m.didSave)
+        XCTAssertFalse(m.isSaving)
+        XCTAssertNil(m.saveError)
+    }
+
+    @MainActor
+    func test_transfer_success_removes_entry() async {
+        MockURLProtocol.handler = { _ in (HTTPURLResponse(url: URL(string: "https://example.test")!, statusCode: 200, httpVersion: nil, headerFields: nil)!, Data(#"{"data":{"transferOrderEntry":{"id":"51"}}}"#.utf8)) }
+        let client = GraphQLClient(baseURL: "https://example.test", session: MockURLProtocol.session())
+        let m = UpdateOrderViewModel(orderId: "50", service: UpdateOrderService(client: client, tokenStore: InMemoryTokenStore()), onUnauthorized: {})
+        let e = loaded("1", "Food", price: 4, qty: 1)
+        m.order = OrderDetail(id: "50", table: RestaurantTable(id: "2", name: "B2"), adults: 2, minors: 0, groups: [LoadedEntryGroup(id: "70", createdAt: "x", notes: "", entries: [e])])
+        await m.transfer(e, toOrderId: "51")
+        XCTAssertTrue(m.order.groups[0].entries.isEmpty)
+        XCTAssertNil(m.saveError)
+    }
 }

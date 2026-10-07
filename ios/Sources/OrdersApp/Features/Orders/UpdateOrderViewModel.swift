@@ -149,4 +149,68 @@ final class UpdateOrderViewModel {
     func existingEntries(_ group: LoadedEntryGroup, timing: Int) -> [LoadedOrderEntry] {
         group.entries.filter { $0.timing == timing }
     }
+
+    // MARK: existing-entry edits
+
+    private func indexOf(_ entry: LoadedOrderEntry) -> (group: Int, entry: Int)? {
+        for (gi, g) in order.groups.enumerated() {
+            if let ei = g.entries.firstIndex(where: { $0.id == entry.id }) { return (gi, ei) }
+        }
+        return nil
+    }
+
+    func incrementExisting(_ entry: LoadedOrderEntry) {
+        let timing = entry.menuItem.isBread ? 0 : (entry.menuItem.isDrink ? 6 : 1)
+        addNewEntry(menuItem: entry.menuItem, timing: timing, family: entry.family, notes: entry.notes, extras: entry.extras, weight: entry.weight)
+    }
+
+    func cancelExisting(_ entry: LoadedOrderEntry, reason: String) {
+        guard let idx = indexOf(entry), order.groups[idx.group].entries[idx.entry].quantity > 0 else { return }
+        order.groups[idx.group].entries[idx.entry].cancellations.append(EntryCancellation(cancellationReason: reason))
+        order.groups[idx.group].entries[idx.entry].quantity -= 1
+    }
+
+    func applyDiscount(_ entry: LoadedOrderEntry, amount: Double, reason: String? = nil) {
+        guard let idx = indexOf(entry) else { return }
+        order.groups[idx.group].entries[idx.entry].discount = amount
+        order.groups[idx.group].entries[idx.entry].discountReason = reason
+    }
+
+    func onTheHouse(_ entry: LoadedOrderEntry) {
+        guard let idx = indexOf(entry) else { return }
+        order.groups[idx.group].entries[idx.entry].discount = priceNoDiscount(entry)
+        order.groups[idx.group].entries[idx.entry].discountReason = "ON_THE_HOUSE"
+    }
+
+    // MARK: transfer & save
+
+    @MainActor
+    func transfer(_ entry: LoadedOrderEntry, toOrderId: String) async {
+        do {
+            try await service.transferOrderEntry(entryId: entry.id, targetOrderId: toOrderId)
+            if let idx = indexOf(entry) { order.groups[idx.group].entries.remove(at: idx.entry) }
+        } catch let error as GraphQLError {
+            if case .unauthorized = error { onUnauthorized() }
+            saveError = error.errorDescription ?? "Σφάλμα μεταφοράς."
+        } catch {
+            saveError = "Σφάλμα μεταφοράς."
+        }
+    }
+
+    @MainActor
+    func save() async {
+        guard !isSaving else { return }
+        isSaving = true
+        saveError = nil
+        do {
+            _ = try await service.updateOrder(order: order, newGroupNotes: newGroupNotes, newEntries: newEntries)
+            didSave = true
+        } catch let error as GraphQLError {
+            if case .unauthorized = error { onUnauthorized() }
+            saveError = error.errorDescription ?? "Σφάλμα αποθήκευσης."
+        } catch {
+            saveError = "Σφάλμα αποθήκευσης."
+        }
+        isSaving = false
+    }
 }
