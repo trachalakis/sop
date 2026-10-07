@@ -143,10 +143,11 @@ struct DraftOrderEntry: Identifiable, Equatable {
     var notes: String
     var weight: Int?
     var extras: [Extra]
+    var discount: Double
 
-    init(id: UUID = UUID(), menuItem: MenuItem, quantity: Int, family: Int, timing: Int, notes: String, weight: Int?, extras: [Extra]) {
+    init(id: UUID = UUID(), menuItem: MenuItem, quantity: Int, family: Int, timing: Int, notes: String, weight: Int?, extras: [Extra], discount: Double = 0) {
         self.id = id; self.menuItem = menuItem; self.quantity = quantity; self.family = family
-        self.timing = timing; self.notes = notes; self.weight = weight; self.extras = extras
+        self.timing = timing; self.notes = notes; self.weight = weight; self.extras = extras; self.discount = discount
     }
 }
 
@@ -156,4 +157,94 @@ struct DraftOrder: Equatable {
     var minors: Int?
     var notes: String
     var entries: [DraftOrderEntry]
+}
+
+struct EntryCancellation: Equatable {
+    var id: String?
+    var createdAt: String?
+    var cancellationReason: String
+
+    init(id: String? = nil, createdAt: String? = nil, cancellationReason: String) {
+        self.id = id; self.createdAt = createdAt; self.cancellationReason = cancellationReason
+    }
+
+    init(json: [String: Any]) {
+        if let raw = json["id"], !(raw is NSNull) { self.id = stringId(raw) } else { self.id = nil }
+        self.createdAt = json["createdAt"] as? String
+        self.cancellationReason = (json["cancellationReason"] as? String) ?? ""
+    }
+}
+
+struct LoadedOrderEntry: Identifiable, Equatable {
+    let id: String
+    let menuItem: MenuItem
+    let menuItemPrice: Double
+    var quantity: Int
+    var discount: Double
+    var discountReason: String?
+    let timing: Int
+    let family: Int
+    let notes: String
+    let weight: Int?
+    let extras: [Extra]
+    var cancellations: [EntryCancellation]
+
+    init(id: String, menuItem: MenuItem, menuItemPrice: Double, quantity: Int, discount: Double, discountReason: String?, timing: Int, family: Int, notes: String, weight: Int?, extras: [Extra], cancellations: [EntryCancellation]) {
+        self.id = id; self.menuItem = menuItem; self.menuItemPrice = menuItemPrice; self.quantity = quantity
+        self.discount = discount; self.discountReason = discountReason; self.timing = timing; self.family = family
+        self.notes = notes; self.weight = weight; self.extras = extras; self.cancellations = cancellations
+    }
+
+    init(json: [String: Any]) {
+        self.id = stringId(json["id"])
+        self.menuItem = MenuItem(json: (json["menuItem"] as? [String: Any]) ?? [:])
+        self.menuItemPrice = (json["menuItemPrice"] as? NSNumber)?.doubleValue ?? 0
+        self.quantity = (json["quantity"] as? NSNumber)?.intValue ?? 0
+        self.discount = (json["discount"] as? NSNumber)?.doubleValue ?? 0
+        self.discountReason = json["discountReason"] as? String
+        self.timing = (json["timing"] as? NSNumber)?.intValue ?? 0
+        self.family = (json["family"] as? NSNumber)?.intValue ?? 1
+        self.notes = (json["notes"] as? String) ?? ""
+        if let w = json["weight"] as? NSNumber { self.weight = w.intValue } else { self.weight = nil }
+        self.extras = ((json["orderEntryExtras"] as? [[String: Any]]) ?? []).map { Extra(json: $0) }
+        self.cancellations = ((json["orderEntryCancellations"] as? [[String: Any]]) ?? []).map { EntryCancellation(json: $0) }
+    }
+}
+
+struct LoadedEntryGroup: Identifiable, Equatable {
+    let id: String
+    let createdAt: String
+    let notes: String
+    var entries: [LoadedOrderEntry]
+
+    init(id: String, createdAt: String, notes: String, entries: [LoadedOrderEntry]) {
+        self.id = id; self.createdAt = createdAt; self.notes = notes; self.entries = entries
+    }
+
+    init(json: [String: Any]) {
+        self.id = stringId(json["id"])
+        self.createdAt = (json["createdAt"] as? String) ?? ""
+        self.notes = (json["notes"] as? String) ?? ""
+        self.entries = ((json["orderEntries"] as? [[String: Any]]) ?? []).map { LoadedOrderEntry(json: $0) }
+    }
+}
+
+struct OrderDetail: Equatable {
+    let id: String
+    var table: RestaurantTable?
+    var adults: Int?
+    var minors: Int?
+    var groups: [LoadedEntryGroup]
+
+    init(id: String, table: RestaurantTable?, adults: Int?, minors: Int?, groups: [LoadedEntryGroup]) {
+        self.id = id; self.table = table; self.adults = adults; self.minors = minors; self.groups = groups
+    }
+
+    init(json: [String: Any]) {
+        self.id = stringId(json["id"])
+        if let t = json["table"] as? [String: Any] { self.table = RestaurantTable(json: t) } else { self.table = nil }
+        self.adults = (json["adults"] as? NSNumber)?.intValue
+        self.minors = (json["minors"] as? NSNumber)?.intValue
+        self.groups = ((json["orderEntryGroups"] as? [[String: Any]]) ?? []).map { LoadedEntryGroup(json: $0) }
+    }
 }
