@@ -4,7 +4,9 @@ struct OrderListView: View {
     @Bindable var auth: AuthViewModel
     @State var model: OrderListViewModel
     let makeCreateOrderModel: () -> CreateOrderViewModel
+    let makeUpdateOrderModel: (String) -> UpdateOrderViewModel
     @State private var creatingOrder = false
+    @State private var updatingOrderId: String?
 
     var body: some View {
         NavigationStack {
@@ -23,11 +25,14 @@ struct OrderListView: View {
                         Text("Καμία ανοιχτή παραγγελία")
                     } else {
                         List(orders) { order in
-                            HStack {
-                                Text(order.isTakeAway ? "Take away" : (order.table?.name ?? ""))
-                                Spacer()
-                                Text(String(format: "€%.2f", order.price)).foregroundStyle(.secondary)
+                            Button { updatingOrderId = order.id } label: {
+                                HStack {
+                                    Text(order.isTakeAway ? "Take away" : (order.table?.name ?? ""))
+                                    Spacer()
+                                    Text(String(format: "€%.2f", order.price)).foregroundStyle(.secondary)
+                                }
                             }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -48,6 +53,14 @@ struct OrderListView: View {
                     Task { await model.load() }
                 }
             }
+            .fullScreenCover(item: $updatingOrderId) { orderId in
+                UpdateOrderView(model: makeUpdateOrderModel(orderId)) {
+                    updatingOrderId = nil
+                    Task { await model.load() }
+                }
+            }
         }
     }
 }
+
+extension String: Identifiable { public var id: String { self } }
