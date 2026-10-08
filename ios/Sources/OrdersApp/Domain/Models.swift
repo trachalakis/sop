@@ -188,11 +188,13 @@ struct LoadedOrderEntry: Identifiable, Equatable {
     let weight: Int?
     let extras: [Extra]
     var cancellations: [EntryCancellation]
+    let isPaid: Bool
 
-    init(id: String, menuItem: MenuItem, menuItemPrice: Double, quantity: Int, discount: Double, discountReason: String?, timing: Int, family: Int, notes: String, weight: Int?, extras: [Extra], cancellations: [EntryCancellation]) {
+    init(id: String, menuItem: MenuItem, menuItemPrice: Double, quantity: Int, discount: Double, discountReason: String?, timing: Int, family: Int, notes: String, weight: Int?, extras: [Extra], cancellations: [EntryCancellation], isPaid: Bool = false) {
         self.id = id; self.menuItem = menuItem; self.menuItemPrice = menuItemPrice; self.quantity = quantity
         self.discount = discount; self.discountReason = discountReason; self.timing = timing; self.family = family
         self.notes = notes; self.weight = weight; self.extras = extras; self.cancellations = cancellations
+        self.isPaid = isPaid
     }
 
     init(json: [String: Any]) {
@@ -208,6 +210,7 @@ struct LoadedOrderEntry: Identifiable, Equatable {
         if let w = json["weight"] as? NSNumber { self.weight = w.intValue } else { self.weight = nil }
         self.extras = ((json["orderEntryExtras"] as? [[String: Any]]) ?? []).map { Extra(json: $0) }
         self.cancellations = ((json["orderEntryCancellations"] as? [[String: Any]]) ?? []).map { EntryCancellation(json: $0) }
+        self.isPaid = (json["isPaid"] as? Bool) ?? false
     }
 }
 

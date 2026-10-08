@@ -30,4 +30,13 @@ final class ModelsTests: XCTestCase {
         XCTAssertTrue(o.isTakeAway)
         XCTAssertEqual(o.price, 10.0, accuracy: 0.0001)
     }
+
+    func test_loadedOrderEntry_parses_isPaid() {
+        let paid = LoadedOrderEntry(json: ["id": "1", "isPaid": true, "menuItem": ["id": "9"], "orderEntryExtras": [], "orderEntryCancellations": []])
+        let unpaid = LoadedOrderEntry(json: ["id": "2", "isPaid": false, "menuItem": ["id": "9"], "orderEntryExtras": [], "orderEntryCancellations": []])
+        let missing = LoadedOrderEntry(json: ["id": "3", "menuItem": ["id": "9"], "orderEntryExtras": [], "orderEntryCancellations": []])
+        XCTAssertTrue(paid.isPaid)
+        XCTAssertFalse(unpaid.isPaid)
+        XCTAssertFalse(missing.isPaid, "missing isPaid defaults to false")
+    }
 }
