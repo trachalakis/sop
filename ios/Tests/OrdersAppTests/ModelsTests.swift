@@ -39,4 +39,14 @@ final class ModelsTests: XCTestCase {
         XCTAssertFalse(unpaid.isPaid)
         XCTAssertFalse(missing.isPaid, "missing isPaid defaults to false")
     }
+
+    func test_receiptPrinter_parses_json() {
+        let p = ReceiptPrinter(json: ["id": "7", "name": "Ταμείο", "isReceiptPrinter": true])
+        XCTAssertEqual(p.id, "7")
+        XCTAssertEqual(p.name, "Ταμείο")
+        XCTAssertTrue(p.isReceiptPrinter)
+        let d = ReceiptPrinter(json: ["id": 9, "name": "X"])   // numeric id, missing flag
+        XCTAssertEqual(d.id, "9")
+        XCTAssertFalse(d.isReceiptPrinter)
+    }
 }

@@ -251,3 +251,19 @@ struct OrderDetail: Equatable {
         self.groups = ((json["orderEntryGroups"] as? [[String: Any]]) ?? []).map { LoadedEntryGroup(json: $0) }
     }
 }
+
+struct ReceiptPrinter: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let isReceiptPrinter: Bool
+
+    init(id: String, name: String, isReceiptPrinter: Bool) {
+        self.id = id; self.name = name; self.isReceiptPrinter = isReceiptPrinter
+    }
+
+    init(json: [String: Any]) {
+        self.id = stringId(json["id"])
+        self.name = (json["name"] as? String) ?? ""
+        self.isReceiptPrinter = (json["isReceiptPrinter"] as? Bool) ?? false
+    }
+}
