@@ -113,143 +113,114 @@ Source: `src/templates/orders_app/print_order_receipt.twig` +
 5. The page also renders an on-screen preview of the order grouped by entry
    group and timing bucket.
 
-### `receipt-builder.js` dependencies (the renderer inputs)
+### What the receipt layout reads (the port's inputs)
 
-`buildReceiptCanvas(ctx, {order, family, language, hasManyFamilies, img})` and
-`canvasToEposXml(ctx, height)` depend on these globals/inputs:
-
-- `_` — lodash
-- `epson` — the ePOS SDK (`ePOSBuilder`)
-- `i18n._(key, isoCode)` — from `translations.js`; supplies `"Total %s€\n"` →
-  `"Σύνολο %s€\n"` and `"Thank you!"` → `"Ευχαριστούμε πολύ!"` for `el`,
-  pass-through for `en`.
-- `img` — the logo image, `public/assets/logo.webp`, drawn at 500×148.
-- `order` — **web GraphQL shape** (fields below), `language.isoCode`,
-  `hasManyFamilies` (bool).
-
-Web order query shape (fields the JS reads):
-
-```
-order(id) {
-  id, uuid, table { id, name }, adults, minors
-  orderEntryGroups {
-    createdAt, notes
-    orderEntries {
-      id, discount, timing, family, quantity, notes, menuItemPrice, weight, isPaid
-      menuItem { id, price, translations { name, language }, printers { id, name, printerAddress } }
-      orderEntryExtras { name, price }
-      orderEntryCancellations { id, createdAt, cancellationReason }
-    }
-  }
-}
-```
-
-The JS only actually reads `table.name`, and per entry `family`, `quantity`,
+`buildReceiptCanvas` is the authoritative layout we port to Swift. The data it
+reads per receipt: `table.name`; and per entry `family`, `quantity`,
 `menuItemPrice`, `weight`, `discount`, `orderEntryExtras[].price`,
-`menuItem.id`, `menuItem.translations[].{name,language}`. The screen fetches the
-full shape so the native preview and the renderer share one fetch.
+`menuItem.id`, and the menu item's name for the chosen language
+(`translations[].{name,language}` on the web → `nameEl`/`nameEn` on the native
+`MenuItem`). Plus `language.isoCode`, `hasManyFamilies`, and the logo image. The
+two translated strings (`"Total %s€\n"`, `"Thank you!"`) become Swift constants.
+
+The native `OrderDetail`/`LoadedOrderEntry`/`MenuItem` models (as already fetched
+by `PaymentService`/`UpdateOrderService`, including `isPaid` and `nameEl`/
+`nameEn`) carry everything the port needs, so the screen renders from the native
+model — no separate web-shaped fetch.
 
 ## iOS architecture
 
-**Shape:** a native SwiftUI screen does all UI, data fetching, selection and the
-`createPrintJob` calls. A **headless `WKWebView`** renders the receipt *layout*
-only — it runs the unmodified `receipt-builder.js` `buildReceiptCanvas` against
-order data and returns the rendered canvas as a PNG plus its used height. A
-**pure Swift `EposReceiptEncoder`** then turns that bitmap into the ePOS XML
-(replacing the ePOS SDK). The WebView performs **no network and no auth**; it
-loads only bundled local files.
+**Shape:** fully native. A SwiftUI screen does all UI, data fetching, selection
+and the `createPrintJob` calls. The receipt payload is produced by two pure Swift
+pieces: **`ReceiptImageRenderer`** draws the receipt into a CoreGraphics bitmap
+(a direct port of the web `buildReceiptCanvas` layout), and
+**`EposReceiptEncoder`** turns that bitmap into the ePOS XML. No WebView, no
+JavaScript, no bundled JS.
 
-Why this split (decided with the user): it reuses the single-source-of-truth
-canvas *layout* verbatim, so the receipt layout can never drift from the web,
-while the correctness-critical ePOS raster encoding becomes native, deterministic
-Swift that is unit-tested byte-for-byte against the SDK. The layout is
-rasterized by WebKit on-device (same engine as Safari), so content and layout
-match the web; exact glyph pixels come from the on-device WebKit font
-rasterizer. The 243 KB ePOS SDK is dropped entirely.
+Why fully native (decided with the user, superseding the earlier headless-WebView
+choice): once the ePOS encoding is native and golden-tested, the WebView's only
+remaining job is drawing a simple character-grid receipt layout, which ports to
+CoreGraphics in ~60 lines. Dropping the WebView removes all bundled JS (lodash,
+`receipt-builder.js`, the harness), the offscreen-WebView lifecycle and async
+bridging, and the PNG round-trip — leaving a pure, synchronous, fully
+unit-testable Swift pipeline. The layout is anchored to the canvas grid (fixed
+576 px width, character-count dot leaders, edge-anchored center/right text), so it
+stays faithful across font engines; only glyph **shapes** come from CoreText
+instead of WebKit (WebKit-on-iOS already differs from a desktop browser, so this
+is within the variance already accepted).
 
-### Bundled assets (verbatim copies, read-only)
+### Bundled assets
 
-Copied into `ios/Sources/OrdersApp/Resources/Receipt/` so XcodeGen bundles them:
+Only the logo: `logo.png` (converted once from `public/assets/logo.webp`), added
+to the asset catalog / Resources and drawn at 500×148. No JS or HTML is bundled.
+The two receipt strings (`"Σύνολο %s€\n"`, `"Ευχαριστούμε πολύ!"`) live as Swift
+constants. These, and the layout constants, are a manual copy of the web
+renderer, re-synced if the web receipt changes (noted in the plan).
 
-- `lodash.min.js` (from `public/assets/js/`)
-- `receipt-builder.js`
-- `logo.webp` (from `public/assets/`)
-- `receipt-harness.html` — **new**, iOS-only; see below.
+### Receipt layout — ported verbatim from `buildReceiptCanvas`
 
-Not bundled:
+`ReceiptImageRenderer` reproduces `receipt-builder.js`'s `buildReceiptCanvas` on a
+`W = 576`, `PAD = 3` canvas with a top-down cursor `y` (start 0), monospace font,
+black on white. Text is **baseline-positioned** (canvas `textBaseline` is
+`alphabetic`): each primitive advances `y += fontSize`, draws at that baseline,
+then `y += 8`.
 
-- `epos-2.24.0.js` — `buildReceiptCanvas` never touches the `epson` global (only
-  the unused `canvasToEposXml` does); the ePOS encoding is native Swift.
-- `translations.js` — the receipt reads only two keys (`"Total %s€\n"`,
-  `"Thank you!"`); the harness defines a tiny `i18n` shim inline (see below)
-  instead of bundling the file. (The table header is built from
-  `order.table.name` directly, not via `i18n`.)
+- `center(text, fs, bold)` — draw centered at `x = W/2`.
+- `left(text, fs, bold, indent=0)` — draw at `x = PAD + indent`.
+- `right(text, fs, bold, indent=0)` — draw right-aligned at `x = W - PAD - indent`.
+- `separator()` — `y += 8`; 2-px rule from `x=0` to `x=W`; `y += 12`.
+- `image(img, w, h, centered)` — draw at `x = centered ? (W-w)/2 : PAD`, size `w×h`; `y += h + 8`.
+- `gap(px)` — `y += px`.
 
-The bundled files are copies, not references — the web assets are untouched. If
-the web renderer changes later, these copies (and the inline `i18n` strings) are
-re-synced manually (noted in the plan).
-
-### `receipt-harness.html` (new, iOS-only)
-
-A minimal page that loads the three assets, holds one `<canvas width="576">`,
-preloads the logo, defines the `i18n` shim, and exposes one async entry point
-returning the rendered bitmap (not XML):
-
-```js
-// i18n shim — faithful subset of translations.js, only the keys the receipt uses.
-// en passes through; el maps the two keys; other codes return '' (as the web does).
-window.i18n = { _: function (s, lang) {
-  if (lang === 'en') return s;
-  if (lang === 'el') return { "Total %s€\n": "Σύνολο %s€\n", "Thank you!": "Ευχαριστούμε πολύ!" }[s] || '';
-  return '';
-}};
-
-window.renderReceiptPng = async function (orderJSON, family, isoCode, hasManyFamilies) {
-  await logoReady;                         // img decoded once, before first draw
-  const canvas = document.querySelector('canvas');
-  const ctx = canvas.getContext('2d');
-  const order = JSON.parse(orderJSON);
-  const language = { isoCode };
-  const height = ReceiptBuilder.buildReceiptCanvas(ctx, { order, family, language, hasManyFamilies, img });
-  canvas.height = height;                  // crop to used height before export
-  // re-draw at the cropped height, then export
-  ReceiptBuilder.buildReceiptCanvas(ctx, { order, family, language, hasManyFamilies, img });
-  return JSON.stringify({ height, png: canvas.toDataURL('image/png') });
-};
-```
-
-(The exact canvas-sizing sequence is finalised in the plan; the contract is:
-return the used `height` and a PNG data URL of a 576×height opaque canvas.)
+Sequence (verbatim): `center(table.name + "/" + (hasManyFamilies ? family+"/" : "") + "H:MM\n", 18)`;
+`gap(16)`; `image(logo, 500, 148, true)`; `gap(16)`; `separator()`; then per grouped
+entry `left("{qty} x {name}{dots}{price}", 30, bold)` where `name` = the entry's
+`nameEl`/`nameEn` per `isoCode`, `price` = the shared price formula, `dots` =
+`"." * (31 - (menuItemBlock.len + priceBlock.len))` when that is ≥ 0 (and the same
+`len ≥ 31` name-truncation rule as the web); then `separator()`;
+`right("Σύνολο {familyTotal}€", 32)`; `gap(48)`; `center("Ευχαριστούμε πολύ!"/"Thank
+you!", 44)`; `gap(16)`; if `isoCode == "en"` `center("Tips not required but
+greatly appreciated.", 20)`. The final `y` is the bitmap height; render into a
+`576 × y` context.
 
 ### New Swift files
 
-- **`Core/EposReceiptEncoder.swift`** — pure, no WebKit/UIKit dependency beyond
-  CoreGraphics for pixel access; `Sendable`.
-  - `struct EposReceiptEncoder { static func encode(pngData: Data) throws -> String }`:
-    decodes the PNG to a 576-wide RGBA8 pixel buffer (drawn into an sRGB
-    `CGBitmapContext` with no colour conversion), runs the `toMonoImage` Bayer
-    algorithm and base64 from the Backend §"The `xml` payload", and assembles the
-    `<epos-print>…<image …/><feed line="3"/><cut type="feed"/></epos-print>`
-    string. Throws `GraphQLError.message("Σφάλμα δημιουργίας απόδειξης.")` if the
-    PNG cannot be decoded.
+- **`Core/ReceiptImageRenderer.swift`** — pure CoreGraphics, no WebKit/UIKit view
+  dependency; `Sendable`.
+  - `struct ReceiptImageRenderer { func render(order: OrderDetail, family: Int, isoCode: String, hasManyFamilies: Bool) -> CGImage }`.
+  - Computes grouped entries + family total with the shared price/grouping logic
+    (same rules as `groupedOrderEntries`/`calculateOrderEntryPrice`), measures the
+    total height by running the cursor once, then draws into a 576-wide RGBA8 sRGB
+    `CGContext` using the layout above (a monospaced font, e.g. `Menlo`/
+    `.monospaced`). Returns the `CGImage`.
+- **`Core/EposReceiptEncoder.swift`** — pure, CoreGraphics only for pixel access;
+  `Sendable`.
+  - `struct EposReceiptEncoder { static func encode(_ image: CGImage) throws -> String }`:
+    reads the image's pixels into a 576-wide RGBA8 buffer (drawn into an sRGB
+    `CGBitmapContext`, opaque), runs the `toMonoImage` Bayer algorithm and base64
+    from the Backend §"The `xml` payload", and assembles the
+    `<epos-print>…<image …>…</image><feed line="3"/><cut type="feed"/></epos-print>`
+    string. Throws `GraphQLError.message("Σφάλμα δημιουργίας απόδειξης.")` if pixels
+    cannot be read.
   - The `BAYER8` matrix, luminance coefficients, bit-packing, `0x10→0x20` quirk,
     row stride and envelope are copied verbatim from the spec's payload section.
-- **`Core/ReceiptXmlRenderer.swift`**
-  - Protocol `ReceiptXmlRendering { func renderXml(orderJSON:String, family:Int, isoCode:String, hasManyFamilies:Bool) async throws -> String }` so the view model is testable with a fake.
-  - `@MainActor final class ReceiptXmlRenderer: NSObject, ReceiptXmlRendering` wrapping an offscreen `WKWebView`. Loads `receipt-harness.html` via `loadFileURL(_:allowingReadAccessTo:)` scoped to the Resources/Receipt directory; awaits a one-time "ready" signal; each `renderXml` calls `evaluateJavaScript("window.renderReceiptPng(...)")` with JSON-encoded, JS-escaped arguments, parses `{height, png}`, strips the `data:image/png;base64,` prefix, and passes the decoded PNG `Data` to `EposReceiptEncoder.encode`. Throws `GraphQLError.message("Σφάλμα δημιουργίας απόδειξης.")` on JS failure or empty result.
+- **`Core/ReceiptPayloadBuilder.swift`**
+  - Protocol `ReceiptPayloadBuilding { func buildXml(order: OrderDetail, family: Int, isoCode: String, hasManyFamilies: Bool) throws -> String }` so the view model is testable with a fake.
+  - `struct ReceiptPayloadBuilder: ReceiptPayloadBuilding` composing
+    `ReceiptImageRenderer` then `EposReceiptEncoder.encode`. Synchronous and pure.
 - **`Features/Orders/PrintReceiptService.swift`**
   - `final class PrintReceiptService { init(client:tokenStore:) }`.
-  - `fetchOrder(id:) async throws -> (detail: OrderDetail, rawJSON: String)` — one query returning the web-shaped order; decodes `OrderDetail` for the preview AND returns the raw `order` JSON string for the renderer. Throws `.malformed` if `order` is null and `.message("Η παραγγελία δεν είναι ανοιχτή.")` if `status != "OPEN"`.
+  - `fetchOrder(id:) async throws -> OrderDetail` — mirrors `PaymentService.fetchOrder`: the order query (incl. `isPaid`, menu-item names, extras) decoded into `OrderDetail`, used for both the preview and the renderer. Throws `.malformed` if `order` is null and `.message("Η παραγγελία δεν είναι ανοιχτή.")` if `status != "OPEN"`.
   - `fetchPrinters() async throws -> [ReceiptPrinter]` — `printers { id name isReceiptPrinter }`, filtered to `isReceiptPrinter`.
   - `createPrintJob(printer:xml:) async throws` — `mutation($printer:String!,$xml:String!){ createPrintJob(printer:$printer, xml:$xml) }`.
 - **`Features/Orders/PrintReceiptViewModel.swift`**
   - `enum PrintLoadState { loading, loaded, failed(String) }`.
-  - `@Observable final class PrintReceiptViewModel { init(orderId:service:renderer:onUnauthorized:) }`.
-  - State: `loadState`, `order: OrderDetail`, `orderRawJSON`, `printers`, `selectedFamilies: [Int]`, `isoCode: String` (default "el"), `isPrinting`, `printError`, `didPrint`.
+  - `@Observable final class PrintReceiptViewModel { init(orderId:service:payloadBuilder:onUnauthorized:) }`.
+  - State: `loadState`, `order: OrderDetail`, `printers`, `selectedFamilies: [Int]`, `isoCode: String` (default "el"), `isPrinting`, `printError`, `didPrint`.
   - `@MainActor load()` — fetch order + printers; set `selectedFamilies = orderFamilies` (all). `.unauthorized` → `onUnauthorized()`.
   - Derived: `allEntries`, `orderFamilies` (distinct, sorted), `orderHasManyFamilies` (count > 1), `receiptPrinters`, `entryPrice`/`totalPrice` (reuse the shared price formula), grouped-by-timing accessors for the preview.
   - Selection: `isFamilySelected`, `toggleFamily`, `allFamiliesSelected`, `toggleAll`.
-  - `@MainActor print(printer:)` — guard `!isPrinting && !selectedFamilies.isEmpty`; for each selected family (ascending) call `renderer.renderXml(orderRawJSON, family, isoCode, orderHasManyFamilies)` then `service.createPrintJob`; on full success set `didPrint = true`; Greek fallback `"Σφάλμα εκτύπωσης."` on error.
+  - `@MainActor print(printer:)` — guard `!isPrinting && !selectedFamilies.isEmpty`; for each selected family (ascending) call `payloadBuilder.buildXml(order, family, isoCode, orderHasManyFamilies)` then `service.createPrintJob`; on full success set `didPrint = true`; Greek fallback `"Σφάλμα εκτύπωσης."` on error.
 - **`Features/Orders/PrintReceiptView.swift`**
   - `struct PrintReceiptView(model:onFinished:)`: NavigationStack; loading/failed/loaded switch; breadcrumb (table / adults / minors / €total); language control (el/en); family quick-select row ("Όλες" + per family) shown when `orderHasManyFamilies`; printer control (single button vs. dropdown over `receiptPrinters`), disabled when `selectedFamilies.isEmpty || isPrinting`; native order preview reusing `PaymentView`'s grouped-by-timing row layout (read-only, no checkboxes); toolbar "Άκυρο"; `.task { load() }`; `.onChange(didPrint) → onFinished()`; `printError` alert.
 
@@ -266,44 +237,41 @@ return the used `height` and a PNG data URL of a 576×height opaque canvas.)
   a `@State private var printingOrderId: String?`, and a `.fullScreenCover(item:)`
   presenting `PrintReceiptView` whose `onFinished` clears the id and reloads the
   list. Row tap still opens update; payment swipe (green) is unchanged.
-- **`project.yml`** — if XcodeGen does not auto-bundle the Resources/Receipt
-  files as resources, add an explicit resources entry for that folder.
+- **`project.yml`** — ensure the logo asset (asset catalog or a Resources
+  folder) is bundled; add an explicit resources entry only if XcodeGen does not
+  pick it up automatically. No JS/HTML resources.
 
 ## Data flow
 
 ```
 PrintReceiptView.task
   → VM.load()
-      → service.fetchOrder(id)   → (OrderDetail for preview, raw order JSON)
+      → service.fetchOrder(id)   → OrderDetail (preview + renderer)
       → service.fetchPrinters()  → [ReceiptPrinter]
       → selectedFamilies = orderFamilies
 waiter selects families + language, taps a printer
   → VM.print(printer)
       for family in selectedFamilies (asc):
-        xml = renderer.renderXml(rawJSON, family, isoCode, hasManyFamilies)   // headless WKWebView
-        service.createPrintJob(printer: printer.name, xml: xml)                // /api/graph-ql
+        xml = payloadBuilder.buildXml(order, family, isoCode, hasManyFamilies)  // native: render → encode
+        service.createPrintJob(printer: printer.name, xml: xml)                 // /api/graph-ql
       didPrint = true → onFinished() → dismiss + list reload
 (physical printer polls /printers/sdp and prints — outside the app)
 ```
 
 ## Fidelity notes / deliberate deviations
 
-- **Rasterization engine:** the receipt *layout* is produced by the unmodified
-  web `buildReceiptCanvas`, so content and layout match the web exactly. The
-  bitmap is rasterized by on-device WebKit; glyph pixels therefore come from
-  WebKit (same engine as Safari) rather than a desktop browser. The ePOS raster
-  **encoding** is a native Swift port verified byte-for-byte against the SDK.
-- **PNG round-trip:** the canvas is handed to Swift as a PNG and decoded back to
-  pixels (lossless). At most ±1 luminance on antialiased edge pixels can flip a
-  single sparse dither dot — sub-pixel on thermal paper, within the accepted
-  WebKit-rasterization variance.
-- **Raw-JSON passthrough:** the order is handed to the renderer as the raw web
-  GraphQL JSON (not re-serialized from native models), so the JS sees exactly
-  the fields and types it expects.
+- **Rasterization engine:** the receipt layout is a direct port of the web
+  `buildReceiptCanvas`, drawn with CoreGraphics. Layout is grid/edge-anchored
+  (576 px width, character-count dot leaders, centered/right text at the canvas
+  edges), so column structure and content match the web; only glyph **shapes**
+  differ (CoreText monospace vs WebKit). WebKit-on-iOS already differs from a
+  desktop browser, so this is within the accepted variance.
+- **ePOS encoding** is a native Swift port verified byte-for-byte against the SDK
+  (golden tests), so the raster-packing and envelope are exact.
 - **Native preview** replaces the web's HTML preview; it is for the waiter's
   confirmation only and plays no part in the printed output.
-- The web sends jobs in parallel; iOS renders sequentially (one shared canvas in
-  the single WebView) then creates the jobs — same set of jobs, same payloads.
+- The web sends jobs in parallel; iOS renders + creates them sequentially per
+  family — same set of jobs, same payloads.
 
 ## Error handling
 
@@ -311,34 +279,36 @@ waiter selects families + language, taps a printer
   routes through `onUnauthorized()` (re-login), as elsewhere.
 - Non-OPEN order → `"Η παραγγελία δεν είναι ανοιχτή."` (matches the web guard
   that redirects non-OPEN orders away from the print page).
-- Renderer failure (JS threw / empty XML) → `"Σφάλμα δημιουργίας απόδειξης."`.
+- Payload-build failure (pixels unreadable) → `"Σφάλμα δημιουργίας απόδειξης."`.
 - `createPrintJob` failure → `"Σφάλμα εκτύπωσης."`; `print()` stops on the first
   failed family and surfaces the alert (no partial silent success).
 
 ## Testing strategy
 
-- **`PrintReceiptServiceTests`** (`MockURLProtocol`): order fetch maps fields +
-  returns raw JSON; non-OPEN throws the Greek message; null order → `.malformed`;
+- **`PrintReceiptServiceTests`** (`MockURLProtocol`): order fetch maps fields into
+  `OrderDetail`; non-OPEN throws the Greek message; null order → `.malformed`;
   `fetchPrinters` filters `isReceiptPrinter`; `createPrintJob` sends the right
   variables and tolerates the boolean result.
-- **`PrintReceiptViewModelTests`** with a **fake `ReceiptXmlRendering`**: initial
-  all-families selection; single-family hides the family row (derived flag);
-  `toggleAll`/`toggleFamily`; `print` with empty selection is a no-op;
-  `print` renders once per selected family and calls `createPrintJob` per family
-  with the fake's XML; renderer error and service error set the Greek messages
-  and leave `didPrint == false`; `.unauthorized` on load triggers the callback.
+- **`PrintReceiptViewModelTests`** with a **fake `ReceiptPayloadBuilding`**:
+  initial all-families selection; single-family hides the family row (derived
+  flag); `toggleAll`/`toggleFamily`; `print` with empty selection is a no-op;
+  `print` builds once per selected family and calls `createPrintJob` per family
+  with the fake's XML; build error and service error set the Greek messages and
+  leave `didPrint == false`; `.unauthorized` on load triggers the callback.
 - **`ModelsTests`**: `ReceiptPrinter` JSON parse.
 - **`EposReceiptEncoderTests`** — golden tests. A Node script extracts the SDK's
   own `toMonoImage`/`toBase64Binary` and runs them on a handful of fixture
   bitmaps (solid black, solid white, a diagonal, a small gradient, a width not
-  divisible by 8) to freeze expected `<image>` base64; the Swift encoder must
-  reproduce each byte-for-byte, plus assert the full `<epos-print>…</epos-print>`
-  envelope with `<feed line="3"/>` and `<cut type="feed"/>` and the `0x10→0x20`
-  quirk (a fixture engineered to produce a `0x10` byte). No printer involved.
-- **Renderer** (`ReceiptXmlRenderer`): one on-simulator smoke test asserting the
-  returned string is a non-empty `<epos-print>` payload containing an `<image>`
-  for a minimal order. No cross-platform pixel-equality assertion (WebKit
-  rasterization is not byte-reproducible against a desktop browser).
+  divisible by 8) to freeze expected `<image>` base64; the Swift encoder,
+  fed the same pixels, must reproduce each byte-for-byte, plus assert the full
+  `<epos-print>…</epos-print>` envelope with `<feed line="3"/>` and
+  `<cut type="feed"/>` and the `0x10→0x20` quirk (a fixture engineered to produce
+  a `0x10` byte). No printer involved.
+- **`ReceiptImageRendererTests`**: for a small fixed order, assert the rendered
+  `CGImage` is 576 px wide with the expected height from the cursor math, is
+  opaque, and contains both black and white pixels (not blank); assert the
+  grouped-entry/total math matches the shared price logic. No pixel-equality
+  against the web (CoreText vs WebKit glyphs).
 
 ## Review Focus (edge cases to pin in the plan)
 
@@ -346,11 +316,14 @@ waiter selects families + language, taps a printer
    enabled.
 2. `print()` with empty selection → no render, no mutation, no-op.
 3. `.unauthorized` on load → `onUnauthorized()` fired, no crash.
-4. Renderer throws on family *k* → `print()` stops, `printError` set, `didPrint`
-   stays false, earlier families' jobs already created (documented, matches
-   "stop on first failure").
-5. Logo not yet decoded when `renderReceiptPng` runs → harness awaits
-   `logoReady`, so the first print never races the image load.
+4. Payload build or `createPrintJob` throws on family *k* → `print()` stops,
+   `printError` set, `didPrint` stays false, earlier families' jobs already
+   created (documented, matches "stop on first failure").
+5. Entry whose grouped item line exceeds 31 chars → the web truncation rule is
+   ported exactly, so the dot-leader/price column never overflows the width.
+6. Receipt width not divisible by 8 is moot (fixed 576, divisible), but the
+   encoder's row-stride padding is still golden-tested with a non-multiple-of-8
+   fixture.
 
 ## Out of scope
 
