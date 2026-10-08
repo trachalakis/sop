@@ -5,8 +5,10 @@ struct OrderListView: View {
     @State var model: OrderListViewModel
     let makeCreateOrderModel: () -> CreateOrderViewModel
     let makeUpdateOrderModel: (String) -> UpdateOrderViewModel
+    let makePaymentModel: (String) -> PaymentViewModel
     @State private var creatingOrder = false
     @State private var updatingOrderId: String?
+    @State private var payingOrderId: String?
 
     var body: some View {
         NavigationStack {
@@ -34,6 +36,10 @@ struct OrderListView: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .swipeActions(edge: .trailing) {
+                                Button("Πληρωμή") { payingOrderId = order.id }
+                                    .tint(.green)
+                            }
                         }
                     }
                 }
@@ -57,6 +63,12 @@ struct OrderListView: View {
             .fullScreenCover(item: $updatingOrderId) { orderId in
                 UpdateOrderView(model: makeUpdateOrderModel(orderId)) {
                     updatingOrderId = nil
+                    Task { await model.load() }
+                }
+            }
+            .fullScreenCover(item: $payingOrderId) { orderId in
+                PaymentView(model: makePaymentModel(orderId)) {
+                    payingOrderId = nil
                     Task { await model.load() }
                 }
             }

@@ -6,6 +6,7 @@ struct OrdersAppApp: App {
     private let makeOrderListModel: () -> OrderListViewModel
     private let makeCreateOrderModel: () -> CreateOrderViewModel
     private let makeUpdateOrderModel: (String) -> UpdateOrderViewModel
+    private let makePaymentModel: (String) -> PaymentViewModel
 
     init() {
         let session = makeAppSession()
@@ -33,11 +34,18 @@ struct OrdersAppApp: App {
                 onUnauthorized: { Task { await authVM.logout() } }
             )
         }
+        self.makePaymentModel = { orderId in
+            PaymentViewModel(
+                orderId: orderId,
+                service: PaymentService(client: client, tokenStore: tokenStore),
+                onUnauthorized: { Task { await authVM.logout() } }
+            )
+        }
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView(auth: auth, makeOrderListModel: makeOrderListModel, makeCreateOrderModel: makeCreateOrderModel, makeUpdateOrderModel: makeUpdateOrderModel)
+            RootView(auth: auth, makeOrderListModel: makeOrderListModel, makeCreateOrderModel: makeCreateOrderModel, makeUpdateOrderModel: makeUpdateOrderModel, makePaymentModel: makePaymentModel)
                 .onAppear { auth.restore() }
         }
     }
