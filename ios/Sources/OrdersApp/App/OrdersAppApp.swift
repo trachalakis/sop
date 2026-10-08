@@ -7,6 +7,7 @@ struct OrdersAppApp: App {
     private let makeCreateOrderModel: () -> CreateOrderViewModel
     private let makeUpdateOrderModel: (String) -> UpdateOrderViewModel
     private let makePaymentModel: (String) -> PaymentViewModel
+    private let makePrintReceiptModel: (String) -> PrintReceiptViewModel
 
     init() {
         let session = makeAppSession()
@@ -41,11 +42,19 @@ struct OrdersAppApp: App {
                 onUnauthorized: { Task { await authVM.logout() } }
             )
         }
+        self.makePrintReceiptModel = { orderId in
+            PrintReceiptViewModel(
+                orderId: orderId,
+                service: PrintReceiptService(client: client, tokenStore: tokenStore),
+                payloadBuilder: ReceiptPayloadBuilder(),
+                onUnauthorized: { Task { await authVM.logout() } }
+            )
+        }
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView(auth: auth, makeOrderListModel: makeOrderListModel, makeCreateOrderModel: makeCreateOrderModel, makeUpdateOrderModel: makeUpdateOrderModel, makePaymentModel: makePaymentModel)
+            RootView(auth: auth, makeOrderListModel: makeOrderListModel, makeCreateOrderModel: makeCreateOrderModel, makeUpdateOrderModel: makeUpdateOrderModel, makePaymentModel: makePaymentModel, makePrintReceiptModel: makePrintReceiptModel)
                 .onAppear { auth.restore() }
         }
     }
