@@ -115,8 +115,7 @@ final class PrintReceiptViewModel {
     }
 
     func toggleAll() {
-        if selectedFamilies.isEmpty { selectedFamilies = orderFamilies }
-        else { selectedFamilies = [] }
+        selectedFamilies = allFamiliesSelected ? [] : orderFamilies
     }
 
     // MARK: print

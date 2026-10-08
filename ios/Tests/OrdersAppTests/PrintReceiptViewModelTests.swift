@@ -89,6 +89,16 @@ final class PrintReceiptViewModelTests: XCTestCase {
         XCTAssertEqual(m.selectedFamilies, [1, 2])
     }
 
+    func test_toggleAll_fromPartialSelection_selectsAll() {
+        let m = makeVM()
+        m.order = order(families: [1, 2, 3])
+        m.selectedFamilies = [2]
+        m.toggleAll()
+        XCTAssertEqual(m.selectedFamilies, [1, 2, 3])
+        m.toggleAll()
+        XCTAssertEqual(m.selectedFamilies, [])
+    }
+
     @MainActor
     func test_print_emptySelection_isNoop() async {
         var posts = 0
