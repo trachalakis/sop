@@ -172,23 +172,38 @@ rasterizer. The 243 KB ePOS SDK is dropped entirely.
 Copied into `ios/Sources/OrdersApp/Resources/Receipt/` so XcodeGen bundles them:
 
 - `lodash.min.js` (from `public/assets/js/`)
-- `translations.js`
 - `receipt-builder.js`
 - `logo.webp` (from `public/assets/`)
 - `receipt-harness.html` — **new**, iOS-only; see below.
 
-`epos-2.24.0.js` is **not** bundled — `buildReceiptCanvas` never touches the
-`epson` global (only the unused `canvasToEposXml` does). These are copies, not
-references — the web assets are untouched. If the web renderer changes later,
-these copies are re-synced manually (noted in the plan).
+Not bundled:
+
+- `epos-2.24.0.js` — `buildReceiptCanvas` never touches the `epson` global (only
+  the unused `canvasToEposXml` does); the ePOS encoding is native Swift.
+- `translations.js` — the receipt reads only two keys (`"Total %s€\n"`,
+  `"Thank you!"`); the harness defines a tiny `i18n` shim inline (see below)
+  instead of bundling the file. (The table header is built from
+  `order.table.name` directly, not via `i18n`.)
+
+The bundled files are copies, not references — the web assets are untouched. If
+the web renderer changes later, these copies (and the inline `i18n` strings) are
+re-synced manually (noted in the plan).
 
 ### `receipt-harness.html` (new, iOS-only)
 
-A minimal page that loads the four assets, holds one `<canvas width="576">`,
-preloads the logo, and exposes one async entry point returning the rendered
-bitmap (not XML):
+A minimal page that loads the three assets, holds one `<canvas width="576">`,
+preloads the logo, defines the `i18n` shim, and exposes one async entry point
+returning the rendered bitmap (not XML):
 
 ```js
+// i18n shim — faithful subset of translations.js, only the keys the receipt uses.
+// en passes through; el maps the two keys; other codes return '' (as the web does).
+window.i18n = { _: function (s, lang) {
+  if (lang === 'en') return s;
+  if (lang === 'el') return { "Total %s€\n": "Σύνολο %s€\n", "Thank you!": "Ευχαριστούμε πολύ!" }[s] || '';
+  return '';
+}};
+
 window.renderReceiptPng = async function (orderJSON, family, isoCode, hasManyFamilies) {
   await logoReady;                         // img decoded once, before first draw
   const canvas = document.querySelector('canvas');
