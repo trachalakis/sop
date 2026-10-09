@@ -16,6 +16,15 @@ enum OrderDateFormat {
         f.dateFormat = "yyyy-MM-dd HH:mm:ss"
         return f
     }()
+
+    /// Hour and minute in 24h format, for display in the order list.
+    static let timeFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone.current
+        f.dateFormat = "HH:mm"
+        return f
+    }()
 }
 
 struct AppUser: Equatable {

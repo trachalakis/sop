@@ -47,7 +47,9 @@ struct OrderListView: View {
                                     Text("/").foregroundStyle(.secondary).font(.title)
                                     Text(String(format: "€%.2f", order.price)).font(.title)
                                     Text("/").foregroundStyle(.secondary).font(.title)
-
+                                    if let createdAt = order.createdAt {
+                                        Text(OrderDateFormat.timeFormatter.string(from: createdAt)).font(.title)
+                                    }
                                 }
                                 .contentShape(Rectangle())
                             }
