@@ -39,4 +39,21 @@ final class OrderListViewModel {
             state = .error("Σφάλμα φόρτωσης.")
         }
     }
+
+    /// Silent re-fetch for background polling and on-dismiss updates. Unlike
+    /// `load()` it never flips to `.loading` (no spinner flash) and a transient
+    /// failure keeps the last-good list on screen — mirroring the web app's
+    /// 5s poll, which has no `.catch`. A 401 still forces logout.
+    @MainActor
+    func refresh() async {
+        do {
+            let orders = try await service.fetchActiveOrders()
+            state = .loaded(orders)
+        } catch let error as GraphQLError {
+            if case .unauthorized = error { onUnauthorized() }
+            // Keep the last-good list on any other error.
+        } catch {
+            // Keep the last-good list.
+        }
+    }
 }
