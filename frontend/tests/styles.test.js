@@ -1,0 +1,41 @@
+// @vitest-environment node
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = fileURLToPath(new URL('.', import.meta.url))
+const read = (f) => readFileSync(resolve(here, '../src/admin/styles', f), 'utf8')
+
+describe('design system css', () => {
+  it('defines the design tokens', () => {
+    const css = read('tokens.css')
+    for (const [name, value] of [
+      ['--bo-accent', '#1E6B4E'], ['--bo-accent-dark', '#14503A'], ['--bo-accent-bg', '#E8F0EC'],
+      ['--bo-bg', '#F5F4F0'], ['--bo-sidebar', '#17191C'], ['--bo-sidebar-active', '#2C2F33'],
+      ['--bo-ink', '#17191C'], ['--bo-ink-3', '#5B5E63'], ['--bo-muted', '#8A8C8F'],
+      ['--bo-border', '#E3E1DA'], ['--bo-input-border', '#D9D7D0'], ['--bo-divider', '#ECEAE4'], ['--bo-chip', '#F0EEE8'],
+      ['--bo-red', '#B4412C'], ['--bo-red-bg', '#F6E3DF'], ['--bo-red-text', '#7E2A1B'],
+      ['--bo-amber-bg', '#FCEFD9'], ['--bo-amber-text', '#6E4206'],
+      ['--bo-tap', '44px'], ['--bo-radius-card', '16px'],
+    ]) {
+      expect(css).toMatch(new RegExp(`${name}:\\s*${value.replace('#', '#')}`, 'i'))
+    }
+  })
+
+  it('defines every component class the spec lists', () => {
+    const css = read('components.css')
+    for (const cls of [
+      'bo-shell', 'bo-sidebar', 'bo-sidebar__brand', 'bo-sidebar__nav', 'bo-sidebar__link', 'bo-sidebar__group', 'bo-sidebar__user', 'bo-sidebar__toggle',
+      'bo-header', 'bo-header__title', 'bo-header__summary', 'bo-header__actions', 'bo-header__status',
+      'bo-tabs', 'bo-tab', 'bo-segmented', 'bo-segmented__btn', 'bo-chip', 'bo-chip--on', 'bo-chip--amber', 'bo-chip--red',
+      'bo-card', 'bo-card--dashed', 'bo-table', 'bo-table__head', 'bo-table__row',
+      'bo-btn', 'bo-btn--primary', 'bo-btn--outline', 'bo-btn--danger', 'bo-btn--danger-outline', 'bo-btn--dashed', 'bo-btn--ghost', 'bo-btn--icon', 'bo-btn--sm',
+      'bo-field', 'bo-field__label', 'bo-input', 'bo-select', 'bo-textarea', 'bo-field__hint',
+      'bo-switch', 'bo-radio-card', 'bo-toggle-row', 'bo-drawer', 'bo-drawer__backdrop', 'bo-modal', 'bo-modal__dialog',
+      'bo-confirm', 'bo-bulkbar', 'bo-toast', 'bo-empty', 'bo-reorder', 'bo-progress',
+    ]) {
+      expect(css, `missing .${cls}`).toContain(`.${cls}`)
+    }
+  })
+})
