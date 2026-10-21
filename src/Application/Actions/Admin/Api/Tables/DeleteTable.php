@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 
 final class DeleteTable
 {
-    private const IN_USE = 'Το τραπέζι χρησιμοποιείται σε παραγγελίες και δεν μπορεί να διαγραφεί';
+    private const IN_USE = 'Το τραπέζι χρησιμοποιείται σε παραγγελίες';
 
     public function __construct(
         private TablesRepository $tables,
