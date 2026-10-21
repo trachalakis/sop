@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Application\Actions\Admin;
 
+use Application\Serializers\TableSerializer;
 use Domain\Repositories\TablesRepository;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -17,14 +18,15 @@ final class Tables
     ) {
     }
 
-    public function __invoke(Request $request, Response $response)
+    public function __invoke(Request $request, Response $response): Response
     {
-        $tables = $this->tablesRepository->findBy([], ['isActive' => 'desc', 'position' => 'asc']);
-
-        return $this->twig->render(
-            $response, 
-            'admin/tables.twig', 
-            ['tables' => $tables]
-        );
+        return $this->twig->render($response, 'admin/bo_skeleton.twig', [
+            'section' => 'tables',
+            'pageTitle' => 'Τραπέζια',
+            'activeNavLink' => 'tables',
+            'props' => [
+                'tables' => TableSerializer::collection($this->tablesRepository->findAllOrdered()),
+            ],
+        ]);
     }
 }
