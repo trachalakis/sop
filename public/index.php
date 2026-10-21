@@ -7,6 +7,7 @@ use Slim\Factory\AppFactory;
 
 require __DIR__ . '/../vendor/autoload.php';
 
+session_set_cookie_params(['samesite' => 'Lax', 'httponly' => true]);
 session_start();
 
 $containerBuilder = new ContainerBuilder;

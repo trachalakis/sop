@@ -7,11 +7,11 @@ const emit = defineEmits(['select', 'toggle', 'move'])
 </script>
 
 <template>
-  <section class="bo-card bo-table" :aria-label="t('tables.title')" style="--bo-cols: 36px minmax(0, 1fr) 190px 44px">
+  <section class="bo-card bo-table bo-table--tables" :aria-label="t('tables.title')">
     <div class="bo-table__head">
       <span>{{ t('tables.columns.order') }}</span>
       <span>{{ t('tables.columns.table') }}</span>
-      <span>{{ t('tables.columns.shown') }}</span>
+      <span><span class="bo-only-wide">{{ t('tables.columns.shown') }}</span><span class="bo-only-narrow">{{ t('tables.shownOn') }}</span></span>
       <span></span>
     </div>
     <BoEmpty v-if="tables.length === 0">{{ t('tables.empty') }}</BoEmpty>

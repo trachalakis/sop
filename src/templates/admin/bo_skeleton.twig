@@ -18,7 +18,7 @@
 <body class="bo-body">
 <div class="bo-shell">
     {% include 'admin/partials/bo_shell.twig' %}
-    <main class="bo-main" id="bo-app" data-props="{{ props|json_encode(constant('JSON_UNESCAPED_UNICODE'))|e('html') }}"></main>
+    <main class="bo-main" id="bo-app" data-props="{{ props|json_encode(constant('JSON_UNESCAPED_UNICODE') b-or constant('JSON_THROW_ON_ERROR'))|e('html') }}"></main>
 </div>
 <script type="module" src="{{ shellAssets.js }}"></script>
 <script type="module" src="{{ sectionAssets.js }}"></script>

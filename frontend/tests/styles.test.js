@@ -28,7 +28,7 @@ describe('design system css', () => {
     for (const cls of [
       'bo-shell', 'bo-sidebar', 'bo-sidebar__brand', 'bo-sidebar__nav', 'bo-sidebar__link', 'bo-sidebar__group', 'bo-sidebar__user', 'bo-sidebar__toggle',
       'bo-header', 'bo-header__title', 'bo-header__summary', 'bo-header__actions', 'bo-header__status',
-      'bo-tabs', 'bo-tab', 'bo-segmented', 'bo-segmented__btn', 'bo-chip', 'bo-chip--on', 'bo-chip--amber', 'bo-chip--red',
+      'bo-tabs', 'bo-tab', 'bo-segmented', 'bo-segmented__btn', 'bo-chip', 'bo-chip--on', 'bo-chip--amber', 'bo-chip--red', 'bo-chip--info',
       'bo-card', 'bo-card--dashed', 'bo-table', 'bo-table__head', 'bo-table__row',
       'bo-btn', 'bo-btn--primary', 'bo-btn--outline', 'bo-btn--danger', 'bo-btn--danger-outline', 'bo-btn--dashed', 'bo-btn--ghost', 'bo-btn--icon', 'bo-btn--sm',
       'bo-field', 'bo-field__label', 'bo-input', 'bo-select', 'bo-textarea', 'bo-field__hint',

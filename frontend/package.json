@@ -2,6 +2,7 @@
   "name": "sop-admin-frontend",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=20" },
   "scripts": {
     "dev": "vite build --watch",
     "build": "vite build",

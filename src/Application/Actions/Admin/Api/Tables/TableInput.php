@@ -14,8 +14,11 @@ final class TableInput
         $out = ['errors' => []];
 
         if (array_key_exists('name', $body)) {
-            $name = trim((string) $body['name']);
-            if ($name === '') {
+            $raw = $body['name'];
+            $name = (is_string($raw) || is_int($raw) || is_float($raw)) ? trim((string) $raw) : null;
+            if ($name === null) {
+                $out['errors']['name'] = 'Μη έγκυρο όνομα';
+            } elseif ($name === '') {
                 $out['errors']['name'] = 'Δώστε ένα όνομα στο τραπέζι';
             } elseif (mb_strlen($name) > self::NAME_MAX) {
                 $out['errors']['name'] = sprintf('Το όνομα δεν μπορεί να ξεπερνά τους %d χαρακτήρες', self::NAME_MAX);

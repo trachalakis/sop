@@ -43,7 +43,6 @@ export default {
       saved: 'Αποθηκεύτηκε · {name}',
       added: 'Προστέθηκε · {name}',
       deleted: 'Διαγράφηκε · {name}',
-      reordered: 'Η σειρά αποθηκεύτηκε',
     },
   },
 }

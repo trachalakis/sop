@@ -36,7 +36,23 @@ cd frontend && npm ci && npm run build   # required before phpunit and on every 
 cd frontend && npm run dev               # watch build while developing
 ```
 
+Deploy order:
+
+1. `cd frontend && npm ci && npm run build` — the legacy admin skeleton also calls `vite_asset()`, so a missing build breaks every admin page.
+2. `ddev composer install` / `composer install`.
+3. Run any new migrations, e.g. `ddev exec php migrations/add_api_permissions_for_tables.php` (grants `/admin/api/tables` to the roles allowed on `/admin/tables`; without it non-webmaster roles get 403 from every action on the page).
+
 Output goes to `public/assets/admin/dist/` (gitignored). Twig reads the manifest through the `vite_asset('src/admin/<entry>.js')` function; a missing build throws a RuntimeException naming the command. One entry per section lives in `frontend/src/admin/sections/<name>/main.js`.
+
+### Back-office JSON API and Vue sections
+
+- Routes live under `/admin/api/<section>` in `app/routes.php`, inside the admin group.
+- Actions live in `src/Application/Actions/Admin/Api/<Section>/` and return `Application\Http\JsonResponse::ok/error`. Error body is `{"error":{"code","message","fields"?}}`; codes: `validation` 422, `not_found` 404, `conflict` 409, `bad_request` 400. Write requests must carry `X-Requested-With: XMLHttpRequest` (enforced by the `Authentication` middleware).
+- Serializers live in `src/Application/Serializers/`.
+- Each section needs a `user_permissions` row for `admin/api/<section>` (copy `migrations/add_api_permissions_for_tables.php`).
+- Pages render `admin/bo_skeleton.twig` with `section`, `pageTitle`, `activeNavLink`, `props`.
+- The Vue entry is `frontend/src/admin/sections/<name>/main.js`; shared code is in `frontend/src/admin/lib/`, `components/` and `messages/el.js`.
+- The sidebar is `src/templates/admin/partials/bo_shell.twig`.
 
 ## Environment Configuration
 

@@ -66,6 +66,7 @@
 .bo-chip--amber { background: var(--bo-amber-bg); color: var(--bo-amber-text); }
 .bo-chip--red { background: var(--bo-red-bg); color: var(--bo-red-text); }
 .bo-chip--blue { background: var(--bo-blue-bg); color: var(--bo-blue-text); }
+.bo-chip--info { background: var(--bo-blue-bg); color: var(--bo-blue-text); }
 .bo-chip--purple { background: var(--bo-purple-bg); color: var(--bo-purple-text); }
 .bo-chip--success { background: var(--bo-accent-bg); color: var(--bo-accent-dark); }
 
@@ -213,4 +214,12 @@
 @media print {
   .bo-sidebar, .bo-toast, .bo-drawer, .bo-modal { display: none !important; }
   .bo-main { width: 100%; }
+}
+
+.bo-table--tables { --bo-cols: 36px minmax(0, 1fr) 190px 44px; }
+.bo-only-narrow { display: none; }
+@media (max-width: 599.98px) {
+  .bo-table--tables { --bo-cols: 36px minmax(0, 1fr) auto 44px; }
+  .bo-only-wide { display: none; }
+  .bo-only-narrow { display: inline; }
 }

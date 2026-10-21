@@ -18,6 +18,14 @@ final class Authentication implements MiddlewareInterface
             return self::deny($request);
         }
 
+        if (
+            JsonResponse::isApiRequest($request)
+            && !in_array($request->getMethod(), ['GET', 'HEAD', 'OPTIONS'], true)
+            && $request->getHeaderLine('X-Requested-With') !== 'XMLHttpRequest'
+        ) {
+            return JsonResponse::error(new Response(), 403, 'forbidden', 'Μη έγκυρο αίτημα');
+        }
+
         return $handler->handle($request);
     }
 

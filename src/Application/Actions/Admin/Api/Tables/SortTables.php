@@ -22,6 +22,12 @@ final class SortTables
             return JsonResponse::error($response, 400, 'bad_request', 'Αναμενόταν λίστα ids');
         }
 
+        foreach ($body['ids'] as $value) {
+            if (!(is_int($value) || (is_string($value) && ctype_digit($value)))) {
+                return JsonResponse::error($response, 400, 'bad_request', 'Αναμενόταν λίστα ακέραιων ids');
+            }
+        }
+
         $wanted = array_values(array_unique(array_map('intval', $body['ids'])));
         $byId = [];
         foreach ($this->tables->findAllOrdered() as $table) {

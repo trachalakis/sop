@@ -186,4 +186,20 @@ final class TablesApiTest extends DatabaseTestCase
         $response = $this->call(SortTables::class, 'PUT', '/admin/api/tables/order', ['ids' => 'nope']);
         $this->assertSame(400, $response->getStatusCode());
     }
+
+    public function test_create_rejects_non_string_name(): void
+    {
+        $response = $this->call(CreateTable::class, 'POST', '/admin/api/tables', ['name' => ['x']]);
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertArrayHasKey('name', $this->json($response)['error']['fields']);
+    }
+
+    public function test_sort_rejects_non_integer_ids(): void
+    {
+        $nested = $this->call(SortTables::class, 'PUT', '/admin/api/tables/order', ['ids' => [[5]]]);
+        $this->assertSame(400, $nested->getStatusCode());
+
+        $text = $this->call(SortTables::class, 'PUT', '/admin/api/tables/order', ['ids' => ['abc']]);
+        $this->assertSame(400, $text->getStatusCode());
+    }
 }

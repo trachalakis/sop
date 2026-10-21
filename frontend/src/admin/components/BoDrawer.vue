@@ -1,6 +1,7 @@
 <script setup>
 import { watch, onBeforeUnmount } from 'vue'
 import BoIcon from './BoIcon.vue'
+import { t } from '../lib/i18n.js'
 const props = defineProps({ open: { type: Boolean, default: false }, title: { type: String, required: true }, kicker: { type: String, default: '' }, width: { type: Number, default: 460 } })
 const emit = defineEmits(['close'])
 function onKeydown(e) { if (e.key === 'Escape') emit('close') }
@@ -20,7 +21,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <span v-if="kicker" class="bo-drawer__kicker">{{ kicker }}</span>
           <h2 class="bo-drawer__title">{{ title }}</h2>
         </div>
-        <button type="button" class="bo-btn bo-btn--icon bo-btn--round" :aria-label="'Κλείσιμο'" @click="emit('close')"><BoIcon name="close" /></button>
+        <button type="button" class="bo-btn bo-btn--icon bo-btn--round" :aria-label="t('common.close')" @click="emit('close')"><BoIcon name="close" /></button>
       </div>
       <div class="bo-drawer__body"><slot /></div>
       <div v-if="$slots.footer" class="bo-drawer__footer"><slot name="footer" /></div>
