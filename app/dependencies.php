@@ -66,6 +66,7 @@ use DI\ContainerBuilder;
 use Psr\Container\ContainerInterface;
 use Slim\Views\Twig;
 use Application\Settings\Settings;
+use Application\Assets\ViteManifest;
 use Application\Services\OrdersReportService;
 use Application\Services\ScansReportService;
 use Application\Services\InvoiceParserService;
@@ -115,7 +116,17 @@ return function (ContainerBuilder $containerBuilder) {
    				//return $string;
    			}));
 
+            $twig->getEnvironment()->addFunction(new \Twig\TwigFunction('vite_asset', function (string $entry) use ($c) {
+                return $c->get(ViteManifest::class)->resolve($entry);
+            }));
+
             return $twig;
+        },
+        ViteManifest::class => function () {
+            return new ViteManifest(
+                __DIR__ . '/../public/assets/admin/dist/.vite/manifest.json',
+                '/assets/admin/dist/'
+            );
         },
         Settings::class => function (ContainerInterface $c) {
             $settings = $c->get('settings');
