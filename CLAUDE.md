@@ -16,7 +16,27 @@ ddev exec php <script>        # Run a PHP script
 
 The app is served at the DDEV-assigned URL (e.g., `https://sop.ddev.site`). The document root is `public/`.
 
-There is no test suite and no build step.
+## Tests
+
+PHPUnit lives in `tests/` (`unit` and `functional` suites; functional tests use `tests/Support/DatabaseTestCase.php`, which wraps every test in a rolled-back transaction against the DDEV database):
+
+```bash
+ddev exec vendor/bin/phpunit                    # all suites
+ddev exec vendor/bin/phpunit --testsuite unit   # one suite
+```
+
+Front-end tests use Vitest: `cd frontend && npm test`.
+
+## Front-end build (back office)
+
+The new back-office UI (`src/templates/admin/bo_skeleton.twig` and Vue sections) is built with Vite from `frontend/`:
+
+```bash
+cd frontend && npm ci && npm run build   # required before phpunit and on every deploy
+cd frontend && npm run dev               # watch build while developing
+```
+
+Output goes to `public/assets/admin/dist/` (gitignored). Twig reads the manifest through the `vite_asset('src/admin/<entry>.js')` function; a missing build throws a RuntimeException naming the command. One entry per section lives in `frontend/src/admin/sections/<name>/main.js`.
 
 ## Environment Configuration
 

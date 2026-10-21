@@ -61,3 +61,7 @@ src/templates/customer_site/mamas_place_design*.html
 
 # Design source folders (large mockups, kept locally only)
 design_files/
+
+# Vite build output (built on deploy: cd frontend && npm ci && npm run build)
+public/assets/admin/dist/
+frontend/node_modules/
