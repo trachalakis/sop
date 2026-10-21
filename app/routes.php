@@ -3,6 +3,11 @@
 declare(strict_types=1);
 
 use Application\Actions\Homepage;
+use Application\Actions\Admin\Api\Tables\ListTables as ApiListTables;
+use Application\Actions\Admin\Api\Tables\CreateTable as ApiCreateTable;
+use Application\Actions\Admin\Api\Tables\UpdateTable as ApiUpdateTable;
+use Application\Actions\Admin\Api\Tables\DeleteTable as ApiDeleteTable;
+use Application\Actions\Admin\Api\Tables\SortTables as ApiSortTables;
 use Application\Actions\Login;
 use Application\Actions\Logout;
 use Application\Actions\Sdp;
@@ -167,6 +172,12 @@ return function (App $app, $container) {
         $group->map(['GET', 'POST'], '/tables/update', UpdateTable::class);
         $group->get('/tables/delete', DeleteTable::class);
         $group->post('/tables/sort', SortTables::class);
+        // JSON API — Tables (fixed sub-paths before {id} patterns)
+        $group->get('/api/tables', ApiListTables::class);
+        $group->post('/api/tables', ApiCreateTable::class);
+        $group->put('/api/tables/order', ApiSortTables::class);
+        $group->put('/api/tables/{id:[0-9]+}', ApiUpdateTable::class);
+        $group->delete('/api/tables/{id:[0-9]+}', ApiDeleteTable::class);
 
         $group->get('/menus', AdminMenus::class);
         $group->map(['GET', 'POST'], '/menus/create', CreateMenu::class);
