@@ -1,0 +1,26 @@
+{# New back-office pages. Expects: section, pageTitle, activeNavLink, props #}
+{% set shellAssets = vite_asset('src/admin/shell.js') %}
+{% set sectionAssets = vite_asset('src/admin/sections/' ~ section ~ '/main.js') %}
+<!doctype html>
+<html lang="el">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ pageTitle }} | {{ siteName }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+    {% for css in shellAssets.css %}<link rel="stylesheet" href="{{ css }}">
+    {% endfor %}
+    {% for css in sectionAssets.css %}<link rel="stylesheet" href="{{ css }}">
+    {% endfor %}
+</head>
+<body class="bo-body">
+<div class="bo-shell">
+    {% include 'admin/partials/bo_shell.twig' %}
+    <main class="bo-main" id="bo-app" data-props="{{ props|json_encode(constant('JSON_UNESCAPED_UNICODE'))|e('html') }}"></main>
+</div>
+<script type="module" src="{{ shellAssets.js }}"></script>
+<script type="module" src="{{ sectionAssets.js }}"></script>
+</body>
+</html>
