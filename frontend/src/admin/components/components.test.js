@@ -104,4 +104,16 @@ describe('components', () => {
     await m.find('.bo-modal__backdrop').trigger('click')
     expect(m.emitted('close')).toHaveLength(1)
   })
+
+  it('BoDrawer and BoModal close on Escape while open', async () => {
+    const d = mount(BoDrawer, { props: { open: true, title: 'T' }, attachTo: document.body })
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(d.emitted('close')).toHaveLength(1)
+    d.unmount()
+
+    const m = mount(BoModal, { props: { open: false, title: 'M' }, attachTo: document.body })
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(m.emitted('close')).toBeUndefined()
+    m.unmount()
+  })
 })

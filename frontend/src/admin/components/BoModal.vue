@@ -1,6 +1,13 @@
 <script setup>
-defineProps({ open: { type: Boolean, default: false }, title: { type: String, required: true } })
+import { watch, onBeforeUnmount } from 'vue'
+const props = defineProps({ open: { type: Boolean, default: false }, title: { type: String, required: true } })
 const emit = defineEmits(['close'])
+function onKeydown(e) { if (e.key === 'Escape') emit('close') }
+watch(() => props.open, (open) => {
+  if (open) window.addEventListener('keydown', onKeydown)
+  else window.removeEventListener('keydown', onKeydown)
+}, { immediate: true })
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>

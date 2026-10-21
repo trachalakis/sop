@@ -1,5 +1,5 @@
 <script setup>
-const props = defineProps({ modelValue: { type: Boolean, default: false }, label: { type: String, default: '' }, disabled: { type: Boolean, default: false } })
+defineProps({ modelValue: { type: Boolean, default: false }, label: { type: String, default: '' }, disabled: { type: Boolean, default: false } })
 const emit = defineEmits(['update:modelValue'])
 </script>
 
