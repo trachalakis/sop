@@ -129,3 +129,10 @@ h1, h2, h3, h4, h5, h6,
 
 .page-link { color: var(--accent-deep); }
 .page-item.active .page-link { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+/* ============ Print ============ */
+@media print {
+  .bo-sidebar { display: none !important; }
+  .bo-main { width: 100%; }
+  .admin-content { padding: 0; }
+}

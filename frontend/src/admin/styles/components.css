@@ -208,3 +208,9 @@
   .bo-switch { min-height: var(--bo-tap); }
   .bo-reorder__btn { width: 36px; height: 22px; }
 }
+
+/* ===== Print ===== */
+@media print {
+  .bo-sidebar, .bo-toast, .bo-drawer, .bo-modal { display: none !important; }
+  .bo-main { width: 100%; }
+}
