@@ -8,6 +8,7 @@ use Domain\Repositories\UserPermissionsRepository;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Server\RequestHandlerInterface as RequestHandler;
 use Slim\Psr7\Response;
+use Application\Http\JsonResponse;
 use Psr\Http\Server\MiddlewareInterface;
 
 final class Authorization implements MiddlewareInterface
@@ -24,15 +25,13 @@ final class Authorization implements MiddlewareInterface
         $user = $_SESSION['user'] ?? null;
 
         if ($user == null) {
-        	$response = $handler->handle($request);
-        	return $response->withHeader('Location', '/login')->withStatus(302);
+            return Authentication::deny($request);
         }
 
         $userRoleNames = array_map(fn($r) => $r->getName(), $user->getRoles());
 
         if (in_array('webmaster', $userRoleNames)) {
-            $response = $handler->handle($request);
-            return $response;
+            return $handler->handle($request);
         }
 
         $permissions = $this->userPermissionsRepository->findAll();
@@ -41,13 +40,15 @@ final class Authorization implements MiddlewareInterface
             $path = sprintf("/%s/", $path);
             if (preg_match($path, $request->getUri()->getPath())) {
                 if (count(array_intersect($permission->getAllowedRoles(), $userRoleNames)) > 0) {
-                    $response = $handler->handle($request);
-            		return $response;
+                    return $handler->handle($request);
                 }
             }
         }
 
-        $response = $handler->handle($request);
-        return $response->withHeader('Location', '/login')->withStatus(302);
+        if (JsonResponse::isApiRequest($request)) {
+            return JsonResponse::error(new Response(), 403, 'forbidden', 'Δεν έχετε δικαίωμα για αυτή την ενέργεια');
+        }
+
+        return (new Response())->withHeader('Location', '/login')->withStatus(302);
     }
 }

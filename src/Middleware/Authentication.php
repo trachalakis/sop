@@ -7,6 +7,7 @@ namespace Middleware;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Server\RequestHandlerInterface as RequestHandler;
 use Slim\Psr7\Response;
+use Application\Http\JsonResponse;
 use Psr\Http\Server\MiddlewareInterface;
 
 final class Authentication implements MiddlewareInterface
@@ -14,11 +15,18 @@ final class Authentication implements MiddlewareInterface
     public function process(Request $request, RequestHandler $handler): Response
     {
         if (!isset($_SESSION['user'])) {
-            $response = new Response();
-            return $response->withHeader('Location', '/login')->withStatus(302);
+            return self::deny($request);
         }
 
-        $response = $handler->handle($request);
-        return $response;
+        return $handler->handle($request);
+    }
+
+    public static function deny(Request $request): Response
+    {
+        if (JsonResponse::isApiRequest($request)) {
+            return JsonResponse::error(new Response(), 401, 'unauthenticated', 'Απαιτείται σύνδεση');
+        }
+
+        return (new Response())->withHeader('Location', '/login')->withStatus(302);
     }
 }

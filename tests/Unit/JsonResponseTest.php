@@ -1,0 +1,50 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit;
+
+use Application\Http\JsonResponse;
+use PHPUnit\Framework\TestCase;
+use Slim\Psr7\Factory\ServerRequestFactory;
+use Slim\Psr7\Response;
+
+final class JsonResponseTest extends TestCase
+{
+    public function test_ok_writes_json_with_unescaped_unicode(): void
+    {
+        $response = JsonResponse::ok(new Response(), ['table' => ['name' => 'Τραπέζι 1']], 201);
+
+        $this->assertSame(201, $response->getStatusCode());
+        $this->assertSame('application/json', $response->getHeaderLine('Content-Type'));
+        $this->assertSame('{"table":{"name":"Τραπέζι 1"}}', (string) $response->getBody());
+    }
+
+    public function test_ok_with_204_has_empty_body(): void
+    {
+        $response = JsonResponse::ok(new Response(), null, 204);
+        $this->assertSame(204, $response->getStatusCode());
+        $this->assertSame('', (string) $response->getBody());
+    }
+
+    public function test_error_shape_with_and_without_fields(): void
+    {
+        $plain = JsonResponse::error(new Response(), 404, 'not_found', 'Δεν βρέθηκε');
+        $this->assertSame(404, $plain->getStatusCode());
+        $this->assertSame(['error' => ['code' => 'not_found', 'message' => 'Δεν βρέθηκε']], json_decode((string) $plain->getBody(), true));
+
+        $fields = JsonResponse::error(new Response(), 422, 'validation', 'Μη έγκυρα στοιχεία', ['name' => 'Υποχρεωτικό']);
+        $this->assertSame(
+            ['error' => ['code' => 'validation', 'message' => 'Μη έγκυρα στοιχεία', 'fields' => ['name' => 'Υποχρεωτικό']]],
+            json_decode((string) $fields->getBody(), true)
+        );
+    }
+
+    public function test_is_api_request_matches_prefix_only(): void
+    {
+        $factory = new ServerRequestFactory();
+        $this->assertTrue(JsonResponse::isApiRequest($factory->createServerRequest('GET', '/admin/api/tables')));
+        $this->assertFalse(JsonResponse::isApiRequest($factory->createServerRequest('GET', '/admin/tables')));
+        $this->assertFalse(JsonResponse::isApiRequest($factory->createServerRequest('GET', '/api/graph-ql')));
+    }
+}

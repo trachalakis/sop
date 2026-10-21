@@ -23,6 +23,7 @@ $container = $containerBuilder->build();
 AppFactory::setContainer($container);
 $app = AppFactory::create();
 $app->addRoutingMiddleware();
+$app->addBodyParsingMiddleware();
 
 //Logging
 $loggerSettings = $container->get('settings')['logger'];
