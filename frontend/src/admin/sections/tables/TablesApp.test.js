@@ -89,6 +89,8 @@ describe('TablesApp', () => {
     await flushPromises()
     expect(w.findAll('.bo-table__row')[0].text()).toContain('Τραπέζι 2')
     expect(w.find('.bo-toast').text()).toBe('Σφάλμα')
+    expect(api.put).toHaveBeenLastCalledWith('/admin/api/tables/order', { ids: [1, 2, 5] })
+    expect(w.findAll('.bo-table__row')[1].text()).toContain('Τραπέζι 1')
   })
 
   it('adds a table named after the highest number, selects it and focuses the name', async () => {

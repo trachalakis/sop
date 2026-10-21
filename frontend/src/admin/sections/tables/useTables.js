@@ -11,7 +11,8 @@ export function useTables(initial) {
   const tables = ref(initial.map((x) => ({ ...x })))
   const { table: selectedParam } = useUrlState(['table'])
   const { show } = useToast()
-  const busy = ref(false)
+  const inFlight = ref(0)
+  const busy = computed(() => inFlight.value > 0)
 
   const selected = computed(() => tables.value.find((x) => String(x.id) === selectedParam.value) || null)
   const hiddenCount = computed(() => tables.value.filter((x) => !x.isActive).length)
@@ -23,8 +24,8 @@ export function useTables(initial) {
   }
 
   async function run(fn) {
-    busy.value = true
-    try { return await fn() } finally { busy.value = false }
+    inFlight.value++
+    try { return await fn() } finally { inFlight.value-- }
   }
 
   async function rename(id, name) {
@@ -45,16 +46,22 @@ export function useTables(initial) {
   }
 
   async function move(id, dir) {
+    if (busy.value) return
     const index = tables.value.findIndex((x) => x.id === id)
     const before = tables.value
     const after = moveInList(before, index, dir)
     if (after === before) return
     tables.value = after
+    const ids = after.map((x) => x.id)
     try {
-      await run(() => api.put(`${BASE}/order`, { ids: after.map((x) => x.id) }))
-      tables.value = after.map((x, i) => ({ ...x, position: i + 1 }))
+      await run(() => api.put(`${BASE}/order`, { ids }))
+      const position = new Map(ids.map((tableId, i) => [tableId, i + 1]))
+      tables.value = tables.value.map((x) => (position.has(x.id) ? { ...x, position: position.get(x.id) } : x))
     } catch (e) {
-      tables.value = before
+      const previous = before.map((x) => x.id)
+      const current = new Map(tables.value.map((x) => [x.id, x]))
+      tables.value = previous.map((tableId) => current.get(tableId)).filter(Boolean)
+        .concat(tables.value.filter((x) => !previous.includes(x.id)))
       show(e.message)
     }
   }

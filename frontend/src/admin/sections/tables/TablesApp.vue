@@ -29,7 +29,7 @@ async function onAdd() {
   </BoHeader>
 
   <div class="bo-page bo-page--split">
-    <TableList :tables="tables" :selected-id="selected ? selected.id : null" @select="select" @toggle="setActive" @move="move" />
+    <TableList :tables="tables" :busy="busy" :selected-id="selected ? selected.id : null" @select="select" @toggle="setActive" @move="move" />
 
     <aside class="bo-sticky" :aria-label="t('tables.selectedTitle')">
       <TableCard v-if="selected" ref="card" :key="selected.id" :table="selected" :busy="busy" :on-rename="rename" :on-remove="remove" @toggle="setActive" @close="select(null)" />
