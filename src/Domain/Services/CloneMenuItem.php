@@ -20,6 +20,7 @@ final class CloneMenuItem
         $clone->setAvailableQuantity(null);
         $clone->setCustomFields($menuItem->getCustomFields());
         $clone->setIsActive($menuItem->getIsActive());
+        $clone->setInStock($menuItem->getInStock());
         $clone->setIsArchived(false); // Cloned items are not archived
         $clone->setIsDrink($menuItem->getIsDrink());
         $clone->setMenuSection($menuItem->getMenuSection());
@@ -36,13 +37,14 @@ final class CloneMenuItem
             $clonedTranslation->setLanguage($translation->getLanguage());
             $clonedTranslation->setMenuItem($clone);
             $clonedTranslation->setName($translation->getName());
+            $clonedTranslation->setDescription($translation->getDescription());
             $translations[] = $clonedTranslation;
         }
         $clone->setTranslations($translations);
 
         // Clone extras
         $extras = new ArrayCollection;
-        foreach ($menuItem->getExtras() as $extra) {
+        foreach ($menuItem->getUngroupedExtras() as $extra) {
             $clonedExtra = new Extra(
                 $extra->getName(),
                 $extra->getPrice(),
@@ -52,6 +54,7 @@ final class CloneMenuItem
             $extras[] = $clonedExtra;
         }
         $clone->setExtras($extras);
+        (new OptionGroupWriter())->cloneGroupsTo($menuItem->getOptionGroups(), $clone);
 
         // Clone ingredients
         $ingredients = new ArrayCollection;

@@ -18,7 +18,8 @@ final class CloneMenuSection
 
     public function __invoke(
         MenuSection $menuSection,
-        Menu $targetMenu
+        Menu $targetMenu,
+        bool $withItems = true
     ): MenuSection
     {
         $clone = new MenuSection;
@@ -27,6 +28,7 @@ final class CloneMenuSection
         $clone->setIsActive($menuSection->getIsActive());
         $clone->setMenu($targetMenu);
         $clone->setPosition($menuSection->getPosition());
+        $clone->setPrinters(new ArrayCollection($menuSection->getPrinters()->toArray()));
 
         // Clone translations
         $translations = new ArrayCollection;
@@ -42,6 +44,9 @@ final class CloneMenuSection
         
         $extras = new ArrayCollection;
         foreach ($menuSection->getExtras() as $extra) {
+            if ($extra->getOptionGroup() !== null) {
+                continue;
+            }
             $clonedExtra = new Extra(
                 $extra->getName(),
                 $extra->getPrice(),
@@ -51,16 +56,19 @@ final class CloneMenuSection
             $extras[] = $clonedExtra;
         }
         $clone->setExtras($extras);
+        (new OptionGroupWriter())->cloneGroupsTo($menuSection->getOptionGroups(), $clone);
 
         // Clone menu items
         $menuItems = new ArrayCollection;
-        foreach ($menuSection->getMenuItems() as $menuItem) {
-            if ($menuItem->getIsArchived()) {
-                continue;
+        if ($withItems) {
+            foreach ($menuSection->getMenuItems() as $menuItem) {
+                if ($menuItem->getIsArchived()) {
+                    continue;
+                }
+                $clonedMenuItem = ($this->cloneMenuItem)($menuItem);
+                $clonedMenuItem->setMenuSection($clone);
+                $menuItems[] = $clonedMenuItem;
             }
-            $clonedMenuItem = ($this->cloneMenuItem)($menuItem);
-            $clonedMenuItem->setMenuSection($clone);
-            $menuItems[] = $clonedMenuItem;
         }
         $clone->setMenuItems($menuItems);
 
