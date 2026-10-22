@@ -13,6 +13,12 @@ use Application\Actions\Admin\Api\Menus\CreateMenu as ApiCreateMenu;
 use Application\Actions\Admin\Api\Menus\GetMenu as ApiGetMenu;
 use Application\Actions\Admin\Api\Menus\UpdateMenu as ApiUpdateMenu;
 use Application\Actions\Admin\Api\Menus\SortSections as ApiSortSections;
+use Application\Actions\Admin\Api\Sections\CreateSection as ApiCreateSection;
+use Application\Actions\Admin\Api\Sections\UpdateSection as ApiUpdateSection;
+use Application\Actions\Admin\Api\Sections\DeleteSection as ApiDeleteSection;
+use Application\Actions\Admin\Api\Sections\CopySection as ApiCopySection;
+use Application\Actions\Admin\Api\Sections\ApplyDefaultGroups as ApiApplyDefaultGroups;
+use Application\Actions\Admin\Api\Sections\SortItems as ApiSortItems;
 use Application\Actions\Login;
 use Application\Actions\Logout;
 use Application\Actions\Sdp;
@@ -182,6 +188,14 @@ return function (App $app, $container) {
         $group->get('/api/menus/{id:[0-9]+}', ApiGetMenu::class);
         $group->put('/api/menus/{id:[0-9]+}', ApiUpdateMenu::class);
         $group->put('/api/menus/{id:[0-9]+}/sections/order', ApiSortSections::class);
+
+        // JSON API — Sections
+        $group->post('/api/menus/{id:[0-9]+}/sections', ApiCreateSection::class);
+        $group->put('/api/sections/{id:[0-9]+}', ApiUpdateSection::class);
+        $group->delete('/api/sections/{id:[0-9]+}', ApiDeleteSection::class);
+        $group->post('/api/sections/{id:[0-9]+}/copy', ApiCopySection::class);
+        $group->post('/api/sections/{id:[0-9]+}/apply-default-groups', ApiApplyDefaultGroups::class);
+        $group->put('/api/sections/{id:[0-9]+}/items/order', ApiSortItems::class);
 
         $group->get('/menus', AdminMenus::class);
         $group->map(['GET', 'POST'], '/menus/create', CreateMenu::class);
