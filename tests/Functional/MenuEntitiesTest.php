@@ -37,6 +37,7 @@ final class MenuEntitiesTest extends DatabaseTestCase
     {
         $section = new MenuSection();
         $section->setMenu($menu);
+        $menu->getMenuSections()->add($section);
         $section->setIsActive(true);
         $section->setPosition($position);
         $section->setCustomFields(null);
@@ -58,6 +59,7 @@ final class MenuEntitiesTest extends DatabaseTestCase
     {
         $item = new MenuItem();
         $item->setMenuSection($section);
+        $section->getMenuItems()->add($item);
         $item->setPosition($position);
         $item->setPrice($price);
         $item->setPriceUnit(PriceUnit::item);
