@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Domain\Entities\Language;
+use Domain\Services\DefaultLanguage;
 use Domain\Entities\Menu;
 use Domain\Entities\DailyRoleSlot;
 use Domain\Entities\Role;
@@ -132,6 +133,9 @@ return function (ContainerBuilder $containerBuilder) {
             $settings = $c->get('settings');
 
             return new Settings($settings);
+        },
+        DefaultLanguage::class => function (ContainerInterface $c) {
+            return new DefaultLanguage((string) ($c->get('settings')['defaultLanguage'] ?? 'el'));
         },
         EntityManager::class => function (ContainerInterface $c) {
             $dbSettings = $c->get('settings')['db'];

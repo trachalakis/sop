@@ -9,6 +9,8 @@ use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Domain\Entities\Extra;
 use Domain\Entities\Menu;
+use Domain\Entities\OptionGroup;
+use Domain\Entities\Printer;
 use Domain\Repositories\MenuSectionsRepository;
 
 #[ORM\Entity(repositoryClass: MenuSectionsRepository::class)]
@@ -43,11 +45,21 @@ class MenuSection
     #[ORM\OneToMany(targetEntity: MenuSectionTranslation::class, mappedBy: 'menuSection', cascade: ['persist'], orphanRemoval: true)]
     private Collection $translations;
 
+    #[ORM\ManyToMany(targetEntity: Printer::class)]
+    #[ORM\JoinTable(name: 'menu_sections_printers', joinColumns: [new ORM\JoinColumn(name: 'menu_section_id', referencedColumnName: 'id')], inverseJoinColumns: [new ORM\JoinColumn(name: 'printer_id', referencedColumnName: 'id')])]
+    private Collection $printers;
+
+    #[ORM\OneToMany(targetEntity: OptionGroup::class, mappedBy: 'menuSection', cascade: ['persist', 'remove'], orphanRemoval: true)]
+    #[ORM\OrderBy(['position' => 'ASC', 'id' => 'ASC'])]
+    private Collection $optionGroups;
+
     public function __construct()
     {
         $this->translations = new ArrayCollection;
         $this->menuItems = new ArrayCollection;
         $this->extras = new ArrayCollection;
+        $this->printers = new ArrayCollection;
+        $this->optionGroups = new ArrayCollection;
     }
 
     public function getId(): int
@@ -160,5 +172,18 @@ class MenuSection
     public function setTranslations($translations): void
     {
     	$this->translations = $translations;
+    }
+
+    /** @return Collection<int, Printer> */
+    public function getPrinters(): Collection { return $this->printers; }
+    public function setPrinters(Collection $printers): void { $this->printers = $printers; }
+
+    /** @return Collection<int, OptionGroup> */
+    public function getOptionGroups(): Collection { return $this->optionGroups; }
+    public function setOptionGroups(Collection $optionGroups): void { $this->optionGroups = $optionGroups; }
+    public function addOptionGroup(OptionGroup $group): void
+    {
+        $group->setMenuSection($this);
+        $this->optionGroups[] = $group;
     }
 }

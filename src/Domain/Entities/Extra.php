@@ -31,6 +31,13 @@ class Extra
     #[ORM\JoinColumn(name: 'menu_section_id', referencedColumnName: 'id')]
     private ?MenuSection $menuSection;
 
+    #[ORM\ManyToOne(targetEntity: OptionGroup::class, inversedBy: 'choices')]
+    #[ORM\JoinColumn(name: 'option_group_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
+    private ?OptionGroup $optionGroup = null;
+
+    #[ORM\Column(type: 'integer', name: 'position')]
+    private int $position = 0;
+
     public function __construct(
         string $name, 
         float $price, 
@@ -87,4 +94,9 @@ class Extra
     {
         $this->menuSection = $menuSection;
     }
+
+    public function getOptionGroup(): ?OptionGroup { return $this->optionGroup; }
+    public function setOptionGroup(?OptionGroup $optionGroup): void { $this->optionGroup = $optionGroup; }
+    public function getPosition(): int { return $this->position; }
+    public function setPosition(int $position): void { $this->position = $position; }
 }

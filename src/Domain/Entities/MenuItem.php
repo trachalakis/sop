@@ -10,6 +10,7 @@ use Doctrine\ORM\Mapping as ORM;
 use Domain\Entities\Extra;
 use Domain\Entities\MenuItemIngredient;
 use Domain\Entities\MenuSection;
+use Domain\Entities\OptionGroup;
 use Domain\Entities\Printer;
 use Domain\Enums\PriceUnit;
 use Domain\Repositories\MenuItemsRepository;
@@ -37,6 +38,13 @@ class MenuItem
 
     #[ORM\Column(type: 'boolean', name: 'is_active')]
     private bool $isActive;
+
+    #[ORM\Column(type: 'boolean', name: 'in_stock')]
+    private bool $inStock = true;
+
+    #[ORM\OneToMany(targetEntity: OptionGroup::class, mappedBy: 'menuItem', cascade: ['persist', 'remove'], orphanRemoval: true)]
+    #[ORM\OrderBy(['position' => 'ASC', 'id' => 'ASC'])]
+    private Collection $optionGroups;
 
     #[ORM\Column(type: 'boolean', name: 'is_archived')]
     private bool $isArchived;
@@ -78,6 +86,7 @@ class MenuItem
         $this->ingredients = new ArrayCollection;
         $this->printers = new ArrayCollection;
         $this->translations = new ArrayCollection;
+        $this->optionGroups = new ArrayCollection;
     }
 
     public function addExtra(Extra $extra)
@@ -304,5 +313,33 @@ class MenuItem
     public function setTranslations($translations): void
     {
     	$this->translations = $translations;
+    }
+
+    public function getInStock(): bool { return $this->inStock; }
+    public function setInStock(bool $inStock): void { $this->inStock = $inStock; }
+
+    /** @return Collection<int, OptionGroup> */
+    public function getOptionGroups(): Collection { return $this->optionGroups; }
+    public function setOptionGroups(Collection $optionGroups): void { $this->optionGroups = $optionGroups; }
+    public function addOptionGroup(OptionGroup $group): void
+    {
+        $group->setMenuItem($this);
+        $this->optionGroups[] = $group;
+    }
+
+    /** Extras that belong to no option group. @return Extra[] */
+    public function getUngroupedExtras(): array
+    {
+        return array_values(array_filter($this->extras->toArray(), fn(Extra $e) => $e->getOptionGroup() === null));
+    }
+
+    /** The item's own printers, or the section's when the item has none. @return Printer[] */
+    public function getEffectivePrinters(): array
+    {
+        $own = $this->printers instanceof Collection ? $this->printers->toArray() : (array) $this->printers;
+        if ($own !== []) {
+            return array_values($own);
+        }
+        return array_values($this->menuSection->getPrinters()->toArray());
     }
 }

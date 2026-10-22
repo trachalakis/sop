@@ -28,6 +28,9 @@ class MenuItemTranslation
     #[ORM\Column(type: 'string', name: 'name')]
     private string $name;
 
+    #[ORM\Column(type: 'text', name: 'description', nullable: true)]
+    private ?string $description = null;
+
     public function getLanguage(): Language
     {
     	return $this->language;
@@ -57,4 +60,7 @@ class MenuItemTranslation
     {
     	$this->name = $name;
     }
+
+    public function getDescription(): ?string { return $this->description; }
+    public function setDescription(?string $description): void { $this->description = $description; }
 }
