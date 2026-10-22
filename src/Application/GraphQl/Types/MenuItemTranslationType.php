@@ -19,6 +19,7 @@ class MenuItemTranslationType extends ObjectType
                     'id' => Type::id(),
                     'name' => Type::string(),
                     'language' => Type::string(),
+                    'description' => Type::string(),
                 ];
             },
             'resolveField' => function ($object, $args, $context, $info) {

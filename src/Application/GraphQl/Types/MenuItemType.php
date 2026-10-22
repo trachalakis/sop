@@ -30,6 +30,9 @@ class MenuItemType extends ObjectType
                     'extras' => Type::listOf(Types::extra()),
                     'allExtras' => Type::listOf(Types::extra()),
                     'printers' => Type::listOf(Types::printer()),
+                    'inStock' => Type::boolean(),
+                    'optionGroups' => Type::listOf(Types::optionGroup()),
+                    'effectivePrinters' => Type::listOf(Types::printer()),
                 ];
             },
             'resolveField' => function ($object, $args, $context, $info) {

@@ -21,6 +21,8 @@ class MenuSectionType extends ObjectType
                     'isActive' => Type::boolean(),
                     'translations' => Type::listOf(Types::menuSectionTranslation()),
                     'activeMenuItems' => Type::listOf(Types::menuItem()),
+                    'printers' => Type::listOf(Types::printer()),
+                    'optionGroups' => Type::listOf(Types::optionGroup()),
                 ];
             },
             'resolveField' => function ($object, $args, $context, $info) {

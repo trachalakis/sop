@@ -18,6 +18,11 @@ class Types
         return static::get(ExtraType::class);
     }
 
+    public static function optionGroup()
+    {
+        return static::get(OptionGroupType::class);
+    }
+
     public static function language()
     {
         return static::get(LanguageType::class);
