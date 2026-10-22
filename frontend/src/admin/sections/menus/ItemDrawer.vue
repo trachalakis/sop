@@ -1,0 +1,157 @@
+<script setup>
+import { ref, computed, watch } from 'vue'
+import { BoDrawer, BoField, BoSegmented, BoToggleRow, BoConfirmInline, BoIcon } from '../../components/index.js'
+import { t } from '../../lib/i18n.js'
+import { itemDraft, itemDraftProblem, itemInput, nameOf } from './menus.js'
+import TranslationsFields from './TranslationsFields.vue'
+import PrinterChips from './PrinterChips.vue'
+import OptionGroupsEditor from './OptionGroupsEditor.vue'
+
+const props = defineProps({
+  open: { type: Boolean, default: false },
+  item: { type: Object, default: null },
+  sectionId: { type: Number, default: null },
+  menuName: { type: String, required: true },
+  sections: { type: Array, required: true },
+  languages: { type: Array, required: true },
+  defaultLanguage: { type: String, required: true },
+  printers: { type: Array, required: true },
+  busy: { type: Boolean, default: false },
+  onSave: { type: Function, required: true },
+  onDelete: { type: Function, required: true },
+  onArchive: { type: Function, required: true },
+})
+const emit = defineEmits(['close', 'copy'])
+
+const UNITS = ['item', 'kg', 'carton', 'liters']
+const unitOptions = UNITS.map((id) => ({ id, label: t(`menus.item.units.${id}`) }))
+
+const draft = ref(makeDraft())
+const fieldErrors = ref({})
+const errorText = ref('')
+const saving = ref(false)
+const confirming = ref(false)
+const deleteError = ref('')
+
+function makeDraft() {
+  const sectionId = props.item ? props.item.sectionId : (props.sectionId ?? (props.sections[0] ? props.sections[0].id : null))
+  return itemDraft(props.item, { sectionId, languages: props.languages })
+}
+
+watch(() => props.open, (open) => {
+  if (!open) return
+  draft.value = makeDraft()
+  fieldErrors.value = {}
+  errorText.value = ''
+  confirming.value = false
+  deleteError.value = ''
+})
+
+const isNew = computed(() => draft.value.id === null)
+const section = computed(() => props.sections.find((s) => s.id === draft.value.sectionId) || null)
+const catName = computed(() => (section.value ? nameOf(section.value, props.defaultLanguage) : ''))
+const savedName = computed(() => (props.item ? nameOf(props.item, props.defaultLanguage) : ''))
+const draftName = computed(() => ((draft.value.translations[props.defaultLanguage] || {}).name || '').trim())
+const title = computed(() => draftName.value || savedName.value || t('menus.item.newTitle'))
+const kicker = computed(() => t(isNew.value ? 'menus.item.newKicker' : 'menus.item.editKicker', { menu: props.menuName, cat: catName.value }))
+const problem = computed(() => itemDraftProblem(draft.value, props.defaultLanguage))
+const hint = computed(() => {
+  if (problem.value === 'name') return t('menus.item.hintName')
+  if (problem.value === 'price') return t('menus.item.hintPrice')
+  if (problem.value === 'group') return t('menus.item.hintGroup')
+  return t(draft.value.optionGroups.some((g) => g.isRequired) ? 'menus.item.hintRequired' : 'menus.item.hintOneTap')
+})
+const canSave = computed(() => problem.value === null && !props.busy && !saving.value)
+const priceLabel = computed(() => t(draft.value.priceUnit === 'kg' ? 'menus.item.pricePerKg' : 'menus.item.price'))
+const translationErrors = computed(() => ({ name: fieldErrors.value.name || '', translations: fieldErrors.value.translations || '' }))
+
+function onPrinters(ids) {
+  draft.value.printerIds = ids
+  draft.value.sameAsCategory = ids.length === 0
+}
+
+async function save() {
+  fieldErrors.value = {}
+  errorText.value = ''
+  saving.value = true
+  try {
+    await props.onSave(itemInput(draft.value), draft.value.id)
+    emit('close')
+  } catch (e) {
+    if (e && e.fields && Object.keys(e.fields).length > 0) fieldErrors.value = e.fields
+    else errorText.value = (e && e.message) || t('common.error.generic')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function archive() {
+  await props.onArchive(props.item.id, !props.item.isArchived)
+  emit('close')
+}
+
+async function remove() {
+  try {
+    await props.onDelete(props.item.id)
+    emit('close')
+  } catch (e) {
+    deleteError.value = (e && e.message) || t('common.error.generic')
+  } finally {
+    confirming.value = false
+  }
+}
+</script>
+
+<template>
+  <BoDrawer :open="open" :title="title" :kicker="kicker" :width="520" @close="emit('close')">
+    <div class="bo-stack">
+      <TranslationsFields v-model="draft.translations" :languages="languages" :default-language="defaultLanguage" with-description :errors="translationErrors" id-prefix="item" />
+
+      <BoField :label="t('menus.item.category')" :error="fieldErrors.sectionId || ''" for="item-section">
+        <select id="item-section" v-model.number="draft.sectionId" class="bo-input" data-test="section">
+          <option v-for="s in sections" :key="s.id" :value="s.id">{{ nameOf(s, defaultLanguage) }}</option>
+        </select>
+      </BoField>
+
+      <BoField :label="priceLabel" :error="fieldErrors.price || fieldErrors.priceUnit || ''" :hint="draft.priceUnit === 'kg' ? t('menus.item.perKgHint') : ''" for="item-price">
+        <div class="bo-row">
+          <input id="item-price" v-model="draft.price" class="bo-input" style="width: 120px" inputmode="decimal" placeholder="0,00" data-test="price" />
+          <BoSegmented v-model="draft.priceUnit" :options="unitOptions" />
+        </div>
+      </BoField>
+
+      <BoToggleRow v-model="draft.isActive" :title="t('menus.item.active')" :description="t('menus.item.activeHint')" data-test="active" />
+      <BoToggleRow v-model="draft.inStock" :title="t('menus.item.inStock')" :description="t('menus.item.inStockHint')" data-test="in-stock" />
+
+      <PrinterChips :model-value="draft.printerIds" :printers="printers" same-as :category-printer-ids="section ? section.printerIds : []" :hint="fieldErrors.printerIds || t('menus.printers.itemHint')" @update:model-value="onPrinters" />
+
+      <OptionGroupsEditor v-model="draft.optionGroups" :title="t('menus.groups.title')" />
+      <span v-if="fieldErrors.optionGroups" class="bo-field__hint" style="color: var(--bo-red-text)" data-test="groups-error">{{ fieldErrors.optionGroups }}</span>
+
+      <template v-if="!isNew">
+        <div class="bo-row">
+          <button type="button" class="bo-btn bo-btn--outline" data-test="copy" :disabled="busy" @click="emit('copy', draft.id)"><BoIcon name="copy" :size="16" />{{ t('menus.item.copy') }}</button>
+          <button type="button" class="bo-btn bo-btn--outline" data-test="archive" :disabled="busy" @click="archive">{{ item.isArchived ? t('menus.item.restore') : t('menus.item.archive') }}</button>
+          <button v-if="!confirming && !deleteError" type="button" class="bo-btn bo-btn--danger-outline" data-test="delete" :disabled="busy" @click="confirming = true"><BoIcon name="trash" :size="16" />{{ t('menus.item.delete') }}</button>
+        </div>
+        <BoConfirmInline v-if="confirming" :title="t('menus.item.confirmDelete.title', { name: savedName })" :hint="t('menus.item.confirmDelete.hint')" :confirm-label="t('common.delete')" :keep-label="t('common.keep')" :busy="busy" @confirm="remove" @keep="confirming = false" />
+        <div v-if="deleteError" class="bo-confirm" role="alert" data-test="delete-error">
+          <span class="bo-confirm__title">{{ deleteError }}</span>
+          <div class="bo-confirm__actions"><button type="button" class="bo-btn bo-btn--outline" @click="deleteError = ''">{{ t('common.ok') }}</button></div>
+        </div>
+        <div class="bo-links">
+          <a :href="`/admin/menu-items/statistics?id=${draft.id}`">{{ t('menus.item.statistics') }}</a>
+          <a :href="`/admin/menu-items/recipe?id=${draft.id}`">{{ t('menus.item.recipe') }}</a>
+        </div>
+      </template>
+
+      <span v-if="errorText" class="bo-field__hint" style="color: var(--bo-red-text)" data-test="error">{{ errorText }}</span>
+    </div>
+
+    <template #footer>
+      <span class="bo-drawer__footer-hint" data-test="hint">{{ hint }}</span>
+      <button type="button" class="bo-btn bo-btn--outline" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button type="button" class="bo-btn bo-btn--primary" data-test="save" :disabled="!canSave" @click="save">{{ isNew ? t('menus.item.create') : t('menus.item.save') }}</button>
+    </template>
+  </BoDrawer>
+</template>
