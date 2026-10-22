@@ -27,7 +27,7 @@ final class MenusApiTest extends ApiTestCase
         $this->assertSame('el', $data['defaultLanguage']);
         $this->assertContains('el', array_column($data['languages'], 'code'));
         $mine = array_values(array_filter($data['menus'], fn($m) => $m['id'] === $menu->getId()))[0];
-        $this->assertSame(['id' => $menu->getId(), 'name' => $menu->getName(), 'note' => null, 'menuType' => 'a_la_carte', 'isActive' => true, 'sectionCount' => 1, 'itemCount' => 1], $mine);
+        $this->assertSame(['id' => $menu->getId(), 'name' => $menu->getName(), 'note' => null, 'menuType' => 'a_la_carte', 'isActive' => true, 'sectionCount' => 1, 'itemCount' => 1, 'archivedCount' => 0], $mine);
         foreach ($data['printers'] as $p) {
             $this->assertSame(['id', 'name'], array_keys($p));
         }
