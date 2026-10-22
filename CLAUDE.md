@@ -53,6 +53,7 @@ Output goes to `public/assets/admin/dist/` (gitignored). Twig reads the manifest
 - Pages render `admin/bo_skeleton.twig` with `section`, `pageTitle`, `activeNavLink`, `props`.
 - The Vue entry is `frontend/src/admin/sections/<name>/main.js`; shared code is in `frontend/src/admin/lib/`, `components/` and `messages/el.js`.
 - The sidebar is `src/templates/admin/partials/bo_shell.twig`.
+- Menus API: `/admin/api/menus`, `/admin/api/sections`, `/admin/api/items` (see docs/superpowers/specs/2026-10-22-menus-model-and-api-design.md §4). Item/section option groups are stored as OptionGroup rows over extras; "in stock" is menu_items.in_stock; the default language (settings.defaultLanguage, el) is mandatory for names.
 
 ## Environment Configuration
 
@@ -67,6 +68,17 @@ ddev exec php migrations/<migration_file>.php
 ```
 
 There is no migration runner — new migrations are added and executed manually.
+
+Menus (2026-10-22) — run in this order, each supports `--dry-run`:
+
+```bash
+ddev exec php migrations/add_option_groups.php
+ddev exec php migrations/add_menu_item_description.php
+ddev exec php migrations/add_menu_sections_printers_and_in_stock.php
+ddev exec php migrations/add_api_permissions_for_menus.php
+```
+
+Shared helper: `migrations/lib/migration_bootstrap.php` (env, PDO, `--dry-run`).
 
 ## Architecture
 
