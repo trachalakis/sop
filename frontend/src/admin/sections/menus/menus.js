@@ -105,6 +105,16 @@ function keyAfter(a, b) {
   return false
 }
 
+/** A copy ordered by section position, item position, id; items of unknown sections come last. */
+export function sortItems(items, sections) {
+  const order = new Map(sections.map((s) => [s.id, s.position]))
+  return [...items].sort((a, b) => {
+    const ka = orderKey(a, order)
+    const kb = orderKey(b, order)
+    return keyAfter(ka, kb) ? 1 : keyAfter(kb, ka) ? -1 : 0
+  })
+}
+
 /** Replaces or inserts `saved`, keeping the list ordered by section position, item position, id. */
 export function insertItemInOrder(items, saved, sections) {
   const rest = items.filter((x) => x.id !== saved.id)

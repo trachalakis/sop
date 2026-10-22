@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   langLabel, nameOf, normalize, tabNote, formatPrice, visibleItems, optionChips, itemSubline, languageSummary,
-  catalogueText, insertItemInOrder, replaceSectionRun, sortMenus, summaryOf, groupProblem, parsePrice,
+  catalogueText, insertItemInOrder, replaceSectionRun, sortMenus, summaryOf, sortItems, groupProblem, parsePrice,
   itemDraft, itemDraftProblem, itemInput, sectionDraft, sectionInput, itemsMissingGroups, groupsFromApi,
 } from './menus.js'
 
@@ -100,6 +100,13 @@ describe('list maintenance', () => {
   it('replaceSectionRun swaps the run of one category', () => {
     const run = [items[1], items[0]].map((x, i) => ({ ...x, position: i + 1 }))
     expect(replaceSectionRun(items, 10, run).map((x) => [x.id, x.position])).toEqual([[2, 1], [1, 2], [3, 1]])
+  })
+
+  it('sortItems orders by section position, item position and id, with unknown sections last', () => {
+    const reversed = [{ id: 10, position: 2 }, { id: 20, position: 1 }]
+    const mixed = [item({ id: 5, sectionId: 99, position: 1 }), item({ id: 2, sectionId: 10, position: 2 }), item({ id: 1, sectionId: 10, position: 1 }), item({ id: 4, sectionId: 20, position: 1 }), item({ id: 3, sectionId: 20, position: 1 })]
+    expect(sortItems(mixed, reversed).map((x) => x.id)).toEqual([3, 4, 1, 2, 5])
+    expect(mixed[0].id).toBe(5)
   })
 
   it('sortMenus and summaryOf', () => {

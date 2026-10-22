@@ -261,6 +261,66 @@ describe('useMenus', () => {
     expect(api.post).toHaveBeenCalledWith('/admin/api/sections/10/copy', { targetMenuIds: [7], overwrite: true })
   })
 
+  it('moveSection re-orders the all-items list and the next save lands last in the moved category', async () => {
+    const m = useMenus(props())
+    api.put.mockResolvedValueOnce(null)
+    await m.moveSection(20, -1)
+    expect(m.sections.value.map((s) => s.id)).toEqual([20, 10])
+    expect(m.items.value.map((x) => x.id)).toEqual([4, 1, 2, 3])
+    api.post.mockResolvedValueOnce({ item: item({ id: 5, sectionId: 20, position: 2, translations: { el: { name: 'Νέο' }, en: { name: '' } } }) })
+    await m.saveItem({ sectionId: 20 }, null)
+    expect(m.items.value.map((x) => x.id)).toEqual([4, 5, 1, 2, 3])
+    m.selectCat(10)
+    api.put.mockResolvedValueOnce(null)
+    await m.moveItem(3, -1)
+    expect(api.put).toHaveBeenLastCalledWith('/admin/api/sections/10/items/order', { ids: [3, 2, 1] })
+  })
+
+  it('a write that resolves after switching menus does not touch the new menu', async () => {
+    const m = useMenus(props())
+    let resolveToggle
+    api.put.mockImplementationOnce(() => new Promise((r) => { resolveToggle = r }))
+    const toggled = m.setActive(1, false)
+    api.get.mockResolvedValueOnce({ menu: { ...detail(), id: 7, name: 'Stuff' } })
+    await m.selectMenu(7)
+    const before = JSON.stringify(m.items.value)
+    const counts = { ...m.menus.value[1] }
+    resolveToggle({ item: item({ id: 1, isActive: false }) })
+    await expect(toggled).resolves.toMatchObject({ id: 1 })
+    expect(JSON.stringify(m.items.value)).toBe(before)
+    expect(m.menu.value.id).toBe(7)
+    expect(m.menus.value[1]).toEqual(counts)
+  })
+
+  it('a failed reorder rolls back to the old order without losing changes made in the meantime', async () => {
+    const m = useMenus(props())
+    m.selectCat(10)
+    let rejectOrder
+    api.put.mockImplementationOnce(() => new Promise((resolve, reject) => { rejectOrder = reject }))
+    const moving = m.moveItem(1, 1)
+    expect(m.items.value.map((x) => x.id)).toEqual([3, 2, 1, 4])
+    api.put.mockResolvedValueOnce({ item: item({ id: 1, isActive: false, position: 3 }) })
+    await m.setActive(1, false)
+    rejectOrder(new ApiError(500, 'error', 'Σφάλμα'))
+    await moving
+    expect(m.items.value.map((x) => [x.id, x.position])).toEqual([[1, 1], [2, 2], [3, 3], [4, 1]])
+    expect(m.items.value[0].isActive).toBe(false)
+    expect(useToast().message.value).toBe('Σφάλμα')
+  })
+
+  it('a failed section reorder keeps a section created in the meantime', async () => {
+    const m = useMenus(props())
+    let rejectOrder
+    api.put.mockImplementationOnce(() => new Promise((resolve, reject) => { rejectOrder = reject }))
+    const moving = m.moveSection(20, -1)
+    api.post.mockResolvedValueOnce({ section: section({ id: 30, position: 3, translations: { el: { name: 'Γλυκά' }, en: { name: '' } }, itemCount: 0 }) })
+    await m.createSection('Γλυκά')
+    rejectOrder(new ApiError(500, 'error', 'Σφάλμα'))
+    await moving
+    expect(m.sections.value.map((s) => [s.id, s.position])).toEqual([[10, 1], [20, 2], [30, 3]])
+    expect(m.catId.value).toBe(30)
+  })
+
   it('starts without a menu when the list is empty', () => {
     const m = useMenus(props({ list: { menus: [], languages, printers, defaultLanguage: 'el' }, menu: null }))
     expect(m.menu.value).toBeNull()

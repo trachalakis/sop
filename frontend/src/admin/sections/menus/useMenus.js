@@ -3,7 +3,7 @@ import { api } from '../../lib/api.js'
 import { t, plural } from '../../lib/i18n.js'
 import { useToast } from '../../lib/toast.js'
 import { useUrlState } from '../../lib/urlState.js'
-import { visibleItems, nameOf, insertItemInOrder, replaceSectionRun, sortMenus, summaryOf } from './menus.js'
+import { visibleItems, nameOf, insertItemInOrder, replaceSectionRun, sortMenus, summaryOf, sortItems } from './menus.js'
 
 const BASE = '/admin/api'
 
@@ -13,6 +13,16 @@ function toId(value) {
 }
 
 function clone(value) { return JSON.parse(JSON.stringify(value)) }
+
+function sortSections(list) { return [...list].sort((a, b) => a.position - b.position || a.id - b.id) }
+
+/** The menu's items ordered by section position, item position, id. */
+function itemsOf(target) { return sortItems(target.items, sortSections(target.sections)) }
+
+/** Puts the records that existed before back at their old positions; keeps everything changed or added since. */
+function restorePositions(current, positions, applies = () => true) {
+  return current.map((x) => (positions.has(x.id) && applies(x) ? { ...x, position: positions.get(x.id) } : x))
+}
 
 /** State and API calls for the Menus page. props = { list: {menus, languages, printers, defaultLanguage}, menu: detail|null } */
 export function useMenus(props) {
@@ -36,8 +46,8 @@ export function useMenus(props) {
   const itemId = computed({ get: () => toId(url.item.value), set: (v) => { url.item.value = v === null ? null : String(v) } })
   const showArchived = computed({ get: () => url.archived.value === '1', set: (v) => { url.archived.value = v ? '1' : null } })
 
-  const sections = computed(() => (menu.value ? [...menu.value.sections].sort((a, b) => a.position - b.position || a.id - b.id) : []))
-  const items = computed(() => (menu.value ? menu.value.items : []))
+  const sections = computed(() => (menu.value ? sortSections(menu.value.sections) : []))
+  const items = computed(() => (menu.value ? itemsOf(menu.value) : []))
   const sectionNames = computed(() => Object.fromEntries(sections.value.map((s) => [s.id, nameOf(s, defaultLanguage)])))
   const currentSection = computed(() => sections.value.find((s) => s.id === catId.value) || null)
   const visible = computed(() => visibleItems(items.value, {
@@ -61,14 +71,14 @@ export function useMenus(props) {
 
   function itemName(item) { return nameOf(item, defaultLanguage) }
 
-  function syncCounts() {
-    if (!menu.value) return
-    const summary = summaryOf(menu.value)
-    menus.value = menus.value.map((m) => (m.id === summary.id ? { ...m, ...summary } : m))
+  /** Updates the counts of `target`'s summary, whichever menu is open by now. */
+  function syncCounts(target) {
+    const { sectionCount, itemCount, archivedCount } = summaryOf(target)
+    menus.value = menus.value.map((m) => (m.id === target.id ? { ...m, sectionCount, itemCount, archivedCount } : m))
   }
 
-  function replaceItem(saved) { menu.value.items = insertItemInOrder(menu.value.items, saved, sections.value) }
-  function patchItems(ids, patch) { menu.value.items = menu.value.items.map((x) => (ids.includes(x.id) ? { ...x, ...patch } : x)) }
+  function replaceItem(target, saved) { target.items = insertItemInOrder(itemsOf(target), saved, sortSections(target.sections)) }
+  function patchItems(target, ids, patch) { target.items = itemsOf(target).map((x) => (ids.includes(x.id) ? { ...x, ...patch } : x)) }
 
   /* ---- navigation & filters ---- */
 
@@ -122,9 +132,10 @@ export function useMenus(props) {
   /* ---- items ---- */
 
   async function patchItem(id, patch, toastKey) {
+    const target = menu.value
     try {
       const { item } = await run(() => api.put(`${BASE}/items/${id}`, patch))
-      replaceItem(item)
+      replaceItem(target, item)
       show(t(toastKey, { name: itemName(item) }))
       return item
     } catch (e) {
@@ -138,31 +149,36 @@ export function useMenus(props) {
 
   /** Throws ApiError (422 fields, 404…) for the drawer to render. */
   async function saveItem(input, id = null) {
+    const target = menu.value
     const { item } = await run(() => (id === null ? api.post(`${BASE}/sections/${input.sectionId}/items`, input) : api.put(`${BASE}/items/${id}`, input)))
-    replaceItem(item)
-    syncCounts()
+    replaceItem(target, item)
+    syncCounts(target)
     show(t(id === null ? 'menus.item.toast.added' : 'menus.item.toast.saved', { name: itemName(item) }))
     return item
   }
 
   /** Throws (409 when the item is in orders). */
   async function deleteItem(id) {
-    const victim = items.value.find((x) => x.id === id)
+    const target = menu.value
+    const victim = itemsOf(target).find((x) => x.id === id)
     await run(() => api.delete(`${BASE}/items/${id}`))
-    menu.value.items = menu.value.items.filter((x) => x.id !== id)
-    selectedIds.value = selectedIds.value.filter((x) => x !== id)
-    if (itemId.value === id) itemId.value = null
-    syncCounts()
+    target.items = itemsOf(target).filter((x) => x.id !== id)
+    if (menu.value === target) {
+      selectedIds.value = selectedIds.value.filter((x) => x !== id)
+      if (itemId.value === id) itemId.value = null
+    }
+    syncCounts(target)
     show(t('menus.item.toast.deleted', { name: victim ? itemName(victim) : '' }))
   }
 
   async function archiveItems(ids, isArchived) {
+    const target = menu.value
     try {
       await run(() => api.put(`${BASE}/items/archive`, { ids, isArchived }))
-      patchItems(ids, { isArchived })
-      if (isArchived) selectedIds.value = selectedIds.value.filter((x) => !ids.includes(x))
-      syncCounts()
-      const first = items.value.find((x) => x.id === ids[0])
+      patchItems(target, ids, { isArchived })
+      if (isArchived && menu.value === target) selectedIds.value = selectedIds.value.filter((x) => !ids.includes(x))
+      syncCounts(target)
+      const first = itemsOf(target).find((x) => x.id === ids[0])
       show(t(isArchived ? 'menus.item.toast.archived' : 'menus.item.toast.restored', { name: first ? itemName(first) : '' }))
     } catch (e) {
       show(e.message)
@@ -170,9 +186,10 @@ export function useMenus(props) {
   }
 
   async function setStock(ids, inStock) {
+    const target = menu.value
     try {
       await run(() => api.put(`${BASE}/items/stock`, { ids, inStock }))
-      patchItems(ids, { inStock })
+      patchItems(target, ids, { inStock })
       show(plural(inStock ? 'menus.bulk.stockOn' : 'menus.bulk.stockOff', ids.length))
     } catch (e) {
       show(e.message)
@@ -184,19 +201,21 @@ export function useMenus(props) {
     const index = visible.value.findIndex((x) => x.id === id)
     const target = visible.value[index + dir]
     if (index === -1 || !target) return
+    const owner = menu.value
     const section = currentSection.value
-    const before = menu.value.items
+    const before = items.value
     const run0 = before.filter((x) => x.sectionId === section.id)
+    const positions = new Map(run0.map((x) => [x.id, x.position]))
     const a = run0.findIndex((x) => x.id === id)
     const b = run0.findIndex((x) => x.id === target.id)
     const swapped = run0.slice()
     ;[swapped[a], swapped[b]] = [swapped[b], swapped[a]]
     const renumbered = swapped.map((x, i) => ({ ...x, position: i + 1 }))
-    menu.value.items = replaceSectionRun(before, section.id, renumbered)
+    owner.items = replaceSectionRun(before, section.id, renumbered)
     try {
       await run(() => api.put(`${BASE}/sections/${section.id}/items/order`, { ids: renumbered.map((x) => x.id) }))
     } catch (e) {
-      menu.value.items = before
+      owner.items = restorePositions(itemsOf(owner), positions, (x) => x.sectionId === section.id)
       show(e.message)
     }
   }
@@ -204,11 +223,12 @@ export function useMenus(props) {
   /* ---- sections ---- */
 
   async function createSection(name) {
+    const target = menu.value
     try {
-      const { section } = await run(() => api.post(`${BASE}/menus/${menuId.value}/sections`, { translations: { [defaultLanguage]: { name } } }))
-      menu.value.sections = [...menu.value.sections, section]
-      selectCat(section.id)
-      syncCounts()
+      const { section } = await run(() => api.post(`${BASE}/menus/${target.id}/sections`, { translations: { [defaultLanguage]: { name } } }))
+      target.sections = [...target.sections, section]
+      if (menu.value === target) selectCat(section.id)
+      syncCounts(target)
       show(t('menus.cats.added', { name: nameOf(section, defaultLanguage) }))
       return section
     } catch (e) {
@@ -223,41 +243,45 @@ export function useMenus(props) {
     const index = ordered.findIndex((s) => s.id === id)
     const target = index + dir
     if (index === -1 || target < 0 || target >= ordered.length) return
-    const before = menu.value.sections
+    const owner = menu.value
+    const positions = new Map(ordered.map((s) => [s.id, s.position]))
     const swapped = ordered.slice()
     ;[swapped[index], swapped[target]] = [swapped[target], swapped[index]]
-    menu.value.sections = swapped.map((s, i) => ({ ...s, position: i + 1 }))
+    owner.sections = swapped.map((s, i) => ({ ...s, position: i + 1 }))
     try {
-      await run(() => api.put(`${BASE}/menus/${menuId.value}/sections/order`, { ids: swapped.map((s) => s.id) }))
+      await run(() => api.put(`${BASE}/menus/${owner.id}/sections/order`, { ids: swapped.map((s) => s.id) }))
     } catch (e) {
-      menu.value.sections = before
+      owner.sections = restorePositions(owner.sections, positions)
       show(e.message)
     }
   }
 
   /** Throws for the drawer. */
   async function saveSection(id, input) {
+    const target = menu.value
     const { section } = await run(() => api.put(`${BASE}/sections/${id}`, input))
-    menu.value.sections = menu.value.sections.map((s) => (s.id === section.id ? section : s))
+    target.sections = target.sections.map((s) => (s.id === section.id ? section : s))
     show(t('menus.cat.toast.saved', { name: nameOf(section, defaultLanguage) }))
     return section
   }
 
   /** Throws (409 while items exist). */
   async function deleteSection(id) {
-    const victim = sections.value.find((s) => s.id === id)
+    const target = menu.value
+    const victim = target.sections.find((s) => s.id === id)
     await run(() => api.delete(`${BASE}/sections/${id}`))
-    menu.value.sections = menu.value.sections.filter((s) => s.id !== id)
-    if (catId.value === id) catId.value = null
-    syncCounts()
+    target.sections = target.sections.filter((s) => s.id !== id)
+    if (menu.value === target && catId.value === id) catId.value = null
+    syncCounts(target)
     show(t('menus.cat.toast.deleted', { name: victim ? nameOf(victim, defaultLanguage) : '' }))
   }
 
   /** Throws. Reloads the menu because many items change. */
   async function applyDefaultGroups(id) {
+    const target = menu.value
     const { updated } = await run(() => api.post(`${BASE}/sections/${id}/apply-default-groups`, {}))
-    const { menu: data } = await run(() => api.get(`${BASE}/menus/${menuId.value}`))
-    menu.value = data
+    const { menu: data } = await run(() => api.get(`${BASE}/menus/${target.id}`))
+    if (menu.value === target) menu.value = data
     show(t('menus.cat.applied', { n: updated }))
     return updated
   }
