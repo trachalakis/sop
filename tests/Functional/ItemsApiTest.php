@@ -150,4 +150,64 @@ final class ItemsApiTest extends ApiTestCase
         $this->assertSame(400, $this->call(BulkStock::class, 'PUT', '/admin/api/items/stock', ['ids' => 'x', 'inStock' => true])->getStatusCode());
         $this->assertSame(422, $this->call(CopyItems::class, 'POST', '/admin/api/items/copy', ['ids' => [$a->getId()], 'targetMenuIds' => [$menu->getId()]])->getStatusCode(), 'same menu rejected');
     }
+
+    public function test_validation_errors_come_back_together_before_any_mutation(): void
+    {
+        [, $section] = $this->sectionWithDefault();
+        $item = MenuEntitiesTest::makeItem($this->em, $section, 'Keep', 10.0, 1);
+        $this->em->flush();
+        $id = $item->getId();
+        $sectionId = $section->getId();
+
+        $bad = $this->call(UpdateItem::class, 'PUT', '/admin/api/items/' . $id, ['price' => -1, 'printerIds' => [999999], 'sectionId' => 999999], ['id' => (string) $id]);
+        $this->assertSame(422, $bad->getStatusCode(), (string) $bad->getBody());
+        $fields = $this->json($bad)['error']['fields'];
+        $this->assertArrayHasKey('price', $fields);
+        $this->assertArrayHasKey('printerIds', $fields);
+        $this->assertArrayHasKey('sectionId', $fields);
+        $this->em->clear();
+        $reloaded = $this->em->find(MenuItem::class, $id);
+        $this->assertSame(10.0, $reloaded->getPrice());
+        $this->assertSame($sectionId, $reloaded->getMenuSection()->getId());
+
+        $before = count($this->em->find(\Domain\Entities\MenuSection::class, $sectionId)->getMenuItems());
+        $this->em->clear();
+        $create = $this->call(CreateItem::class, 'POST', '/admin/api/sections/' . $sectionId . '/items', [
+            'translations' => ['el' => ['name' => 'X']], 'price' => 1, 'printerIds' => [999999],
+        ], ['id' => (string) $sectionId]);
+        $this->assertSame(422, $create->getStatusCode(), (string) $create->getBody());
+        $this->assertArrayHasKey('printerIds', $this->json($create)['error']['fields']);
+        $this->em->clear();
+        $this->assertCount($before, $this->em->find(\Domain\Entities\MenuSection::class, $sectionId)->getMenuItems());
+    }
+
+    public function test_copy_rejections_and_skip_path(): void
+    {
+        [, $sectionA] = $this->sectionWithDefault();
+        [, $sectionB] = $this->sectionWithDefault();
+        $a = MenuEntitiesTest::makeItem($this->em, $sectionA, 'A');
+        $b = MenuEntitiesTest::makeItem($this->em, $sectionB, 'B');
+        $target = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
+        $this->em->flush();
+        $aId = $a->getId();
+        $bId = $b->getId();
+        $targetId = $target->getId();
+
+        $mixed = $this->call(CopyItems::class, 'POST', '/admin/api/items/copy', ['ids' => [$aId, $bId], 'targetMenuIds' => [$targetId]]);
+        $this->assertSame(422, $mixed->getStatusCode());
+        $this->assertArrayHasKey('ids', $this->json($mixed)['error']['fields']);
+
+        $unknownItem = $this->call(CopyItems::class, 'POST', '/admin/api/items/copy', ['ids' => [$aId, 999999], 'targetMenuIds' => [$targetId]]);
+        $this->assertSame(404, $unknownItem->getStatusCode());
+
+        $unknownTarget = $this->call(CopyItems::class, 'POST', '/admin/api/items/copy', ['ids' => [$aId], 'targetMenuIds' => [999999]]);
+        $this->assertSame(422, $unknownTarget->getStatusCode());
+        $this->assertArrayHasKey('targetMenuIds', $this->json($unknownTarget)['error']['fields']);
+
+        $first = $this->call(CopyItems::class, 'POST', '/admin/api/items/copy', ['ids' => [$aId], 'targetMenuIds' => [$targetId], 'overwrite' => false]);
+        $this->assertSame(200, $first->getStatusCode(), (string) $first->getBody());
+        $this->assertSame(['copied' => 1, 'skipped' => 0], $this->json($first));
+        $second = $this->call(CopyItems::class, 'POST', '/admin/api/items/copy', ['ids' => [$aId], 'targetMenuIds' => [$targetId], 'overwrite' => false]);
+        $this->assertSame(['copied' => 0, 'skipped' => 1], $this->json($second));
+    }
 }
