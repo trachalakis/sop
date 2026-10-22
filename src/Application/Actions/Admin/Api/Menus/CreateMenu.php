@@ -36,6 +36,14 @@ final class CreateMenu
         if ($type === null) {
             $errors['menuType'] = 'Μη έγκυρος τύπος μενού';
         }
+        $note = null;
+        if (array_key_exists('note', $body) && $body['note'] !== null) {
+            if (!is_scalar($body['note']) || mb_strlen(trim((string) $body['note'])) > 255) {
+                $errors['note'] = 'Η σημείωση δεν μπορεί να ξεπερνά τους 255 χαρακτήρες';
+            } else {
+                $note = trim((string) $body['note']) === '' ? null : trim((string) $body['note']);
+            }
+        }
         $source = null;
         if (isset($body['copyFromMenuId']) && $body['copyFromMenuId'] !== '') {
             $source = is_numeric($body['copyFromMenuId']) ? $this->menus->find((int) $body['copyFromMenuId']) : null;
@@ -52,6 +60,7 @@ final class CreateMenu
 
         $menu = new Menu();
         $menu->setName($name);
+        $menu->setNote($note);
         $menu->setMenuType($type);
         $menu->setIsActive(true);
         $menu->setCreatedAt(new DateTimeImmutable());

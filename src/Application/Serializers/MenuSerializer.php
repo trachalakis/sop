@@ -20,6 +20,7 @@ final class MenuSerializer
         return [
             'id' => $menu->getId(),
             'name' => $menu->getName(),
+            'note' => $menu->getNote(),
             'menuType' => $menu->getMenuType(),
             'isActive' => $menu->getIsActive(),
             'sectionCount' => $menu->getMenuSections()->count(),
@@ -40,6 +41,7 @@ final class MenuSerializer
         return [
             'id' => $menu->getId(),
             'name' => $menu->getName(),
+            'note' => $menu->getNote(),
             'menuType' => $menu->getMenuType(),
             'isActive' => $menu->getIsActive(),
             'sections' => array_map(fn(MenuSection $s) => MenuSectionSerializer::toArray($s, $languages), $sections),

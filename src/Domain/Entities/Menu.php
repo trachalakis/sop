@@ -35,6 +35,9 @@ class Menu
     #[ORM\Column(type: 'string', name: 'name', unique: true)]
     private string $name;
 
+    #[ORM\Column(type: 'string', name: 'note', length: 255, nullable: true)]
+    private ?string $note = null;
+
     public function __construct()
     {
         $this->menuSections = new ArrayCollection;
@@ -65,6 +68,11 @@ class Menu
         return $this->menuType->value;
     }
 
+    public function getNote(): ?string
+    {
+        return $this->note;
+    }
+
     public function getName(): string
     {
         return $this->name;
@@ -88,5 +96,10 @@ class Menu
     public function setName(string $name): void
     {
         $this->name = $name;
+    }
+
+    public function setNote(?string $note): void
+    {
+        $this->note = $note;
     }
 }

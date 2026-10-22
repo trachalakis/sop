@@ -49,6 +49,14 @@ final class UpdateMenu
                 $menu->setMenuType($type);
             }
         }
+        if (array_key_exists('note', $body)) {
+            if ($body['note'] !== null && (!is_scalar($body['note']) || mb_strlen(trim((string) $body['note'])) > 255)) {
+                $errors['note'] = 'Η σημείωση δεν μπορεί να ξεπερνά τους 255 χαρακτήρες';
+            } else {
+                $trimmed = $body['note'] === null ? '' : trim((string) $body['note']);
+                $menu->setNote($trimmed === '' ? null : $trimmed);
+            }
+        }
         if (array_key_exists('isActive', $body)) {
             $menu->setIsActive(filter_var($body['isActive'], FILTER_VALIDATE_BOOLEAN));
         }

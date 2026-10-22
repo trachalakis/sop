@@ -78,6 +78,7 @@ ddev exec php migrations/add_menu_sections_printers_and_in_stock.php
 ddev exec php migrations/add_api_permissions_for_menus.php
 ddev exec php migrations/convert_section_extras_to_item_groups.php
 ddev exec php migrations/dedupe_menu_item_translations.php   # pass --force if duplicate pairs differ in content
+ddev exec php migrations/add_menu_note.php
 ```
 
 Shared helper: `migrations/lib/migration_bootstrap.php` (env, PDO, `--dry-run`).

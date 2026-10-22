@@ -27,7 +27,7 @@ final class MenusApiTest extends ApiTestCase
         $this->assertSame('el', $data['defaultLanguage']);
         $this->assertContains('el', array_column($data['languages'], 'code'));
         $mine = array_values(array_filter($data['menus'], fn($m) => $m['id'] === $menu->getId()))[0];
-        $this->assertSame(['id' => $menu->getId(), 'name' => $menu->getName(), 'menuType' => 'a_la_carte', 'isActive' => true, 'sectionCount' => 1, 'itemCount' => 1], $mine);
+        $this->assertSame(['id' => $menu->getId(), 'name' => $menu->getName(), 'note' => null, 'menuType' => 'a_la_carte', 'isActive' => true, 'sectionCount' => 1, 'itemCount' => 1], $mine);
         foreach ($data['printers'] as $p) {
             $this->assertSame(['id', 'name'], array_keys($p));
         }
@@ -97,5 +97,26 @@ final class MenusApiTest extends ApiTestCase
         $sections = $this->em->getRepository(MenuSection::class)->findBy(['menu' => $menu->getId()], ['position' => 'asc']);
         $this->assertSame([$c->getId(), $a->getId(), $b->getId()], array_map(fn($s) => $s->getId(), $sections));
         $this->assertSame([1, 2, 3], array_map(fn($s) => $s->getPosition(), $sections));
+    }
+
+    public function test_note_round_trips_and_is_validated(): void
+    {
+        $create = $this->call(CreateMenu::class, 'POST', '/admin/api/menus', ['name' => $this->unique('Noted'), 'menuType' => 'a_la_carte', 'note' => '  Βεράντα · Σαβ–Κυρ  ']);
+        $this->assertSame(201, $create->getStatusCode());
+        $menu = $this->json($create)['menu'];
+        $this->assertSame('Βεράντα · Σαβ–Κυρ', $menu['note']);
+        $this->assertSame(['id', 'name', 'note', 'menuType', 'isActive', 'sections', 'items'], array_keys($menu));
+
+        $cleared = $this->call(UpdateMenu::class, 'PUT', '/admin/api/menus/' . $menu['id'], ['note' => '   '], ['id' => (string) $menu['id']]);
+        $this->assertSame(200, $cleared->getStatusCode());
+        $this->assertNull($this->json($cleared)['menu']['note']);
+
+        $long = $this->call(UpdateMenu::class, 'PUT', '/admin/api/menus/' . $menu['id'], ['note' => str_repeat('α', 256)], ['id' => (string) $menu['id']]);
+        $this->assertSame(422, $long->getStatusCode());
+        $this->assertArrayHasKey('note', $this->json($long)['error']['fields']);
+
+        $list = $this->json($this->call(ListMenus::class, 'GET', '/admin/api/menus'));
+        $mine = array_values(array_filter($list['menus'], fn($m) => $m['id'] === $menu['id']))[0];
+        $this->assertArrayHasKey('note', $mine);
     }
 }
