@@ -15,6 +15,9 @@ use Domain\Repositories\LanguagesRepository;
 /** Copy items, a section or a whole menu to other menus, matching sections and items by default-language name. */
 final class MenuCopyService
 {
+    /** @var Language[]|null */
+    private ?array $languages = null;
+
     public function __construct(
         private CloneMenuItem $cloneItem,
         private CloneMenuSection $cloneSection,
@@ -28,6 +31,7 @@ final class MenuCopyService
     /** @param MenuItem[] $items @param Menu[] $targets @return array{copied:int, skipped:int} */
     public function copyItems(array $items, array $targets, bool $overwrite): array
     {
+        $this->languages = null;
         $copied = 0;
         $skipped = 0;
         foreach ($targets as $target) {
@@ -107,19 +111,26 @@ final class MenuCopyService
         $existing->setInStock($source->getInStock());
         $existing->setIsDrink($source->getIsDrink());
         $existing->setTrackAvailableQuantity($source->getTrackAvailableQuantity());
-        $existing->setAvailableQuantity($source->getAvailableQuantity());
-        $existing->setBarcode($source->getBarcode());
-        $existing->setFiscalDepartment($source->getFiscalDepartment());
         $existing->setPrinters(new ArrayCollection($source->getPrinters()->toArray()));
 
         $translations = [];
-        foreach ($source->getTranslations() as $t) {
-            $translations[$t->getLanguage()->getIsoCode()] = ['name' => $t->getName(), 'description' => $t->getDescription()];
+        foreach ($this->languages() as $language) {
+            $code = $language->getIsoCode();
+            $t = $source->getTranslation($code);
+            $translations[$code] = $t !== null
+                ? ['name' => $t->getName(), 'description' => $t->getDescription()]
+                : ['name' => '', 'description' => null];
         }
-        $this->translations->applyToItem($existing, $translations, $this->languagesRepository->findBy(['isActive' => true]));
+        $this->translations->applyToItem($existing, $translations, $this->languages());
 
         $this->groups->replaceOnItem($existing, []);
         $this->groups->cloneGroupsTo($source->getOptionGroups(), $existing);
+    }
+
+    /** @return Language[] */
+    private function languages(): array
+    {
+        return $this->languages ??= $this->languagesRepository->findBy(['isActive' => true]);
     }
 
     private function nextPosition(MenuSection $section): int

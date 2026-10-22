@@ -47,6 +47,17 @@ final class MenuCopyServiceTest extends DatabaseTestCase
         $targetSection = MenuEntitiesTest::makeSection($this->em, $target, 'Grill');
         $targetSection->getTranslation('el')->setName('  grill EL ');   // case/whitespace-insensitive match
         $existing = MenuEntitiesTest::makeItem($this->em, $targetSection, 'Burger', 99.0, 1);
+        $existing->setInStock(false);
+        $existing->getTranslation('en')->setName('Old EN');
+        $stale = new OptionGroup();
+        $stale->setTitle('Stale');
+        $stale->setPosition(1);
+        $staleChoice = new Extra('Old extra', 1.0, $existing, null);
+        $stale->addChoice($staleChoice);
+        $existing->addOptionGroup($stale);
+        $existing->addExtra($staleChoice);
+        $burger->getTranslation('en')->setName('Burger EN');
+        $burger->getTranslation('en')->setDescription('Beef');
         $this->em->flush();
         $existingId = $existing->getId();
 
@@ -62,7 +73,13 @@ final class MenuCopyServiceTest extends DatabaseTestCase
         $this->assertSame(['copied' => 1, 'skipped' => 0], $r);
         $overwritten = $this->em->find(MenuItem::class, $existingId);
         $this->assertSame(10.0, $overwritten->getPrice(), 'overwritten in place');
+        $this->assertCount(1, $overwritten->getOptionGroups());
         $this->assertSame('Side', $overwritten->getOptionGroups()->first()->getTitle());
+        $this->assertCount(1, $overwritten->getExtras(), 'stale extra removed');
+        $this->assertSame('Fries', $overwritten->getExtras()->first()->getName());
+        $this->assertSame('Burger EN', $overwritten->getTranslation('en')->getName());
+        $this->assertSame('Beef', $overwritten->getTranslation('en')->getDescription());
+        $this->assertTrue($overwritten->getInStock());
         $this->assertCount(2, $this->em->find(Menu::class, $target->getId())->getMenuSections()->first()->getMenuItems(), 'no duplicate created');
     }
 
@@ -102,5 +119,30 @@ final class MenuCopyServiceTest extends DatabaseTestCase
         $counts = array_map(fn($s) => $s->getMenuItems()->count(), $target->getMenuSections()->toArray());
         sort($counts);
         $this->assertSame([1, 2], $counts);
+    }
+
+    public function test_copy_item_to_two_targets_creates_independent_clones(): void
+    {
+        [$menu, $section, $burger] = $this->sourceMenu();
+        $t1 = MenuEntitiesTest::makeMenu($this->em, 'tgt1 ' . bin2hex(random_bytes(3)));
+        $t2 = MenuEntitiesTest::makeMenu($this->em, 'tgt2 ' . bin2hex(random_bytes(3)));
+        $this->em->flush();
+        $sourceCount = $section->getMenuItems()->count();
+
+        $r = $this->copy->copyItems([$burger], [$t1, $t2], false);
+        $this->em->flush();
+        $this->assertSame(['copied' => 2, 'skipped' => 0], $r);
+
+        $ids = [];
+        foreach ([$t1, $t2] as $t) {
+            $this->assertCount(1, $t->getMenuSections());
+            $s = $t->getMenuSections()->first();
+            $this->assertNotSame($section, $s);
+            $this->assertCount(1, $s->getMenuItems());
+            $ids[] = $s->getMenuItems()->first()->getId();
+        }
+        $this->assertNotSame($ids[0], $ids[1]);
+        $this->assertNotSame($burger->getId(), $ids[0]);
+        $this->assertCount($sourceCount, $section->getMenuItems(), 'source section unchanged');
     }
 }
