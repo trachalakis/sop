@@ -116,4 +116,21 @@ describe('components', () => {
     expect(m.emitted('close')).toBeUndefined()
     m.unmount()
   })
+
+  it('BoTabs renders the note slot and the inactive class', () => {
+    const w = mount(BoTabs, {
+      props: { tabs: [{ id: 1, label: 'A', count: 3, inactive: true }, { id: 2, label: 'B' }], modelValue: 2 },
+      slots: { note: '<template #note="{ tab }">note {{ tab.id }}</template>' },
+    })
+    const tabs = w.findAll('.bo-tab')
+    expect(tabs[0].classes()).toContain('bo-tab--inactive')
+    expect(tabs[0].find('.bo-tab__note').text()).toBe('note 1')
+    expect(tabs[0].find('.bo-tab__count').text()).toBe('3')
+    expect(tabs[1].classes()).toContain('is-active')
+  })
+
+  it('BoIcon knows the gear and copy icons', () => {
+    expect(mount(BoIcon, { props: { name: 'gear' } }).find('path').exists()).toBe(true)
+    expect(mount(BoIcon, { props: { name: 'copy' } }).find('rect').exists()).toBe(true)
+  })
 })
