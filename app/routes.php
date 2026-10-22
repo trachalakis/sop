@@ -8,6 +8,11 @@ use Application\Actions\Admin\Api\Tables\CreateTable as ApiCreateTable;
 use Application\Actions\Admin\Api\Tables\UpdateTable as ApiUpdateTable;
 use Application\Actions\Admin\Api\Tables\DeleteTable as ApiDeleteTable;
 use Application\Actions\Admin\Api\Tables\SortTables as ApiSortTables;
+use Application\Actions\Admin\Api\Menus\ListMenus as ApiListMenus;
+use Application\Actions\Admin\Api\Menus\CreateMenu as ApiCreateMenu;
+use Application\Actions\Admin\Api\Menus\GetMenu as ApiGetMenu;
+use Application\Actions\Admin\Api\Menus\UpdateMenu as ApiUpdateMenu;
+use Application\Actions\Admin\Api\Menus\SortSections as ApiSortSections;
 use Application\Actions\Login;
 use Application\Actions\Logout;
 use Application\Actions\Sdp;
@@ -170,6 +175,13 @@ return function (App $app, $container) {
         $group->put('/api/tables/order', ApiSortTables::class);
         $group->put('/api/tables/{id:[0-9]+}', ApiUpdateTable::class);
         $group->delete('/api/tables/{id:[0-9]+}', ApiDeleteTable::class);
+
+        // JSON API — Menus
+        $group->get('/api/menus', ApiListMenus::class);
+        $group->post('/api/menus', ApiCreateMenu::class);
+        $group->get('/api/menus/{id:[0-9]+}', ApiGetMenu::class);
+        $group->put('/api/menus/{id:[0-9]+}', ApiUpdateMenu::class);
+        $group->put('/api/menus/{id:[0-9]+}/sections/order', ApiSortSections::class);
 
         $group->get('/menus', AdminMenus::class);
         $group->map(['GET', 'POST'], '/menus/create', CreateMenu::class);
