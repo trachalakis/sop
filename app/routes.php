@@ -19,6 +19,12 @@ use Application\Actions\Admin\Api\Sections\DeleteSection as ApiDeleteSection;
 use Application\Actions\Admin\Api\Sections\CopySection as ApiCopySection;
 use Application\Actions\Admin\Api\Sections\ApplyDefaultGroups as ApiApplyDefaultGroups;
 use Application\Actions\Admin\Api\Sections\SortItems as ApiSortItems;
+use Application\Actions\Admin\Api\Items\CreateItem as ApiCreateItem;
+use Application\Actions\Admin\Api\Items\UpdateItem as ApiUpdateItem;
+use Application\Actions\Admin\Api\Items\DeleteItem as ApiDeleteItem;
+use Application\Actions\Admin\Api\Items\CopyItems as ApiCopyItems;
+use Application\Actions\Admin\Api\Items\BulkStock as ApiBulkStock;
+use Application\Actions\Admin\Api\Items\BulkArchive as ApiBulkArchive;
 use Application\Actions\Login;
 use Application\Actions\Logout;
 use Application\Actions\Sdp;
@@ -196,6 +202,14 @@ return function (App $app, $container) {
         $group->post('/api/sections/{id:[0-9]+}/copy', ApiCopySection::class);
         $group->post('/api/sections/{id:[0-9]+}/apply-default-groups', ApiApplyDefaultGroups::class);
         $group->put('/api/sections/{id:[0-9]+}/items/order', ApiSortItems::class);
+
+        // JSON API — Items (fixed sub-paths before {id})
+        $group->post('/api/sections/{id:[0-9]+}/items', ApiCreateItem::class);
+        $group->post('/api/items/copy', ApiCopyItems::class);
+        $group->put('/api/items/stock', ApiBulkStock::class);
+        $group->put('/api/items/archive', ApiBulkArchive::class);
+        $group->put('/api/items/{id:[0-9]+}', ApiUpdateItem::class);
+        $group->delete('/api/items/{id:[0-9]+}', ApiDeleteItem::class);
 
         $group->get('/menus', AdminMenus::class);
         $group->map(['GET', 'POST'], '/menus/create', CreateMenu::class);
