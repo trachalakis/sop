@@ -25,7 +25,14 @@ final class TranslationsInput
                 $errors['translations'] = sprintf('Άγνωστη γλώσσα «%s»', (string) $code);
                 continue;
             }
-            $t = is_array($t) ? $t : [];
+            if (!is_array($t)) {
+                $errors['translations'] = sprintf('Μη έγκυρη μετάφραση για «%s»', (string) $code);
+                continue;
+            }
+            if ((isset($t['name']) && !is_scalar($t['name'])) || (isset($t['description']) && !is_scalar($t['description']))) {
+                $errors[$code === $defaultCode ? 'name' : 'translations'] = 'Μη έγκυρο όνομα ή περιγραφή';
+                continue;
+            }
             $name = trim((string) ($t['name'] ?? ''));
             $description = $withDescription ? trim((string) ($t['description'] ?? '')) : '';
             if (mb_strlen($name) > self::NAME_MAX) {

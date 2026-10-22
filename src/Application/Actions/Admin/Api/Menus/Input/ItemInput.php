@@ -28,7 +28,8 @@ final class ItemInput
             }
         }
         if ($create || array_key_exists('priceUnit', $body)) {
-            $unit = PriceUnit::tryFrom((string) ($body['priceUnit'] ?? 'item'));
+            $rawUnit = $body['priceUnit'] ?? 'item';
+            $unit = is_string($rawUnit) ? PriceUnit::tryFrom($rawUnit) : null;
             if ($unit === null) {
                 $errors['priceUnit'] = 'Μη έγκυρη μονάδα τιμής';
             } else {
@@ -52,7 +53,9 @@ final class ItemInput
                 $data['availableQuantity'] = (int) $q;
             }
         }
-        if (array_key_exists('barcode', $body)) {
+        if (array_key_exists('barcode', $body) && $body['barcode'] !== null && !is_scalar($body['barcode'])) {
+            $errors['barcode'] = 'Μη έγκυρο barcode';
+        } elseif (array_key_exists('barcode', $body)) {
             $b = $body['barcode'] === null ? null : trim((string) $body['barcode']);
             if ($b !== null && mb_strlen($b) > 64) {
                 $errors['barcode'] = 'Το barcode δεν μπορεί να ξεπερνά τους 64 χαρακτήρες';

@@ -19,6 +19,9 @@ final class OptionGroupsInput
             if (!is_array($g)) {
                 return ['groups' => [], 'error' => sprintf('Η ομάδα %d δεν είναι έγκυρη', $i + 1)];
             }
+            if (isset($g['title']) && !is_scalar($g['title'])) {
+                return ['groups' => [], 'error' => sprintf('Η ομάδα %d χρειάζεται όνομα (έως 128 χαρακτήρες)', $i + 1)];
+            }
             $title = trim((string) ($g['title'] ?? ''));
             if ($title === '' || mb_strlen($title) > 128) {
                 return ['groups' => [], 'error' => sprintf('Η ομάδα %d χρειάζεται όνομα (έως 128 χαρακτήρες)', $i + 1)];
@@ -27,6 +30,9 @@ final class OptionGroupsInput
             foreach (is_array($g['choices'] ?? null) ? $g['choices'] : [] as $c) {
                 if (!is_array($c)) {
                     continue;
+                }
+                if (isset($c['name']) && !is_scalar($c['name'])) {
+                    return ['groups' => [], 'error' => sprintf('Η ομάδα %d έχει μη έγκυρη επιλογή', $i + 1)];
                 }
                 $name = trim((string) ($c['name'] ?? ''));
                 if ($name === '') {

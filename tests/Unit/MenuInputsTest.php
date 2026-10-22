@@ -97,4 +97,21 @@ final class MenuInputsTest extends TestCase
         $this->assertArrayHasKey('name', $bad['errors']);
         $this->assertArrayHasKey('printerIds', $bad['errors']);
     }
+
+    public function test_malformed_translation_entries_and_array_values_are_rejected(): void
+    {
+        $r = TranslationsInput::parse(['en' => 'Souvlaki'], self::CODES, 'el', false, false);
+        $this->assertArrayHasKey('translations', $r['errors']);
+        $this->assertSame([], $r['translations'], 'nothing is marked for deletion');
+
+        $r = TranslationsInput::parse(['el' => ['name' => ['x']]], self::CODES, 'el', true, true);
+        $this->assertArrayHasKey('name', $r['errors']);
+
+        $this->assertNotNull(OptionGroupsInput::parse([['title' => ['x'], 'choices' => [['name' => 'a', 'price' => 0]]]])['error']);
+        $this->assertNotNull(OptionGroupsInput::parse([['title' => 'X', 'choices' => [['name' => ['a'], 'price' => 0]]]])['error']);
+
+        $item = ItemInput::parse(['barcode' => ['1'], 'priceUnit' => ['kg']], self::CODES, 'el', false);
+        $this->assertArrayHasKey('barcode', $item['errors']);
+        $this->assertArrayHasKey('priceUnit', $item['errors']);
+    }
 }
