@@ -43,6 +43,7 @@ class MenuSection
     private int $position;
 
     #[ORM\OneToMany(targetEntity: MenuSectionTranslation::class, mappedBy: 'menuSection', cascade: ['persist'], orphanRemoval: true)]
+    #[ORM\OrderBy(['id' => 'ASC'])]
     private Collection $translations;
 
     #[ORM\ManyToMany(targetEntity: Printer::class)]

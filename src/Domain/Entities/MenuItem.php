@@ -79,6 +79,7 @@ class MenuItem
     private bool $trackAvailableQuantity;
 
     #[ORM\OneToMany(targetEntity: MenuItemTranslation::class, mappedBy: 'menuItem', cascade: ['persist'], orphanRemoval: true)]
+    #[ORM\OrderBy(['id' => 'ASC'])]
     private $translations;
 
     public function __construct() {

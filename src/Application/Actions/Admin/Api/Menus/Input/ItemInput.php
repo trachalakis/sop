@@ -21,7 +21,7 @@ final class ItemInput
         }
         if ($create || array_key_exists('price', $body)) {
             $price = $body['price'] ?? null;
-            if (!is_numeric($price) || (float) $price < 0) {
+            if (!is_numeric($price) || !is_finite((float) $price) || (float) $price < 0 || (float) $price > 100000) {
                 $errors['price'] = 'Δώστε μια τιμή (0 ή μεγαλύτερη)';
             } else {
                 $data['price'] = round((float) $price, 2);

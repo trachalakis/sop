@@ -210,4 +210,28 @@ final class ItemsApiTest extends ApiTestCase
         $second = $this->call(CopyItems::class, 'POST', '/admin/api/items/copy', ['ids' => [$aId], 'targetMenuIds' => [$targetId], 'overwrite' => false]);
         $this->assertSame(['copied' => 0, 'skipped' => 1], $this->json($second));
     }
+
+    public function test_copy_skips_archived_items(): void
+    {
+        [, $section] = $this->sectionWithDefault();
+        $active = MenuEntitiesTest::makeItem($this->em, $section, 'Active', 1.0, 1);
+        $archived = MenuEntitiesTest::makeItem($this->em, $section, 'Archived', 2.0, 2);
+        $archived->setIsArchived(true);
+        $target = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
+        $this->em->flush();
+        $targetId = $target->getId();
+
+        $copy = $this->call(CopyItems::class, 'POST', '/admin/api/items/copy', ['ids' => [$active->getId(), $archived->getId()], 'targetMenuIds' => [$targetId]]);
+        $this->assertSame(200, $copy->getStatusCode(), (string) $copy->getBody());
+        $this->assertSame(['copied' => 1, 'skipped' => 1], $this->json($copy));
+        $this->em->clear();
+        $count = 0;
+        foreach ($this->em->find(\Domain\Entities\Menu::class, $targetId)->getMenuSections() as $s) {
+            $count += count($s->getMenuItems());
+        }
+        $this->assertSame(1, $count);
+
+        $onlyArchived = $this->call(CopyItems::class, 'POST', '/admin/api/items/copy', ['ids' => [$archived->getId()], 'targetMenuIds' => [$targetId]]);
+        $this->assertSame(['copied' => 0, 'skipped' => 1], $this->json($onlyArchived));
+    }
 }

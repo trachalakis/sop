@@ -79,5 +79,6 @@ try {
     printf("Created %d groups and attached %d extras. Migration completed successfully.\n", count($itemsWithExtras) + count($sectionsWithExtras), $attached);
 } catch (PDOException $e) {
     $pdo->rollBack();
-    die("Migration failed, rolled back. Error: " . $e->getMessage() . "\n");
+    fwrite(STDERR, "Migration failed, rolled back. Error: " . $e->getMessage() . "\n");
+    exit(1);
 }

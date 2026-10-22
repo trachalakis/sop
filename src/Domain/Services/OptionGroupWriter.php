@@ -67,6 +67,8 @@ final class OptionGroupWriter
             $group->setPosition(++$position);
             $target->addOptionGroup($group);
             foreach ($source->getChoices() as $choice) {
+                // After convert_section_extras_to_item_groups.php no section-group choice carries menu_section_id,
+                // so this branch only matters for data created before that migration.
                 $keepsSectionOwner = $target instanceof MenuSection && $choice->getMenuSection() !== null;
                 $extra = new Extra(
                     $choice->getName(),

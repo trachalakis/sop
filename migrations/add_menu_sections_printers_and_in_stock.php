@@ -40,5 +40,6 @@ try {
     echo "Migration completed successfully.\n";
 } catch (PDOException $e) {
     $pdo->rollBack();
-    die("Migration failed, rolled back. Error: " . $e->getMessage() . "\n");
+    fwrite(STDERR, "Migration failed, rolled back. Error: " . $e->getMessage() . "\n");
+    exit(1);
 }

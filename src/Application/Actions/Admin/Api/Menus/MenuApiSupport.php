@@ -53,7 +53,7 @@ final class MenuApiSupport
         if ($ids === []) {
             return [];
         }
-        $found = $this->printers->findBy(['id' => $ids, 'isActive' => true]);
+        $found = $this->printers->findBy(['id' => $ids, 'isActive' => true, 'isUtilityPrinter' => false]);
         return count($found) === count($ids) ? array_values($found) : null;
     }
 

@@ -32,6 +32,11 @@ final class CopyItems
         if (count($items) !== count($ids)) {
             return JsonResponse::error($response, 404, 'not_found', 'Κάποιο προϊόν δεν βρέθηκε');
         }
+        $archived = count(array_filter($items, fn(MenuItem $i) => $i->getIsArchived()));
+        $items = array_values(array_filter($items, fn(MenuItem $i) => !$i->getIsArchived()));
+        if ($items === []) {
+            return JsonResponse::ok($response, ['copied' => 0, 'skipped' => $archived]);
+        }
         $menuIds = array_unique(array_map(fn(MenuItem $i) => $i->getMenuSection()->getMenu()->getId(), $items));
         if (count($menuIds) !== 1) {
             return JsonResponse::error($response, 422, 'validation', 'Μη έγκυρα στοιχεία', ['ids' => 'Τα προϊόντα πρέπει να ανήκουν στο ίδιο μενού']);
@@ -47,6 +52,7 @@ final class CopyItems
         }
         $result = $this->copy->copyItems($items, $targets, filter_var($body['overwrite'] ?? false, FILTER_VALIDATE_BOOLEAN));
         $this->support->flush();
+        $result['skipped'] += $archived;
         return JsonResponse::ok($response, $result);
     }
 }

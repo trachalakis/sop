@@ -48,5 +48,6 @@ try {
     printf("Added the column; %d rows updated. Migration completed successfully.\n", $filled);
 } catch (PDOException $e) {
     $pdo->rollBack();
-    die("Migration failed, rolled back. Error: " . $e->getMessage() . "\n");
+    fwrite(STDERR, "Migration failed, rolled back. Error: " . $e->getMessage() . "\n");
+    exit(1);
 }

@@ -32,6 +32,7 @@ final class MenuInputsTest extends TestCase
         $this->assertNotNull(OptionGroupsInput::parse([['title' => 'X', 'maxChoices' => 0, 'choices' => [['name' => 'a', 'price' => 0]]]])['error'], 'maxChoices < 1');
         $this->assertNotNull(OptionGroupsInput::parse([['title' => 'X', 'maxChoices' => 11, 'choices' => [['name' => 'a', 'price' => 0]]]])['error'], 'maxChoices > 10');
         $this->assertNotNull(OptionGroupsInput::parse([['title' => 'X', 'choices' => [['name' => 'a', 'price' => -1]]]])['error'], 'negative price');
+        $this->assertNotNull(OptionGroupsInput::parse([['title' => 'X', 'choices' => [['name' => 'a', 'price' => '1e400']]]])['error'], 'non-finite price');
         $this->assertSame([], OptionGroupsInput::parse([])['groups']);
     }
 
@@ -74,6 +75,8 @@ final class MenuInputsTest extends TestCase
         foreach (['name', 'price', 'priceUnit', 'availableQuantity', 'fiscalDepartment', 'barcode'] as $field) {
             $this->assertArrayHasKey($field, $bad['errors'], $field);
         }
+        $infinite = ItemInput::parse(['translations' => ['el' => ['name' => 'Μπύρα']], 'price' => '1e400'], self::CODES, 'el', true);
+        $this->assertArrayHasKey('price', $infinite['errors'], 'non-finite price');
     }
 
     public function test_item_input_update_is_partial(): void
