@@ -59,6 +59,12 @@ class Supply
     #[ORM\Column(type: 'string', name: 'note', length: 255, nullable: true)]
     private ?string $note = null;
 
+    #[ORM\Column(type: 'string', name: 'base_unit', length: 8, nullable: true)]
+    private ?string $baseUnit = null;
+
+    #[ORM\Column(type: 'float', name: 'base_quantity', nullable: true)]
+    private ?float $baseQuantity = null;
+
     #[ORM\Column(type: 'boolean', name: 'is_active')]
     private bool $isActive = true;
 
@@ -192,6 +198,35 @@ class Supply
     public function setSupplyGroup(SupplyGroup $supplyGroup): void
     {
     	$this->supplyGroup = $supplyGroup;
+    }
+
+    public function getBaseUnit(): ?string
+    {
+        return $this->baseUnit;
+    }
+
+    public function setBaseUnit(?string $baseUnit): void
+    {
+        $this->baseUnit = $baseUnit;
+    }
+
+    public function getBaseQuantity(): ?float
+    {
+        return $this->baseQuantity;
+    }
+
+    public function setBaseQuantity(?float $baseQuantity): void
+    {
+        $this->baseQuantity = $baseQuantity;
+    }
+
+    /** Price of one base unit (g, ml or pc); null while the base quantity is unset or zero. */
+    public function costPerBase(): ?float
+    {
+        if ($this->baseQuantity === null || $this->baseQuantity == 0.0) {
+            return null;
+        }
+        return $this->price / $this->baseQuantity;
     }
 
     public function getPriceHistory(): Collection

@@ -12,6 +12,7 @@ use Domain\Entities\MenuItemIngredient;
 use Domain\Entities\MenuSection;
 use Domain\Entities\OptionGroup;
 use Domain\Entities\Printer;
+use Domain\Entities\Recipe;
 use Domain\Enums\PriceUnit;
 use Domain\Repositories\MenuItemsRepository;
 
@@ -35,6 +36,10 @@ class MenuItem
 
     #[ORM\OneToMany(targetEntity: MenuItemIngredient::class, mappedBy: 'menuItem', cascade: ['persist'], orphanRemoval: true)]
     private Collection $ingredients;
+
+    #[ORM\ManyToOne(targetEntity: Recipe::class, inversedBy: 'menuItems')]
+    #[ORM\JoinColumn(name: 'recipe_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
+    private ?Recipe $recipe = null;
 
     #[ORM\Column(type: 'boolean', name: 'is_active')]
     private bool $isActive;
@@ -317,6 +322,16 @@ class MenuItem
     }
 
     public function getInStock(): bool { return $this->inStock; }
+
+    public function getRecipe(): ?Recipe
+    {
+        return $this->recipe;
+    }
+
+    public function setRecipe(?Recipe $recipe): void
+    {
+        $this->recipe = $recipe;
+    }
     public function setInStock(bool $inStock): void { $this->inStock = $inStock; }
 
     /** @return Collection<int, OptionGroup> */

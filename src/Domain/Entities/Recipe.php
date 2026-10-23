@@ -9,6 +9,7 @@ use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Domain\Entities\Ingredient;
 use Domain\Entities\MenuItem;
+use Domain\Enums\RecipeKind;
 use Domain\Repositories\RecipesRepository;
 
 #[ORM\Entity(repositoryClass: RecipesRepository::class)]
@@ -35,9 +36,11 @@ class Recipe
     #[ORM\Column(type: 'text', name: 'comments', nullable: true)]
     private ?string $comments = null;
 
-    #[ORM\ManyToOne(targetEntity: MenuItem::class)]
-    #[ORM\JoinColumn(name: 'menu_item_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
-    private ?MenuItem $menuItem = null;
+    #[ORM\Column(type: 'string', enumType: RecipeKind::class, name: 'kind', length: 16)]
+    private RecipeKind $kind = RecipeKind::dish;
+
+    #[ORM\OneToMany(targetEntity: MenuItem::class, mappedBy: 'recipe')]
+    private Collection $menuItems;
 
     #[ORM\OneToMany(targetEntity: Ingredient::class, mappedBy: 'recipe', cascade: ['persist', 'remove'], orphanRemoval: true)]
     private Collection $ingredients;
@@ -45,6 +48,7 @@ class Recipe
     public function __construct()
     {
         $this->ingredients = new ArrayCollection();
+        $this->menuItems = new ArrayCollection();
     }
 
     public function getId(): int
@@ -77,9 +81,27 @@ class Recipe
         return $this->comments;
     }
 
-    public function getMenuItem(): ?MenuItem
+    public function getKind(): RecipeKind
     {
-        return $this->menuItem;
+        return $this->kind;
+    }
+
+    /**
+     * The menu items that use this recipe, ordered by menu name then item name.
+     *
+     * @return Collection<int, MenuItem>
+     */
+    public function getMenuItems(): Collection
+    {
+        $items = $this->menuItems->toArray();
+        $label = static function (MenuItem $item): string {
+            $translation = $item->getTranslation('el') ?? ($item->getTranslations()->first() ?: null);
+            return $translation?->getName() ?? '';
+        };
+        usort($items, static fn(MenuItem $a, MenuItem $b) =>
+            [$a->getMenuSection()->getMenu()->getName(), $label($a)] <=> [$b->getMenuSection()->getMenu()->getName(), $label($b)]
+        );
+        return new ArrayCollection($items);
     }
 
     public function getIngredients(): Collection
@@ -140,9 +162,9 @@ class Recipe
         $this->comments = $comments;
     }
 
-    public function setMenuItem(?MenuItem $menuItem): void
+    public function setKind(RecipeKind $kind): void
     {
-        $this->menuItem = $menuItem;
+        $this->kind = $kind;
     }
 
     public function setIngredients(array $ingredients): void

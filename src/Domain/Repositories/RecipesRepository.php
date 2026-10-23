@@ -5,22 +5,30 @@ declare(strict_types=1);
 namespace Domain\Repositories;
 
 use Doctrine\ORM\EntityRepository;
+use Domain\Entities\MenuItem;
 use Domain\Entities\Recipe;
 
 class RecipesRepository extends EntityRepository
 {
+    /** @return array<int, Recipe> the recipe of every menu item that has one, keyed by menu-item id */
     public function findMenuItemRecipes(): array
     {
-        return $this->createQueryBuilder('r')
-            ->where('r.menuItem IS NOT NULL')
+        $menuItems = $this->getEntityManager()->createQueryBuilder()
+            ->select('mi', 'r', 'i', 's', 'ph')
+            ->from(MenuItem::class, 'mi')
+            ->join('mi.recipe', 'r')
             ->leftJoin('r.ingredients', 'i')
-            ->addSelect('i')
             ->leftJoin('i.supply', 's')
-            ->addSelect('s')
             ->leftJoin('s.priceHistory', 'ph')
-            ->addSelect('ph')
+            ->where('mi.recipe IS NOT NULL')
             ->getQuery()
             ->getResult();
+
+        $recipes = [];
+        foreach ($menuItems as $menuItem) {
+            $recipes[$menuItem->getId()] = $menuItem->getRecipe();
+        }
+        return $recipes;
     }
 
     public function persist(Recipe $recipe): void

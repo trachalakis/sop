@@ -38,10 +38,7 @@ final class OrdersReportService
     {
         $ordersArray = is_array($orders) ? $orders : iterator_to_array($orders);
 
-        $recipesByMenuItemId = [];
-        foreach ($this->recipesRepository->findMenuItemRecipes() as $recipe) {
-            $recipesByMenuItemId[$recipe->getMenuItem()->getId()] = $recipe;
-        }
+        $recipesByMenuItemId = $this->recipesRepository->findMenuItemRecipes();
 
         $sales             = 0.0;
         $salesTakeAway     = 0.0;

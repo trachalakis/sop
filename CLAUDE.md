@@ -91,6 +91,12 @@ ddev exec php migrations/add_supplier_contacts_and_backup_suppliers.php
 ddev exec php migrations/add_api_permissions_for_supplies.php   # grants the three supplies API paths to the roles allowed on /admin/supplies
 ```
 
+Recipes (2026-10-24) — supports `--dry-run` (runs every step, prints the row counts, rolls back):
+
+```bash
+ddev exec php migrations/add_recipe_kind_menu_item_link_and_base_units.php
+```
+
 Shared helper: `migrations/lib/migration_bootstrap.php` (env, PDO, `--dry-run`).
 
 ## Architecture
