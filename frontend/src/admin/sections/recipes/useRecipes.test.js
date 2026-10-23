@@ -453,21 +453,26 @@ describe('useRecipes', () => {
     expect(m.pickerRows.value.map((r) => `${r.kind}:${r.refId}`)).toEqual(['supply:1', 'supply:2'])
   })
 
-  describe('refreshing the list after a write to a recipe others use', () => {
+  describe('refreshing the list after a write', () => {
     const prepSummary = (over) => summary({ id: 2, name: 'Σάλτσα', kind: 'prep', yield: 1000, yieldUnit: 'g', menuItemCount: 0, usedInCount: 2, ...over })
     const prepDetail = (over) => detail({ ...prepSummary(), ingredients: [line()], ...over })
     const listPayload = (recipes) => ({ recipes, supplies: [], menuItems: [], units: [] })
+    // The refresh is fire-and-forget, so tests let the event loop turn instead of awaiting the write.
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+    const used = (m) => { m.recipes.value = m.recipes.value.map((r) => (r.id === 2 ? prepSummary() : r)) }
+    const fullList = (over = {}) => listPayload([
+      summary({ id: 1, name: 'Μουσακάς', ...(over[1] || {}) }),
+      prepSummary(over[2] || {}),
+      summary({ id: 3, name: 'Τζατζίκι', menuItemCount: 0, ...(over[3] || {}) }),
+    ])
 
     it('a quantity change on a preparation with usedInCount 2 refetches the list so the dependent dish carries the new cost', async () => {
       const m = useRecipes(props(prepDetail()))
-      m.recipes.value = m.recipes.value.map((r) => (r.id === 2 ? prepSummary() : r))
+      used(m)
       api.put.mockResolvedValueOnce({ recipe: prepDetail({ perUnitCost: 0.02, ingredients: [line({ quantity: 250, cost: 1.25 })] }), summary: prepSummary({ perUnitCost: 0.02 }) })
-      api.get.mockResolvedValueOnce(listPayload([
-        summary({ id: 1, name: 'Μουσακάς', perUnitCost: 4.75, menuItemCount: 2 }),
-        prepSummary({ perUnitCost: 0.02 }),
-        summary({ id: 3, name: 'Τζατζίκι', menuItemCount: 0 }),
-      ]))
+      api.get.mockResolvedValueOnce(fullList({ 1: { perUnitCost: 4.75, menuItemCount: 2 }, 2: { perUnitCost: 0.02 } }))
       await m.setQuantity(11, 250)
+      await flush()
       expect(api.put).toHaveBeenCalledTimes(1)
       expect(api.get).toHaveBeenCalledTimes(1)
       expect(api.get).toHaveBeenCalledWith('/admin/api/recipes')
@@ -478,39 +483,82 @@ describe('useRecipes', () => {
       expect(m.busy.value).toBe(false)
     })
 
+    it('the write resolves on its own response, without waiting for the refresh', async () => {
+      const m = useRecipes(props(prepDetail()))
+      used(m)
+      const refresh = deferred()
+      api.put.mockResolvedValueOnce({ recipe: prepDetail(), summary: prepSummary() })
+      api.get.mockReturnValueOnce(refresh.promise)
+      await m.setQuantity(11, 250)
+      expect(api.get).toHaveBeenCalledTimes(1)
+      expect(m.busy.value).toBe(false)
+      refresh.resolve(fullList({ 1: { perUnitCost: 7 } }))
+      await flush()
+      expect(m.recipes.value.find((r) => r.id === 1).perUnitCost).toBe(7)
+    })
+
     it('the same change on a preparation nothing uses makes no list call', async () => {
       const m = useRecipes(props(prepDetail({ usedInCount: 0 })))
       m.recipes.value = m.recipes.value.map((r) => (r.id === 2 ? prepSummary({ usedInCount: 0 }) : r))
       api.put.mockResolvedValueOnce({ recipe: prepDetail({ usedInCount: 0, ingredients: [line({ quantity: 250 })] }), summary: prepSummary({ usedInCount: 0, perUnitCost: 0.02 }) })
       await m.setQuantity(11, 250)
+      await flush()
       expect(api.put).toHaveBeenCalledTimes(1)
       expect(api.get).not.toHaveBeenCalled()
       expect(m.recipes.value.find((r) => r.id === 2).perUnitCost).toBe(0.02)
     })
 
-    it('patchRecipe, addIngredient and removeIngredient on a used preparation also refresh', async () => {
+    it('patchRecipe, addIngredient (supply) and removeIngredient on a used preparation also refresh', async () => {
       const m = useRecipes(props(prepDetail()))
-      m.recipes.value = m.recipes.value.map((r) => (r.id === 2 ? prepSummary() : r))
+      used(m)
       const answer = { recipe: prepDetail(), summary: prepSummary() }
-      const list = listPayload([summary({ id: 1, name: 'Μουσακάς' }), prepSummary(), summary({ id: 3, name: 'Τζατζίκι' })])
       api.put.mockResolvedValueOnce(answer)
       api.post.mockResolvedValueOnce(answer)
       api.delete.mockResolvedValueOnce(answer)
-      api.get.mockResolvedValue(list)
+      api.get.mockResolvedValueOnce(fullList()).mockResolvedValueOnce(fullList()).mockResolvedValueOnce(fullList())
       await m.patchRecipe({ yield: 500 })
+      await flush()
       expect(api.get).toHaveBeenCalledTimes(1)
       await m.addIngredient('supply', 2)
+      await flush()
       expect(api.get).toHaveBeenCalledTimes(2)
       await m.removeIngredient(11)
+      await flush()
       expect(api.get).toHaveBeenCalledTimes(3)
+    })
+
+    it('adding a preparation line to a recipe nothing uses refreshes, because that preparation is now used', async () => {
+      const m = useRecipes(props(detail({ id: 3, name: 'Τζατζίκι' })))
+      api.post.mockResolvedValueOnce({ recipe: detail({ id: 3, name: 'Τζατζίκι', ingredients: [line({ id: 31, kind: 'preparation', refId: 2, name: 'Σάλτσα' })] }), summary: summary({ id: 3, name: 'Τζατζίκι' }) })
+      api.get.mockResolvedValueOnce(fullList({ 2: { usedInCount: 3 } }))
+      await m.addIngredient('preparation', 2)
+      await flush()
+      expect(api.get).toHaveBeenCalledTimes(1)
+      expect(m.recipes.value.find((r) => r.id === 2).usedInCount).toBe(3)
+    })
+
+    it('removing a preparation line refreshes; removing a supply line from an unused recipe does not', async () => {
+      const m = useRecipes(props(detail({ id: 3, name: 'Τζατζίκι', ingredients: [line({ id: 31, kind: 'preparation', refId: 2, name: 'Σάλτσα' }), line({ id: 32 })] })))
+      api.delete.mockResolvedValueOnce({ recipe: detail({ id: 3, name: 'Τζατζίκι', ingredients: [line({ id: 32 })] }), summary: summary({ id: 3, name: 'Τζατζίκι' }) })
+      api.get.mockResolvedValueOnce(fullList({ 2: { usedInCount: 0 } }))
+      await m.removeIngredient(31)
+      await flush()
+      expect(api.get).toHaveBeenCalledTimes(1)
+      expect(m.recipes.value.find((r) => r.id === 2).usedInCount).toBe(0)
+      api.delete.mockResolvedValueOnce({ recipe: detail({ id: 3, name: 'Τζατζίκι' }), summary: summary({ id: 3, name: 'Τζατζίκι' }) })
+      await m.removeIngredient(32)
+      await flush()
+      expect(api.get).toHaveBeenCalledTimes(1)
     })
 
     it('a failed refresh keeps the list, does not toast over the write and leaves busy off', async () => {
       const m = useRecipes(props(prepDetail()))
-      m.recipes.value = m.recipes.value.map((r) => (r.id === 2 ? prepSummary() : r))
+      used(m)
       api.put.mockResolvedValueOnce({ recipe: prepDetail({ ingredients: [line({ quantity: 250 })] }), summary: prepSummary({ perUnitCost: 0.02 }) })
       api.get.mockRejectedValueOnce(new ApiError(500, 'error', 'Σφάλμα'))
       await m.setQuantity(11, 250)
+      await flush()
+      expect(api.get).toHaveBeenCalledTimes(1)
       expect(m.recipes.value.map((r) => r.id)).toEqual([1, 2, 3])
       expect(m.recipes.value.find((r) => r.id === 2).perUnitCost).toBe(0.02)
       expect(m.recipe.value.ingredients[0].quantity).toBe(250)
@@ -520,21 +568,99 @@ describe('useRecipes', () => {
 
     it('a slow refresh cannot land over a newer one', async () => {
       const m = useRecipes(props(prepDetail()))
-      m.recipes.value = m.recipes.value.map((r) => (r.id === 2 ? prepSummary() : r))
+      used(m)
       const slow = deferred()
       const fast = deferred()
-      api.put.mockResolvedValue({ recipe: prepDetail(), summary: prepSummary() })
+      api.put.mockResolvedValueOnce({ recipe: prepDetail(), summary: prepSummary() })
+      api.put.mockResolvedValueOnce({ recipe: prepDetail(), summary: prepSummary() })
       api.get.mockReturnValueOnce(slow.promise).mockReturnValueOnce(fast.promise)
-      const first = m.setQuantity(11, 1)
-      await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
-      const second = m.setQuantity(11, 2)
-      await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
+      await m.setQuantity(11, 1)
+      await m.setQuantity(11, 2)
       expect(api.get).toHaveBeenCalledTimes(2)
-      fast.resolve(listPayload([summary({ id: 1, name: 'Μουσακάς', perUnitCost: 9 }), prepSummary(), summary({ id: 3, name: 'Τζατζίκι' })]))
-      await second
-      slow.resolve(listPayload([summary({ id: 1, name: 'Μουσακάς', perUnitCost: 1 }), prepSummary(), summary({ id: 3, name: 'Τζατζίκι' })]))
-      await first
+      fast.resolve(fullList({ 1: { perUnitCost: 9 } }))
+      await flush()
+      slow.resolve(fullList({ 1: { perUnitCost: 1 } }))
+      await flush()
       expect(m.recipes.value.find((r) => r.id === 1).perUnitCost).toBe(9)
+    })
+
+    it('a refresh pending while another recipe is saved does not revert that row', async () => {
+      const m = useRecipes(props(prepDetail()))
+      used(m)
+      const refresh = deferred()
+      api.put.mockResolvedValueOnce({ recipe: prepDetail(), summary: prepSummary() })
+      api.get.mockReturnValueOnce(refresh.promise)
+      await m.setQuantity(11, 250)
+      expect(api.get).toHaveBeenCalledTimes(1)
+      api.get.mockResolvedValueOnce({ recipe: detail({ id: 3, name: 'Τζατζίκι' }), summary: summary({ id: 3, name: 'Τζατζίκι' }) })
+      await m.select(3)
+      api.put.mockResolvedValueOnce({ recipe: detail({ id: 3, name: 'Τζατζίκι', perUnitCost: 6 }), summary: summary({ id: 3, name: 'Τζατζίκι', perUnitCost: 6 }) })
+      await m.patchRecipe({ yield: 2 })
+      refresh.resolve(fullList({ 3: { perUnitCost: 1 } }))
+      await flush()
+      expect(m.recipes.value.find((r) => r.id === 3).perUnitCost).toBe(6)
+      expect(m.recipe.value.perUnitCost).toBe(6)
+    })
+
+    it('a refresh pending while an item moves does not restore the old count', async () => {
+      const m = useRecipes(props(prepDetail()))
+      used(m)
+      const refresh = deferred()
+      api.put.mockResolvedValueOnce({ recipe: prepDetail(), summary: prepSummary() })
+      api.get.mockReturnValueOnce(refresh.promise)
+      await m.setQuantity(11, 250)
+      api.put.mockResolvedValueOnce({ recipe: detail({ id: 3, menuItemCount: 2 }), summary: summary({ id: 3, name: 'Τζατζίκι', menuItemCount: 2 }) })
+      await m.linkMenuItem(1, 3)
+      expect(m.recipes.value.find((r) => r.id === 1).menuItemCount).toBe(1)
+      refresh.resolve(fullList({ 1: { menuItemCount: 2 } }))
+      await flush()
+      expect(m.recipes.value.find((r) => r.id === 1).menuItemCount).toBe(1)
+    })
+
+    it('a write landing while its own recipe is still being fetched is not overwritten by the older fetch', async () => {
+      const m = useRecipes(props(detail({ id: 1 })))
+      const fetch = deferred()
+      api.get.mockReturnValueOnce(fetch.promise)
+      const selecting = m.select(3)
+      expect(m.loading.value).toBe(true)
+      api.put.mockResolvedValueOnce({ recipe: detail({ id: 3, name: 'Τζατζίκι', perUnitCost: 6 }), summary: summary({ id: 3, name: 'Τζατζίκι', perUnitCost: 6 }) })
+      await m.setQuantity(31, 5)
+      expect(m.recipe.value.perUnitCost).toBe(6)
+      expect(m.loading.value).toBe(false)
+      fetch.resolve({ recipe: detail({ id: 3, name: 'Τζατζίκι', perUnitCost: 2.5 }), summary: summary({ id: 3, name: 'Τζατζίκι', perUnitCost: 2.5 }) })
+      await selecting
+      expect(m.recipe.value.perUnitCost).toBe(6)
+      expect(m.recipes.value.find((r) => r.id === 3).perUnitCost).toBe(6)
+      expect(m.loading.value).toBe(false)
+    })
+
+    it('duplicating a recipe that has preparation lines refreshes, and deleting one with lines does too', async () => {
+      const m = useRecipes(props(detail({ id: 3, name: 'Τζατζίκι' })))
+      api.post.mockResolvedValueOnce({ recipe: detail({ id: 8, name: 'Τζατζίκι 2', ingredients: [line({ id: 81, kind: 'preparation', refId: 2, name: 'Σάλτσα' })] }), summary: summary({ id: 8, name: 'Τζατζίκι 2' }) })
+      const withCopy = fullList()
+      withCopy.recipes.push(summary({ id: 8, name: 'Τζατζίκι 2', ingredientCount: 1 }))
+      api.get.mockResolvedValueOnce(withCopy)
+      await m.duplicateRecipe(3)
+      await flush()
+      expect(api.get).toHaveBeenCalledTimes(1)
+      expect(m.recipes.value.find((r) => r.id === 8).ingredientCount).toBe(1)
+      api.delete.mockResolvedValueOnce(null)
+      api.get.mockResolvedValueOnce(fullList())
+      await m.deleteRecipe(8)
+      await flush()
+      expect(api.get).toHaveBeenCalledTimes(2)
+    })
+
+    it('createForItem links to the id of the recipe it just created', async () => {
+      const m = useRecipes(props())
+      api.post.mockResolvedValueOnce({ recipe: detail({ id: 9, name: 'Χωριάτικη', menuItemCount: 0 }), summary: summary({ id: 9, name: 'Χωριάτικη', menuItemCount: 0 }) })
+      api.put.mockResolvedValueOnce({ recipe: detail({ id: 9, name: 'Χωριάτικη', menuItemCount: 1 }), summary: summary({ id: 9, name: 'Χωριάτικη', menuItemCount: 1 }) })
+      const select = deferred()
+      api.get.mockReturnValueOnce(select.promise)
+      m.select(2)
+      await m.createForItem(3)
+      expect(api.put).toHaveBeenCalledWith('/admin/api/menu-items/3/recipe', { recipeId: 9 })
+      expect(m.menuItems.value.find((i) => i.id === 3).recipeId).toBe(9)
     })
   })
 })

@@ -83,23 +83,32 @@ export function useRecipes(props) {
 
   /* ---- swapping server answers in ---- */
 
-  // Bumped by every selection, so a detail response for a recipe the user already left is dropped.
+  // Bumped by every selection and by every write that lands on the open recipe, so an older detail fetch cannot land over newer state.
   let detailSeq = 0
-
-  /** Swaps in an answer: always that recipe's summary; its detail only while that recipe is still the open one. */
-  function apply(answer) {
-    if (!answer || !answer.recipe || !answer.summary) return
-    recipes.value = upsert(recipes.value, answer.summary)
-    if (recipeId.value === answer.recipe.id) recipe.value = answer.recipe
-  }
-
-  // Bumped by every list refresh and by anything that changes which recipes exist, so a slow refresh cannot land over newer state.
+  // Bumped by every list refresh and by every local change to the list (a write landing, a link moving, a create or delete),
+  // so a refresh built before that change is dropped instead of reverting it.
   let listSeq = 0
 
   /**
-   * A recipe's cost moves every recipe that uses it, and the answer to a write carries only that recipe's own summary.
-   * So after a write to a recipe other recipes depend on, the list is refetched and replaced (costs only ever come from
-   * the server). The open detail is left as the write returned it. A failed refresh keeps the list as it was.
+   * Swaps in an answer: always that recipe's summary; its detail only while that recipe is still the open one.
+   * Either way it is newer than any fetch still in flight, so those are invalidated (an interrupted select stops loading).
+   */
+  function apply(answer) {
+    if (!answer || !answer.recipe || !answer.summary) return
+    listSeq++
+    recipes.value = upsert(recipes.value, answer.summary)
+    if (recipeId.value === answer.recipe.id) {
+      detailSeq++
+      loading.value = false
+      recipe.value = answer.recipe
+    }
+  }
+
+  /**
+   * A recipe's cost moves every recipe that uses it, and a preparation's use count moves when a line pointing at it is
+   * added or removed; the answer to a write carries only the written recipe's own summary. So after such a write the
+   * list is refetched and replaced (costs only ever come from the server). The open detail is left as the write
+   * returned it. Callers do not wait for it: the tokens keep the list coherent. A failed refresh keeps the list as it was.
    */
   async function refreshList() {
     const seq = ++listSeq
@@ -126,15 +135,17 @@ export function useRecipes(props) {
   }
 
   function setMenuItemRecipe(id, target) {
+    listSeq++
     menuItems.value = menuItems.value.map((i) => (i.id === id ? { ...i, recipeId: target } : i))
   }
 
   /** The server answers a relink with the new recipe only, so the one the item left is corrected here. */
   function leaveRecipe(previous, id) {
+    listSeq++
     recipes.value = recipes.value.map((r) => (r.id === previous ? { ...r, menuItemCount: Math.max(0, r.menuItemCount - 1) } : r))
-    const open = recipe.value
-    if (open && open.id === previous) {
-      recipe.value = { ...open, menuItemCount: Math.max(0, open.menuItemCount - 1), menuItems: open.menuItems.filter((i) => i.id !== id) }
+    const current = recipe.value
+    if (current && current.id === previous) {
+      recipe.value = { ...current, menuItemCount: Math.max(0, current.menuItemCount - 1), menuItems: current.menuItems.filter((i) => i.id !== id) }
     }
   }
 
@@ -209,7 +220,7 @@ export function useRecipes(props) {
     })
     if (!created) return null
     try {
-      await linkMenuItem(id)
+      await linkMenuItem(id, created.recipe.id)
     } catch (e) {
       show(e.message)
     }
@@ -223,7 +234,7 @@ export function useRecipes(props) {
     const before = recipes.value.find((r) => r.id === id)
     const answer = await run(() => api.put(`${BASE}/recipes/${id}`, fields))
     apply(answer)
-    if (isUsed(before, answer.summary)) await refreshList()
+    if (isUsed(before, answer.summary)) refreshList()
     return answer.recipe
   }
 
@@ -242,7 +253,8 @@ export function useRecipes(props) {
       recipe.value = null
     }
     show(t('recipes.toast.deleted', { name: victim ? victim.name : '' }))
-    if (isUsed(victim)) await refreshList()
+    // Its lines no longer count as uses of the preparations they pointed at.
+    if (isUsed(victim) || (victim && victim.ingredientCount > 0)) refreshList()
   }
 
   /** The copy has the rows but no menu links; it becomes the open recipe. Toasts a failure, returns null. */
@@ -252,6 +264,8 @@ export function useRecipes(props) {
       open(answer)
       pickerOpen.value = false
       show(t('recipes.toast.duplicated', { name: answer.summary.name }))
+      // The copy's lines are new uses of the preparations they point at.
+      if (answer.recipe.ingredients.some((i) => i.kind === 'preparation')) refreshList()
       return answer.recipe
     } catch (e) {
       show(e.message)
@@ -271,7 +285,7 @@ export function useRecipes(props) {
       apply(answer)
       const ref = kind === 'preparation' ? recipes.value.find((r) => r.id === refId) : supplies.value.find((s) => s.id === refId)
       show(t('recipes.toast.added', { name: ref ? ref.name : '' }))
-      if (isUsed(before, answer.summary)) await refreshList()
+      if (isUsed(before, answer.summary) || kind === 'preparation') refreshList()
       return answer.recipe
     } catch (e) {
       show(e.message)
@@ -286,7 +300,7 @@ export function useRecipes(props) {
       : null
     const answer = await run(() => api.put(`${BASE}/ingredients/${ingredientId}`, { quantity }))
     apply(answer)
-    if (isUsed(before, answer.summary)) await refreshList()
+    if (isUsed(before, answer.summary)) refreshList()
     return answer.recipe
   }
 
@@ -298,7 +312,7 @@ export function useRecipes(props) {
       const answer = await run(() => api.delete(`${BASE}/ingredients/${ingredientId}`))
       apply(answer)
       show(t('recipes.toast.removed', { name: line && line.name ? line.name : t('recipes.editor.ingredients.removedName') }))
-      if (isUsed(before, answer.summary)) await refreshList()
+      if (isUsed(before, answer.summary) || (line && line.kind === 'preparation')) refreshList()
       return answer.recipe
     } catch (e) {
       show(e.message)
