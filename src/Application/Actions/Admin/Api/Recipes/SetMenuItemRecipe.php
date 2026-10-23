@@ -6,6 +6,7 @@ namespace Application\Actions\Admin\Api\Recipes;
 
 use Application\Actions\Admin\Api\Recipes\Input\IngredientInput;
 use Application\Http\JsonResponse;
+use Application\Http\RouteId;
 use Domain\Enums\RecipeKind;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -23,7 +24,7 @@ final class SetMenuItemRecipe
 
     public function __invoke(Request $request, Response $response, array $args = []): Response
     {
-        $item = $this->support->menuItems()->find((int) ($args['id'] ?? 0));
+        $item = $this->support->menuItems()->find(RouteId::of($args));
         if ($item === null) {
             return JsonResponse::error($response, 404, 'not_found', 'Το πιάτο δεν βρέθηκε');
         }

@@ -6,6 +6,7 @@ namespace Application\Actions\Admin\Api\Recipes;
 
 use Application\Actions\Admin\Api\Recipes\Input\RecipeInput;
 use Application\Http\JsonResponse;
+use Application\Http\RouteId;
 use Domain\Entities\Ingredient;
 use Domain\Entities\MenuItem;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -19,7 +20,7 @@ final class UpdateRecipe
 
     public function __invoke(Request $request, Response $response, array $args = []): Response
     {
-        $recipe = $this->support->recipeOr404((int) ($args['id'] ?? 0));
+        $recipe = $this->support->recipeOr404(RouteId::of($args));
         if ($recipe === null) {
             return JsonResponse::error($response, 404, 'not_found', 'Η συνταγή δεν βρέθηκε');
         }

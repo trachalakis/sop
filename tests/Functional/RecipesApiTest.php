@@ -323,6 +323,19 @@ final class RecipesApiTest extends ApiTestCase
         $this->assertSame('not_found', $this->json($response)['error']['code']);
     }
 
+    /**
+     * `{id:[0-9]+}` matches a value past int4, which bound against an integer column makes PostgreSQL raise
+     * 22003 and the action 500. Every Recipes action reads its route id through `RouteId::of()`, which caps
+     * at the column's maximum, so such an id is simply a record that does not exist.
+     */
+    public function test_get_an_out_of_range_recipe_id_is_404_not_a_500(): void
+    {
+        $response = $this->call(GetRecipe::class, 'GET', '/admin/api/recipes/3000000000', null, ['id' => '3000000000']);
+
+        $this->assertSame(404, $response->getStatusCode());
+        $this->assertSame('not_found', $this->json($response)['error']['code']);
+    }
+
     private function create(array $body): \Psr\Http\Message\ResponseInterface
     {
         return $this->call(CreateRecipe::class, 'POST', '/admin/api/recipes', $body);

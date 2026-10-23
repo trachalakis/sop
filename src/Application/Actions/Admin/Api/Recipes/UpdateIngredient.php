@@ -6,6 +6,7 @@ namespace Application\Actions\Admin\Api\Recipes;
 
 use Application\Actions\Admin\Api\Recipes\Input\IngredientInput;
 use Application\Http\JsonResponse;
+use Application\Http\RouteId;
 use Domain\Entities\Ingredient;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -18,7 +19,7 @@ final class UpdateIngredient
 
     public function __invoke(Request $request, Response $response, array $args = []): Response
     {
-        $ingredient = $this->support->em()->find(Ingredient::class, (int) ($args['id'] ?? 0));
+        $ingredient = $this->support->em()->find(Ingredient::class, RouteId::of($args));
         if ($ingredient === null) {
             return JsonResponse::error($response, 404, 'not_found', 'Το υλικό δεν βρέθηκε');
         }

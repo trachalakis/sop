@@ -6,6 +6,7 @@ namespace Application\Actions\Admin\Api\Recipes;
 
 use Application\Actions\Admin\Api\Recipes\Input\IngredientInput;
 use Application\Http\JsonResponse;
+use Application\Http\RouteId;
 use Domain\Entities\Ingredient;
 use Domain\Entities\Recipe;
 use Domain\Entities\Supply;
@@ -21,7 +22,7 @@ final class AddIngredient
 
     public function __invoke(Request $request, Response $response, array $args = []): Response
     {
-        $recipe = $this->support->recipeOr404((int) ($args['id'] ?? 0));
+        $recipe = $this->support->recipeOr404(RouteId::of($args));
         if ($recipe === null) {
             return JsonResponse::error($response, 404, 'not_found', 'Η συνταγή δεν βρέθηκε');
         }

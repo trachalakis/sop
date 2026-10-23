@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Application\Actions\Admin\Api\Recipes;
 
 use Application\Http\JsonResponse;
+use Application\Http\RouteId;
 use Domain\Entities\Ingredient;
 use Domain\Entities\Recipe;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -18,7 +19,7 @@ final class DuplicateRecipe
 
     public function __invoke(Request $request, Response $response, array $args = []): Response
     {
-        $source = $this->support->recipeOr404((int) ($args['id'] ?? 0));
+        $source = $this->support->recipeOr404(RouteId::of($args));
         if ($source === null) {
             return JsonResponse::error($response, 404, 'not_found', 'Η συνταγή δεν βρέθηκε');
         }
