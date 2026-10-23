@@ -50,10 +50,14 @@ export function useRecipes(props) {
   const summary = computed(() => summaryText({ recipes: recipes.value, menuItems: menuItems.value }))
   const unlinkedCount = computed(() => countUnlinked(menuItems.value))
 
-  /** Items the open dish can take: every item not already on it (one on another recipe is moved). A preparation takes none. */
+  /**
+   * Items the open dish can take: the active ones with no recipe at all, drinks included. An item that belongs to
+   * another dish is not offered — the option text says nothing about that dish, so picking it would move the item
+   * off it silently. A preparation takes none.
+   */
   const linkableItems = computed(() => {
     if (!recipe.value || recipe.value.kind !== 'dish') return []
-    return menuItems.value.filter((item) => item.recipeId !== recipe.value.id)
+    return menuItems.value.filter((item) => item.recipeId === null || item.recipeId === undefined)
   })
 
   /**

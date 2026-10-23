@@ -7,7 +7,7 @@ import { foodCostBand, foodCostText, money } from './recipes.js'
 const props = defineProps({
   // The open dish's menu items: [{id, name, menuName, price, foodCost}]; foodCost is the server's figure.
   links: { type: Array, required: true },
-  // MenuItemRefs this recipe can take: [{id, name, menuName, price}]; one on another recipe is moved over.
+  // MenuItemRefs this recipe can take: [{id, name, menuName, price}]; only items with no recipe of their own.
   linkable: { type: Array, required: true },
   busy: { type: Boolean, default: false },
   // (itemId) => Promise; rejects with an ApiError the panel shows next to the select.

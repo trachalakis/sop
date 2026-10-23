@@ -437,7 +437,8 @@ describe('useRecipes', () => {
     const m = useRecipes(props(detail({ id: 1 })))
     expect(m.summary.value).toBe('2 συνταγές πιάτων · 1 παρασκευή · 1 προϊόν μενού χωρίς συνταγή')
     expect(m.unlinkedCount.value).toBe(1)
-    expect(m.linkableItems.value.map((i) => i.id)).toEqual([3, 4, 5])
+    // Only items with no recipe at all, drinks included: 1 and 2 are on this dish, 5 belongs to another one.
+    expect(m.linkableItems.value.map((i) => i.id)).toEqual([3, 4])
     m.recipe.value = detail({ id: 2, kind: 'prep' })
     expect(m.linkableItems.value).toEqual([])
     m.recipe.value = null
