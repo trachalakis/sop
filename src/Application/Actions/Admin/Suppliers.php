@@ -4,23 +4,14 @@ declare(strict_types=1);
 
 namespace Application\Actions\Admin;
 
-use Domain\Repositories\SuppliersRepository;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
-use Slim\Views\Twig;
 
+/** Suppliers now live on the Supplies page; keep the old URL working. */
 final class Suppliers
 {
-    public function __construct(
-        private SuppliersRepository $suppliersRepository,
-        private Twig $twig
-    ) {}
-
     public function __invoke(Request $request, Response $response): Response
     {
-        $suppliers = $this->suppliersRepository->findBy([], ['name' => 'ASC']);
-        return $this->twig->render($response, 'admin/suppliers.twig', [
-            'suppliers' => $suppliers,
-        ]);
+        return $response->withHeader('Location', '/admin/supplies?tab=suppliers')->withStatus(302);
     }
 }
