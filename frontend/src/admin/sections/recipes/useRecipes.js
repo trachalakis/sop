@@ -93,9 +93,31 @@ export function useRecipes(props) {
     if (recipeId.value === answer.recipe.id) recipe.value = answer.recipe
   }
 
+  // Bumped by every list refresh and by anything that changes which recipes exist, so a slow refresh cannot land over newer state.
+  let listSeq = 0
+
+  /**
+   * A recipe's cost moves every recipe that uses it, and the answer to a write carries only that recipe's own summary.
+   * So after a write to a recipe other recipes depend on, the list is refetched and replaced (costs only ever come from
+   * the server). The open detail is left as the write returned it. A failed refresh keeps the list as it was.
+   */
+  async function refreshList() {
+    const seq = ++listSeq
+    try {
+      const payload = await api.get(`${BASE}/recipes`)
+      if (seq !== listSeq || !payload || !Array.isArray(payload.recipes)) return
+      recipes.value = byName(payload.recipes)
+    } catch (e) {
+      // The write itself succeeded; the list simply keeps the numbers it had.
+    }
+  }
+
+  const isUsed = (...summaries) => summaries.some((s) => s && s.usedInCount > 0)
+
   /** Makes a freshly created or copied recipe the open one, abandoning any detail fetch still in flight. */
   function open(answer) {
     detailSeq++
+    listSeq++
     loading.value = false
     recipes.value = upsert(recipes.value, answer.summary)
     recipe.value = answer.recipe
@@ -198,8 +220,10 @@ export function useRecipes(props) {
   async function patchRecipe(fields) {
     if (!recipe.value) return null
     const id = recipe.value.id
+    const before = recipes.value.find((r) => r.id === id)
     const answer = await run(() => api.put(`${BASE}/recipes/${id}`, fields))
     apply(answer)
+    if (isUsed(before, answer.summary)) await refreshList()
     return answer.recipe
   }
 
@@ -207,6 +231,7 @@ export function useRecipes(props) {
   async function deleteRecipe(id) {
     const victim = recipes.value.find((r) => r.id === id)
     await run(() => api.delete(`${BASE}/recipes/${id}`))
+    listSeq++
     recipes.value = recipes.value.filter((r) => r.id !== id)
     menuItems.value = menuItems.value.map((i) => (i.recipeId === id ? { ...i, recipeId: null } : i))
     if (recipeId.value === id || (recipe.value && recipe.value.id === id)) {
@@ -217,6 +242,7 @@ export function useRecipes(props) {
       recipe.value = null
     }
     show(t('recipes.toast.deleted', { name: victim ? victim.name : '' }))
+    if (isUsed(victim)) await refreshList()
   }
 
   /** The copy has the rows but no menu links; it becomes the open recipe. Toasts a failure, returns null. */
@@ -239,11 +265,13 @@ export function useRecipes(props) {
   async function addIngredient(kind, refId) {
     if (!recipe.value) return null
     const id = recipe.value.id
+    const before = recipes.value.find((r) => r.id === id)
     try {
       const answer = await run(() => api.post(`${BASE}/recipes/${id}/ingredients`, { kind, refId }))
       apply(answer)
       const ref = kind === 'preparation' ? recipes.value.find((r) => r.id === refId) : supplies.value.find((s) => s.id === refId)
       show(t('recipes.toast.added', { name: ref ? ref.name : '' }))
+      if (isUsed(before, answer.summary)) await refreshList()
       return answer.recipe
     } catch (e) {
       show(e.message)
@@ -253,18 +281,24 @@ export function useRecipes(props) {
 
   /** Throws ApiError (422 fields.quantity) for the field to render. Silent on success: autosave must not toast. */
   async function setQuantity(ingredientId, quantity) {
+    const before = recipe.value
+      ? recipes.value.find((r) => r.id === recipe.value.id)
+      : null
     const answer = await run(() => api.put(`${BASE}/ingredients/${ingredientId}`, { quantity }))
     apply(answer)
+    if (isUsed(before, answer.summary)) await refreshList()
     return answer.recipe
   }
 
   /** The server answers the removal with the recalculated pair (200, not 204). Toasts a failure, returns null. */
   async function removeIngredient(ingredientId) {
     const line = recipe.value ? recipe.value.ingredients.find((i) => i.id === ingredientId) : null
+    const before = recipe.value ? recipes.value.find((r) => r.id === recipe.value.id) : null
     try {
       const answer = await run(() => api.delete(`${BASE}/ingredients/${ingredientId}`))
       apply(answer)
       show(t('recipes.toast.removed', { name: line && line.name ? line.name : t('recipes.editor.ingredients.removedName') }))
+      if (isUsed(before, answer.summary)) await refreshList()
       return answer.recipe
     } catch (e) {
       show(e.message)
