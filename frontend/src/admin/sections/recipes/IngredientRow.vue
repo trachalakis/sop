@@ -76,15 +76,15 @@ onBeforeUnmount(cancel)
 
 <template>
   <div class="bo-table__row">
-    <div class="bo-stack" style="gap: 1px; min-width: 0">
-      <div class="bo-row" style="flex-wrap: nowrap; gap: 6px; min-width: 0">
-        <span class="bo-table__name" data-test="name" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ name }}</span>
-        <BoChip v-if="isPrep" tone="purple" data-test="prep-chip" style="flex: none">{{ t('recipes.editor.ingredients.prepChip') }}</BoChip>
+    <div class="bo-ing__text">
+      <div class="bo-ing__top">
+        <span class="bo-table__name bo-ing__name" data-test="name">{{ name }}</span>
+        <BoChip v-if="isPrep" tone="purple" class="bo-ing__chip" data-test="prep-chip">{{ t('recipes.editor.ingredients.prepChip') }}</BoChip>
       </div>
-      <span class="bo-table__sub" :class="{ 'is-warn': sub.warn }" data-test="sub" :style="sub.warn ? 'color: var(--bo-red-text)' : ''">{{ sub.text }}</span>
+      <span class="bo-table__sub" :class="{ 'is-warn': sub.warn }" data-test="sub">{{ sub.text }}</span>
     </div>
 
-    <div class="bo-field" :class="{ 'is-error': error }" style="gap: 2px">
+    <div class="bo-field bo-ing__qty" :class="{ 'is-error': error }">
       <div class="bo-qty">
         <input
           v-model="text"

@@ -325,6 +325,27 @@
 .bo-qty { display: flex; align-items: center; height: 36px; border: 1px solid var(--bo-input-border); border-radius: var(--bo-radius-sm); background: var(--bo-surface); overflow: hidden; }
 .bo-qty .bo-input { flex: 1; min-width: 0; height: 36px; min-height: 0; border: none; border-radius: 0; text-align: right; font-weight: 700; }
 .bo-qty__unit { padding: 0 10px 0 4px; font-size: 13px; color: var(--bo-ink-3); }
+.bo-table__sub.is-warn { color: var(--bo-red-text); }
+.bo-ing__text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.bo-ing__top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.bo-ing__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bo-ing__chip { flex: none; }
+.bo-ing__qty { gap: 2px; }
+.bo-picker { overflow: hidden; box-shadow: 0 10px 28px rgba(23, 25, 28, 0.12); }
+.bo-picker__head { display: flex; align-items: center; gap: 8px; padding: 10px; border-bottom: 1px solid var(--bo-divider); }
+.bo-picker__search { flex: 1; min-width: 0; }
+.bo-picker__body { max-height: 280px; overflow-y: auto; padding: 6px; }
+.bo-picker__heading { margin: 6px 10px 2px; font-size: 11px; font-weight: 700; color: var(--bo-ink-3); text-transform: uppercase; letter-spacing: 0.4px; }
+.bo-picker__row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px; border: none; border-radius: var(--bo-radius-sm); background: transparent; color: var(--bo-ink); font-size: 14px; text-align: left; cursor: pointer; }
+.bo-picker__row:hover { background: var(--bo-chip); }
+.bo-picker__name { min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bo-picker__chip { flex: none; }
+.bo-picker__sub { margin-left: auto; font-size: 12px; white-space: nowrap; color: var(--bo-ink-3); }
+.bo-picker__row.is-blocked { opacity: 0.6; cursor: not-allowed; }
+.bo-picker__row.is-blocked:hover { background: transparent; }
+.bo-picker__row.is-blocked .bo-picker__sub { color: var(--bo-red-text); }
+.bo-picker__empty { margin: 0; padding: 14px; font-size: 13px; color: var(--bo-ink-3); }
+.bo-picker__note { margin: 0; padding: 8px 16px; border-top: 1px solid var(--bo-divider); font-size: 12px; color: var(--bo-ink-3); }
 @media (max-width: 899.98px) {
   .bo-recipes { grid-template-columns: minmax(0, 1fr); }
 }

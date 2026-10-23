@@ -72,39 +72,39 @@ const hookOf = (row) => `pick-${row.kind === 'preparation' ? 'prep' : 'supply'}-
 </script>
 
 <template>
-  <div v-if="open" class="bo-card" role="group" data-test="picker" :aria-label="t('recipes.picker.title')" style="overflow: hidden; box-shadow: 0 10px 28px rgba(23, 25, 28, 0.12)">
-    <div class="bo-row" style="flex-wrap: nowrap; padding: 10px; border-bottom: 1px solid var(--bo-divider)">
-      <label class="bo-search" style="flex: 1; min-width: 0">
+  <div v-if="open" class="bo-card bo-picker" role="group" data-test="picker" :aria-label="t('recipes.picker.title')">
+    <div class="bo-picker__head">
+      <label class="bo-search bo-picker__search">
         <BoIcon name="search" :size="16" />
         <input ref="search" v-model="q" type="search" data-test="picker-search" :placeholder="t('recipes.picker.search')" :aria-label="t('recipes.picker.search')" />
       </label>
       <button type="button" class="bo-btn bo-btn--icon bo-btn--round" :aria-label="t('recipes.picker.close')" @click="emit('close')"><BoIcon name="close" :size="16" /></button>
     </div>
 
-    <div style="max-height: 280px; overflow-y: auto; padding: 6px">
+    <div class="bo-picker__body">
       <template v-for="group in [{ key: 'preparations', list: preparations }, { key: 'supplies', list: rawSupplies }]" :key="group.key">
         <template v-if="group.list.length">
-          <h3 style="margin: 6px 10px 2px; font-size: 11px; font-weight: 700; color: var(--bo-ink-3); text-transform: uppercase; letter-spacing: 0.4px">{{ t(`recipes.picker.${group.key}`) }}</h3>
+          <h3 class="bo-picker__heading">{{ t(`recipes.picker.${group.key}`) }}</h3>
           <button
             v-for="row in group.list"
             :key="`${row.kind}-${row.refId}`"
             type="button"
-            class="bo-btn bo-btn--ghost"
+            class="bo-picker__row"
+            :class="{ 'is-blocked': blocked(row) }"
             :data-test="hookOf(row)"
             :disabled="blocked(row)"
             :aria-disabled="blocked(row) ? 'true' : 'false'"
-            :style="`width: 100%; justify-content: flex-start; gap: 10px; min-height: 40px; padding: 0 10px; font-weight: 400; color: var(--bo-ink); text-align: left; ${blocked(row) ? 'opacity: 0.6; cursor: not-allowed' : ''}`"
             @click="pick(row)"
           >
-            <span style="font-size: 14px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ row.name }}</span>
-            <BoChip v-if="row.kind === 'preparation'" tone="purple" style="flex: none">{{ t('recipes.editor.ingredients.prepChip') }}</BoChip>
-            <span :style="`margin-left: auto; font-size: 12px; white-space: nowrap; color: ${blocked(row) ? 'var(--bo-red-text)' : 'var(--bo-ink-3)'}`">{{ sub(row) }}</span>
+            <span class="bo-picker__name">{{ row.name }}</span>
+            <BoChip v-if="row.kind === 'preparation'" tone="purple" class="bo-picker__chip">{{ t('recipes.editor.ingredients.prepChip') }}</BoChip>
+            <span class="bo-picker__sub">{{ sub(row) }}</span>
           </button>
         </template>
       </template>
-      <p v-if="matches.length === 0" data-test="picker-empty" style="margin: 0; padding: 14px; font-size: 13px; color: var(--bo-ink-3)">{{ t('recipes.picker.empty') }}</p>
+      <p v-if="matches.length === 0" class="bo-picker__empty" data-test="picker-empty">{{ t('recipes.picker.empty') }}</p>
     </div>
 
-    <p v-if="matches.length > 0" class="bo-field__hint" style="margin: 0; padding: 8px 16px; border-top: 1px solid var(--bo-divider)">{{ t('recipes.picker.note') }}</p>
+    <p v-if="matches.length > 0" class="bo-picker__note">{{ t('recipes.picker.note') }}</p>
   </div>
 </template>
