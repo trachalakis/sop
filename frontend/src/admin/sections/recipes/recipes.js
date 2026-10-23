@@ -12,7 +12,7 @@ export function unitLabel(units, id) {
   return (units.find((u) => u.id === id) || {}).label || ''
 }
 
-const money = (n) => '€' + (Number(n) || 0).toFixed(2).replace('.', ',')
+export const money = (n) => '€' + (Number(n) || 0).toFixed(2).replace('.', ',')
 
 /** 12.5 → "12,5", 1000 → "1000", 0.3333 → "0,333": at most three decimals, comma, no trailing zeros. */
 export function quantityText(n) {
@@ -29,7 +29,7 @@ export function parseQuantity(text) {
 }
 
 /** The short unit a recipe is measured in, as written inside a sentence ("g", "τεμ.", "μερίδα"). */
-const shortUnit = (units, id) => {
+export const shortUnit = (units, id) => {
   if (['g', 'ml', 'pc', 'portion'].includes(id)) return t(`recipes.unitsShort.${id}`)
   return unitLabel(units, id) || id || ''
 }
@@ -63,7 +63,7 @@ export function listSubline(summary) {
 
 const sharePercent = (ingredient) => Math.round((Number(ingredient.shareOfBatch) || 0) * 100)
 
-const purchaseUnit = (id) => (PURCHASE_UNITS.includes(id) ? t(`recipes.purchaseUnits.${id}`) : id)
+export const purchaseUnit = (id) => (PURCHASE_UNITS.includes(id) ? t(`recipes.purchaseUnits.${id}`) : id)
 
 /**
  * The line under an ingredient's name: its price and share of the batch cost, or a red problem.

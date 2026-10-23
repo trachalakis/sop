@@ -453,6 +453,38 @@ describe('useRecipes', () => {
     expect(m.pickerRows.value.map((r) => `${r.kind}:${r.refId}`)).toEqual(['supply:1', 'supply:2'])
   })
 
+  describe('pickerRows exclusions', () => {
+    const keys = (m) => m.pickerRows.value.map((r) => `${r.kind}:${r.refId}`)
+
+    it('omits the open recipe itself', () => {
+      const m = useRecipes(props(detail({ id: 2, kind: 'prep', yield: 1000, yieldUnit: 'g' })))
+      expect(keys(m)).not.toContain('preparation:2')
+      expect(keys(m)).toEqual(['supply:1', 'supply:2'])
+    })
+
+    it('omits a preparation the open recipe already holds', () => {
+      const m = useRecipes(props(detail({ id: 1, ingredients: [line({ id: 12, kind: 'preparation', refId: 2, name: 'Σάλτσα' })] })))
+      expect(keys(m)).not.toContain('preparation:2')
+      expect(keys(m)).toEqual(['supply:1', 'supply:2'])
+    })
+
+    it('omits a supply the open recipe already holds, and offers the other', () => {
+      const m = useRecipes(props(detail({ id: 1, ingredients: [line({ id: 11, kind: 'supply', refId: 2 })] })))
+      expect(keys(m)).not.toContain('supply:2')
+      expect(keys(m)).toContain('supply:1')
+    })
+
+    it('omits a recipe that uses the open one directly, because adding it would close a cycle', () => {
+      const m = useRecipes(props(detail({ id: 3, kind: 'prep', yield: 1000, yieldUnit: 'g', usedIn: [{ recipeId: 2, name: 'Σάλτσα', kind: 'prep', quantity: 1, unit: 'g' }] })))
+      expect(keys(m)).not.toContain('preparation:2')
+      expect(keys(m)).toEqual(['supply:1', 'supply:2'])
+    })
+
+    it('offers nothing while no recipe is open', () => {
+      expect(useRecipes(props(null)).pickerRows.value).toEqual([])
+    })
+  })
+
   describe('refreshing the list after a write', () => {
     const prepSummary = (over) => summary({ id: 2, name: 'Σάλτσα', kind: 'prep', yield: 1000, yieldUnit: 'g', menuItemCount: 0, usedInCount: 2, ...over })
     const prepDetail = (over) => detail({ ...prepSummary(), ingredients: [line()], ...over })
