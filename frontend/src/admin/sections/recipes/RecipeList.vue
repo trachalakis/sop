@@ -14,16 +14,8 @@ const props = defineProps({
   q: { type: String, default: '' },
   // Active non-drink menu items with no recipe, for the note under the list.
   unlinkedCount: { type: Number, default: 0 },
-  // True while the page is fetching. The footer note and the empty state are claims about what exists, so
-  // each waits while it has nothing to make the claim about — the search box and the filters never do.
-  loading: { type: Boolean, default: false },
 })
 const emit = defineEmits(['select', 'filter', 'search'])
-
-// The footer note and the empty state are the only two claims this pane makes about what exists; while a
-// load is in flight neither has anything to stand on, so both wait. The search box, the filters and the rows
-// never do.
-const claims = computed(() => !props.loading)
 
 const rows = computed(() => props.recipes.map((recipe) => ({
   id: recipe.id,
@@ -73,12 +65,10 @@ const rows = computed(() => props.recipes.map((recipe) => ({
           </span>
         </button>
       </div>
-      <BoEmpty v-if="rows.length === 0 && claims" data-test="list-empty">{{ t('recipes.list.empty') }}</BoEmpty>
+      <BoEmpty v-if="rows.length === 0" data-test="list-empty">{{ t('recipes.list.empty') }}</BoEmpty>
     </div>
 
-    <template v-if="claims">
-      <p v-if="unlinkedCount > 0" class="bo-recipe-list__foot is-warn" data-test="unlinked-note">{{ plural('recipes.list.unlinked', unlinkedCount) }}</p>
-      <p v-else class="bo-recipe-list__foot" data-test="all-linked">{{ t('recipes.list.allLinked') }}</p>
-    </template>
+    <p v-if="unlinkedCount > 0" class="bo-recipe-list__foot is-warn" data-test="unlinked-note">{{ plural('recipes.list.unlinked', unlinkedCount) }}</p>
+    <p v-else class="bo-recipe-list__foot" data-test="all-linked">{{ t('recipes.list.allLinked') }}</p>
   </aside>
 </template>

@@ -14,7 +14,7 @@ const props = defineProps({
 })
 
 const {
-  recipes, supplies, menuItems, units, recipe, recipeId, itemId, filter, q, pickerOpen, busy, loading,
+  recipes, supplies, menuItems, units, recipe, recipeId, itemId, filter, q, pickerOpen, busy,
   visibleRecipes, summary, unlinkedCount, linkableItems, pickerRows,
   select, setFilter, setSearch, createRecipe, createForItem, patchRecipe, deleteRecipe, duplicateRecipe,
   addIngredient, setQuantity, removeIngredient, linkMenuItem, unlinkMenuItem,
@@ -58,7 +58,6 @@ if (itemId.value !== null && recipe.value) itemId.value = null
         :filter="filter"
         :q="q"
         :unlinked-count="unlinkedCount"
-        :loading="loading"
         @select="select"
         @filter="setFilter"
         @search="setSearch"

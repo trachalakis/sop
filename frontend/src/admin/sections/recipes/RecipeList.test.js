@@ -107,30 +107,4 @@ describe('RecipeList', () => {
     expect(hook(w, 'list-empty').text()).toBe('Καμία συνταγή δεν ταιριάζει.')
     expect(hook(w, 'recipe-1').exists()).toBe(false)
   })
-
-  it('says nothing about what exists while it is loading and has nothing to say it about', () => {
-    // Both strings are claims: "no recipe matches" and "every menu item has a recipe". With nothing loaded
-    // they would be false, so they wait — while the search box and the filters stay usable.
-    const w = mountList({ recipes: [], unlinkedCount: 0, loading: true })
-    expect(hook(w, 'list-empty').exists()).toBe(false)
-    expect(hook(w, 'all-linked').exists()).toBe(false)
-    expect(hook(w, 'unlinked-note').exists()).toBe(false)
-    expect(hook(w, 'list-search').exists()).toBe(true)
-    expect(hook(w, 'filter-dish').exists()).toBe(true)
-  })
-
-  it('withholds the footer while loading even when it has rows, and shows both again once loaded', () => {
-    const loading = mountList({ loading: true, unlinkedCount: 2 })
-    expect(hook(loading, 'unlinked-note').exists()).toBe(false)
-    expect(hook(loading, 'all-linked').exists()).toBe(false)
-    // The rows themselves are never withheld.
-    expect(hook(loading, 'recipe-1').exists()).toBe(true)
-
-    expect(hook(mountList({ unlinkedCount: 2 }), 'unlinked-note').exists()).toBe(true)
-    expect(hook(mountList({ unlinkedCount: 0 }), 'all-linked').exists()).toBe(true)
-
-    // A search that matches nothing still says so: the rows are absent because of the query, not a load.
-    const searched = mountList({ recipes: [], q: 'ζζζ', loading: false })
-    expect(hook(searched, 'list-empty').exists()).toBe(true)
-  })
 })
