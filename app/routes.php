@@ -10,6 +10,9 @@ use Application\Actions\Admin\Api\Tables\DeleteTable as ApiDeleteTable;
 use Application\Actions\Admin\Api\Tables\SortTables as ApiSortTables;
 use Application\Actions\Admin\Api\Menus\ListMenus as ApiListMenus;
 use Application\Actions\Admin\Api\Supplies\ListSupplies as ApiListSupplies;
+use Application\Actions\Admin\Api\Supplies\CreateSupply as ApiCreateSupply;
+use Application\Actions\Admin\Api\Supplies\UpdateSupply as ApiUpdateSupply;
+use Application\Actions\Admin\Api\Supplies\DeleteSupply as ApiDeleteSupply;
 use Application\Actions\Admin\Api\Menus\CreateMenu as ApiCreateMenu;
 use Application\Actions\Admin\Api\Menus\GetMenu as ApiGetMenu;
 use Application\Actions\Admin\Api\Menus\UpdateMenu as ApiUpdateMenu;
@@ -198,6 +201,9 @@ return function (App $app, $container) {
 
         // JSON API — Supplies
         $group->get('/api/supplies', ApiListSupplies::class);
+        $group->post('/api/supplies', ApiCreateSupply::class);
+        $group->put('/api/supplies/{id:[0-9]+}', ApiUpdateSupply::class);
+        $group->delete('/api/supplies/{id:[0-9]+}', ApiDeleteSupply::class);
 
         $group->get('/menus', AdminMenus::class);
         $group->get('/menu/print', PrintMenu::class);

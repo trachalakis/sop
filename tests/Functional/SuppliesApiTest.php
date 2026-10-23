@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use Application\Actions\Admin\Api\Supplies\CreateSupply;
+use Application\Actions\Admin\Api\Supplies\DeleteSupply;
 use Application\Actions\Admin\Api\Supplies\ListSupplies;
+use Application\Actions\Admin\Api\Supplies\UpdateSupply;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Logging\Middleware as LoggingMiddleware;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\ORMSetup;
+use Domain\Entities\ShoppingList;
+use Domain\Entities\ShoppingListEntry;
 use Domain\Entities\Supplier;
 use Domain\Entities\Supply;
 use Domain\Entities\SupplyGroup;
@@ -162,5 +167,160 @@ final class SuppliesApiTest extends ApiTestCase
         $selects = array_filter($logger->sql, fn(string $sql) => str_starts_with(ltrim($sql), 'SELECT'));
         // groups, supplies + back-ups (fetch-join), suppliers, and the three grouped helpers.
         $this->assertSame(6, count($selects), implode("\n", $logger->sql));
+    }
+
+    public function test_create_validates_then_persists(): void
+    {
+        $group = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'));
+        $a = SupplyEntitiesTest::makeSupplier($this->em, $this->unique('Supplier A'));
+        $b = SupplyEntitiesTest::makeSupplier($this->em, $this->unique('Supplier B'));
+        $this->em->flush();
+
+        $response = $this->call(CreateSupply::class, 'POST', '/admin/api/supplies', []);
+        $this->assertSame(422, $response->getStatusCode());
+        $fields = $this->json($response)['error']['fields'];
+        $this->assertArrayHasKey('name', $fields);
+        $this->assertArrayHasKey('groupId', $fields);
+
+        $name = $this->unique('Created');
+        $response = $this->call(CreateSupply::class, 'POST', '/admin/api/supplies', [
+            'name' => $name,
+            'groupId' => $group->getId(),
+            'unit' => 'crate',
+            'price' => 3.5,
+            'vatRate' => 13,
+            'supplierId' => $a->getId(),
+            'backupSupplierIds' => [$a->getId(), $b->getId(), $b->getId()],
+        ]);
+        $this->assertSame(201, $response->getStatusCode());
+        $supply = $this->json($response)['supply'];
+        $this->assertSame($name, $supply['name']);
+        $this->assertSame($group->getId(), $supply['groupId']);
+        $this->assertSame('crate', $supply['unit']);
+        $this->assertSame(3.5, $supply['price']);
+        $this->assertEquals(13, $supply['vatRate']);
+        $this->assertTrue($supply['isActive']);
+        $this->assertSame($a->getId(), $supply['supplierId']);
+        $this->assertSame([$b->getId()], $supply['backupSupplierIds']);
+        $this->assertNull($supply['previousPrice']);
+
+        $stored = $this->em->getRepository(Supply::class)->find($supply['id']);
+        $this->assertSame([], $stored->getCustomFields());
+    }
+
+    public function test_update_records_history_and_moves_group(): void
+    {
+        $group = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'));
+        $other = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'), 2);
+        $a = SupplyEntitiesTest::makeSupplier($this->em, $this->unique('Supplier A'));
+        $supply = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Supply'), 2.5);
+        $supply->setSupplier($a);
+        $this->em->flush();
+        $id = $supply->getId();
+        $path = '/admin/api/supplies/' . $id;
+        $historyCount = fn() => $this->em->getRepository(SupplyPriceHistory::class)->count(['supply' => $supply]);
+
+        $response = $this->call(UpdateSupply::class, 'PUT', $path, ['price' => 4], ['id' => (string) $id]);
+        $this->assertSame(200, $response->getStatusCode());
+        $payload = $this->json($response)['supply'];
+        $this->assertSame(4, $payload['price']);
+        $this->assertSame(2.5, $payload['previousPrice']['price']);
+        $this->assertSame(1, $historyCount());
+
+        $this->call(UpdateSupply::class, 'PUT', $path, ['price' => 4], ['id' => (string) $id]);
+        $this->assertSame(1, $historyCount());
+
+        $response = $this->call(UpdateSupply::class, 'PUT', $path, ['groupId' => $other->getId(), 'supplierId' => null], ['id' => (string) $id]);
+        $payload = $this->json($response)['supply'];
+        $this->assertSame($other->getId(), $payload['groupId']);
+        $this->assertNull($payload['supplierId']);
+        $this->assertSame(4, $payload['price']);
+
+        $response = $this->call(UpdateSupply::class, 'PUT', $path, ['unit' => 'gallon'], ['id' => (string) $id]);
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertArrayHasKey('unit', $this->json($response)['error']['fields']);
+
+        $response = $this->call(UpdateSupply::class, 'PUT', $path, ['supplierId' => 999999], ['id' => (string) $id]);
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertArrayHasKey('supplierId', $this->json($response)['error']['fields']);
+        $this->assertSame(1, $historyCount());
+    }
+
+    public function test_update_keeps_preferred_out_of_the_backups(): void
+    {
+        $group = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'));
+        $a = SupplyEntitiesTest::makeSupplier($this->em, $this->unique('Supplier A'));
+        $b = SupplyEntitiesTest::makeSupplier($this->em, $this->unique('Supplier B'));
+        $supply = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Supply'));
+        $supply->setBackupSuppliers(new ArrayCollection([$a, $b]));
+        $this->em->flush();
+        $id = $supply->getId();
+
+        $response = $this->call(UpdateSupply::class, 'PUT', '/admin/api/supplies/' . $id, ['supplierId' => $a->getId()], ['id' => (string) $id]);
+        $payload = $this->json($response)['supply'];
+        $this->assertSame($a->getId(), $payload['supplierId']);
+        $this->assertSame([$b->getId()], $payload['backupSupplierIds']);
+    }
+
+    public function test_duplicate_name_conflicts(): void
+    {
+        $group = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'));
+        $first = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Supply'));
+        $second = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Supply'));
+        $this->em->flush();
+
+        $response = $this->call(UpdateSupply::class, 'PUT', '/admin/api/supplies/' . $second->getId(), ['name' => $first->getName()], ['id' => (string) $second->getId()]);
+        $this->assertSame(409, $response->getStatusCode());
+        $error = $this->json($response)['error'];
+        $this->assertSame('conflict', $error['code']);
+        $this->assertArrayHasKey('name', $error['fields']);
+
+        $response = $this->call(CreateSupply::class, 'POST', '/admin/api/supplies', ['name' => $first->getName(), 'groupId' => $group->getId()]);
+        $this->assertSame(409, $response->getStatusCode());
+        $this->assertArrayHasKey('name', $this->json($response)['error']['fields']);
+    }
+
+    public function test_delete_refuses_referenced_supplies(): void
+    {
+        $group = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'));
+        $used = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Used'));
+        $free = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Free'));
+        $backup = SupplyEntitiesTest::makeSupplier($this->em, $this->unique('Backup'));
+        $free->setBackupSuppliers(new ArrayCollection([$backup]));
+        $history = new SupplyPriceHistory();
+        $history->setSupply($free);
+        $history->setPrice(0.5);
+        $history->setValidFrom(new \DateTimeImmutable('2026-01-01 12:00:00'));
+        $this->em->persist($history);
+        $list = new ShoppingList();
+        $list->setDate(new \DateTimeImmutable('2999-01-01'));
+        $list->setCreatedAt(new \DateTimeImmutable());
+        $list->setUpdatedAt(new \DateTimeImmutable());
+        $this->em->persist($list);
+        $entry = new ShoppingListEntry();
+        $entry->setShoppingList($list);
+        $entry->setSupply($used);
+        $entry->setQuantity(2.0);
+        $this->em->persist($entry);
+        $this->em->flush();
+        $usedId = $used->getId();
+        $freeId = $free->getId();
+        $entryId = $entry->getId();
+
+        $response = $this->call(DeleteSupply::class, 'DELETE', '/admin/api/supplies/' . $usedId, null, ['id' => (string) $usedId]);
+        $this->assertSame(409, $response->getStatusCode());
+        $this->assertSame('Η προμήθεια χρησιμοποιείται σε συνταγές ή λίστες αγορών — δεν διαγράφεται', $this->json($response)['error']['message']);
+        $this->em->clear();
+        $this->assertNotNull($this->em->getRepository(Supply::class)->find($usedId));
+        $this->assertNotNull($this->em->getRepository(ShoppingListEntry::class)->find($entryId));
+
+        $response = $this->call(DeleteSupply::class, 'DELETE', '/admin/api/supplies/' . $freeId, null, ['id' => (string) $freeId]);
+        $this->assertSame(204, $response->getStatusCode());
+        $this->em->clear();
+        $this->assertNull($this->em->getRepository(Supply::class)->find($freeId));
+        $this->assertSame(0, $this->em->getRepository(SupplyPriceHistory::class)->count(['supply' => $freeId]));
+
+        $response = $this->call(DeleteSupply::class, 'DELETE', '/admin/api/supplies/' . $freeId, null, ['id' => (string) $freeId]);
+        $this->assertSame(404, $response->getStatusCode());
     }
 }
