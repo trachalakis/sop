@@ -124,6 +124,26 @@ describe('RecipeEditor', () => {
     expect(hook(w, 'kind-prep').attributes('aria-checked')).toBe('false')
   })
 
+  it('points the kind control and the yield field at their errors, so each is read out', async () => {
+    const onPatch = vi.fn().mockRejectedValue(apiError('Συνδεδεμένο με: Μπιφτέκι — αποσυνδέστε τα πρώτα'))
+    const { w } = mountEditor({ onPatch })
+    const group = () => w.find('[role="radiogroup"]')
+    expect(group().attributes('aria-describedby')).toBeUndefined()
+    expect(hook(w, 'yield').attributes('aria-describedby')).toBeUndefined()
+
+    await hook(w, 'kind-prep').trigger('click')
+    await flushPromises()
+    expect(hook(w, 'kind-error').attributes('id')).toBe('bo-recipe-kind-error')
+    expect(group().attributes('aria-describedby')).toBe('bo-recipe-kind-error')
+
+    await hook(w, 'yield').setValue('0')
+    await hook(w, 'yield').trigger('blur')
+    await flushPromises()
+    expect(hook(w, 'yield-error').attributes('id')).toBe('bo-recipe-yield-error')
+    expect(hook(w, 'yield').attributes('aria-describedby')).toBe('bo-recipe-yield-error')
+    expect(hook(w, 'yield').attributes('aria-invalid')).toBe('true')
+  })
+
   it('saves the name once, 600 ms after the last keystroke', async () => {
     const { w, onPatch } = mountEditor()
     await hook(w, 'name').setValue('Μπιφτέκι σχάρας')

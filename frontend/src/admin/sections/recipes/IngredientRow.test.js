@@ -114,6 +114,21 @@ describe('IngredientRow', () => {
     }
   })
 
+  it('points the quantity field at its error, so it is read out on the way back to the field', async () => {
+    const { w } = mountRow()
+    expect(hook(w, 'qty').attributes('aria-describedby')).toBeUndefined()
+    await type(w, 'abc')
+    await hook(w, 'qty').trigger('blur')
+    await flushPromises()
+    const id = hook(w, 'qty-error').attributes('id')
+    // Carries the line's id: several rows render at once and must not share one.
+    expect(id).toBe('bo-ing-qty-error-11')
+    expect(hook(w, 'qty').attributes('aria-describedby')).toBe(id)
+    expect(hook(w, 'qty').attributes('aria-invalid')).toBe('true')
+    await type(w, '5')
+    expect(hook(w, 'qty').attributes('aria-describedby')).toBeUndefined()
+  })
+
   it('shows the format error after the pause, not while the owner is still typing, and clears it on a good value', async () => {
     const { w, onQuantity } = mountRow()
     await type(w, '1,')

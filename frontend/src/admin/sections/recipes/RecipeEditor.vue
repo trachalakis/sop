@@ -252,7 +252,7 @@ watch(() => (props.recipe ? props.recipe.id : null), () => {
           </div>
 
           <div class="bo-editor__makes">
-            <div class="bo-segmented" role="radiogroup" :aria-label="t('recipes.editor.kind')">
+            <div class="bo-segmented" role="radiogroup" :aria-label="t('recipes.editor.kind')" :aria-describedby="kindError ? 'bo-recipe-kind-error' : undefined">
               <button
                 v-for="kind in ['dish', 'prep']"
                 :key="kind"
@@ -276,6 +276,7 @@ watch(() => (props.recipe ? props.recipe.id : null), () => {
               data-test="yield"
               :aria-label="t('recipes.editor.yield')"
               :aria-invalid="yieldField.error ? 'true' : 'false'"
+              :aria-describedby="yieldField.error ? 'bo-recipe-yield-error' : undefined"
               @input="yieldField.onInput"
               @blur="yieldField.save"
             />
@@ -287,8 +288,8 @@ watch(() => (props.recipe ? props.recipe.id : null), () => {
               <span class="bo-editor__label">{{ t('recipes.editor.perBatch') }}</span>
             </template>
           </div>
-          <span v-if="yieldField.error" class="bo-error" role="alert" data-test="yield-error">{{ yieldField.error }}</span>
-          <span v-if="kindError" class="bo-error" role="alert" data-test="kind-error">{{ kindError }}</span>
+          <span v-if="yieldField.error" id="bo-recipe-yield-error" class="bo-error" role="alert" data-test="yield-error">{{ yieldField.error }}</span>
+          <span v-if="kindError" id="bo-recipe-kind-error" class="bo-error" role="alert" data-test="kind-error">{{ kindError }}</span>
         </div>
 
         <div class="bo-cost-card" data-test="cost-card">

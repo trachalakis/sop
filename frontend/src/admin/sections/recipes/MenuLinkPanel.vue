@@ -73,11 +73,11 @@ async function unlink(id) {
 
     <span v-if="rows.length === 0" class="bo-panel__none" data-test="link-empty">{{ t('recipes.panels.menu.none') }}</span>
 
-    <select v-model="choice" class="bo-select" data-test="link-select" :disabled="busy" :aria-label="t('recipes.panels.menu.linkLabel')" @change="link">
+    <select v-model="choice" class="bo-select" data-test="link-select" :disabled="busy" :aria-label="t('recipes.panels.menu.linkLabel')" :aria-describedby="error ? 'bo-recipe-link-error' : undefined" @change="link">
       <option value="">{{ t('recipes.panels.menu.link') }}</option>
       <option v-for="item in linkable" :key="item.id" :value="String(item.id)">{{ optionText(item) }}</option>
     </select>
-    <span v-if="error" class="bo-error" role="alert" data-test="link-error">{{ error }}</span>
+    <span v-if="error" id="bo-recipe-link-error" class="bo-error" role="alert" data-test="link-error">{{ error }}</span>
 
     <span class="bo-panel__note" data-test="fc-note">{{ t('recipes.fc.note') }}</span>
   </section>

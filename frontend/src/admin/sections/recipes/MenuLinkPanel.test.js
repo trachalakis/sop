@@ -87,6 +87,16 @@ describe('MenuLinkPanel', () => {
     expect(hook(w, 'link-error').text()).toBe('Το προϊόν ανήκει σε άλλη συνταγή.')
   })
 
+  it('points the select at the refusal, so it is read out on the way back to the select', async () => {
+    const onLink = vi.fn().mockRejectedValue(apiError('Το προϊόν ανήκει σε άλλη συνταγή.'))
+    const { w } = mountPanel({ onLink })
+    expect(hook(w, 'link-select').attributes('aria-describedby')).toBeUndefined()
+    await hook(w, 'link-select').setValue('21')
+    await flushPromises()
+    expect(hook(w, 'link-select').attributes('aria-describedby')).toBe(hook(w, 'link-error').attributes('id'))
+    expect(hook(w, 'link-error').attributes('id')).toBe('bo-recipe-link-error')
+  })
+
   it('says when the recipe is on no menu, and offers the note either way', () => {
     const { w } = mountPanel({}, { links: [] })
     expect(hook(w, 'link-empty').text()).toBe('Δεν είναι συνδεδεμένη με κανένα προϊόν μενού ακόμη.')

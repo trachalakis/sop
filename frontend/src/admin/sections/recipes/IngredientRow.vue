@@ -22,6 +22,7 @@ const error = ref('')
 let dirty = false
 let timer = null
 
+const errorId = computed(() => `bo-ing-qty-error-${props.ingredient.id}`)
 const isPrep = computed(() => props.ingredient.kind === 'preparation')
 const name = computed(() => props.ingredient.name || t('recipes.editor.ingredients.removedName'))
 const sub = computed(() => ingredientSubline(props.ingredient, props.supplies))
@@ -94,12 +95,13 @@ onBeforeUnmount(cancel)
           data-test="qty"
           :aria-label="t('recipes.editor.ingredients.quantityOf', { name })"
           :aria-invalid="error ? 'true' : 'false'"
+          :aria-describedby="error ? errorId : undefined"
           @input="onInput"
           @blur="save"
         />
         <span class="bo-qty__unit" data-test="unit">{{ unit }}</span>
       </div>
-      <span v-if="error" class="bo-field__hint" role="alert" data-test="qty-error">{{ error }}</span>
+      <span v-if="error" :id="errorId" class="bo-field__hint" role="alert" data-test="qty-error">{{ error }}</span>
     </div>
 
     <span class="bo-table__right bo-col-cost" data-test="cost">{{ money(ingredient.cost) }}</span>
