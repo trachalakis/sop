@@ -8,6 +8,16 @@ use Domain\Enums\RecipeKind;
 
 final class RecipeInput
 {
+    /**
+     * The smallest batch the page can mean. A float yield divides the batch cost, so a value like 1e-308
+     * would overflow the per-unit cost to INF, which JSON refuses to encode — and the value is stored, so
+     * every later read of that recipe would throw. 0.001 is the precision base quantities are kept at.
+     */
+    private const MIN_YIELD = 0.001;
+
+    /** A batch of a million portions or base units is already past anything a kitchen means. */
+    private const MAX_YIELD = 1000000.0;
+
     /** @var array<string, array{yield: float, unit: string}> what a new recipe of each kind starts at */
     private const DEFAULTS = [
         'dish' => ['yield' => 1.0, 'unit' => 'portion'],
@@ -49,8 +59,8 @@ final class RecipeInput
 
         if (array_key_exists('yield', $body)) {
             $yield = $body['yield'];
-            if (!is_numeric($yield) || !is_finite((float) $yield) || (float) $yield <= 0 || (float) $yield > 1000000) {
-                $errors['yield'] = 'Η απόδοση πρέπει να είναι μεγαλύτερη από 0';
+            if (!is_numeric($yield) || !is_finite((float) $yield) || (float) $yield < self::MIN_YIELD || (float) $yield > self::MAX_YIELD) {
+                $errors['yield'] = 'Η απόδοση πρέπει να είναι από 0,001 έως 1.000.000';
             } else {
                 $data['yield'] = (float) $yield;
             }

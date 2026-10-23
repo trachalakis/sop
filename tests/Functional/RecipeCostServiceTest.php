@@ -145,6 +145,25 @@ final class RecipeCostServiceTest extends DatabaseTestCase
         $this->assertContains('zero_yield', $this->kinds($cost->problems));
     }
 
+    /**
+     * A yield small enough that batch / yield overflows a float gives INF, which JSON_THROW_ON_ERROR
+     * refuses to encode — every read of such a recipe would throw. The API now floors the yield, so
+     * only data that predates this branch can hold one; it is reported like a zero yield.
+     */
+    public function test_a_yield_too_small_to_divide_by_is_reported_not_returned_as_inf(): void
+    {
+        $stock = $this->supply(10.0, 'g', 1000.0);
+        $recipe = RecipeEntitiesTest::makeRecipe($this->em, 'Tiny yield', RecipeKind::prep, 1.0E-308, 'g');
+        RecipeEntitiesTest::makeIngredient($this->em, $recipe, $stock, null, 300.0, 'g');
+        $this->em->flush();
+
+        $cost = $this->service()->costOf($recipe);
+        $this->assertEqualsWithDelta(3.0, $cost->batch, 1e-9);
+        $this->assertSame(0.0, $cost->perUnit);
+        $this->assertContains('zero_yield', $this->kinds($cost->problems));
+        $this->assertIsString(json_encode($cost->perUnit, JSON_THROW_ON_ERROR));
+    }
+
     public function test_a_dated_cost_uses_the_price_at_that_date(): void
     {
         $stock = $this->supply(5.0, 'g', 1000.0);

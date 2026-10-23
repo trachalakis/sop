@@ -47,8 +47,13 @@ final class RecipeCostService
         }
 
         $perUnit = 0.0;
-        if ($recipe->getYield() > 0) {
-            $perUnit = $batch / $recipe->getYield();
+        $yield = (float) $recipe->getYield();
+        // A yield the API would now refuse (it floors it at 0.001) can still sit in older data, and
+        // dividing by it overflows: INF cannot be JSON-encoded, so it would throw on every read of this
+        // recipe instead of being shown as something to fix. Both unusable yields report the same way.
+        $divided = $yield > 0 ? $batch / $yield : INF;
+        if (is_finite($divided)) {
+            $perUnit = $divided;
         } else {
             $problems[] = ['ingredientId' => null, 'kind' => 'zero_yield'];
         }

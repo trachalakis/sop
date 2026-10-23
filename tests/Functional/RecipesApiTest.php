@@ -450,6 +450,48 @@ final class RecipesApiTest extends ApiTestCase
      * `ingredients.unit` mirrors the preparation's yield unit, so re-batching a used preparation in
      * another unit would leave every line that consumes it labelled in the unit it no longer is.
      */
+    /**
+     * `recipes.yield` is double precision, so 1e-308 persists exactly and then makes batch / yield
+     * overflow to INF, which JSON_THROW_ON_ERROR refuses — the detail GET, the list and every write to
+     * that recipe would throw from then on, with no way back through the page. The floor matches the
+     * NUMERIC(12,3) precision base quantities are stored at.
+     */
+    public function test_yield_has_a_floor_as_well_as_a_ceiling(): void
+    {
+        $prep = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Prep'), RecipeKind::prep, 1000.0, 'g');
+        $this->em->flush();
+        $id = $prep->getId();
+
+        foreach ([1.0E-308, 0.0009, '0.0005'] as $tiny) {
+            $response = $this->update($id, ['yield' => $tiny]);
+            $this->assertSame(422, $response->getStatusCode(), var_export($tiny, true));
+            $this->assertArrayHasKey('yield', $this->json($response)['error']['fields']);
+        }
+
+        // The floor itself is a legal batch.
+        $ok = $this->update($id, ['yield' => 0.001]);
+        $this->assertSame(200, $ok->getStatusCode());
+        $this->assertEquals(0.001, $this->json($ok)['recipe']['yield']);
+    }
+
+    /** Data that predates the floor must still be readable, or the page is locked out of fixing it. */
+    public function test_a_stored_yield_too_small_to_divide_by_still_renders(): void
+    {
+        $flour = $this->supply($this->unique('Group'), $this->unique('Flour'), 9.0, 'g', 1000.0);
+        $prep = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Legacy prep'), RecipeKind::prep, 1.0E-308, 'g');
+        RecipeEntitiesTest::makeIngredient($this->em, $prep, $flour, null, 200.0, 'g');
+        $this->em->flush();
+        $id = $prep->getId();
+        $this->em->clear();
+
+        $detail = $this->call(GetRecipe::class, 'GET', "/admin/api/recipes/$id", null, ['id' => (string) $id]);
+        $this->assertSame(200, $detail->getStatusCode());
+        $this->assertEquals(0.0, $this->json($detail)['recipe']['perUnitCost']); // JSON carries 0.0 as 0
+        $this->assertTrue($this->json($detail)['summary']['hasProblems']);
+
+        $this->assertEquals(0.0, $this->byId($this->list()['recipes'], $id)['perUnitCost']);
+    }
+
     public function test_update_refuses_a_yield_unit_change_while_used(): void
     {
         $prep = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Prep'), RecipeKind::prep, 1000.0, 'g');
