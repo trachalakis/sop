@@ -1,13 +1,15 @@
 <script setup>
 import { watch, onBeforeUnmount } from 'vue'
+import { pushOverlay } from '../lib/overlays.js'
 const props = defineProps({ open: { type: Boolean, default: false }, title: { type: String, required: true } })
 const emit = defineEmits(['close'])
-function onKeydown(e) { if (e.key === 'Escape') emit('close') }
+let unregister = null
+function release() { if (unregister) { unregister(); unregister = null } }
 watch(() => props.open, (open) => {
-  if (open) window.addEventListener('keydown', onKeydown)
-  else window.removeEventListener('keydown', onKeydown)
+  release()
+  if (open) unregister = pushOverlay(() => emit('close'))
 }, { immediate: true })
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
+onBeforeUnmount(release)
 </script>
 
 <template>

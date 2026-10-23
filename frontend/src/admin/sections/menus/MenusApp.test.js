@@ -268,6 +268,21 @@ describe('MenusApp', () => {
     expect(w.find('.bo-empty').text()).toContain('Δεν υπάρχουν ακόμη προϊόντα σε αυτή την κατηγορία')
   })
 
+  it('Escape closes the copy dialog first and leaves the item drawer open', async () => {
+    const w = mountApp()
+    await rows(w)[0].find('[data-test="name"]').trigger('click')
+    await w.find('[data-test="copy"]').trigger('click')
+    expect(w.find('.bo-modal').exists()).toBe(true)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(w.find('.bo-modal').exists()).toBe(false)
+    expect(w.find('.bo-drawer').exists()).toBe(true)
+    expect(window.location.search).toContain('item=')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(w.find('.bo-drawer').exists()).toBe(false)
+  })
+
   it('shows the empty prompt when there are no menus', () => {
     const w = mountApp(props({ list: { menus: [], languages, printers, defaultLanguage: 'el' }, menu: null }))
     expect(w.find('.bo-card--dashed').text()).toContain('Δημιουργήστε το πρώτο')
