@@ -79,7 +79,7 @@ describe('ItemDrawer', () => {
     expect(w.find('[data-test="save"]').text()).toBe('Αποθήκευση')
     expect(w.find('[data-test="hint"]').text()).toBe('Έχει υποχρεωτικές επιλογές: ο σερβιτόρος πρέπει να διαλέξει.')
     expect(w.find('a[href="/admin/menu-items/statistics?id=1"]').text()).toBe('Στατιστικά')
-    expect(w.find('a[href="/admin/menu-items/recipe?id=1"]').text()).toBe('Συνταγή')
+    expect(w.find('a[href="/admin/recipes?item=1"]').text()).toBe('Συνταγή')
     await w.find('[data-test="section"]').setValue('20')
     onSave.mockRejectedValueOnce({ status: 422, fields: { name: 'Δώστε όνομα στην προεπιλεγμένη γλώσσα', price: 'Δώστε μια τιμή' } })
     await w.find('[data-test="save"]').trigger('click')

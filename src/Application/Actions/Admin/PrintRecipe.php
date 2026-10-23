@@ -38,6 +38,7 @@ final class PrintRecipe
         ], $printers));
 
         return $this->twig->render($response, 'admin/print_recipe.twig', [
+            'recipeId' => $recipe->getId(),
             'recipeJson' => json_encode($this->serializeRecipe($recipe)),
             'printersJson' => json_encode($printersData),
         ]);

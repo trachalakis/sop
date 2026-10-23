@@ -76,7 +76,6 @@ use Application\Actions\Admin\Homepage as AdminHomepage;
 use Application\Actions\Admin\Orders as AdminOrders;
 use Application\Actions\Admin\Languages;
 use Application\Actions\Admin\Menus as AdminMenus;
-use Application\Actions\Admin\MenuItemRecipe;
 use Application\Actions\Admin\MenuItemStatistics;
 use Application\Actions\Admin\MenuSectionStatistics;
 use Application\Actions\Admin\OpenOrder;
@@ -88,10 +87,7 @@ use Application\Actions\Admin\PrintJobs;
 use Application\Actions\Admin\PrintMenu;
 use Application\Actions\Admin\Report;
 use Application\Actions\Admin\Scans;
-use Application\Actions\Admin\CreateRecipe;
-use Application\Actions\Admin\DeleteRecipe;
 use Application\Actions\Admin\PrintRecipe;
-use Application\Actions\Admin\UpdateRecipe;
 use Application\Actions\Admin\Recipes;
 use Application\Actions\ShoppingListsApp\SaveShoppingList as ShoppingListsAppSaveShoppingList;
 use Application\Actions\Admin\Suppliers;
@@ -239,12 +235,7 @@ return function (App $app, $container) {
         
         $group->get('/menu-sections/statistics', MenuSectionStatistics::class);
         
-        $group->map(['GET', 'POST'], '/menu-items/recipe', MenuItemRecipe::class);
-
         $group->get('/recipes', Recipes::class);
-        $group->map(['GET', 'POST'], '/recipes/create', CreateRecipe::class);
-        $group->map(['GET', 'POST'], '/recipes/update', UpdateRecipe::class);
-        $group->get('/recipes/delete', DeleteRecipe::class);
         $group->get('/recipes/print', PrintRecipe::class);
         $group->get('/menu-items/statistics', MenuItemStatistics::class);
         

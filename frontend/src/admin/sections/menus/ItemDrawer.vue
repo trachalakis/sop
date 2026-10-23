@@ -140,7 +140,7 @@ async function remove() {
         </div>
         <div class="bo-links">
           <a :href="`/admin/menu-items/statistics?id=${draft.id}`">{{ t('menus.item.statistics') }}</a>
-          <a :href="`/admin/menu-items/recipe?id=${draft.id}`">{{ t('menus.item.recipe') }}</a>
+          <a :href="`/admin/recipes?item=${draft.id}`">{{ t('menus.item.recipe') }}</a>
         </div>
       </template>
 

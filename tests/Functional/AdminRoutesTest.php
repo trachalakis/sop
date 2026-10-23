@@ -41,7 +41,31 @@ final class AdminRoutesTest extends TestCase
                 $this->assertStringEndsNotWith(' ' . $pattern, $route, "$pattern should be gone");
             }
         }
-        foreach (['GET /admin/menus', 'GET /admin/menu/print', 'GET /admin/menu-sections/statistics', 'GET /admin/menu-items/statistics', 'GET /admin/menu-items/recipe', 'POST /admin/menu-items/recipe', 'GET /admin/api/menus', 'PUT /admin/api/items/{id:[0-9]+}'] as $kept) {
+        foreach (['GET /admin/menus', 'GET /admin/menu/print', 'GET /admin/menu-sections/statistics', 'GET /admin/menu-items/statistics', 'GET /admin/api/menus', 'PUT /admin/api/items/{id:[0-9]+}'] as $kept) {
+            $this->assertContains($kept, $routes);
+        }
+    }
+
+    public function test_legacy_recipe_routes_are_not_registered(): void
+    {
+        $routes = $this->routes();
+        $removed = [
+            '/admin/recipes/create', '/admin/recipes/update', '/admin/recipes/delete', '/admin/menu-items/recipe',
+        ];
+        foreach ($removed as $pattern) {
+            foreach ($routes as $route) {
+                $this->assertStringEndsNotWith(' ' . $pattern, $route, "$pattern should be gone");
+            }
+        }
+        foreach ([
+            'GET /admin/recipes',
+            'GET /admin/recipes/print',
+            'GET /admin/api/recipes',
+            'POST /admin/api/recipes/{id:[0-9]+}/duplicate',
+            'PUT /admin/api/menu-items/{id:[0-9]+}/recipe',
+            'GET /admin/invoices',
+            'GET /admin/supplies',
+        ] as $kept) {
             $this->assertContains($kept, $routes);
         }
     }
