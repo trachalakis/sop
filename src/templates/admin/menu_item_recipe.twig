@@ -213,7 +213,8 @@
             },
             methods: {
                 mapPriceUnit(priceUnit) {
-                    const map = { 'kg': 'kg', 'item': 'item', 'carton': 'item', 'liters': 'lt' };
+                    // Recipe lines count pieces for every container unit (carton, crate, bottle, pack).
+                    const map = { 'kg': 'kg', 'item': 'item', 'carton': 'item', 'crate': 'item', 'bottle': 'item', 'pack': 'item', 'liters': 'lt' };
                     return map[priceUnit] ?? 'item';
                 },
                 onSupplyChange(row) {
