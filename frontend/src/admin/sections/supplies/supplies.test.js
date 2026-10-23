@@ -11,7 +11,7 @@ const suppliers = [
   { id: 20, name: 'Βήτα Λαχανικά', contactPerson: null, telephone: null, email: null, deliveryDays: [], note: null, preferredCount: 1, backupCount: 1, invoiceCount: 0 },
 ]
 const supply = (over) => ({
-  id: 1, name: 'Τσιπούρα', note: null, groupId: 1, unit: 'kg', price: 12.5, vatRate: null, isActive: true,
+  id: 1, name: 'Τσιπούρα', note: null, groupId: 1, unit: 'kg', price: 12.5, vatRate: null, baseUnit: 'g', baseQuantity: 1000, isActive: true,
   supplierId: 10, backupSupplierIds: [], previousPrice: null, ...over,
 })
 const supplies = [
@@ -116,14 +116,14 @@ describe('sortByName', () => {
 describe('supply draft and input', () => {
   it('supplyDraft(null) is the blank draft in the given group', () => {
     expect(supplyDraft(null, { groupId: 3 })).toEqual({
-      id: null, name: '', note: '', groupId: 3, unit: 'kg', price: '', vatRate: '', isActive: true, supplierId: null, backupSupplierIds: [],
+      id: null, name: '', note: '', groupId: 3, unit: 'kg', price: '', vatRate: '', baseUnit: '', baseQuantity: '', isActive: true, supplierId: null, backupSupplierIds: [],
     })
   })
 
   it('supplyDraft(supply) turns numbers into input text and nulls into blanks', () => {
     const draft = supplyDraft(supply({ price: 3.5, vatRate: 13, note: null, backupSupplierIds: [20] }))
     expect(draft).toEqual({
-      id: 1, name: 'Τσιπούρα', note: '', groupId: 1, unit: 'kg', price: '3,5', vatRate: '13', isActive: true, supplierId: 10, backupSupplierIds: [20],
+      id: 1, name: 'Τσιπούρα', note: '', groupId: 1, unit: 'kg', price: '3,5', vatRate: '13', baseUnit: 'g', baseQuantity: '1000', isActive: true, supplierId: 10, backupSupplierIds: [20],
     })
     expect(supplyDraft(supply({ price: 0 })).price).toBe('')
   })
@@ -138,7 +138,7 @@ describe('supply draft and input', () => {
   it('supplyInput converts the price, vat and text fields', () => {
     const body = supplyInput({ ...supplyDraft(null, { groupId: 1 }), name: '  Τσιπούρα ', price: '3,5', vatRate: '13', note: '  5 L ', supplierId: 10 })
     expect(body).toEqual({
-      name: 'Τσιπούρα', note: '5 L', groupId: 1, unit: 'kg', price: 3.5, vatRate: 13, isActive: true, supplierId: 10, backupSupplierIds: [],
+      name: 'Τσιπούρα', note: '5 L', groupId: 1, unit: 'kg', price: 3.5, vatRate: 13, baseUnit: null, baseQuantity: null, isActive: true, supplierId: 10, backupSupplierIds: [],
     })
   })
 
@@ -152,6 +152,24 @@ describe('supply draft and input', () => {
   it('supplyInput accepts a dot decimal and rejects garbage as null', () => {
     expect(supplyInput({ ...supplyDraft(null, { groupId: 1 }), name: 'Α', price: '2.25' }).price).toBe(2.25)
     expect(supplyInput({ ...supplyDraft(null, { groupId: 1 }), name: 'Α', price: 'abc' }).price).toBeNull()
+  })
+
+  it('supplyDraft shows the pack size as input text, blank when unknown', () => {
+    expect(supplyDraft(supply({ unit: 'item', baseUnit: 'pc', baseQuantity: 30.5 }))).toMatchObject({ baseUnit: 'pc', baseQuantity: '30,5' })
+    expect(supplyDraft(supply({ baseUnit: null, baseQuantity: null }))).toMatchObject({ baseUnit: '', baseQuantity: '' })
+  })
+
+  it('supplyInput sends the pack size and maps a blank quantity or unit to null', () => {
+    const draft = { ...supplyDraft(null, { groupId: 1 }), name: 'Α', unit: 'crate', baseUnit: 'pc', baseQuantity: '30' }
+    expect(supplyInput(draft)).toMatchObject({ baseUnit: 'pc', baseQuantity: 30 })
+    expect(supplyInput({ ...draft, baseQuantity: '12,5' }).baseQuantity).toBe(12.5)
+    expect(supplyInput({ ...draft, baseQuantity: '  ' })).toMatchObject({ baseUnit: 'pc', baseQuantity: null })
+    expect(supplyInput({ ...draft, baseUnit: '', baseQuantity: '' })).toMatchObject({ baseUnit: null, baseQuantity: null })
+  })
+
+  it('supplyInput passes a garbage quantity on as text so the server can refuse it', () => {
+    const draft = { ...supplyDraft(null, { groupId: 1 }), name: 'Α', baseUnit: 'g', baseQuantity: 'abc' }
+    expect(supplyInput(draft).baseQuantity).toBe('abc')
   })
 
   it('supplyInput drops the preferred supplier from the back-ups', () => {

@@ -5,6 +5,13 @@ export function unitLabel(units, id) {
   return (units.find((u) => u.id === id) || {}).label || ''
 }
 
+/** What one purchase unit is measured in for recipe costing: grams, millilitres or pieces. */
+export const BASE_UNITS = ['g', 'ml', 'pc']
+
+export function baseUnitLabel(id) {
+  return BASE_UNITS.includes(id) ? t(`supplies.supply.baseUnits.${id}`) : ''
+}
+
 export function groupName(groups, id) {
   return (groups.find((g) => g.id === id) || {}).name || ''
 }
@@ -81,9 +88,16 @@ function parseDecimal(text) {
 
 const blankToNull = (text) => String(text ?? '').trim() || null
 
+/** "30" → 30, "12,5" → 12.5, "" → null; text that is not a number goes on as typed, so the server answers 422. */
+function parseBaseQuantity(text) {
+  const s = String(text ?? '').trim()
+  if (s === '') return null
+  return /^\d+([.,]\d+)?$/.test(s) ? Number(s.replace(',', '.')) : s
+}
+
 export function supplyDraft(supply, { groupId = null } = {}) {
   if (!supply) {
-    return { id: null, name: '', note: '', groupId, unit: 'kg', price: '', vatRate: '', isActive: true, supplierId: null, backupSupplierIds: [] }
+    return { id: null, name: '', note: '', groupId, unit: 'kg', price: '', vatRate: '', baseUnit: '', baseQuantity: '', isActive: true, supplierId: null, backupSupplierIds: [] }
   }
   return {
     id: supply.id,
@@ -93,6 +107,8 @@ export function supplyDraft(supply, { groupId = null } = {}) {
     unit: supply.unit,
     price: supply.price > 0 ? String(supply.price).replace('.', ',') : '',
     vatRate: supply.vatRate === null || supply.vatRate === undefined ? '' : String(supply.vatRate),
+    baseUnit: supply.baseUnit || '',
+    baseQuantity: supply.baseQuantity > 0 ? String(supply.baseQuantity).replace('.', ',') : '',
     isActive: supply.isActive,
     supplierId: supply.supplierId,
     backupSupplierIds: [...(supply.backupSupplierIds || [])],
@@ -109,6 +125,8 @@ export function supplyInput(draft) {
     unit: draft.unit,
     price: parseDecimal(draft.price),
     vatRate: vat === '' ? null : parseDecimal(vat),
+    baseUnit: draft.baseUnit || null,
+    baseQuantity: parseBaseQuantity(draft.baseQuantity),
     isActive: draft.isActive,
     supplierId: draft.supplierId,
     backupSupplierIds: [...new Set(draft.backupSupplierIds)].filter((id) => id !== draft.supplierId),

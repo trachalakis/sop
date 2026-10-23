@@ -24,6 +24,8 @@ final class SupplySerializer
             'unit' => $supply->getPriceUnit(),
             'price' => $supply->getPrice(),
             'vatRate' => $supply->getVatRate(),
+            'baseUnit' => $supply->getBaseUnit(),
+            'baseQuantity' => $supply->getBaseQuantity(),
             'isActive' => $supply->getIsActive(),
             'supplierId' => $supply->getSupplier()?->getId(),
             'backupSupplierIds' => $backupIds,

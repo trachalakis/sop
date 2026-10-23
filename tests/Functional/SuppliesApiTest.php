@@ -21,6 +21,7 @@ use Domain\Entities\Supplier;
 use Domain\Entities\Supply;
 use Domain\Entities\SupplyGroup;
 use Domain\Entities\SupplyPriceHistory;
+use Domain\Enums\RecipeKind;
 use Domain\Enums\SupplyUnit;
 use Application\Actions\Admin\Api\Supplies\SupplyApiSupport;
 use Psr\Log\AbstractLogger;
@@ -77,6 +78,8 @@ final class SuppliesApiTest extends ApiTestCase
                 'unit' => 'kg',
                 'price' => 2.5,
                 'vatRate' => null,
+                'baseUnit' => null,
+                'baseQuantity' => null,
                 'isActive' => true,
                 'supplierId' => $a->getId(),
                 'backupSupplierIds' => [$b->getId()],
@@ -439,6 +442,146 @@ final class SuppliesApiTest extends ApiTestCase
         $this->assertSame('crate', $stored->getPriceUnit());
         $this->assertSame(2.5, $stored->getPrice());
         $this->assertTrue($stored->getIsActive());
+    }
+
+    public function test_base_unit_and_quantity_round_trip(): void
+    {
+        $group = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'));
+        $supply = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Eggs'), 9.0);
+        $this->em->flush();
+        $id = $supply->getId();
+        $path = '/admin/api/supplies/' . $id;
+
+        $response = $this->call(UpdateSupply::class, 'PUT', $path, ['baseQuantity' => 30], ['id' => (string) $id]);
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertArrayHasKey('baseUnit', $this->json($response)['error']['fields']);
+
+        $response = $this->call(UpdateSupply::class, 'PUT', $path, ['baseUnit' => 'pc', 'baseQuantity' => 30], ['id' => (string) $id]);
+        $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        $payload = $this->json($response)['supply'];
+        $this->assertSame('pc', $payload['baseUnit']);
+        $this->assertSame(30, $payload['baseQuantity']);
+
+        foreach ([['baseQuantity', 0], ['baseQuantity', -1], ['baseQuantity', 'abc'], ['baseUnit', 'kg'], ['baseUnit', 5]] as [$field, $value]) {
+            $response = $this->call(UpdateSupply::class, 'PUT', $path, [$field => $value], ['id' => (string) $id]);
+            $this->assertSame(422, $response->getStatusCode(), $field . '=' . json_encode($value));
+            $this->assertArrayHasKey($field, $this->json($response)['error']['fields']);
+        }
+
+        // A blank quantity is "not known yet": the unit stays, the quantity clears.
+        $response = $this->call(UpdateSupply::class, 'PUT', $path, ['baseQuantity' => null], ['id' => (string) $id]);
+        $payload = $this->json($response)['supply'];
+        $this->assertSame('pc', $payload['baseUnit']);
+        $this->assertNull($payload['baseQuantity']);
+
+        $this->em->clear();
+        $stored = $this->em->getRepository(Supply::class)->find($id);
+        $this->assertSame('pc', $stored->getBaseUnit());
+        $this->assertNull($stored->getBaseQuantity());
+
+        $response = $this->call(CreateSupply::class, 'POST', '/admin/api/supplies', [
+            'name' => $this->unique('Created'),
+            'groupId' => $group->getId(),
+            'unit' => 'crate',
+            'baseUnit' => 'pc',
+            'baseQuantity' => 30,
+        ]);
+        $this->assertSame(201, $response->getStatusCode(), (string) $response->getBody());
+        $created = $this->json($response)['supply'];
+        $this->assertSame(['pc', 30], [$created['baseUnit'], $created['baseQuantity']]);
+    }
+
+    public function test_changing_the_base_unit_while_used_in_a_recipe_is_409(): void
+    {
+        $group = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'));
+        $supply = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Flour'), 1.2);
+        $supply->setBaseUnit('g');
+        $supply->setBaseQuantity(1000.0);
+        $recipe = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Dough'), RecipeKind::dish, 1.0, 'portion');
+        RecipeEntitiesTest::makeIngredient($this->em, $recipe, $supply, null, 200.0, 'g');
+        $this->em->flush();
+        $id = $supply->getId();
+        $path = '/admin/api/supplies/' . $id;
+
+        $response = $this->call(UpdateSupply::class, 'PUT', $path, ['baseUnit' => 'ml'], ['id' => (string) $id]);
+        $this->assertSame(409, $response->getStatusCode());
+        $this->assertSame('Η προμήθεια χρησιμοποιείται σε συνταγές — αλλάξτε πρώτα εκεί', $this->json($response)['error']['message']);
+        $this->em->clear();
+        $this->assertSame('g', $this->em->getRepository(Supply::class)->find($id)->getBaseUnit());
+
+        // Re-sending the same unit is not a change, and the quantity may be rescaled freely.
+        $response = $this->call(UpdateSupply::class, 'PUT', $path, ['baseUnit' => 'g', 'baseQuantity' => 500], ['id' => (string) $id]);
+        $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertSame(500, $this->json($response)['supply']['baseQuantity']);
+        $response = $this->call(UpdateSupply::class, 'PUT', $path, ['baseQuantity' => 750], ['id' => (string) $id]);
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(['g', 750], [$this->json($response)['supply']['baseUnit'], $this->json($response)['supply']['baseQuantity']]);
+
+        // A supply no recipe uses can change unit freely.
+        $free = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Free'));
+        $free->setBaseUnit('g');
+        $free->setBaseQuantity(1000.0);
+        $this->em->flush();
+        $freeId = $free->getId();
+        $response = $this->call(UpdateSupply::class, 'PUT', '/admin/api/supplies/' . $freeId, ['baseUnit' => 'ml'], ['id' => (string) $freeId]);
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('ml', $this->json($response)['supply']['baseUnit']);
+    }
+
+    public function test_the_pack_size_can_be_restored_after_the_purchase_unit_cleared_it_under_a_recipe_line(): void
+    {
+        $group = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'));
+        $supply = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Flour'), 1.2);
+        $supply->setBaseUnit('g');
+        $supply->setBaseQuantity(1000.0);
+        $recipe = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Dough'), RecipeKind::dish, 1.0, 'portion');
+        RecipeEntitiesTest::makeIngredient($this->em, $recipe, $supply, null, 200.0, 'g');
+        $this->em->flush();
+        $id = $supply->getId();
+        $path = '/admin/api/supplies/' . $id;
+
+        // The drawer sends the cleared base fields along with the new purchase unit: not a 409.
+        $response = $this->call(UpdateSupply::class, 'PUT', $path, ['unit' => 'pack', 'baseUnit' => null, 'baseQuantity' => null], ['id' => (string) $id]);
+        $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertSame([null, null], [$this->json($response)['supply']['baseUnit'], $this->json($response)['supply']['baseQuantity']]);
+
+        // The recipe line is still in grams, so only grams may come back.
+        $response = $this->call(UpdateSupply::class, 'PUT', $path, ['baseUnit' => 'pc', 'baseQuantity' => 6], ['id' => (string) $id]);
+        $this->assertSame(409, $response->getStatusCode());
+        $response = $this->call(UpdateSupply::class, 'PUT', $path, ['baseUnit' => 'g', 'baseQuantity' => 500], ['id' => (string) $id]);
+        $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertSame(['g', 500], [$this->json($response)['supply']['baseUnit'], $this->json($response)['supply']['baseQuantity']]);
+    }
+
+    public function test_changing_the_purchase_unit_clears_the_base_fields(): void
+    {
+        $group = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'));
+        $supply = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Flour'), 1.2);
+        $supply->setBaseUnit('g');
+        $supply->setBaseQuantity(1000.0);
+        $this->em->flush();
+        $id = $supply->getId();
+        $path = '/admin/api/supplies/' . $id;
+
+        // Re-sending the unit it already has changes nothing.
+        $response = $this->call(UpdateSupply::class, 'PUT', $path, ['unit' => 'kg'], ['id' => (string) $id]);
+        $this->assertSame(['g', 1000], [$this->json($response)['supply']['baseUnit'], $this->json($response)['supply']['baseQuantity']]);
+
+        $response = $this->call(UpdateSupply::class, 'PUT', $path, ['unit' => 'crate'], ['id' => (string) $id]);
+        $this->assertSame(200, $response->getStatusCode());
+        $payload = $this->json($response)['supply'];
+        $this->assertSame('crate', $payload['unit']);
+        $this->assertNull($payload['baseUnit']);
+        $this->assertNull($payload['baseQuantity']);
+        $this->em->clear();
+        $stored = $this->em->getRepository(Supply::class)->find($id);
+        $this->assertNull($stored->getBaseUnit());
+        $this->assertNull($stored->getBaseQuantity());
+
+        // Changing the purchase unit and giving the new pack size in one request keeps the pack size.
+        $response = $this->call(UpdateSupply::class, 'PUT', $path, ['unit' => 'carton', 'baseUnit' => 'pc', 'baseQuantity' => 12], ['id' => (string) $id]);
+        $payload = $this->json($response)['supply'];
+        $this->assertSame(['carton', 'pc', 12], [$payload['unit'], $payload['baseUnit'], $payload['baseQuantity']]);
     }
 
     public function test_price_from_unknown_zero_records_the_new_price(): void

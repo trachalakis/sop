@@ -26,6 +26,8 @@ function backups(supply, suppliers) {
   return supply.backupSupplierIds.map((id) => supplierName(suppliers, id)).filter(Boolean)
 }
 
+const lacksBase = (supply) => supply.baseQuantity === null || supply.baseQuantity === undefined
+
 const hasSupplier = (supply) => supply.supplierId !== null && supply.supplierId !== undefined
 </script>
 
@@ -47,7 +49,10 @@ const hasSupplier = (supply) => supply.supplierId !== null && supply.supplierId 
           <span v-if="subline(supply, groups, searching)" class="bo-table__sub bo-table__sub--wrap" data-test="sub">{{ subline(supply, groups, searching) }}</span>
         </span>
         <span class="bo-col-hide-narrow" data-test="cat">{{ groupName(groups, supply.groupId) }}</span>
-        <span data-test="unit">{{ unitLabel(units, supply.unit) || supply.unit }}</span>
+        <span class="bo-stack" style="gap: 2px; min-width: 0">
+          <span data-test="unit">{{ unitLabel(units, supply.unit) || supply.unit }}</span>
+          <span v-if="lacksBase(supply)" class="bo-table__sub" style="color: var(--bo-red-text)" data-test="missing-base">{{ t('supplies.list.missingBase') }}</span>
+        </span>
         <span class="bo-stack bo-col-hide-narrow" style="gap: 2px; min-width: 0">
           <span v-if="hasSupplier(supply)" data-test="preferred">{{ supplierName(suppliers, supply.supplierId) }}</span>
           <span v-else data-test="preferred" style="color: var(--bo-red-text)">{{ t('supplies.list.noSupplier') }}</span>

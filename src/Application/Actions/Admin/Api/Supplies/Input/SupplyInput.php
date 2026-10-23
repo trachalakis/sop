@@ -11,6 +11,8 @@ use Domain\Enums\SupplyUnit;
 
 final class SupplyInput
 {
+    private const BASE_UNITS = ['g', 'ml', 'pc'];
+
     /**
      * Shape-checks the body. On update only the keys present in the body end up in `data`.
      *
@@ -78,6 +80,26 @@ final class SupplyInput
                 $data['vatRate'] = (float) $vat;
             }
         }
+        if (array_key_exists('baseUnit', $body)) {
+            $raw = $body['baseUnit'];
+            if ($raw === null || $raw === '') {
+                $data['baseUnit'] = null;
+            } elseif (is_string($raw) && in_array($raw, self::BASE_UNITS, true)) {
+                $data['baseUnit'] = $raw;
+            } else {
+                $errors['baseUnit'] = 'Μη έγκυρη μονάδα περιεχομένου';
+            }
+        }
+        if (array_key_exists('baseQuantity', $body)) {
+            $raw = $body['baseQuantity'];
+            if ($raw === null || $raw === '') {
+                $data['baseQuantity'] = null;
+            } elseif (!is_numeric($raw) || !is_finite((float) $raw) || (float) $raw <= 0 || (float) $raw >= 1000000000) {
+                $errors['baseQuantity'] = 'Το περιεχόμενο πρέπει να είναι θετικός αριθμός';
+            } else {
+                $data['baseQuantity'] = (float) $raw;
+            }
+        }
         if (array_key_exists('isActive', $body)) {
             $raw = $body['isActive'];
             $flag = is_bool($raw) ? $raw : (is_string($raw) || is_int($raw) ? filter_var($raw, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) : null);
@@ -116,12 +138,34 @@ final class SupplyInput
     }
 
     /**
+     * The pack size the supply will have once `$data` is applied. Changing the purchase unit drops the
+     * stored pack size (a price per crate says nothing about grams); base fields in the same request
+     * are then applied on top of the cleared state.
+     *
+     * @return array{unit: ?string, quantity: ?float, purchaseUnitChanged: bool}
+     */
+    public static function resolveBase(Supply $supply, array $data, bool $create = false): array
+    {
+        $changed = !$create && array_key_exists('unit', $data) && $data['unit']->value !== $supply->getPriceUnit();
+        $unit = $changed ? null : $supply->getBaseUnit();
+        $quantity = $changed ? null : $supply->getBaseQuantity();
+        if (array_key_exists('baseUnit', $data)) {
+            $unit = $data['baseUnit'];
+        }
+        if (array_key_exists('baseQuantity', $data)) {
+            $quantity = $data['baseQuantity'];
+        }
+        return ['unit' => $unit, 'quantity' => $quantity, 'purchaseUnitChanged' => $changed];
+    }
+
+    /**
      * Resolves ids and writes the parsed fields onto the supply. Everything is resolved before the
      * first write, so a field error leaves the entity untouched.
      *
+     * @param bool $create the supply is new, so there is no stored purchase unit to compare with
      * @return array<string,string>|null field errors, or null when applied
      */
-    public static function apply(Supply $supply, array $data, SupplyApiSupport $support): ?array
+    public static function apply(Supply $supply, array $data, SupplyApiSupport $support, bool $create = false): ?array
     {
         $errors = [];
 
@@ -149,10 +193,19 @@ final class SupplyInput
             }
         }
 
+        $base = self::resolveBase($supply, $data, $create);
+        if ($base['quantity'] !== null && $base['unit'] === null) {
+            $errors['baseUnit'] = 'Διαλέξτε μονάδα για το περιεχόμενο';
+        }
+
         if ($errors !== []) {
             return $errors;
         }
 
+        if ($base['purchaseUnitChanged'] || array_key_exists('baseUnit', $data) || array_key_exists('baseQuantity', $data)) {
+            $supply->setBaseUnit($base['unit']);
+            $supply->setBaseQuantity($base['quantity']);
+        }
         if (array_key_exists('name', $data)) {
             $supply->setName($data['name']);
         }

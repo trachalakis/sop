@@ -8,9 +8,9 @@ const suppliers = [
   { id: 2, name: 'Βήτα', contactPerson: '', telephone: '', email: '', deliveryDays: [], note: '', preferredCount: 0, backupCount: 0, invoiceCount: 0 },
   { id: 3, name: 'Γάμμα', contactPerson: '', telephone: '', email: '', deliveryDays: [], note: '', preferredCount: 0, backupCount: 0, invoiceCount: 0 },
 ]
-const units = [{ id: 'kg', label: 'Κιλό' }, { id: 'item', label: 'Τεμάχιο' }]
+const units = [{ id: 'kg', label: 'Κιλό' }, { id: 'item', label: 'Τεμάχιο' }, { id: 'crate', label: 'Τελάρο' }]
 const existing = {
-  id: 7, name: 'Τσιπούρα', note: 'φρέσκια', groupId: 1, unit: 'kg', price: 12.5, vatRate: 13, isActive: true,
+  id: 7, name: 'Τσιπούρα', note: 'φρέσκια', groupId: 1, unit: 'kg', price: 12.5, vatRate: 13, baseUnit: 'g', baseQuantity: 1000, isActive: true,
   supplierId: 1, backupSupplierIds: [3], previousPrice: { price: 2, validFrom: '2026-01-01' },
 }
 
@@ -50,7 +50,7 @@ describe('SupplyDrawer', () => {
     expect(onSave).toHaveBeenCalledTimes(1)
     const [body, id] = onSave.mock.calls[0]
     expect(id).toBeNull()
-    expect(body).toEqual({ name: 'Ντομάτες', note: null, groupId: 2, unit: 'kg', price: 3.5, vatRate: 13, isActive: true, supplierId: 2, backupSupplierIds: [3] })
+    expect(body).toEqual({ name: 'Ντομάτες', note: null, groupId: 2, unit: 'kg', price: 3.5, vatRate: 13, baseUnit: null, baseQuantity: null, isActive: true, supplierId: 2, backupSupplierIds: [3] })
     expect(w.emitted('close')).toHaveLength(1)
   })
 
@@ -84,7 +84,50 @@ describe('SupplyDrawer', () => {
     await flushPromises()
     const [body, id] = onSave.mock.calls[0]
     expect(id).toBe(7)
-    expect(body).toEqual({ name: 'Τσιπούρα', note: null, groupId: 1, unit: 'kg', price: 12.5, vatRate: 13, isActive: false, supplierId: 1, backupSupplierIds: [3] })
+    expect(body).toEqual({ name: 'Τσιπούρα', note: null, groupId: 1, unit: 'kg', price: 12.5, vatRate: 13, baseUnit: 'g', baseQuantity: 1000, isActive: false, supplierId: 1, backupSupplierIds: [3] })
+  })
+
+  it('shows the pack size controls with a hint naming the base and the purchase unit', async () => {
+    const { w } = mountDrawer({ supply: existing })
+    expect(w.find('[data-test="base-quantity"]').element.value).toBe('1000')
+    expect(w.find('[data-test="base-unit"]').element.value).toBe('g')
+    expect([...w.findAll('[data-test="base-unit"] option')].map((o) => o.text())).toEqual(['—', 'Γραμμάρια', 'Μιλιλίτρα', 'Τεμάχια'])
+    expect(w.find('[data-test="base-hint"]').text()).toBe('Πόσα γραμμάρια έχει ένα κιλό — χρειάζεται για το κόστος στις συνταγές.')
+    await w.find('[data-test="base-unit"]').setValue('ml')
+    expect(w.find('[data-test="base-hint"]').text()).toContain('Πόσα μιλιλίτρα έχει ένα κιλό')
+  })
+
+  it('sends the pack size on save', async () => {
+    const { w, onSave } = mountDrawer({ supply: existing })
+    await w.find('[data-test="base-unit"]').setValue('pc')
+    await w.find('[data-test="base-quantity"]').setValue('30')
+    await w.find('[data-test="save"]').trigger('click')
+    await flushPromises()
+    expect(onSave.mock.calls[0][0]).toMatchObject({ unit: 'kg', baseUnit: 'pc', baseQuantity: 30 })
+  })
+
+  it('clears the pack size when the purchase unit changes, and restores it when changed back', async () => {
+    const { w, onSave } = mountDrawer({ supply: existing })
+    await w.find('[data-test="unit"]').setValue('crate')
+    expect(w.find('[data-test="base-unit"]').element.value).toBe('')
+    expect(w.find('[data-test="base-quantity"]').element.value).toBe('')
+    expect(w.find('[data-test="base-hint"]').text()).toContain('έχει ένα τελάρο')
+    await w.find('[data-test="unit"]').setValue('kg')
+    expect(w.find('[data-test="base-unit"]').element.value).toBe('g')
+    expect(w.find('[data-test="base-quantity"]').element.value).toBe('1000')
+    await w.find('[data-test="unit"]').setValue('crate')
+    await w.find('[data-test="save"]').trigger('click')
+    await flushPromises()
+    expect(onSave.mock.calls[0][0]).toMatchObject({ unit: 'crate', baseUnit: null, baseQuantity: null })
+  })
+
+  it('shows a pack size field error under its field', async () => {
+    const onSave = vi.fn().mockRejectedValue({ message: 'x', fields: { baseQuantity: 'Το περιεχόμενο πρέπει να είναι θετικός αριθμός' } })
+    const { w } = mountDrawer({ supply: existing, onSave })
+    await w.find('[data-test="save"]').trigger('click')
+    await flushPromises()
+    expect(w.find('.bo-field.is-error .bo-field__hint').text()).toBe('Το περιεχόμενο πρέπει να είναι θετικός αριθμός')
+    expect(w.find('[data-test="error"]').exists()).toBe(false)
   })
 
   it('says "no supplier" in the kicker of a supply without one', () => {

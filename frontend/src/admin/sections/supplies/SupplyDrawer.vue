@@ -3,7 +3,7 @@ import { ref, computed, watch } from 'vue'
 import { BoDrawer, BoField, BoToggleRow, BoConfirmInline, BoIcon } from '../../components/index.js'
 import { t } from '../../lib/i18n.js'
 import SupplierPicker from './SupplierPicker.vue'
-import { supplyDraft, supplyInput, unitLabel, groupName, supplierName } from './supplies.js'
+import { BASE_UNITS, supplyDraft, supplyInput, baseUnitLabel, unitLabel, groupName, supplierName } from './supplies.js'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -19,7 +19,7 @@ const props = defineProps({
 const emit = defineEmits(['close'])
 
 const VAT_RATES = ['0', '6', '13', '24']
-const FIELD_KEYS = ['name', 'groupId', 'unit', 'price', 'vatRate', 'supplierId', 'backupSupplierIds']
+const FIELD_KEYS = ['name', 'groupId', 'unit', 'price', 'vatRate', 'baseUnit', 'baseQuantity', 'supplierId', 'backupSupplierIds']
 
 const draft = ref(makeDraft())
 const fieldErrors = ref({})
@@ -56,6 +56,11 @@ const canSave = computed(() => hasName.value && !props.busy && !saving.value)
 const unitOptions = computed(() => props.units.map((u) => u.id))
 const vatOptions = computed(() => (draft.value.vatRate !== '' && !VAT_RATES.includes(draft.value.vatRate) ? [...VAT_RATES, draft.value.vatRate] : VAT_RATES))
 const priceLabel = computed(() => t('supplies.supply.price', { unit: (unitLabel(props.units, draft.value.unit) || draft.value.unit).toLocaleLowerCase('el') }))
+const baseError = computed(() => fieldErrors.value.baseQuantity || fieldErrors.value.baseUnit || '')
+const baseHint = computed(() => t('supplies.supply.baseHint', {
+  base: (baseUnitLabel(draft.value.baseUnit) || t('supplies.supply.baseQuantity')).toLocaleLowerCase('el'),
+  unit: (unitLabel(props.units, draft.value.unit) || draft.value.unit).toLocaleLowerCase('el'),
+}))
 const supplierError = computed(() => fieldErrors.value.supplierId || fieldErrors.value.backupSupplierIds || '')
 
 const previousPrice = computed(() => {
@@ -64,6 +69,14 @@ const previousPrice = computed(() => {
   const [y, m, d] = String(prev.validFrom).slice(0, 10).split('-')
   return t('supplies.supply.previousPrice', { price: Number(prev.price).toFixed(2).replace('.', ','), date: `${d}/${m}/${y}` })
 })
+
+/** A price per crate says nothing about grams, so a new purchase unit starts without a pack size (the server does the same). */
+function setUnit(unit) {
+  draft.value.unit = unit
+  const saved = props.supply && props.supply.unit === unit ? supplyDraft(props.supply) : null
+  draft.value.baseUnit = saved ? saved.baseUnit : ''
+  draft.value.baseQuantity = saved ? saved.baseQuantity : ''
+}
 
 async function save() {
   fieldErrors.value = {}
@@ -111,7 +124,7 @@ async function remove() {
       </BoField>
 
       <BoField :label="t('supplies.supply.unit')" :error="fieldErrors.unit || ''" for="supply-unit">
-        <select id="supply-unit" v-model="draft.unit" class="bo-input" data-test="unit">
+        <select id="supply-unit" :value="draft.unit" class="bo-input" data-test="unit" @change="setUnit($event.target.value)">
           <option v-for="id in unitOptions" :key="id" :value="id">{{ unitLabel(units, id) }}</option>
         </select>
       </BoField>
@@ -125,6 +138,17 @@ async function remove() {
       <BoField :label="priceLabel" :hint="t('supplies.supply.priceHint')" :error="fieldErrors.price || ''" for="supply-price">
         <input id="supply-price" v-model="draft.price" class="bo-input" style="width: 140px" inputmode="decimal" placeholder="0,00" data-test="price" />
         <span v-if="previousPrice" class="bo-field__hint" data-test="previous-price">{{ previousPrice }}</span>
+      </BoField>
+
+      <BoField :label="t('supplies.supply.baseQuantity')" :error="baseError" for="supply-base-quantity">
+        <div class="bo-row" style="gap: 8px">
+          <input id="supply-base-quantity" v-model="draft.baseQuantity" class="bo-input" style="width: 140px" inputmode="decimal" placeholder="0" data-test="base-quantity" />
+          <select v-model="draft.baseUnit" class="bo-input" style="width: 160px" :aria-label="t('supplies.supply.baseUnit')" data-test="base-unit">
+            <option value="">{{ t('supplies.list.none') }}</option>
+            <option v-for="id in BASE_UNITS" :key="id" :value="id">{{ baseUnitLabel(id) }}</option>
+          </select>
+        </div>
+        <span v-if="!baseError" class="bo-field__hint" data-test="base-hint">{{ baseHint }}</span>
       </BoField>
 
       <BoField :label="t('supplies.supply.vat')" :error="fieldErrors.vatRate || ''" for="supply-vat">

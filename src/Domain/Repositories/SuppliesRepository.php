@@ -79,4 +79,17 @@ class SuppliesRepository extends EntityRepository
 			'shoppingListEntries' => (int) $row['shopping_list_entries'],
 		];
 	}
+
+	/**
+	 * Distinct units the recipe lines on this supply are written in; empty when no recipe uses it.
+	 *
+	 * @return string[]
+	 */
+	public function ingredientUnits(int $supplyId): array
+	{
+		return $this->getEntityManager()->getConnection()->fetchFirstColumn(
+			'SELECT DISTINCT unit FROM ingredients WHERE supply_id = :id ORDER BY unit',
+			['id' => $supplyId]
+		);
+	}
 }

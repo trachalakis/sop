@@ -37,7 +37,7 @@ final class CreateSupply
 
         $supply = new Supply();
         $supply->setCustomFields([]);
-        $errors = SupplyInput::apply($supply, $data, $this->support);
+        $errors = SupplyInput::apply($supply, $data, $this->support, true);
         if ($errors !== null) {
             return JsonResponse::error($response, 422, 'validation', 'Μη έγκυρα στοιχεία', $errors);
         }
