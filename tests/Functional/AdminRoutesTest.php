@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Functional;
+
+use PHPUnit\Framework\TestCase;
+use Slim\Factory\AppFactory;
+use Slim\Interfaces\RouteInterface;
+
+/** The legacy menu editing routes are gone; the page, print, statistics and recipe routes stay. */
+final class AdminRoutesTest extends TestCase
+{
+    /** @return string[] "METHOD pattern" for every registered route */
+    private function routes(): array
+    {
+        $container = $GLOBALS['test_container'];
+        AppFactory::setContainer($container);
+        $app = AppFactory::create();
+        (require __DIR__ . '/../../app/routes.php')($app, $container);
+        $out = [];
+        foreach ($app->getRouteCollector()->getRoutes() as $route) {
+            /** @var RouteInterface $route */
+            foreach ($route->getMethods() as $method) {
+                $out[] = $method . ' ' . $route->getPattern();
+            }
+        }
+        return $out;
+    }
+
+    public function test_legacy_menu_editing_routes_are_not_registered(): void
+    {
+        $routes = $this->routes();
+        $removed = [
+            '/admin/menus/create', '/admin/menus/update', '/admin/menus/delete', '/admin/menu',
+            '/admin/menu-sections/create', '/admin/menu-sections/update', '/admin/menu-sections/sort', '/admin/menu-sections/copy', '/admin/menu-sections/delete',
+            '/admin/menu-items/create', '/admin/menu-items/copy', '/admin/menu-items/update', '/admin/menu-items/toggle-archive', '/admin/menu-items/toggle', '/admin/menu-items/sort', '/admin/menu-items/delete',
+        ];
+        foreach ($removed as $pattern) {
+            foreach ($routes as $route) {
+                $this->assertStringEndsNotWith(' ' . $pattern, $route, "$pattern should be gone");
+            }
+        }
+        foreach (['GET /admin/menus', 'GET /admin/menu/print', 'GET /admin/menu-sections/statistics', 'GET /admin/menu-items/statistics', 'GET /admin/menu-items/recipe', 'POST /admin/menu-items/recipe', 'GET /admin/api/menus', 'PUT /admin/api/items/{id:[0-9]+}'] as $kept) {
+            $this->assertContains($kept, $routes);
+        }
+    }
+}

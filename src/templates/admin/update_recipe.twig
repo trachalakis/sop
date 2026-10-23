@@ -13,10 +13,10 @@
             <a href="/admin/menus" class="text-decoration-none">Μενού</a>
         </li>
         <li class="breadcrumb-item">
-            <a href="/admin/menu?id={{menu.getId}}" class="text-decoration-none">{{menu.getName}}</a>
+            <a href="/admin/menus?menu={{menu.getId}}" class="text-decoration-none">{{menu.getName}}</a>
         </li>
         <li class="breadcrumb-item">
-            <a href="/admin/menu-items/update?id={{recipe.getMenuItem.getId}}" class="text-decoration-none">
+            <a href="/admin/menus?menu={{menu.getId}}&item={{recipe.getMenuItem.getId}}" class="text-decoration-none">
                 {{recipe.getMenuItem.getTranslation('el').getName}}
             </a>
         </li>

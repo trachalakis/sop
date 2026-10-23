@@ -40,7 +40,7 @@ final class AdminShellRenderTest extends TestCase
 
     public function test_legacy_skeleton_keeps_bootstrap_and_uses_shared_shell(): void
     {
-        $html = $this->twig->fetch('admin/menus.twig', ['menus' => []]);
+        $html = $this->twig->fetch('admin/printers.twig', ['menus' => [], 'printers' => []]);
 
         $this->assertStringContainsString('bootstrap@5.3.3/dist/css/bootstrap.min.css', $html);
         $this->assertStringContainsString('class="bo-sidebar', $html);

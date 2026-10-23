@@ -42,19 +42,11 @@ use Application\Actions\Admin\DeletePermission;
 use Application\Actions\Admin\UpdatePermission;
 use Application\Actions\Admin\Roles;
 use Application\Actions\Admin\UpdateRole;
-use Application\Actions\Admin\CreateMenu;
-use Application\Actions\Admin\DeleteMenu;
-use Application\Actions\Admin\CopyMenuSection;
-use Application\Actions\Admin\CreateMenuItem;
-use Application\Actions\Admin\CopyMenuItem;
-use Application\Actions\Admin\CreateMenuSection;
 use Application\Actions\Admin\CreatePrinter;
 use Application\Actions\Admin\CreatePrintJob;
 use Application\Actions\Admin\CreateScan;
 use Application\Actions\Admin\CreateSupply;
 use Application\Actions\Admin\CreateUser;
-use Application\Actions\Admin\DeleteMenuItem;
-use Application\Actions\Admin\DeleteMenuSection;
 use Application\Actions\Admin\DeleteOrder;
 use Application\Actions\Admin\DeletePrinter;
 use Application\Actions\Admin\DeletePrintJob;
@@ -64,7 +56,6 @@ use Application\Actions\Admin\GraphQl;
 use Application\Actions\Admin\Homepage as AdminHomepage;
 use Application\Actions\Admin\Orders as AdminOrders;
 use Application\Actions\Admin\Languages;
-use Application\Actions\Admin\Menu as AdminMenu;
 use Application\Actions\Admin\Menus as AdminMenus;
 use Application\Actions\Admin\MenuItemRecipe;
 use Application\Actions\Admin\MenuItemStatistics;
@@ -90,15 +81,8 @@ use Application\Actions\Admin\CreateSupplier;
 use Application\Actions\Admin\UpdateSupplier;
 use Application\Actions\Admin\DeleteSupplier;
 use Application\Actions\Admin\Supplies;
-use Application\Actions\Admin\SortMenuItems;
-use Application\Actions\Admin\SortMenuSections;
 use Application\Actions\Admin\Tables;
-use Application\Actions\Admin\ToggleArchive;
-use Application\Actions\Admin\ToggleMenuItem;
 use Application\Actions\Admin\ToggleLanguage;
-use Application\Actions\Admin\UpdateMenu;
-use Application\Actions\Admin\UpdateMenuItem;
-use Application\Actions\Admin\UpdateMenuSection;
 use Application\Actions\Admin\UpdatePrinter;
 use Application\Actions\Admin\UpdatePrintJob;
 use Application\Actions\Admin\UpdateScan;
@@ -212,23 +196,10 @@ return function (App $app, $container) {
         $group->delete('/api/items/{id:[0-9]+}', ApiDeleteItem::class);
 
         $group->get('/menus', AdminMenus::class);
-        $group->map(['GET', 'POST'], '/menus/create', CreateMenu::class);
-        $group->map(['GET', 'POST'], '/menus/update', UpdateMenu::class);
-        $group->get('/menus/delete', DeleteMenu::class);
-        $group->get('/menu', AdminMenu::class);
         $group->get('/menu/print', PrintMenu::class);
         
-        $group->map(['GET', 'POST'], '/menu-sections/create', CreateMenuSection::class);
-        $group->map(['GET', 'POST'], '/menu-sections/update', UpdateMenuSection::class);
         $group->get('/menu-sections/statistics', MenuSectionStatistics::class);
-        $group->post('/menu-sections/sort', SortMenuSections::class);
-        $group->get('/menu-sections/copy', CopyMenuSection::class);
-        $group->get('/menu-sections/delete', DeleteMenuSection::class);
         
-        $group->map(['GET', 'POST'], '/menu-items/create', CreateMenuItem::class);
-        $group->map(['GET', 'POST'], '/menu-items/copy', CopyMenuItem::class);
-        $group->map(['GET', 'POST'], '/menu-items/update', UpdateMenuItem::class);
-        $group->get('/menu-items/toggle-archive', ToggleArchive::class);
         $group->map(['GET', 'POST'], '/menu-items/recipe', MenuItemRecipe::class);
 
         $group->get('/recipes', Recipes::class);
@@ -237,9 +208,6 @@ return function (App $app, $container) {
         $group->get('/recipes/delete', DeleteRecipe::class);
         $group->get('/recipes/print', PrintRecipe::class);
         $group->get('/menu-items/statistics', MenuItemStatistics::class);
-        $group->get('/menu-items/toggle', ToggleMenuItem::class);
-        $group->post('/menu-items/sort', SortMenuItems::class);
-        $group->get('/menu-items/delete', DeleteMenuItem::class);
         
         $group->get('/work-schedule', WorkSchedule::class);
         $group->post('/work-shifts/assign', AssignWorkShift::class);

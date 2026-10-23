@@ -33,7 +33,7 @@
         {{ nav.link(activeNavLink, 'menus', '/admin/menus', 'Μενού'|_, false, icons.menus) }}
         {% if menus is defined %}
             {% for menu in menus|filter(m => m.getIsActive) %}
-                {{ nav.link(activeNavLink, menu.getName, '/admin/menu?id=' ~ menu.getId, menu.getName, true) }}
+                {{ nav.link(activeNavLink, menu.getName, '/admin/menus?menu=' ~ menu.getId, menu.getName, true) }}
             {% endfor %}
         {% endif %}
         {{ nav.link(activeNavLink, 'recipes', '/admin/recipes', 'Συνταγές'|_, false, icons.recipes) }}

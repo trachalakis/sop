@@ -14,12 +14,12 @@
         <a href="/admin/menus" class="text-decoration-none">Μενού</a>
     </li>
     <li class="breadcrumb-item">
-        <a href="/admin/menu?id={{menu.getId}}" class="text-decoration-none">{{menu.getName}}</a>
+        <a href="/admin/menus?menu={{menu.getId}}" class="text-decoration-none">{{menu.getName}}</a>
     </li>
 </ol>
 <ul class="nav nav-tabs mb-3 mt-3">
 	<li class="nav-item">
-    	<a class="nav-link fs-5" href="/admin/menu-items/update?id={{menuItem.getId}}">{{menuItem.getTranslation('el').getName}}</a>
+    	<a class="nav-link fs-5" href="/admin/menus?menu={{menu.getId}}&item={{menuItem.getId}}">{{menuItem.getTranslation('el').getName}}</a>
   	</li>
     <li class="nav-item">
         <a class="nav-link fs-5" href="/admin/menu-items/recipe?id={{menuItem.getId}}">
