@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Functional;
+
+use Application\Actions\Admin\Recipes;
+use Domain\Entities\Menu;
+use Domain\Enums\RecipeKind;
+use Slim\Psr7\Factory\ServerRequestFactory;
+use Slim\Psr7\Response;
+use Slim\Views\Twig;
+use Tests\Support\DatabaseTestCase;
+
+/** Requires a Vite build: cd frontend && npm run build */
+final class RecipesPageTest extends DatabaseTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $twig = $this->container->get(Twig::class);
+        $twig->offsetSet('siteName', 'Test Site');
+        $twig->offsetSet('currentUser', null);
+        $twig->offsetSet('menus', []);
+    }
+
+    /** @return array{0: string, 1: array} the rendered HTML and the decoded props */
+    private function render(array $query = []): array
+    {
+        $request = (new ServerRequestFactory())->createServerRequest('GET', '/admin/recipes')->withQueryParams($query);
+        $response = $this->container->get(Recipes::class)($request, new Response());
+        $html = (string) $response->getBody();
+        $this->assertSame(200, $response->getStatusCode());
+        preg_match('/data-props="([^"]*)"/', $html, $m);
+        return [$html, json_decode(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5), true)];
+    }
+
+    private function menu(): Menu
+    {
+        return MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
+    }
+
+    public function test_renders_the_vue_shell_with_the_api_payload(): void
+    {
+        [$html, $props] = $this->render();
+
+        $this->assertStringContainsString('id="bo-app"', $html);
+        $this->assertStringContainsString('<title>Συνταγές | Test Site</title>', $html);
+        $this->assertMatchesRegularExpression('#assets/sections/recipes-[^"]+\.js#', $html);
+        $this->assertSame(['data', 'selected'], array_keys($props));
+        $this->assertSame(['recipes', 'supplies', 'menuItems', 'units'], array_keys($props['data']));
+        $this->assertNull($props['selected']);
+    }
+
+    public function test_recipe_query_selects_that_recipe(): void
+    {
+        $group = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'));
+        $flour = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Flour'), 9.0);
+        $flour->setBaseUnit('g');
+        $flour->setBaseQuantity(1000.0);
+        $recipe = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Dish'), RecipeKind::dish, 1.0, 'portion');
+        RecipeEntitiesTest::makeIngredient($this->em, $recipe, $flour, null, 200.0, 'g');
+        $this->em->flush();
+
+        [, $props] = $this->render(['recipe' => (string) $recipe->getId()]);
+
+        $this->assertNotNull($props['selected']);
+        $this->assertSame($recipe->getId(), $props['selected']['id']);
+        $this->assertCount(1, $props['selected']['ingredients']);
+        // The detail, not the summary: the editor needs the lines, the panels and the method.
+        foreach (['method', 'ingredients', 'menuItems', 'usedIn', 'problems', 'perUnitCost'] as $key) {
+            $this->assertArrayHasKey($key, $props['selected']);
+        }
+        // 200 g of a €9,00/kg supply, costed by the server.
+        $this->assertSame(1.8, round((float) $props['selected']['perUnitCost'], 2));
+    }
+
+    public function test_an_unknown_recipe_or_item_id_is_dropped(): void
+    {
+        [, $byRecipe] = $this->render(['recipe' => '999999']);
+        $this->assertNull($byRecipe['selected']);
+
+        [, $byItem] = $this->render(['item' => '999999']);
+        $this->assertNull($byItem['selected']);
+
+        [, $byGarbage] = $this->render(['recipe' => 'abc', 'item' => '']);
+        $this->assertNull($byGarbage['selected']);
+    }
+
+    public function test_item_query_selects_the_recipe_that_item_is_linked_to(): void
+    {
+        $recipe = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Burger'), RecipeKind::dish, 1.0, 'portion');
+        $section = MenuEntitiesTest::makeSection($this->em, $this->menu(), 'Grill');
+        $linked = MenuEntitiesTest::makeItem($this->em, $section, 'Burger', 8.0);
+        $linked->setRecipe($recipe);
+        $this->em->flush();
+
+        [, $props] = $this->render(['item' => (string) $linked->getId()]);
+
+        $this->assertNotNull($props['selected']);
+        $this->assertSame($recipe->getId(), $props['selected']['id']);
+    }
+
+    public function test_item_query_leaves_nothing_selected_when_the_item_has_no_recipe(): void
+    {
+        $section = MenuEntitiesTest::makeSection($this->em, $this->menu(), 'Grill');
+        $lonely = MenuEntitiesTest::makeItem($this->em, $section, 'Σαλάτα', 6.0);
+        $this->em->flush();
+
+        [, $props] = $this->render(['item' => (string) $lonely->getId()]);
+
+        $this->assertNull($props['selected']);
+        $ids = array_column($props['data']['menuItems'], 'id');
+        $this->assertContains($lonely->getId(), $ids, 'the item the page offers to create a recipe for is in the payload');
+    }
+
+    public function test_recipe_wins_over_item(): void
+    {
+        $dish = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Dish'), RecipeKind::dish, 1.0, 'portion');
+        $other = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Other'), RecipeKind::dish, 1.0, 'portion');
+        $section = MenuEntitiesTest::makeSection($this->em, $this->menu(), 'Grill');
+        $item = MenuEntitiesTest::makeItem($this->em, $section, 'Burger', 8.0);
+        $item->setRecipe($other);
+        $this->em->flush();
+
+        [, $props] = $this->render(['recipe' => (string) $dish->getId(), 'item' => (string) $item->getId()]);
+
+        $this->assertSame($dish->getId(), $props['selected']['id']);
+    }
+
+    private function unique(string $prefix): string
+    {
+        return $prefix . ' ' . bin2hex(random_bytes(3));
+    }
+}

@@ -305,6 +305,7 @@
   .bo-col-hide-narrow { display: none; }
 }
 .bo-recipes { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; }
+.bo-recipes__main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .bo-recipe-row { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 10px 12px; border: 1.5px solid transparent; border-radius: 12px; background: transparent; color: var(--bo-ink); text-align: left; cursor: pointer; }
 .bo-recipe-row.is-selected { border-color: var(--bo-accent); background: var(--bo-selected-bg); }
 .bo-recipe-row__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; font-size: 14px; font-weight: 700; }
