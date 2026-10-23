@@ -1,4 +1,4 @@
-import { t } from '../../lib/i18n.js'
+import { t, plural } from '../../lib/i18n.js'
 import { normalize } from '../../lib/text.js'
 
 export function unitLabel(units, id) {
@@ -38,7 +38,11 @@ export function priceText(supply, units) {
 
 export function summaryText({ supplies, groups, suppliers }) {
   const without = supplies.filter((s) => s.supplierId === null || s.supplierId === undefined).length
-  const base = t('supplies.summary', { n: supplies.length, g: groups.length, s: suppliers.length })
+  const base = t('supplies.summary.line', {
+    supplies: plural('supplies.summary.supplies', supplies.length),
+    groups: plural('supplies.summary.groups', groups.length),
+    suppliers: plural('supplies.summary.suppliers', suppliers.length),
+  })
   return without > 0 ? base + t('supplies.summaryNoSupplier', { k: without }) : base
 }
 

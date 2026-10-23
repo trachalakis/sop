@@ -62,6 +62,10 @@ describe('summaryText', () => {
     expect(summaryText({ supplies: all, groups, suppliers })).toBe('3 προμήθειες σε 3 κατηγορίες · 2 προμηθευτές')
   })
 
+  it('uses singular wording for counts of 1', () => {
+    expect(summaryText({ supplies: [supplies[0]], groups: [groups[0]], suppliers: [suppliers[0]] })).toBe('1 προμήθεια σε 1 κατηγορία · 1 προμηθευτής')
+  })
+
   it('appends the no-supplier part only when there are such supplies', () => {
     expect(summaryText({ supplies, groups, suppliers })).toBe('4 προμήθειες σε 3 κατηγορίες · 2 προμηθευτές · 1 χωρίς προμηθευτή')
   })

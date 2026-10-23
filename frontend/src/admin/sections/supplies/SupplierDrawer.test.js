@@ -46,7 +46,7 @@ describe('SupplierDrawer', () => {
   it('shows an existing supplier with its counts and saves with its id', async () => {
     const { w, onSave } = mountDrawer({ supplier: existing })
     expect(w.find('.bo-drawer__title').text()).toBe('Αλφα Ψαράδικο')
-    expect(w.find('.bo-drawer__kicker').text()).toBe('Προτιμώμενος για 3 προμήθειες · εφεδρικός για 1')
+    expect(w.find('.bo-drawer__kicker').text()).toBe('Προτιμώμενος για 3 προμήθειες · εφεδρικός για 1 προμήθεια')
     expect(w.find('[data-test="info"]').text()).toBe('Προτιμώμενος προμηθευτής για 3 προμήθειες. Αν διαγραφεί, μένουν χωρίς προμηθευτή.')
     expect(w.find('[data-test="save"]').text()).toBe('Αποθήκευση')
     expect(w.find('[data-test="company"]').element.value).toBe('Αλφα Ψαράδικο')
@@ -57,6 +57,15 @@ describe('SupplierDrawer', () => {
     const [body, id] = onSave.mock.calls[0]
     expect(id).toBe(4)
     expect(body).toEqual({ name: 'Αλφα Ψαράδικο', contactPerson: 'Μανώλης', telephone: '2821000000', email: 'a@b.gr', deliveryDays: [1], note: null })
+  })
+
+  it('uses singular wording when a count is 1', async () => {
+    const { w } = mountDrawer({ supplier: { ...existing, preferredCount: 1, backupCount: 1, invoiceCount: 1 } })
+    expect(w.find('.bo-drawer__kicker').text()).toBe('Προτιμώμενος για 1 προμήθεια · εφεδρικός για 1 προμήθεια')
+    expect(w.find('[data-test="info"]').text()).toBe('Προτιμώμενος προμηθευτής για 1 προμήθεια. Αν διαγραφεί, μένει χωρίς προμηθευτή. Έχει 1 τιμολόγιο — δεν διαγράφεται')
+    await w.setProps({ supplier: { ...existing, preferredCount: 1, invoiceCount: 0 } })
+    await w.find('[data-test="delete"]').trigger('click')
+    expect(w.find('.bo-confirm__hint').text()).toBe('1 προμήθεια θα μείνει χωρίς προτιμώμενο προμηθευτή.')
   })
 
   it('says so when the supplier is not preferred for anything', () => {

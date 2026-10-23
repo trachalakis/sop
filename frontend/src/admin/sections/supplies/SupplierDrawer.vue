@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { BoDrawer, BoField, BoConfirmInline, BoIcon } from '../../components/index.js'
-import { t } from '../../lib/i18n.js'
+import { t, plural } from '../../lib/i18n.js'
 import DayChips from './DayChips.vue'
 import { supplierDraft, supplierInput } from './supplies.js'
 
@@ -39,13 +39,13 @@ const savedName = computed(() => (props.supplier ? props.supplier.name : ''))
 const title = computed(() => draft.value.name.trim() || savedName.value || t('supplies.supplier.newTitle'))
 const preferredCount = computed(() => (props.supplier ? props.supplier.preferredCount : 0))
 const invoiceCount = computed(() => (props.supplier ? props.supplier.invoiceCount : 0))
-const kicker = computed(() => (isNew.value ? '' : t('supplies.supplier.kicker', { n: preferredCount.value, m: props.supplier.backupCount })))
+const kicker = computed(() => (isNew.value ? '' : t('supplies.supplier.kicker', { preferred: plural('supplies.supplier.suppliesCount', preferredCount.value), backup: plural('supplies.supplier.suppliesCount', props.supplier.backupCount) })))
 const info = computed(() => {
   if (isNew.value) return t('supplies.supplier.infoNew')
-  const base = t(preferredCount.value > 0 ? 'supplies.supplier.infoPreferred' : 'supplies.supplier.infoNone', { n: preferredCount.value })
-  return invoiceCount.value > 0 ? `${base} ${t('supplies.supplier.infoInvoices', { k: invoiceCount.value })}` : base
+  const base = preferredCount.value > 0 ? plural('supplies.supplier.infoPreferred', preferredCount.value) : t('supplies.supplier.infoNone')
+  return invoiceCount.value > 0 ? `${base} ${plural('supplies.supplier.infoInvoices', invoiceCount.value)}` : base
 })
-const confirmHint = computed(() => (preferredCount.value > 0 ? t('supplies.supplier.confirmDeleteHint', { n: preferredCount.value }) : ''))
+const confirmHint = computed(() => (preferredCount.value > 0 ? plural('supplies.supplier.confirmDeleteHint', preferredCount.value) : ''))
 const hasName = computed(() => draft.value.name.trim() !== '')
 const hint = computed(() => (hasName.value ? '' : t('supplies.supplier.hintName')))
 const canSave = computed(() => hasName.value && !props.busy && !saving.value)
