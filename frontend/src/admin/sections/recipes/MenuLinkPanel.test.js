@@ -48,10 +48,10 @@ describe('MenuLinkPanel', () => {
     expect(hook(w, 'fc-3').classes()).toContain('bo-chip--fc-bad')
   })
 
-  it('shows a dash in the amber band when the menu price is unknown', () => {
+  it('shows a dash in a neutral band when the menu price is unknown', () => {
     const { w } = mountPanel({}, { links: [link({ foodCost: null })] })
     expect(hook(w, 'fc-11').text()).toBe('—')
-    expect(hook(w, 'fc-11').classes()).toContain('bo-chip--fc-warn')
+    expect(hook(w, 'fc-11').classes()).toEqual(['bo-chip'])
   })
 
   it('unlinks an item through its handler, and cannot while busy', async () => {

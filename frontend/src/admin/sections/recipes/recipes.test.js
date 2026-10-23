@@ -155,7 +155,11 @@ describe('food cost', () => {
     expect(foodCostBand(0.45)).toBe('warn')
     expect(foodCostBand(0.451)).toBe('bad')
     expect(foodCostBand(0)).toBe('good')
-    expect(foodCostBand(null)).toBe('warn')
+  })
+  it('bands an unpriced item neutrally, not amber: it is not a dish that is slipping', () => {
+    expect(foodCostBand(null)).toBe('default')
+    expect(foodCostBand(undefined)).toBe('default')
+    expect(foodCostBand('nonsense')).toBe('default')
   })
   it('foodCostText rounds to a whole percent and dashes an unknown price', () => {
     expect(foodCostText(0.32)).toBe('32% food cost')

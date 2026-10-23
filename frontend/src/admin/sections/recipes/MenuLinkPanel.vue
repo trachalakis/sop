@@ -18,12 +18,18 @@ const props = defineProps({
 const choice = ref('')
 const error = ref('')
 
+// 'default' is BoChip's own neutral tone, which carries no modifier class; the three bands have one each.
+const chipTone = (fraction) => {
+  const band = foodCostBand(fraction)
+  return band === 'default' ? band : `fc-${band}`
+}
+
 const rows = computed(() => props.links.map((link) => ({
   id: link.id,
   name: link.name,
   meta: t('recipes.panels.menu.sold', { menu: link.menuName, price: money(link.price) }),
   fc: foodCostText(link.foodCost),
-  tone: `fc-${foodCostBand(link.foodCost)}`,
+  tone: chipTone(link.foodCost),
 })))
 
 const optionText = (item) => t('recipes.panels.menu.linkOption', { name: item.name, menu: item.menuName, price: money(item.price) })

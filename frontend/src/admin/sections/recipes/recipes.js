@@ -124,9 +124,12 @@ export function ingredientSubline(ingredient, supplies) {
 
 const BAND_EPSILON = 1e-9
 
-/** Food cost as a fraction of the menu price: up to 35% good, up to 45% warn, above that bad. An unknown price (null) reads as warn. */
+/**
+ * Food cost as a fraction of the menu price: up to 35% good, up to 45% warn, above that bad.
+ * An unknown price (null) has no band: its chip reads "—" and must not sit amber next to the dishes that are slipping.
+ */
 export function foodCostBand(fraction) {
-  if (fraction === null || fraction === undefined || Number.isNaN(Number(fraction))) return 'warn'
+  if (fraction === null || fraction === undefined || Number.isNaN(Number(fraction))) return 'default'
   if (fraction <= 0.35 + BAND_EPSILON) return 'good'
   if (fraction <= 0.45 + BAND_EPSILON) return 'warn'
   return 'bad'
