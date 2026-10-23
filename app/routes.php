@@ -20,6 +20,8 @@ use Application\Actions\Admin\Api\Supplies\SortGroups as ApiSortSupplyGroups;
 use Application\Actions\Admin\Api\Supplies\CreateSupplier as ApiCreateSupplier;
 use Application\Actions\Admin\Api\Supplies\UpdateSupplier as ApiUpdateSupplier;
 use Application\Actions\Admin\Api\Supplies\DeleteSupplier as ApiDeleteSupplier;
+use Application\Actions\Admin\Api\Recipes\ListRecipes as ApiListRecipes;
+use Application\Actions\Admin\Api\Recipes\GetRecipe as ApiGetRecipe;
 use Application\Actions\Admin\Api\Menus\CreateMenu as ApiCreateMenu;
 use Application\Actions\Admin\Api\Menus\GetMenu as ApiGetMenu;
 use Application\Actions\Admin\Api\Menus\UpdateMenu as ApiUpdateMenu;
@@ -211,6 +213,10 @@ return function (App $app, $container) {
         $group->post('/api/suppliers', ApiCreateSupplier::class);
         $group->put('/api/suppliers/{id:[0-9]+}', ApiUpdateSupplier::class);
         $group->delete('/api/suppliers/{id:[0-9]+}', ApiDeleteSupplier::class);
+
+        // JSON API — Recipes
+        $group->get('/api/recipes', ApiListRecipes::class);
+        $group->get('/api/recipes/{id:[0-9]+}', ApiGetRecipe::class);
 
         $group->get('/menus', AdminMenus::class);
         $group->get('/menu/print', PrintMenu::class);

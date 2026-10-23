@@ -20,4 +20,20 @@ class MenuItemsRepository extends EntityRepository
         $this->getEntityManager()->remove($menuItem);
        	$this->getEntityManager()->flush();
 	}
+
+	/**
+	 * Active, non-archived items with their translations, section and menu fetch-joined, for the recipe link select.
+	 *
+	 * @return MenuItem[]
+	 */
+	public function findActiveWithMenu(): array
+	{
+		return $this->getEntityManager()->createQuery(
+			'SELECT mi, t, l, ms, m FROM ' . MenuItem::class . ' mi
+			 JOIN mi.menuSection ms JOIN ms.menu m
+			 LEFT JOIN mi.translations t LEFT JOIN t.language l
+			 WHERE mi.isActive = true AND mi.isArchived = false
+			 ORDER BY mi.id ASC'
+		)->getResult();
+	}
 }

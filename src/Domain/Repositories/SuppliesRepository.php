@@ -22,6 +22,18 @@ class SuppliesRepository extends EntityRepository
 	}
 
 	/**
+	 * Every supply, ordered by name, with its group fetch-joined (the recipe picker shows the group name).
+	 *
+	 * @return Supply[]
+	 */
+	public function findAllWithGroup(): array
+	{
+		return $this->getEntityManager()
+			->createQuery('SELECT s, g FROM ' . Supply::class . ' s JOIN s.supplyGroup g ORDER BY s.name ASC, s.id ASC')
+			->getResult();
+	}
+
+	/**
 	 * The price a supply had before its current one, with the date the current one took effect. A history
 	 * row means "this price is valid from valid_from", so for each supply the newest row (rn = 1) is the
 	 * current price and the one before it (rn = 2) is the previous price. Supplies with a single row have
