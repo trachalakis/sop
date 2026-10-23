@@ -60,9 +60,15 @@ final class UpdateRecipe
             if ($items !== []) {
                 return JsonResponse::error($response, 409, 'conflict', 'Συνδεδεμένο με: ' . implode(', ', $items) . ' — αποσυνδέστε τα πρώτα');
             }
-            $users = $this->usedBy($recipe);
-            if ($users !== []) {
-                return JsonResponse::error($response, 409, 'conflict', 'Χρησιμοποιείται σε: ' . implode(', ', $users) . ' — αφαιρέστε το από εκεί πρώτα');
+            if (($refusal = $this->refuseIfUsed($recipe, $response)) !== null) {
+                return $refusal;
+            }
+        } elseif (array_key_exists('yieldUnit', $data) && $data['yieldUnit'] !== $recipe->getYieldUnit()) {
+            // Every line that consumes this preparation stores its unit, so re-batching it in another unit
+            // would leave those lines labelled in a unit the batch no longer is. A kind change has already
+            // run the same check above, which is why only the unchanged-kind case reaches here.
+            if (($refusal = $this->refuseIfUsed($recipe, $response)) !== null) {
+                return $refusal;
             }
         }
 
@@ -83,6 +89,16 @@ final class UpdateRecipe
         }
         $this->support->flush();
         return JsonResponse::ok($response, $this->support->pair($recipe));
+    }
+
+    /** The 409 both unit-breaking edits answer with, or null when no other recipe uses this one. */
+    private function refuseIfUsed(\Domain\Entities\Recipe $recipe, Response $response): ?Response
+    {
+        $users = $this->usedBy($recipe);
+        if ($users === []) {
+            return null;
+        }
+        return JsonResponse::error($response, 409, 'conflict', 'Χρησιμοποιείται σε: ' . implode(', ', $users) . ' — αφαιρέστε το από εκεί πρώτα');
     }
 
     /** @return string[] the names of the recipes that use this one as a preparation */

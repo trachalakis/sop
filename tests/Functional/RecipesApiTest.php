@@ -446,6 +446,37 @@ final class RecipesApiTest extends ApiTestCase
         $this->assertSame(200, $this->update($dishId, ['kind' => 'dish', 'name' => 'Still fine'])->getStatusCode());
     }
 
+    /**
+     * `ingredients.unit` mirrors the preparation's yield unit, so re-batching a used preparation in
+     * another unit would leave every line that consumes it labelled in the unit it no longer is.
+     */
+    public function test_update_refuses_a_yield_unit_change_while_used(): void
+    {
+        $prep = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Prep'), RecipeKind::prep, 1000.0, 'g');
+        $user = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Sauce user'), RecipeKind::dish, 1.0, 'portion');
+        RecipeEntitiesTest::makeIngredient($this->em, $user, null, $prep, 50.0, 'g');
+        $this->em->flush();
+
+        [$prepId, $prepName, $userName] = [$prep->getId(), $prep->getName(), $user->getName()];
+        $this->em->clear();
+
+        $response = $this->update($prepId, ['yieldUnit' => 'ml', 'name' => 'Renamed anyway']);
+        $this->assertSame(409, $response->getStatusCode());
+        $body = $this->json($response);
+        $this->assertSame('conflict', $body['error']['code']);
+        $this->assertSame('Χρησιμοποιείται σε: ' . $userName . ' — αφαιρέστε το από εκεί πρώτα', $body['error']['message']);
+        // The refusal is whole: neither the unit nor the name sent beside it is saved.
+        $stored = $this->em->find(Recipe::class, $prepId);
+        $this->assertSame('g', $stored->getYieldUnit());
+        $this->assertSame($prepName, $stored->getName());
+        $this->em->clear();
+
+        // Sending the unit it already has is not a change, so the rest of the body still saves.
+        $ok = $this->update($prepId, ['yieldUnit' => 'g', 'yield' => 500]);
+        $this->assertSame(200, $ok->getStatusCode());
+        $this->assertEquals(500.0, $this->json($ok)['recipe']['yield']);
+    }
+
     public function test_update_kind_change_resets_the_yield_to_the_new_kinds_default(): void
     {
         $dish = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Dish'), RecipeKind::dish, 4.0, 'portion');
