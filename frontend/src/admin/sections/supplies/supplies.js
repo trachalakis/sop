@@ -8,6 +8,14 @@ export function unitLabel(units, id) {
 /** What one purchase unit is measured in for recipe costing: grams, millilitres or pieces. */
 export const BASE_UNITS = ['g', 'ml', 'pc']
 
+const DEFAULT_BASE = { kg: ['g', '1000'], liters: ['ml', '1000'], item: ['pc', '1'] }
+
+/** What one purchase unit obviously contains (as draft text); blank for crate, carton, bottle, pack. Mirrors SupplyUnit::defaultBase(). */
+export function defaultBase(unit) {
+  const [baseUnit, baseQuantity] = DEFAULT_BASE[unit] || ['', '']
+  return { baseUnit, baseQuantity }
+}
+
 export function baseUnitLabel(id) {
   return BASE_UNITS.includes(id) ? t(`supplies.supply.baseUnits.${id}`) : ''
 }
@@ -97,7 +105,7 @@ function parseBaseQuantity(text) {
 
 export function supplyDraft(supply, { groupId = null } = {}) {
   if (!supply) {
-    return { id: null, name: '', note: '', groupId, unit: 'kg', price: '', vatRate: '', baseUnit: '', baseQuantity: '', isActive: true, supplierId: null, backupSupplierIds: [] }
+    return { id: null, name: '', note: '', groupId, unit: 'kg', price: '', vatRate: '', ...defaultBase('kg'), isActive: true, supplierId: null, backupSupplierIds: [] }
   }
   return {
     id: supply.id,

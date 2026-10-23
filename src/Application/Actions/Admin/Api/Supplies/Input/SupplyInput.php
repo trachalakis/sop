@@ -138,17 +138,21 @@ final class SupplyInput
     }
 
     /**
-     * The pack size the supply will have once `$data` is applied. Changing the purchase unit drops the
-     * stored pack size (a price per crate says nothing about grams); base fields in the same request
-     * are then applied on top of the cleared state.
+     * The pack size the supply will have once `$data` is applied. A new supply, or a changed purchase
+     * unit, starts from that unit's default pack size (1 kg is 1000 g; a crate has none until the owner
+     * says); base fields in the same request then win over the default.
      *
      * @return array{unit: ?string, quantity: ?float, purchaseUnitChanged: bool}
      */
     public static function resolveBase(Supply $supply, array $data, bool $create = false): array
     {
         $changed = !$create && array_key_exists('unit', $data) && $data['unit']->value !== $supply->getPriceUnit();
-        $unit = $changed ? null : $supply->getBaseUnit();
-        $quantity = $changed ? null : $supply->getBaseQuantity();
+        if ($create || $changed) {
+            [$unit, $quantity] = ($data['unit']->defaultBase() ?? [null, null]);
+        } else {
+            $unit = $supply->getBaseUnit();
+            $quantity = $supply->getBaseQuantity();
+        }
         if (array_key_exists('baseUnit', $data)) {
             $unit = $data['baseUnit'];
         }
@@ -202,7 +206,7 @@ final class SupplyInput
             return $errors;
         }
 
-        if ($base['purchaseUnitChanged'] || array_key_exists('baseUnit', $data) || array_key_exists('baseQuantity', $data)) {
+        if ($create || $base['purchaseUnitChanged'] || array_key_exists('baseUnit', $data) || array_key_exists('baseQuantity', $data)) {
             $supply->setBaseUnit($base['unit']);
             $supply->setBaseQuantity($base['quantity']);
         }

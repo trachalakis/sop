@@ -50,7 +50,7 @@ describe('SupplyDrawer', () => {
     expect(onSave).toHaveBeenCalledTimes(1)
     const [body, id] = onSave.mock.calls[0]
     expect(id).toBeNull()
-    expect(body).toEqual({ name: 'Ντομάτες', note: null, groupId: 2, unit: 'kg', price: 3.5, vatRate: 13, baseUnit: null, baseQuantity: null, isActive: true, supplierId: 2, backupSupplierIds: [3] })
+    expect(body).toEqual({ name: 'Ντομάτες', note: null, groupId: 2, unit: 'kg', price: 3.5, vatRate: 13, baseUnit: 'g', baseQuantity: 1000, isActive: true, supplierId: 2, backupSupplierIds: [3] })
     expect(w.emitted('close')).toHaveLength(1)
   })
 
@@ -119,6 +119,23 @@ describe('SupplyDrawer', () => {
     await w.find('[data-test="save"]').trigger('click')
     await flushPromises()
     expect(onSave.mock.calls[0][0]).toMatchObject({ unit: 'crate', baseUnit: null, baseQuantity: null })
+  })
+
+  it('gives a new supply the default pack size of its purchase unit', async () => {
+    const { w, onSave } = mountDrawer()
+    expect(w.find('[data-test="base-unit"]').element.value).toBe('g')
+    expect(w.find('[data-test="base-quantity"]').element.value).toBe('1000')
+    await w.find('[data-test="unit"]').setValue('item')
+    expect(w.find('[data-test="base-unit"]').element.value).toBe('pc')
+    expect(w.find('[data-test="base-quantity"]').element.value).toBe('1')
+    await w.find('[data-test="unit"]').setValue('crate')
+    expect(w.find('[data-test="base-unit"]').element.value).toBe('')
+    expect(w.find('[data-test="base-quantity"]').element.value).toBe('')
+    await w.find('[data-test="unit"]').setValue('kg')
+    await w.find('[data-test="name"]').setValue('Ζάχαρη')
+    await w.find('[data-test="save"]').trigger('click')
+    await flushPromises()
+    expect(onSave.mock.calls[0][0]).toMatchObject({ unit: 'kg', baseUnit: 'g', baseQuantity: 1000 })
   })
 
   it('shows a pack size field error under its field', async () => {

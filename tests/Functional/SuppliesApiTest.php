@@ -584,6 +584,85 @@ final class SuppliesApiTest extends ApiTestCase
         $this->assertSame(['carton', 'pc', 12], [$payload['unit'], $payload['baseUnit'], $payload['baseQuantity']]);
     }
 
+    public function test_a_new_supply_starts_with_its_purchase_unit_default_pack_size(): void
+    {
+        $group = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'));
+        $this->em->flush();
+        $create = function (array $extra) use ($group): array {
+            $response = $this->call(CreateSupply::class, 'POST', '/admin/api/supplies', ['name' => $this->unique('New'), 'groupId' => $group->getId()] + $extra);
+            $this->assertSame(201, $response->getStatusCode(), (string) $response->getBody());
+            $supply = $this->json($response)['supply'];
+            return [$supply['baseUnit'], $supply['baseQuantity']];
+        };
+
+        $this->assertSame(['g', 1000], $create(['unit' => 'kg']));
+        $this->assertSame(['g', 1000], $create([]));
+        $this->assertSame(['ml', 1000], $create(['unit' => 'liters']));
+        $this->assertSame(['pc', 1], $create(['unit' => 'item']));
+        foreach (['carton', 'crate', 'bottle', 'pack'] as $unit) {
+            $this->assertSame([null, null], $create(['unit' => $unit]), $unit);
+        }
+        // An explicit value always wins over the default.
+        $this->assertSame(['g', 500], $create(['unit' => 'kg', 'baseQuantity' => 500]));
+        $this->assertSame(['pc', 30], $create(['unit' => 'crate', 'baseUnit' => 'pc', 'baseQuantity' => 30]));
+    }
+
+    public function test_changing_the_purchase_unit_sets_the_new_units_default_pack_size(): void
+    {
+        $group = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'));
+        $supply = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Flour'), 1.2);
+        $supply->setPriceUnit(SupplyUnit::crate);
+        $this->em->flush();
+        $id = $supply->getId();
+        $path = '/admin/api/supplies/' . $id;
+        $pack = fn(array $body) => (function () use ($path, $id, $body) {
+            $response = $this->call(UpdateSupply::class, 'PUT', $path, $body, ['id' => (string) $id]);
+            $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+            $payload = $this->json($response)['supply'];
+            return [$payload['unit'], $payload['baseUnit'], $payload['baseQuantity']];
+        })();
+
+        $this->assertSame(['kg', 'g', 1000], $pack(['unit' => 'kg']));
+        $this->assertSame(['crate', null, null], $pack(['unit' => 'crate']));
+        $this->assertSame(['liters', 'ml', 1000], $pack(['unit' => 'liters']));
+        $this->assertSame(['item', 'pc', 1], $pack(['unit' => 'item']));
+        $this->assertSame(['pack', null, null], $pack(['unit' => 'pack']));
+        // An explicit quantity in the same request beats the default; the default unit still applies.
+        $this->assertSame(['kg', 'g', 250], $pack(['unit' => 'kg', 'baseQuantity' => 250]));
+        // Without a unit change nothing is defaulted.
+        $this->assertSame(['kg', 'g', 750], $pack(['baseQuantity' => 750]));
+    }
+
+    public function test_a_purchase_unit_change_that_would_rebase_a_supply_used_in_a_recipe_is_409(): void
+    {
+        $group = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'));
+        $supply = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Flour'), 1.2);
+        $supply->setBaseUnit('g');
+        $supply->setBaseQuantity(1000.0);
+        $recipe = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Dough'), RecipeKind::dish, 1.0, 'portion');
+        RecipeEntitiesTest::makeIngredient($this->em, $recipe, $supply, null, 200.0, 'g');
+        $this->em->flush();
+        $id = $supply->getId();
+        $path = '/admin/api/supplies/' . $id;
+
+        foreach (['liters', 'item'] as $unit) {
+            $response = $this->call(UpdateSupply::class, 'PUT', $path, ['unit' => $unit], ['id' => (string) $id]);
+            $this->assertSame(409, $response->getStatusCode(), $unit);
+            $this->assertSame('Η προμήθεια χρησιμοποιείται σε συνταγές — αλλάξτε πρώτα εκεί', $this->json($response)['error']['message']);
+        }
+        $this->em->clear();
+        $stored = $this->em->getRepository(Supply::class)->find($id);
+        $this->assertSame(['kg', 'g', 1000.0], [$stored->getPriceUnit(), $stored->getBaseUnit(), $stored->getBaseQuantity()]);
+
+        // To a pack-style unit it clears (the line reports a missing pack size); back to kg restores grams.
+        $response = $this->call(UpdateSupply::class, 'PUT', $path, ['unit' => 'crate'], ['id' => (string) $id]);
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertNull($this->json($response)['supply']['baseUnit']);
+        $response = $this->call(UpdateSupply::class, 'PUT', $path, ['unit' => 'kg'], ['id' => (string) $id]);
+        $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertSame(['g', 1000], [$this->json($response)['supply']['baseUnit'], $this->json($response)['supply']['baseQuantity']]);
+    }
+
     public function test_price_from_unknown_zero_records_the_new_price(): void
     {
         $group = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'));

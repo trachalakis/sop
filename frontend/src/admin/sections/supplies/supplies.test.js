@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  unitLabel, groupName, supplierName, daysText, deliveryText, priceText, summaryText, searchSupplies, searchSuppliers,
+  defaultBase, unitLabel, groupName, supplierName, daysText, deliveryText, priceText, summaryText, searchSupplies, searchSuppliers,
   supplierGroups, sortByName, supplyDraft, supplyInput, supplierDraft, supplierInput,
 } from './supplies.js'
 
@@ -116,7 +116,7 @@ describe('sortByName', () => {
 describe('supply draft and input', () => {
   it('supplyDraft(null) is the blank draft in the given group', () => {
     expect(supplyDraft(null, { groupId: 3 })).toEqual({
-      id: null, name: '', note: '', groupId: 3, unit: 'kg', price: '', vatRate: '', baseUnit: '', baseQuantity: '', isActive: true, supplierId: null, backupSupplierIds: [],
+      id: null, name: '', note: '', groupId: 3, unit: 'kg', price: '', vatRate: '', baseUnit: 'g', baseQuantity: '1000', isActive: true, supplierId: null, backupSupplierIds: [],
     })
   })
 
@@ -138,7 +138,7 @@ describe('supply draft and input', () => {
   it('supplyInput converts the price, vat and text fields', () => {
     const body = supplyInput({ ...supplyDraft(null, { groupId: 1 }), name: '  Τσιπούρα ', price: '3,5', vatRate: '13', note: '  5 L ', supplierId: 10 })
     expect(body).toEqual({
-      name: 'Τσιπούρα', note: '5 L', groupId: 1, unit: 'kg', price: 3.5, vatRate: 13, baseUnit: null, baseQuantity: null, isActive: true, supplierId: 10, backupSupplierIds: [],
+      name: 'Τσιπούρα', note: '5 L', groupId: 1, unit: 'kg', price: 3.5, vatRate: 13, baseUnit: 'g', baseQuantity: 1000, isActive: true, supplierId: 10, backupSupplierIds: [],
     })
   })
 
@@ -152,6 +152,13 @@ describe('supply draft and input', () => {
   it('supplyInput accepts a dot decimal and rejects garbage as null', () => {
     expect(supplyInput({ ...supplyDraft(null, { groupId: 1 }), name: 'Α', price: '2.25' }).price).toBe(2.25)
     expect(supplyInput({ ...supplyDraft(null, { groupId: 1 }), name: 'Α', price: 'abc' }).price).toBeNull()
+  })
+
+  it('defaultBase gives the obvious pack size of the three plain units and blanks for the rest', () => {
+    expect(defaultBase('kg')).toEqual({ baseUnit: 'g', baseQuantity: '1000' })
+    expect(defaultBase('liters')).toEqual({ baseUnit: 'ml', baseQuantity: '1000' })
+    expect(defaultBase('item')).toEqual({ baseUnit: 'pc', baseQuantity: '1' })
+    for (const unit of ['carton', 'crate', 'bottle', 'pack']) expect(defaultBase(unit)).toEqual({ baseUnit: '', baseQuantity: '' })
   })
 
   it('supplyDraft shows the pack size as input text, blank when unknown', () => {

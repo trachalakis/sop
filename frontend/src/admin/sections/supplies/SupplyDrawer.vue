@@ -3,7 +3,7 @@ import { ref, computed, watch } from 'vue'
 import { BoDrawer, BoField, BoToggleRow, BoConfirmInline, BoIcon } from '../../components/index.js'
 import { t } from '../../lib/i18n.js'
 import SupplierPicker from './SupplierPicker.vue'
-import { BASE_UNITS, supplyDraft, supplyInput, baseUnitLabel, unitLabel, groupName, supplierName } from './supplies.js'
+import { BASE_UNITS, defaultBase, supplyDraft, supplyInput, baseUnitLabel, unitLabel, groupName, supplierName } from './supplies.js'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -70,12 +70,12 @@ const previousPrice = computed(() => {
   return t('supplies.supply.previousPrice', { price: Number(prev.price).toFixed(2).replace('.', ','), date: `${d}/${m}/${y}` })
 })
 
-/** A price per crate says nothing about grams, so a new purchase unit starts without a pack size (the server does the same). */
+/** A price per crate says nothing about grams: a new purchase unit takes that unit's default pack size (blank for crate, carton, bottle, pack); the saved unit gets its saved pack size back. */
 function setUnit(unit) {
   draft.value.unit = unit
-  const saved = props.supply && props.supply.unit === unit ? supplyDraft(props.supply) : null
-  draft.value.baseUnit = saved ? saved.baseUnit : ''
-  draft.value.baseQuantity = saved ? saved.baseQuantity : ''
+  const pack = props.supply && props.supply.unit === unit ? supplyDraft(props.supply) : defaultBase(unit)
+  draft.value.baseUnit = pack.baseUnit
+  draft.value.baseQuantity = pack.baseQuantity
 }
 
 async function save() {

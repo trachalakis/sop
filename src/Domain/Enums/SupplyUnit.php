@@ -27,4 +27,21 @@ enum SupplyUnit: string
             self::pack->value => 'Πακέτο',
         ];
     }
+
+    /**
+     * What one purchase unit obviously contains, as [base unit, base quantity]; null for the pack-style
+     * units (carton, crate, bottle, pack), whose contents only the owner knows. Matches the defaults of
+     * migrations/add_recipe_kind_menu_item_link_and_base_units.php.
+     *
+     * @return array{0: string, 1: float}|null
+     */
+    public function defaultBase(): ?array
+    {
+        return match ($this) {
+            self::kg => ['g', 1000.0],
+            self::liters => ['ml', 1000.0],
+            self::item => ['pc', 1.0],
+            default => null,
+        };
+    }
 }

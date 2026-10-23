@@ -45,7 +45,7 @@ final class UpdateSupply
             }
         }
 
-        if (array_key_exists('baseUnit', $data) && $this->changesBaseUnitUnderRecipes($supply, $data)) {
+        if ($this->changesBaseUnitUnderRecipes($supply, $data)) {
             return JsonResponse::error($response, 409, 'conflict', self::USED_IN_RECIPES);
         }
 
@@ -75,15 +75,21 @@ final class UpdateSupply
     /**
      * Recipe lines hold quantities in the supply's base unit, so the unit may not move away from what
      * those lines say. Only the units already in use count: a pack size cleared by a purchase-unit change
-     * can be set again to the unit the lines are in. Rescaling the quantity is always allowed.
+     * can be set again to the unit the lines are in, and a purchase-unit change that would default the
+     * base unit to something else is refused like an explicit change. Clearing the pack size along with a
+     * purchase-unit change is allowed (the lines then report a missing pack size). Rescaling the quantity
+     * is always allowed.
      */
     private function changesBaseUnitUnderRecipes(Supply $supply, array $data): bool
     {
+        $base = SupplyInput::resolveBase($supply, $data);
+        if (!array_key_exists('baseUnit', $data) && !$base['purchaseUnitChanged']) {
+            return false;
+        }
         $inUse = $this->support->supplies()->ingredientUnits($supply->getId());
         if ($inUse === []) {
             return false;
         }
-        $base = SupplyInput::resolveBase($supply, $data);
         if ($base['unit'] === null) {
             return !$base['purchaseUnitChanged'] && $supply->getBaseUnit() !== null;
         }
