@@ -13,6 +13,10 @@ use Application\Actions\Admin\Api\Supplies\ListSupplies as ApiListSupplies;
 use Application\Actions\Admin\Api\Supplies\CreateSupply as ApiCreateSupply;
 use Application\Actions\Admin\Api\Supplies\UpdateSupply as ApiUpdateSupply;
 use Application\Actions\Admin\Api\Supplies\DeleteSupply as ApiDeleteSupply;
+use Application\Actions\Admin\Api\Supplies\CreateGroup as ApiCreateSupplyGroup;
+use Application\Actions\Admin\Api\Supplies\UpdateGroup as ApiUpdateSupplyGroup;
+use Application\Actions\Admin\Api\Supplies\DeleteGroup as ApiDeleteSupplyGroup;
+use Application\Actions\Admin\Api\Supplies\SortGroups as ApiSortSupplyGroups;
 use Application\Actions\Admin\Api\Menus\CreateMenu as ApiCreateMenu;
 use Application\Actions\Admin\Api\Menus\GetMenu as ApiGetMenu;
 use Application\Actions\Admin\Api\Menus\UpdateMenu as ApiUpdateMenu;
@@ -204,6 +208,10 @@ return function (App $app, $container) {
         $group->post('/api/supplies', ApiCreateSupply::class);
         $group->put('/api/supplies/{id:[0-9]+}', ApiUpdateSupply::class);
         $group->delete('/api/supplies/{id:[0-9]+}', ApiDeleteSupply::class);
+        $group->post('/api/supply-groups', ApiCreateSupplyGroup::class);
+        $group->put('/api/supply-groups/order', ApiSortSupplyGroups::class);
+        $group->put('/api/supply-groups/{id:[0-9]+}', ApiUpdateSupplyGroup::class);
+        $group->delete('/api/supply-groups/{id:[0-9]+}', ApiDeleteSupplyGroup::class);
 
         $group->get('/menus', AdminMenus::class);
         $group->get('/menu/print', PrintMenu::class);
