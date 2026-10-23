@@ -90,7 +90,15 @@ final class RecipeCostService
         }
 
         $nested = $this->compute($preparation, $at, $visited, $memo);
-        array_push($problems, ...$nested->problems);
+        // Re-attribute what went wrong below to this recipe's own line, so every problem
+        // resolves against `lines` and a parent never claims a nested recipe's fault as its own.
+        // A cycle keeps its kind: this line leads into it.
+        foreach ($nested->problems as $problem) {
+            $problems[] = [
+                'ingredientId' => $ingredient->getId(),
+                'kind' => $problem['kind'] === 'cycle' ? 'cycle' : 'nested_problem',
+            ];
+        }
         return $ingredient->getQuantity() * $nested->perUnit;
     }
 

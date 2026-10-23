@@ -162,6 +162,43 @@ final class RecipeCostServiceTest extends DatabaseTestCase
         $this->assertEqualsWithDelta(2.5, $this->service()->costOf($recipe)->batch, 1e-9);
     }
 
+    public function test_a_preparation_used_on_two_lines_is_not_a_cycle(): void
+    {
+        $stock = $this->supply(10.0, 'g', 1000.0);
+        $prep = RecipeEntitiesTest::makeRecipe($this->em, 'Shared prep', RecipeKind::prep, 1000.0, 'g');
+        RecipeEntitiesTest::makeIngredient($this->em, $prep, $stock, null, 400.0, 'g'); // batch 4.0
+        $dish = RecipeEntitiesTest::makeRecipe($this->em, 'Diamond', RecipeKind::dish, 1.0, 'portion');
+        $first = RecipeEntitiesTest::makeIngredient($this->em, $dish, null, $prep, 100.0, 'g');
+        $second = RecipeEntitiesTest::makeIngredient($this->em, $dish, null, $prep, 50.0, 'g');
+        $this->em->flush();
+
+        $cost = $this->service()->costOf($dish);
+        $this->assertEqualsWithDelta(0.4, $cost->lines[$first->getId()]['cost'], 1e-9);
+        $this->assertEqualsWithDelta(0.2, $cost->lines[$second->getId()]['cost'], 1e-9);
+        $this->assertEqualsWithDelta(0.6, $cost->batch, 1e-9);
+        $this->assertSame([], $cost->problems);
+    }
+
+    public function test_a_nested_problem_is_attributed_to_the_line_using_the_preparation(): void
+    {
+        $stock = $this->supply(10.0, 'g', 1000.0);
+        $prep = RecipeEntitiesTest::makeRecipe($this->em, 'No yield prep', RecipeKind::prep, 0.0, 'g');
+        RecipeEntitiesTest::makeIngredient($this->em, $prep, $stock, null, 300.0, 'g');
+        $dish = RecipeEntitiesTest::makeRecipe($this->em, 'Healthy dish', RecipeKind::dish, 2.0, 'portion');
+        $good = RecipeEntitiesTest::makeIngredient($this->em, $dish, $stock, null, 100.0, 'g');
+        $line = RecipeEntitiesTest::makeIngredient($this->em, $dish, null, $prep, 50.0, 'g');
+        $this->em->flush();
+
+        $cost = $this->service()->costOf($dish);
+        $this->assertSame([['ingredientId' => $line->getId(), 'kind' => 'nested_problem']], $cost->problems);
+        $this->assertSame(0.0, $cost->lines[$line->getId()]['cost']);
+        $this->assertEqualsWithDelta(1.0, $cost->batch, 1e-9);
+        $this->assertEqualsWithDelta(0.5, $cost->perUnit, 1e-9);
+        $this->assertArrayHasKey($good->getId(), $cost->lines);
+        // The preparation's own result keeps its own problem.
+        $this->assertSame([['ingredientId' => null, 'kind' => 'zero_yield']], $this->service()->costOf($prep)->problems);
+    }
+
     public function test_get_food_cost_returns_the_batch_cost(): void
     {
         $flour = $this->supply(10.0, 'g', 1000.0);
