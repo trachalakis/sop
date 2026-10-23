@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Application\Actions\Admin;
 
+use Application\Http\RouteId;
 use Domain\Entities\Recipe;
 use Domain\Repositories\PrintersRepository;
 use Domain\Repositories\RecipesRepository;
@@ -21,7 +22,9 @@ final class PrintRecipe
 
     public function __invoke(Request $request, Response $response)
     {
-        $id = (int) ($request->getQueryParams()['id'] ?? 0);
+        // 0 for an id no row can have, so a stale bookmark takes the 404 below instead of binding
+        // something out of range against an int4 column.
+        $id = RouteId::from($request->getQueryParams()['id'] ?? null) ?? 0;
         $recipe = $this->recipesRepository->find($id);
 
         if ($recipe === null) {

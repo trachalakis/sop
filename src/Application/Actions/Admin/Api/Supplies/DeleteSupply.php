@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Application\Actions\Admin\Api\Supplies;
 
 use Application\Http\JsonResponse;
+use Application\Http\RouteId;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -19,7 +20,7 @@ final class DeleteSupply
 
     public function __invoke(Request $request, Response $response, array $args = []): Response
     {
-        $supply = $this->support->supplies()->find((int) ($args['id'] ?? 0));
+        $supply = $this->support->supplies()->find(RouteId::of($args));
         if ($supply === null) {
             return JsonResponse::error($response, 404, 'not_found', 'Η προμήθεια δεν βρέθηκε');
         }

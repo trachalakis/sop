@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use Application\Actions\Admin\PrintRecipe;
 use Application\Actions\Admin\Recipes;
 use Domain\Entities\Menu;
 use Domain\Enums\RecipeKind;
@@ -146,6 +147,36 @@ final class RecipesPageTest extends DatabaseTestCase
         [, $props] = $this->render(['recipe' => (string) $dish->getId(), 'item' => (string) $item->getId()]);
 
         $this->assertSame($dish->getId(), $props['selected']['id']);
+    }
+
+    /** @return \Psr\Http\Message\ResponseInterface the print page for `?id=` */
+    private function print(string $id): \Psr\Http\Message\ResponseInterface
+    {
+        $request = (new ServerRequestFactory())->createServerRequest('GET', '/admin/recipes/print')->withQueryParams(['id' => $id]);
+        return $this->container->get(PrintRecipe::class)($request, new Response());
+    }
+
+    /**
+     * The kept legacy print page is linked from the editor and links back to it, so a stale bookmark
+     * reaches it. An id past int4 would be bound against an integer column and raise 22003 — a 500 two
+     * lines above the 404 the action already owes.
+     */
+    public function test_print_answers_404_for_an_unusable_id_rather_than_erroring(): void
+    {
+        foreach (['3000000000', '2147483648', '99999999999999999999999', 'abc', '', '-5', '999999'] as $bad) {
+            $this->assertSame(404, $this->print($bad)->getStatusCode(), "?id=$bad");
+        }
+    }
+
+    public function test_print_renders_a_recipe_it_finds(): void
+    {
+        $recipe = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Dish'), RecipeKind::dish, 1.0, 'portion');
+        $this->em->flush();
+
+        $response = $this->print((string) $recipe->getId());
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertStringContainsString('/admin/recipes?recipe=' . $recipe->getId(), (string) $response->getBody());
     }
 
     private function unique(string $prefix): string

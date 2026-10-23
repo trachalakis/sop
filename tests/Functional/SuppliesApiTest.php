@@ -422,6 +422,22 @@ final class SuppliesApiTest extends ApiTestCase
         $this->assertSame(404, $response->getStatusCode());
     }
 
+    /**
+     * The route only lets digits through, but a digit string past int4 is still bound against an integer
+     * column, where PostgreSQL raises 22003 — a 500 on what is a stale link, two lines above the 404
+     * these actions already owe.
+     */
+    public function test_an_out_of_range_id_is_404_on_update_and_delete(): void
+    {
+        foreach (['2147483648', '3000000000', '99999999999999999999999'] as $tooBig) {
+            $update = $this->call(UpdateSupply::class, 'PUT', '/admin/api/supplies/' . $tooBig, ['price' => 4], ['id' => $tooBig]);
+            $this->assertSame(404, $update->getStatusCode(), "PUT $tooBig");
+
+            $delete = $this->call(DeleteSupply::class, 'DELETE', '/admin/api/supplies/' . $tooBig, null, ['id' => $tooBig]);
+            $this->assertSame(404, $delete->getStatusCode(), "DELETE $tooBig");
+        }
+    }
+
     public function test_update_rejects_present_but_invalid_values_instead_of_defaulting(): void
     {
         $group = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'));

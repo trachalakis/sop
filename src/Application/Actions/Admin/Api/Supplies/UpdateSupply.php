@@ -6,6 +6,7 @@ namespace Application\Actions\Admin\Api\Supplies;
 
 use Application\Actions\Admin\Api\Supplies\Input\SupplyInput;
 use Application\Http\JsonResponse;
+use Application\Http\RouteId;
 use Application\Serializers\SupplySerializer;
 use DateTimeImmutable;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -25,7 +26,7 @@ final class UpdateSupply
 
     public function __invoke(Request $request, Response $response, array $args = []): Response
     {
-        $supply = $this->support->supplies()->find((int) ($args['id'] ?? 0));
+        $supply = $this->support->supplies()->find(RouteId::of($args));
         if ($supply === null) {
             return JsonResponse::error($response, 404, 'not_found', 'Η προμήθεια δεν βρέθηκε');
         }
