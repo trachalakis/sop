@@ -20,6 +20,8 @@ final class GetRecipe
         if ($recipe === null) {
             return JsonResponse::error($response, 404, 'not_found', 'Η συνταγή δεν βρέθηκε');
         }
-        return JsonResponse::ok($response, ['recipe' => $this->support->pair($recipe)['recipe']]);
+        // The same `{recipe, summary}` pair the writes answer with: the page swaps the summary into the list
+        // row it just opened, so a cost that moved since the page loaded is corrected by opening the recipe.
+        return JsonResponse::ok($response, $this->support->pair($recipe));
     }
 }

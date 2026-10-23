@@ -129,6 +129,21 @@ describe('RecipesApp', () => {
     expect(params()).toEqual({ recipe: '1' })
   })
 
+  it('opening a recipe refreshes its list row from the summary the detail came with', async () => {
+    const w = mountApp()
+    expect(hook(w, 'recipe-1').find('[data-test="cost"]').text()).toBe('€2,84 / μερίδα')
+
+    // A supply's price moved since the page was served, so the pair the server answers with is dearer.
+    api.get.mockImplementation(() => Promise.resolve({
+      recipe: dish({ perUnitCost: 3.5, batchCost: 3.5 }),
+      summary: dishRow({ perUnitCost: 3.5, batchCost: 3.5 }),
+    }))
+    await open(w)
+
+    expect(hook(w, 'cost-value').text()).toBe('€3,50')
+    expect(hook(w, 'recipe-1').find('[data-test="cost"]').text()).toBe('€3,50 / μερίδα')
+  })
+
   it('opens the recipe the server pre-selected without fetching it again', () => {
     const w = mountApp(props({ selected: dish() }))
     expect(editorName(w).element.value).toBe('Μπιφτέκι')

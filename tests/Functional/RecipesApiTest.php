@@ -171,7 +171,13 @@ final class RecipesApiTest extends ApiTestCase
 
         $response = $this->call(GetRecipe::class, 'GET', "/admin/api/recipes/$dishId", null, ['id' => (string) $dishId]);
         $this->assertSame(200, $response->getStatusCode());
-        $recipe = $this->json($response)['recipe'];
+        $body = $this->json($response);
+        // The same pair every write answers with: the page swaps the summary into the list row it opened,
+        // so a cost that moved since the page loaded is corrected by opening the recipe.
+        $this->assertSame(['recipe', 'summary'], array_keys($body));
+        $this->assertSame($dishId, $body['summary']['id']);
+        $this->assertEqualsWithDelta(2.3, $body['summary']['perUnitCost'], 1e-9);
+        $recipe = $body['recipe'];
 
         // 200 g of flour at 0.009/g = 1.8, plus 100 g of a sauce at 0.005/g = 0.5.
         $this->assertSame($dishId, $recipe['id']);
