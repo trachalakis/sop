@@ -304,3 +304,31 @@
   .bo-table--suppliers { --bo-cols: minmax(0, 1fr) 44px; }
   .bo-col-hide-narrow { display: none; }
 }
+.bo-recipes { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; }
+.bo-recipe-row { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 10px 12px; border: 1.5px solid transparent; border-radius: 12px; background: transparent; color: var(--bo-ink); text-align: left; cursor: pointer; }
+.bo-recipe-row.is-selected { border-color: var(--bo-accent); background: var(--bo-selected-bg); }
+.bo-recipe-row__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; font-size: 14px; font-weight: 700; }
+.bo-recipe-row__cost { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.bo-recipe-row__sub { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--bo-ink-3); }
+.bo-recipe-row__sub .is-warn { color: var(--bo-red-text); }
+.bo-table--ingredients { --bo-cols: minmax(0, 1.6fr) 150px 90px 36px; }
+.bo-cost-card { display: flex; flex-direction: column; gap: 2px; min-width: 170px; padding: 12px 14px; border-radius: 14px; background: var(--bo-bg); }
+.bo-cost-card__label, .bo-cost-card__sub { font-size: 12px; color: var(--bo-ink-3); }
+.bo-cost-card__value { font-family: var(--bo-font-title); font-size: 26px; font-weight: 700; line-height: 1.1; }
+.bo-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; align-items: start; }
+.bo-panel { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--bo-border); border-radius: 14px; }
+.bo-panel__title { font-size: 13px; font-weight: 700; }
+.bo-panel__row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; font-size: 13px; }
+.bo-chip--fc-good { background: var(--bo-accent-bg); color: var(--bo-accent-dark); }
+.bo-chip--fc-warn { background: var(--bo-amber-bg); color: var(--bo-amber-text); }
+.bo-chip--fc-bad { background: var(--bo-red-bg); color: var(--bo-red-text); }
+.bo-qty { display: flex; align-items: center; height: 36px; border: 1px solid var(--bo-input-border); border-radius: var(--bo-radius-sm); background: var(--bo-surface); overflow: hidden; }
+.bo-qty .bo-input { flex: 1; min-width: 0; height: 36px; min-height: 0; border: none; border-radius: 0; text-align: right; font-weight: 700; }
+.bo-qty__unit { padding: 0 10px 0 4px; font-size: 13px; color: var(--bo-ink-3); }
+@media (max-width: 899.98px) {
+  .bo-recipes { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 599.98px) {
+  .bo-table--ingredients { --bo-cols: minmax(0, 1fr) 110px 36px; }
+  .bo-table--ingredients .bo-col-cost { display: none; }
+}
