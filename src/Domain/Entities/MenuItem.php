@@ -154,17 +154,6 @@ class MenuItem
         return $this->extras;
     }
 
-    public function getFoodCost(): float
-    {
-        $foodCost = 0;
-        
-        foreach($this->getIngredients() as $ingredient) {
-            $foodCost += $ingredient->getQuantity() * $ingredient->getSupply()->getPrice();
-        }
-        
-        return $foodCost;
-    }
-
     public function getIngredients()
     {
         return $this->ingredients;
