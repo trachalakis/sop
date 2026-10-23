@@ -427,6 +427,31 @@ final class SuppliesApiTest extends ApiTestCase
      * column, where PostgreSQL raises 22003 — a 500 on what is a stale link, two lines above the 404
      * these actions already owe.
      */
+    /**
+     * `supplies.base_quantity` is NUMERIC(12,3), so a value under 0.001 rounds to 0 on the way in and
+     * every recipe line on that supply then reports a missing pack size beside a field the owner can see
+     * they filled in. The floor is the column's own precision.
+     */
+    public function test_base_quantity_is_refused_below_the_columns_precision(): void
+    {
+        $group = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'));
+        $supply = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Eggs'), 9.0);
+        $this->em->flush();
+        $id = $supply->getId();
+        $path = '/admin/api/supplies/' . $id;
+
+        foreach ([1.0E-300, 0.0009, '0.0004'] as $tiny) {
+            $response = $this->call(UpdateSupply::class, 'PUT', $path, ['baseUnit' => 'g', 'baseQuantity' => $tiny], ['id' => (string) $id]);
+            $this->assertSame(422, $response->getStatusCode(), var_export($tiny, true));
+            $this->assertArrayHasKey('baseQuantity', $this->json($response)['error']['fields']);
+        }
+
+        $ok = $this->call(UpdateSupply::class, 'PUT', $path, ['baseUnit' => 'g', 'baseQuantity' => 0.001], ['id' => (string) $id]);
+        $this->assertSame(200, $ok->getStatusCode(), (string) $ok->getBody());
+        $this->em->clear();
+        $this->assertSame(0.001, $this->em->getRepository(Supply::class)->find($id)->getBaseQuantity());
+    }
+
     public function test_an_out_of_range_id_is_404_on_update_and_delete(): void
     {
         foreach (['2147483648', '3000000000', '99999999999999999999999'] as $tooBig) {

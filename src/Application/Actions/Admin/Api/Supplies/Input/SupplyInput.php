@@ -11,6 +11,12 @@ use Domain\Enums\SupplyUnit;
 
 final class SupplyInput
 {
+    /**
+     * `supplies.base_quantity` is NUMERIC(12,3): anything smaller rounds to 0 on the way in, and the
+     * recipe lines on that supply would then report a missing pack size next to a filled-in field.
+     */
+    private const MIN_BASE_QUANTITY = 0.001;
+
     private const BASE_UNITS = ['g', 'ml', 'pc'];
 
     /**
@@ -94,8 +100,8 @@ final class SupplyInput
             $raw = $body['baseQuantity'];
             if ($raw === null || $raw === '') {
                 $data['baseQuantity'] = null;
-            } elseif (!is_numeric($raw) || !is_finite((float) $raw) || (float) $raw <= 0 || (float) $raw >= 1000000000) {
-                $errors['baseQuantity'] = 'Το περιεχόμενο πρέπει να είναι θετικός αριθμός';
+            } elseif (!is_numeric($raw) || !is_finite((float) $raw) || (float) $raw < self::MIN_BASE_QUANTITY || (float) $raw >= 1000000000) {
+                $errors['baseQuantity'] = 'Το περιεχόμενο πρέπει να είναι θετικός αριθμός (τουλάχιστον 0,001)';
             } else {
                 $data['baseQuantity'] = (float) $raw;
             }
