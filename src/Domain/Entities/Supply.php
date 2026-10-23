@@ -11,6 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
 use Domain\Entities\SupplyGroup;
 use Domain\Entities\Supplier;
 use Domain\Enums\PriceUnit;
+use Domain\Enums\SupplyUnit;
 use Domain\Repositories\SuppliesRepository;
 
 #[ORM\Entity(repositoryClass: SuppliesRepository::class)]
@@ -31,8 +32,8 @@ class Supply
     #[ORM\Column(type: 'float', name: 'price')]
     private float $price;
 
-    #[ORM\Column(type: 'string', enumType: PriceUnit::class, name: 'price_unit')]
-    private PriceUnit $priceUnit;
+    #[ORM\Column(type: 'string', enumType: SupplyUnit::class, name: 'price_unit')]
+    private SupplyUnit $priceUnit;
 
     #[ORM\Column(type: 'float', name: 'vat_rate', nullable: true)]
     private ?float $vatRate = null;
@@ -48,12 +49,24 @@ class Supply
     #[ORM\JoinColumn(name: 'supplier_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
     private ?Supplier $supplier = null;
 
+    #[ORM\ManyToMany(targetEntity: Supplier::class)]
+    #[ORM\JoinTable(
+        name: 'supply_backup_suppliers',
+        joinColumns: [new ORM\JoinColumn(name: 'supply_id', referencedColumnName: 'id', onDelete: 'CASCADE')],
+        inverseJoinColumns: [new ORM\JoinColumn(name: 'supplier_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
+    )]
+    private Collection $backupSuppliers;
+
+    #[ORM\Column(type: 'string', name: 'note', length: 255, nullable: true)]
+    private ?string $note = null;
+
     #[ORM\Column(type: 'boolean', name: 'is_active')]
     private bool $isActive = true;
 
     public function __construct()
     {
         $this->priceHistory = new ArrayCollection();
+        $this->backupSuppliers = new ArrayCollection();
     }
 
     public function getId(): int
@@ -86,6 +99,12 @@ class Supply
     }
 
     public function getPriceUnit(): string
+    {
+        return $this->priceUnit->value;
+    }
+
+    /** GraphQL `Supply.unit` resolves getUnit() through FieldResolver. */
+    public function getUnit(): string
     {
         return $this->priceUnit->value;
     }
@@ -140,9 +159,31 @@ class Supply
         $this->price = $price;
     }
 
-    public function setPriceUnit(PriceUnit $priceUnit): void
+    /** The legacy PriceUnit enum is still accepted until the old supply forms are removed. */
+    public function setPriceUnit(SupplyUnit|PriceUnit $priceUnit): void
     {
-        $this->priceUnit = $priceUnit;
+        $this->priceUnit = $priceUnit instanceof PriceUnit ? SupplyUnit::from($priceUnit->value) : $priceUnit;
+    }
+
+    public function getNote(): ?string
+    {
+        return $this->note;
+    }
+
+    public function setNote(?string $note): void
+    {
+        $this->note = $note;
+    }
+
+    /** @return Collection<int, Supplier> */
+    public function getBackupSuppliers(): Collection
+    {
+        return $this->backupSuppliers;
+    }
+
+    public function setBackupSuppliers(Collection $backupSuppliers): void
+    {
+        $this->backupSuppliers = $backupSuppliers;
     }
 
     public function setVatRate(?float $vatRate): void

@@ -82,6 +82,13 @@ ddev exec php migrations/dedupe_menu_item_translations.php   # pass --force if d
 ddev exec php migrations/add_menu_note.php
 ```
 
+Supplies (2026-10-23):
+
+```bash
+ddev exec php migrations/expand_invoice_schema_for_mydata.php   # if not yet run (adds suppliers.afm)
+ddev exec php migrations/add_supplier_contacts_and_backup_suppliers.php
+```
+
 Shared helper: `migrations/lib/migration_bootstrap.php` (env, PDO, `--dry-run`).
 
 ## Architecture

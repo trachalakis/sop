@@ -28,6 +28,18 @@ class Supplier
     #[ORM\Column(name: 'details', type: 'json', nullable: true)]
     private ?array $details = null;
 
+    #[ORM\Column(name: 'contact_person', type: 'string', length: 128, nullable: true)]
+    private ?string $contactPerson = null;
+
+    #[ORM\Column(name: 'email_address', type: 'string', length: 128, nullable: true)]
+    private ?string $email = null;
+
+    #[ORM\Column(name: 'delivery_days', type: 'json', nullable: true)]
+    private ?array $deliveryDays = null;
+
+    #[ORM\Column(name: 'note', type: 'string', length: 255, nullable: true)]
+    private ?string $note = null;
+
     public function getId(): int
     {
         return $this->id;
@@ -40,7 +52,7 @@ class Supplier
 
     public function getTelephoneNumber(): ?string
     {
-        return $this->telephoneNumber;
+        return $this->telephone;
     }
 
     public function setName(string $name): void
@@ -48,9 +60,9 @@ class Supplier
         $this->name = $name;
     }
 
-    public function setTelephone(?string $telephoneNumber): void
+    public function setTelephone(?string $telephone): void
     {
-        $this->telephoneNumber = $telephoneNumber;
+        $this->telephone = $telephone;
     }
 
     public function getDetails(): ?array
@@ -71,5 +83,47 @@ class Supplier
     public function setAfm(?string $afm): void
     {
         $this->afm = $afm;
+    }
+
+    public function getContactPerson(): ?string
+    {
+        return $this->contactPerson;
+    }
+
+    public function setContactPerson(?string $contactPerson): void
+    {
+        $this->contactPerson = $contactPerson;
+    }
+
+    public function getEmail(): ?string
+    {
+        return $this->email;
+    }
+
+    public function setEmail(?string $email): void
+    {
+        $this->email = $email;
+    }
+
+    /** @return int[] ISO weekdays, Monday = 1; empty when unset */
+    public function getDeliveryDays(): array
+    {
+        return $this->deliveryDays ?? [];
+    }
+
+    /** @param int[] $deliveryDays */
+    public function setDeliveryDays(array $deliveryDays): void
+    {
+        $this->deliveryDays = $deliveryDays;
+    }
+
+    public function getNote(): ?string
+    {
+        return $this->note;
+    }
+
+    public function setNote(?string $note): void
+    {
+        $this->note = $note;
     }
 }
