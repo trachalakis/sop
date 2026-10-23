@@ -26,6 +26,10 @@ use Application\Actions\Admin\Api\Recipes\CreateRecipe as ApiCreateRecipe;
 use Application\Actions\Admin\Api\Recipes\UpdateRecipe as ApiUpdateRecipe;
 use Application\Actions\Admin\Api\Recipes\DeleteRecipe as ApiDeleteRecipe;
 use Application\Actions\Admin\Api\Recipes\DuplicateRecipe as ApiDuplicateRecipe;
+use Application\Actions\Admin\Api\Recipes\AddIngredient as ApiAddIngredient;
+use Application\Actions\Admin\Api\Recipes\UpdateIngredient as ApiUpdateIngredient;
+use Application\Actions\Admin\Api\Recipes\DeleteIngredient as ApiDeleteIngredient;
+use Application\Actions\Admin\Api\Recipes\SetMenuItemRecipe as ApiSetMenuItemRecipe;
 use Application\Actions\Admin\Api\Menus\CreateMenu as ApiCreateMenu;
 use Application\Actions\Admin\Api\Menus\GetMenu as ApiGetMenu;
 use Application\Actions\Admin\Api\Menus\UpdateMenu as ApiUpdateMenu;
@@ -225,6 +229,10 @@ return function (App $app, $container) {
         $group->get('/api/recipes/{id:[0-9]+}', ApiGetRecipe::class);
         $group->put('/api/recipes/{id:[0-9]+}', ApiUpdateRecipe::class);
         $group->delete('/api/recipes/{id:[0-9]+}', ApiDeleteRecipe::class);
+        $group->post('/api/recipes/{id:[0-9]+}/ingredients', ApiAddIngredient::class);
+        $group->put('/api/ingredients/{id:[0-9]+}', ApiUpdateIngredient::class);
+        $group->delete('/api/ingredients/{id:[0-9]+}', ApiDeleteIngredient::class);
+        $group->put('/api/menu-items/{id:[0-9]+}/recipe', ApiSetMenuItemRecipe::class);
 
         $group->get('/menus', AdminMenus::class);
         $group->get('/menu/print', PrintMenu::class);

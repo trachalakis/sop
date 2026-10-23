@@ -95,6 +95,7 @@ Recipes (2026-10-24) — supports `--dry-run` (runs every step, prints the row c
 
 ```bash
 ddev exec php migrations/add_recipe_kind_menu_item_link_and_base_units.php
+ddev exec php migrations/add_api_permissions_for_recipes.php   # grants /admin/recipes' roles the recipes, ingredients and menu-items API paths
 ```
 
 Shared helper: `migrations/lib/migration_bootstrap.php` (env, PDO, `--dry-run`).
