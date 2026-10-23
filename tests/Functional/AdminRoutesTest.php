@@ -8,7 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Slim\Factory\AppFactory;
 use Slim\Interfaces\RouteInterface;
 
-/** The legacy menu editing routes are gone; the page, print, statistics and recipe routes stay. */
+/** The legacy menu, supplies and recipe editing routes are gone; the page, print, statistics and JSON API routes stay. */
 final class AdminRoutesTest extends TestCase
 {
     /** @return string[] "METHOD pattern" for every registered route */

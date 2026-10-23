@@ -367,6 +367,7 @@ export default {
       methodPlaceholder: 'Βήματα, θερμοκρασίες, σερβίρισμα…',
       delete: 'Διαγραφή συνταγής',
       duplicate: 'Αντίγραφο',
+      print: 'Εκτύπωση',
       confirmDelete: 'Διαγραφή «{name}»;',
       confirmDeleteLoses: {
         one: '{n} προϊόν μενού θα μείνει χωρίς συνταγή.',

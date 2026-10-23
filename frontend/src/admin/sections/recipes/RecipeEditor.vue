@@ -403,6 +403,7 @@ watch(() => (props.recipe ? props.recipe.id : null), () => {
       <template v-else>
         <button type="button" class="bo-btn bo-btn--danger-outline bo-btn--sm" data-test="delete" :disabled="busy" @click="confirming = true">{{ t('recipes.editor.delete') }}</button>
         <button type="button" class="bo-btn bo-btn--outline bo-btn--sm" data-test="duplicate" :disabled="busy" @click="quietly(onDuplicate(recipe.id))">{{ t('recipes.editor.duplicate') }}</button>
+        <a class="bo-btn bo-btn--outline bo-btn--sm" :href="`/admin/recipes/print?id=${recipe.id}`" target="_blank" rel="noopener" data-test="print">{{ t('recipes.editor.print') }}</a>
         <span v-if="deleteError" class="bo-error" role="alert" data-test="delete-error">{{ deleteError }}</span>
         <span class="bo-editor__note" data-test="save-note">{{ t('recipes.editor.saveNote') }}</span>
       </template>

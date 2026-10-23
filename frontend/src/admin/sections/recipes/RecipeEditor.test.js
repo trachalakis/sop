@@ -344,4 +344,10 @@ describe('RecipeEditor', () => {
     await flushPromises()
     expect(onDuplicate).toHaveBeenCalledWith(1)
   })
+
+  it('sends the kitchen print view the open recipe', () => {
+    const { w } = mountEditor({}, { recipe: prep() })
+    expect(hook(w, 'print').text()).toBe('Εκτύπωση')
+    expect(hook(w, 'print').attributes('href')).toBe('/admin/recipes/print?id=2')
+  })
 })
