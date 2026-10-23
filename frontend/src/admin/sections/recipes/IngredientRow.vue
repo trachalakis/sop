@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { BoChip, BoIcon } from '../../components/index.js'
 import { t } from '../../lib/i18n.js'
-import { ingredientSubline, money, parseQuantity, quantityText, shortUnit } from './recipes.js'
+import { errorMessage, ingredientSubline, money, parseQuantity, quantityText, shortUnit } from './recipes.js'
 
 const SAVE_DELAY = 600
 
@@ -67,7 +67,7 @@ async function save() {
     text.value = quantityText(quantity)
   } catch (e) {
     if (text.value !== sent) return
-    error.value = (e && e.message) || t('common.error.generic')
+    error.value = errorMessage(e)
   }
 }
 

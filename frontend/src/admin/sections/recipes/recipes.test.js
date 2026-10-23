@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
-  kindLabel, unitLabel, costText, costCard, yieldText, listSubline, ingredientSubline, foodCostBand, foodCostText, summaryText, unlinkedCount,
-  searchRecipes, parseQuantity, quantityText,
+  kindLabel, unitLabel, perUnitPrice, costText, costCard, yieldText, listSubline, ingredientSubline, foodCostBand, foodCostText, summaryText, unlinkedCount,
+  searchRecipes, parseQuantity, quantityText, errorMessage, quietly,
 } from './recipes.js'
 
 const units = [{ id: 'g', label: 'Γραμμάρια' }, { id: 'ml', label: 'Μιλιλίτρα' }, { id: 'pc', label: 'Τεμάχια' }, { id: 'portion', label: 'Μερίδα' }]
@@ -19,6 +19,33 @@ describe('labels', () => {
     expect(kindLabel('other')).toBe('')
     expect(unitLabel(units, 'ml')).toBe('Μιλιλίτρα')
     expect(unitLabel(units, 'nope')).toBe('')
+  })
+})
+
+describe('perUnitPrice', () => {
+  it('prices a piece per piece, a gram or millilitre per 100, anything else per its own unit', () => {
+    expect(perUnitPrice('pc', 0.3, units)).toEqual({ per: 'piece', price: '€0,30', unit: 'τεμ.' })
+    expect(perUnitPrice('g', 0.0042, units)).toEqual({ per: 'per100', price: '€0,42', unit: 'g' })
+    expect(perUnitPrice('ml', 0.01, units)).toEqual({ per: 'per100', price: '€1,00', unit: 'ml' })
+    expect(perUnitPrice('portion', 2.84, units)).toEqual({ per: 'whole', price: '€2,84', unit: 'μερίδα' })
+    expect(perUnitPrice('l', 1.5, [{ id: 'l', label: 'Λίτρο' }])).toEqual({ per: 'whole', price: '€1,50', unit: 'Λίτρο' })
+  })
+  it('reads a missing or unparsable cost as zero', () => {
+    expect(perUnitPrice('g', null, units).price).toBe('€0,00')
+    expect(perUnitPrice('pc', undefined, units).price).toBe('€0,00')
+  })
+})
+
+describe('errorMessage and quietly', () => {
+  it('errorMessage prefers the server message and falls back to the generic one', () => {
+    expect(errorMessage({ message: 'Το προϊόν ανήκει σε άλλη συνταγή.' })).toBe('Το προϊόν ανήκει σε άλλη συνταγή.')
+    expect(errorMessage(new Error(''))).toBe('Κάτι πήγε στραβά. Δοκιμάστε ξανά.')
+    expect(errorMessage(null)).toBe('Κάτι πήγε στραβά. Δοκιμάστε ξανά.')
+  })
+  it('quietly swallows a rejection the handler has already toasted', async () => {
+    const refused = Promise.reject(new Error('refused'))
+    expect(quietly(refused)).toBeUndefined()
+    await expect(refused).rejects.toThrow('refused')
   })
 })
 

@@ -4,7 +4,7 @@ import { BoChip, BoIcon } from '../../components/index.js'
 import { pushOverlay } from '../../lib/overlays.js'
 import { normalize } from '../../lib/text.js'
 import { t } from '../../lib/i18n.js'
-import { money, purchaseUnit, shortUnit } from './recipes.js'
+import { money, perUnitPrice, purchaseUnit } from './recipes.js'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -53,9 +53,9 @@ function sub(row) {
   if (row.kind === 'preparation') {
     const recipe = recipeOf(row)
     if (!recipe) return ''
-    const cost = Number(recipe.perUnitCost) || 0
-    if (recipe.yieldUnit === 'pc') return t('recipes.picker.prepSubPiece', { price: money(cost) })
-    return t('recipes.picker.prepSub', { price: money(cost * 100), unit: shortUnit(props.units, recipe.yieldUnit) })
+    const price = perUnitPrice(recipe.yieldUnit, recipe.perUnitCost, props.units)
+    const key = price.per === 'piece' ? 'prepSubPiece' : 'prepSub'
+    return t(`recipes.picker.${key}`, { price: price.price, unit: price.unit })
   }
   const supply = supplyOf(row)
   if (!supply || !supply.baseUnit) return t('recipes.picker.missingBase')

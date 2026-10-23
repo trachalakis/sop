@@ -5,7 +5,7 @@ import IngredientPicker from './IngredientPicker.vue'
 import IngredientRow from './IngredientRow.vue'
 import MenuLinkPanel from './MenuLinkPanel.vue'
 import { plural, t } from '../../lib/i18n.js'
-import { costCard, parseQuantity, quantityText, shortUnit } from './recipes.js'
+import { costCard, errorMessage, parseQuantity, quantityText, quietly, shortUnit } from './recipes.js'
 
 const SAVE_DELAY = 600
 // A kind switch patches the yield with it, in one call: a dish makes one portion, a batch makes 1000 g.
@@ -34,10 +34,6 @@ const props = defineProps({
   onDuplicate: { type: Function, required: true },
 })
 const emit = defineEmits(['select', 'update:pickerOpen'])
-
-const message = (e) => (e && e.message) || t('common.error.generic')
-/** The handlers that toast their own failures: nothing to render, but an unhandled rejection must not escape. */
-const quietly = (promise) => { Promise.resolve(promise).catch(() => {}) }
 
 /* ---- autosaved text fields (name, yield, method): one per typing pause, and on blur ---- */
 
@@ -93,7 +89,7 @@ function autosaved(read, prepare) {
       text.value = read()
     } catch (e) {
       if (text.value !== sent || !props.recipe || props.recipe.id !== id) return
-      error.value = message(e)
+      error.value = errorMessage(e)
     }
   }
 
@@ -149,7 +145,7 @@ async function switchKind(kind) {
   try {
     await props.onPatch({ kind, ...KIND_RESET[kind] })
   } catch (e) {
-    kindError.value = message(e)
+    kindError.value = errorMessage(e)
   }
 }
 
@@ -161,7 +157,7 @@ async function changeUnit() {
   try {
     await props.onPatch({ yieldUnit: unit })
   } catch (e) {
-    yieldField.error = message(e)
+    yieldField.error = errorMessage(e)
     unitChoice.value = props.recipe.yieldUnit
   }
 }
@@ -216,7 +212,7 @@ async function confirmDelete() {
   try {
     await props.onDelete(id)
   } catch (e) {
-    deleteError.value = message(e)
+    deleteError.value = errorMessage(e)
   }
 }
 

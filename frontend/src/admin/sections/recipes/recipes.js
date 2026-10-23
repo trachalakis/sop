@@ -34,15 +34,37 @@ export const shortUnit = (units, id) => {
   return unitLabel(units, id) || id || ''
 }
 
+/** The message to show beside a control when a write is refused: the server's own text, or a generic fallback. */
+export const errorMessage = (e) => (e && e.message) || t('common.error.generic')
+
+/** For the handlers that toast their own failures: nothing to render, but an unhandled rejection must not escape. */
+export const quietly = (promise) => { Promise.resolve(promise).catch(() => {}) }
+
+/**
+ * The one pricing rule, written once: a piece is priced per piece, a gram or millilitre per 100 of them,
+ * anything else per its own unit. Returns the price to show and the text naming its unit, so the four
+ * places that print it (a list row, the cost card, an ingredient line, the picker) only choose a message key.
+ * `per` is 'piece', 'per100' or 'whole'.
+ */
+export function perUnitPrice(unit, perUnitCost, units = []) {
+  const cost = Number(perUnitCost) || 0
+  const label = shortUnit(units, unit)
+  if (unit === 'pc') return { per: 'piece', price: money(cost), unit: label }
+  if (unit === 'g' || unit === 'ml') return { per: 'per100', price: money(cost * 100), unit: label }
+  return { per: 'whole', price: money(cost), unit: label }
+}
+
+const LIST_COST_KEY = { piece: 'piece', per100: 'per100', whole: 'other' }
+
 /** "€2,84 / μερίδα" for a dish, "€0,42 / 100 g" for a g or ml preparation, "€0,30 / τεμ." for a piece. */
 export function costText(summary, units = []) {
   const unit = summary.kind === 'dish' ? 'portion' : summary.yieldUnit
-  const cost = Number(summary.perUnitCost) || 0
-  if (unit === 'portion') return t('recipes.list.cost.portion', { price: money(cost) })
-  if (unit === 'pc') return t('recipes.list.cost.piece', { price: money(cost) })
-  if (unit === 'g' || unit === 'ml') return t('recipes.list.cost.per100', { price: money(cost * 100), unit: shortUnit(units, unit) })
-  return t('recipes.list.cost.other', { price: money(cost), unit: shortUnit(units, unit) })
+  if (unit === 'portion') return t('recipes.list.cost.portion', { price: money(Number(summary.perUnitCost) || 0) })
+  const price = perUnitPrice(unit, summary.perUnitCost, units)
+  return t(`recipes.list.cost.${LIST_COST_KEY[price.per]}`, { price: price.price, unit: price.unit })
 }
+
+const CARD_COST_KEY = { piece: 'perPiece', per100: 'per100', whole: 'perPortion' }
 
 /**
  * The editor's read-only cost card: the server's per-unit cost, shown in the unit the label names
@@ -51,19 +73,11 @@ export function costText(summary, units = []) {
  */
 export function costCard(recipe, units = []) {
   const unit = recipe.kind === 'dish' ? 'portion' : recipe.yieldUnit
-  const cost = Number(recipe.perUnitCost) || 0
-  let label = t('recipes.editor.cost.perPortion')
-  let value = money(cost)
-  if (unit === 'pc') {
-    label = t('recipes.editor.cost.perPiece')
-  } else if (unit === 'g' || unit === 'ml') {
-    label = t('recipes.editor.cost.per100', { unit: shortUnit(units, unit) })
-    value = money(cost * 100)
-  }
+  const price = perUnitPrice(unit, recipe.perUnitCost, units)
   const sub = recipe.kind === 'dish' && Number(recipe.yield) === 1
     ? plural('recipes.editor.cost.subIngredients', Number(recipe.ingredientCount) || 0)
     : t('recipes.editor.cost.subBatch', { price: money(recipe.batchCost) })
-  return { label, value, sub }
+  return { label: t(`recipes.editor.cost.${CARD_COST_KEY[price.per]}`, { unit: price.unit }), value: price.price, sub }
 }
 
 /** "4 μερίδες" for a dish, "2000 g ανά παρτίδα" for a preparation. */
@@ -98,9 +112,10 @@ export function ingredientSubline(ingredient, supplies) {
   if (ingredient.kind === 'preparation') {
     const quantity = Number(ingredient.quantity) || 0
     if (quantity <= 0) return shareOnly
-    const each = (Number(ingredient.cost) || 0) / quantity
-    if (ingredient.unit === 'pc') return { text: t('recipes.editor.line.prepPiece', { price: money(each), share }), warn: false }
-    return { text: t('recipes.editor.line.prep', { price: money(each * 100), unit: shortUnit([], ingredient.unit), share }), warn: false }
+    // A line's unit is the preparation's own unit, so only 'piece' and 'per100' can come back here.
+    const price = perUnitPrice(ingredient.unit, (Number(ingredient.cost) || 0) / quantity)
+    const key = price.per === 'piece' ? 'prepPiece' : 'prep'
+    return { text: t(`recipes.editor.line.${key}`, { price: price.price, unit: price.unit, share }), warn: false }
   }
   const supply = supplies.find((s) => s.id === ingredient.refId)
   if (!supply || !(Number(supply.price) > 0)) return shareOnly

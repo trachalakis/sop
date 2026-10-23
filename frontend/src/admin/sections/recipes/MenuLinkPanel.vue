@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { BoChip, BoIcon } from '../../components/index.js'
 import { t } from '../../lib/i18n.js'
-import { foodCostBand, foodCostText, money } from './recipes.js'
+import { errorMessage, foodCostBand, foodCostText, money } from './recipes.js'
 
 const props = defineProps({
   // The open dish's menu items: [{id, name, menuName, price, foodCost}]; foodCost is the server's figure.
@@ -28,8 +28,6 @@ const rows = computed(() => props.links.map((link) => ({
 
 const optionText = (item) => t('recipes.panels.menu.linkOption', { name: item.name, menu: item.menuName, price: money(item.price) })
 
-const message = (e) => (e && e.message) || t('common.error.generic')
-
 /** Links the chosen item and puts the select back on its placeholder, so the next pick reads as a new one. */
 async function link() {
   const id = Number(choice.value)
@@ -39,7 +37,7 @@ async function link() {
   try {
     await props.onLink(id)
   } catch (e) {
-    error.value = message(e)
+    error.value = errorMessage(e)
   }
 }
 
@@ -48,7 +46,7 @@ async function unlink(id) {
   try {
     await props.onUnlink(id)
   } catch (e) {
-    error.value = message(e)
+    error.value = errorMessage(e)
   }
 }
 </script>

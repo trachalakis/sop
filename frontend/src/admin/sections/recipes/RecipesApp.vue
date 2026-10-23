@@ -4,6 +4,7 @@ import { BoHeader, BoToast } from '../../components/index.js'
 import { t } from '../../lib/i18n.js'
 import RecipeEditor from './RecipeEditor.vue'
 import RecipeList from './RecipeList.vue'
+import { quietly } from './recipes.js'
 import { useRecipes } from './useRecipes.js'
 
 const props = defineProps({
@@ -19,9 +20,6 @@ const {
   select, setFilter, setSearch, createRecipe, createForItem, patchRecipe, deleteRecipe, duplicateRecipe,
   addIngredient, setQuantity, removeIngredient, linkMenuItem, unlinkMenuItem,
 } = useRecipes(props)
-
-/** The handlers that toast their own failures: nothing to render, but an unhandled rejection must not escape. */
-const quietly = (promise) => { Promise.resolve(promise).catch(() => {}) }
 
 /**
  * The menu item a `?item=` link came in for while it still has no recipe. A GET must never write, so the page
