@@ -97,6 +97,14 @@ describe('SupplyDrawer', () => {
     expect(w.find('[data-test="base-hint"]').text()).toContain('Πόσα μιλιλίτρα έχει ένα κιλό')
   })
 
+  it('styles the pack size controls with bo- classes, not inline styles', () => {
+    const { w } = mountDrawer({ supply: existing })
+    expect(w.find('[data-test="base-quantity"]').attributes('style')).toBeUndefined()
+    expect(w.find('[data-test="base-quantity"]').classes()).toContain('bo-pack-qty')
+    expect(w.find('[data-test="base-unit"]').attributes('style')).toBeUndefined()
+    expect(w.find('[data-test="base-unit"]').classes()).toContain('bo-pack-unit')
+  })
+
   it('sends the pack size on save', async () => {
     const { w, onSave } = mountDrawer({ supply: existing })
     await w.find('[data-test="base-unit"]').setValue('pc')

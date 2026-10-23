@@ -123,6 +123,9 @@
 }
 .bo-textarea { padding: 10px 12px; min-height: 96px; resize: vertical; }
 .bo-input--strong { font-weight: 700; }
+/* The pack-size pair in the supply drawer: a short quantity beside its base unit. */
+.bo-pack-qty { width: 140px; }
+.bo-pack-unit { width: 160px; }
 .bo-field__hint { font-size: 12px; color: var(--bo-ink-3); }
 .bo-field.is-error .bo-input, .bo-field.is-error .bo-select { border-color: var(--bo-red); }
 .bo-field.is-error .bo-field__hint { color: var(--bo-red-ink); }

@@ -141,9 +141,9 @@ async function remove() {
       </BoField>
 
       <BoField :label="t('supplies.supply.baseQuantity')" :error="baseError" for="supply-base-quantity">
-        <div class="bo-row" style="gap: 8px">
-          <input id="supply-base-quantity" v-model="draft.baseQuantity" class="bo-input" style="width: 140px" inputmode="decimal" placeholder="0" data-test="base-quantity" />
-          <select v-model="draft.baseUnit" class="bo-input" style="width: 160px" :aria-label="t('supplies.supply.baseUnit')" data-test="base-unit">
+        <div class="bo-row">
+          <input id="supply-base-quantity" v-model="draft.baseQuantity" class="bo-input bo-pack-qty" inputmode="decimal" placeholder="0" data-test="base-quantity" />
+          <select v-model="draft.baseUnit" class="bo-input bo-pack-unit" :aria-label="t('supplies.supply.baseUnit')" data-test="base-unit">
             <option value="">{{ t('supplies.list.none') }}</option>
             <option v-for="id in BASE_UNITS" :key="id" :value="id">{{ baseUnitLabel(id) }}</option>
           </select>
