@@ -22,6 +22,10 @@ use Application\Actions\Admin\Api\Supplies\UpdateSupplier as ApiUpdateSupplier;
 use Application\Actions\Admin\Api\Supplies\DeleteSupplier as ApiDeleteSupplier;
 use Application\Actions\Admin\Api\Recipes\ListRecipes as ApiListRecipes;
 use Application\Actions\Admin\Api\Recipes\GetRecipe as ApiGetRecipe;
+use Application\Actions\Admin\Api\Recipes\CreateRecipe as ApiCreateRecipe;
+use Application\Actions\Admin\Api\Recipes\UpdateRecipe as ApiUpdateRecipe;
+use Application\Actions\Admin\Api\Recipes\DeleteRecipe as ApiDeleteRecipe;
+use Application\Actions\Admin\Api\Recipes\DuplicateRecipe as ApiDuplicateRecipe;
 use Application\Actions\Admin\Api\Menus\CreateMenu as ApiCreateMenu;
 use Application\Actions\Admin\Api\Menus\GetMenu as ApiGetMenu;
 use Application\Actions\Admin\Api\Menus\UpdateMenu as ApiUpdateMenu;
@@ -216,7 +220,11 @@ return function (App $app, $container) {
 
         // JSON API — Recipes
         $group->get('/api/recipes', ApiListRecipes::class);
+        $group->post('/api/recipes', ApiCreateRecipe::class);
+        $group->post('/api/recipes/{id:[0-9]+}/duplicate', ApiDuplicateRecipe::class);
         $group->get('/api/recipes/{id:[0-9]+}', ApiGetRecipe::class);
+        $group->put('/api/recipes/{id:[0-9]+}', ApiUpdateRecipe::class);
+        $group->delete('/api/recipes/{id:[0-9]+}', ApiDeleteRecipe::class);
 
         $group->get('/menus', AdminMenus::class);
         $group->get('/menu/print', PrintMenu::class);

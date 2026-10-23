@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use Application\Actions\Admin\Api\Recipes\CreateRecipe;
+use Application\Actions\Admin\Api\Recipes\DeleteRecipe;
+use Application\Actions\Admin\Api\Recipes\DuplicateRecipe;
 use Application\Actions\Admin\Api\Recipes\GetRecipe;
 use Application\Actions\Admin\Api\Recipes\ListRecipes;
+use Application\Actions\Admin\Api\Recipes\UpdateRecipe;
 use Domain\Entities\Menu;
 use Domain\Entities\MenuItem;
 use Domain\Entities\Recipe;
@@ -311,5 +315,207 @@ final class RecipesApiTest extends ApiTestCase
 
         $this->assertSame(404, $response->getStatusCode());
         $this->assertSame('not_found', $this->json($response)['error']['code']);
+    }
+
+    private function create(array $body): \Psr\Http\Message\ResponseInterface
+    {
+        return $this->call(CreateRecipe::class, 'POST', '/admin/api/recipes', $body);
+    }
+
+    private function update(int $id, array $body): \Psr\Http\Message\ResponseInterface
+    {
+        return $this->call(UpdateRecipe::class, 'PUT', "/admin/api/recipes/$id", $body, ['id' => (string) $id]);
+    }
+
+    public function test_create_defaults_by_kind(): void
+    {
+        $dish = $this->create(['name' => '  ' . $this->unique('Dish') . '  ', 'kind' => 'dish']);
+        $this->assertSame(201, $dish->getStatusCode());
+        $body = $this->json($dish);
+        $this->assertSame(['recipe', 'summary'], array_keys($body));
+        $this->assertSame('dish', $body['recipe']['kind']);
+        $this->assertEquals(1.0, $body['recipe']['yield']);
+        $this->assertSame('portion', $body['recipe']['yieldUnit']);
+        $this->assertSame($body['recipe']['id'], $body['summary']['id']);
+        $this->assertSame(trim($body['recipe']['name']), $body['recipe']['name']);
+
+        $prep = $this->json($this->create(['name' => $this->unique('Prep'), 'kind' => 'prep']));
+        $this->assertEquals(1000.0, $prep['recipe']['yield']);
+        $this->assertSame('g', $prep['recipe']['yieldUnit']);
+
+        $blank = $this->create(['name' => '   ', 'kind' => 'dish']);
+        $this->assertSame(422, $blank->getStatusCode());
+        $this->assertArrayHasKey('name', $this->json($blank)['error']['fields']);
+
+        $badKind = $this->create(['name' => 'X', 'kind' => 'soup']);
+        $this->assertSame(422, $badKind->getStatusCode());
+        $this->assertArrayHasKey('kind', $this->json($badKind)['error']['fields']);
+    }
+
+    public function test_update_rejects_a_mismatched_yield_unit(): void
+    {
+        $prep = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Prep'), RecipeKind::prep, 1000.0, 'g');
+        $dish = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Dish'), RecipeKind::dish, 1.0, 'portion');
+        $this->em->flush();
+
+        $response = $this->update($prep->getId(), ['yieldUnit' => 'portion']);
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertArrayHasKey('yieldUnit', $this->json($response)['error']['fields']);
+
+        $response = $this->update($dish->getId(), ['yieldUnit' => 'g']);
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertArrayHasKey('yieldUnit', $this->json($response)['error']['fields']);
+
+        $response = $this->update($dish->getId(), ['kind' => 'prep', 'yieldUnit' => 'portion']);
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertSame('portion', $dish->getYieldUnit());
+    }
+
+    public function test_update_validates_present_keys_and_saves_the_rest(): void
+    {
+        $prep = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Prep'), RecipeKind::prep, 1000.0, 'g');
+        $this->em->flush();
+        $id = $prep->getId();
+
+        foreach ([['name' => null], ['name' => ''], ['yield' => 0], ['yield' => 'abc'], ['method' => 5], ['method' => str_repeat('x', 5001)]] as $bad) {
+            $response = $this->update($id, $bad);
+            $this->assertSame(422, $response->getStatusCode(), json_encode($bad));
+            $this->assertArrayHasKey(array_key_first($bad), $this->json($response)['error']['fields']);
+        }
+
+        $response = $this->update($id, ['name' => ' Renamed ', 'yield' => 500, 'yieldUnit' => 'ml', 'method' => "Step 1\nStep 2"]);
+        $this->assertSame(200, $response->getStatusCode());
+        $recipe = $this->json($response)['recipe'];
+        $this->assertSame('Renamed', $recipe['name']);
+        $this->assertEquals(500.0, $recipe['yield']);
+        $this->assertSame('ml', $recipe['yieldUnit']);
+        $this->assertSame("Step 1\nStep 2", $recipe['method']);
+
+        $cleared = $this->json($this->update($id, ['method' => null]))['recipe'];
+        $this->assertSame('', $cleared['method']);
+    }
+
+    public function test_update_refuses_a_kind_change_while_used(): void
+    {
+        $prep = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Prep'), RecipeKind::prep, 1000.0, 'g');
+        $user = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Sauce user'), RecipeKind::dish, 1.0, 'portion');
+        RecipeEntitiesTest::makeIngredient($this->em, $user, null, $prep, 50.0, 'g');
+        $dish = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Dish'), RecipeKind::dish, 1.0, 'portion');
+        $item = MenuEntitiesTest::makeItem($this->em, MenuEntitiesTest::makeSection($this->em, $this->menu(), 'Mains'), 'Archived Burger', 8.0);
+        $item->setRecipe($dish);
+        $item->setIsArchived(true);
+        $this->em->flush();
+
+        [$prepId, $dishId, $itemId, $userName] = [$prep->getId(), $dish->getId(), $item->getId(), $user->getName()];
+        $this->em->clear();
+
+        $response = $this->update($prepId, ['kind' => 'dish']);
+        $this->assertSame(409, $response->getStatusCode());
+        $this->assertSame('conflict', $this->json($response)['error']['code']);
+        $this->assertSame('Χρησιμοποιείται σε: ' . $userName . ' — αφαιρέστε το από εκεί πρώτα', $this->json($response)['error']['message']);
+        $this->assertSame(RecipeKind::prep, $this->em->find(Recipe::class, $prepId)->getKind());
+
+        // The archived item still blocks: the guard reads every link, not the displayed ones.
+        $response = $this->update($dishId, ['kind' => 'prep']);
+        $this->assertSame(409, $response->getStatusCode());
+        $itemName = $this->em->find(MenuItem::class, $itemId)->getTranslation('el')->getName();
+        $this->assertStringContainsString('Archived Burger', $itemName);
+        $this->assertSame('Συνδεδεμένο με: ' . $itemName . ' — αποσυνδέστε τα πρώτα', $this->json($response)['error']['message']);
+        $this->assertSame(RecipeKind::dish, $this->em->find(Recipe::class, $dishId)->getKind());
+
+        // Sending the unchanged kind is not a change.
+        $this->assertSame(200, $this->update($dishId, ['kind' => 'dish', 'name' => 'Still fine'])->getStatusCode());
+    }
+
+    public function test_update_kind_change_resets_the_yield_to_the_new_kinds_default(): void
+    {
+        $dish = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Dish'), RecipeKind::dish, 4.0, 'portion');
+        $this->em->flush();
+
+        $recipe = $this->json($this->update($dish->getId(), ['kind' => 'prep']))['recipe'];
+
+        $this->assertSame('prep', $recipe['kind']);
+        $this->assertSame('g', $recipe['yieldUnit']);
+        $this->assertEquals(1000.0, $recipe['yield']);
+    }
+
+    public function test_update_unknown_recipe_is_404(): void
+    {
+        $this->assertSame(404, $this->update(0, ['name' => 'X'])->getStatusCode());
+    }
+
+    public function test_delete_refuses_a_used_preparation_and_unlinks_a_dish(): void
+    {
+        $prep = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Prep'), RecipeKind::prep, 1000.0, 'g');
+        $user = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('User'), RecipeKind::dish, 1.0, 'portion');
+        RecipeEntitiesTest::makeIngredient($this->em, $user, null, $prep, 50.0, 'g');
+        $dish = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Dish'), RecipeKind::dish, 1.0, 'portion');
+        $section = MenuEntitiesTest::makeSection($this->em, $this->menu(), 'Mains');
+        $a = MenuEntitiesTest::makeItem($this->em, $section, 'A', 5.0, 1);
+        $b = MenuEntitiesTest::makeItem($this->em, $section, 'B', 5.0, 2);
+        $b->setIsArchived(true);
+        $a->setRecipe($dish);
+        $b->setRecipe($dish);
+        $this->em->flush();
+        [$prepId, $dishId, $aId, $bId] = [$prep->getId(), $dish->getId(), $a->getId(), $b->getId()];
+
+        $refused = $this->call(DeleteRecipe::class, 'DELETE', "/admin/api/recipes/$prepId", null, ['id' => (string) $prepId]);
+        $this->assertSame(409, $refused->getStatusCode());
+        $this->assertSame('Χρησιμοποιείται σε: ' . $user->getName() . ' — αφαιρέστε το από εκεί πρώτα', $this->json($refused)['error']['message']);
+
+        $deleted = $this->call(DeleteRecipe::class, 'DELETE', "/admin/api/recipes/$dishId", null, ['id' => (string) $dishId]);
+        $this->assertSame(204, $deleted->getStatusCode());
+        $this->em->clear();
+        $this->assertNull($this->em->find(Recipe::class, $dishId));
+        $this->assertNotNull($this->em->find(Recipe::class, $prepId));
+        foreach ([$aId, $bId] as $itemId) {
+            $item = $this->em->find(MenuItem::class, $itemId);
+            $this->assertNotNull($item);
+            $this->assertNull($item->getRecipe());
+        }
+
+        $missing = $this->call(DeleteRecipe::class, 'DELETE', "/admin/api/recipes/$dishId", null, ['id' => (string) $dishId]);
+        $this->assertSame(404, $missing->getStatusCode());
+    }
+
+    public function test_duplicate_copies_rows_but_no_links(): void
+    {
+        $supply = $this->supply($this->unique('Group'), $this->unique('Flour'), 9.0, 'g', 1000.0);
+        $prep = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Prep'), RecipeKind::prep, 1000.0, 'g');
+        $dish = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Dish'), RecipeKind::dish, 2.0, 'portion');
+        $dish->setComments('Bake it');
+        RecipeEntitiesTest::makeIngredient($this->em, $dish, $supply, null, 200.0, 'g');
+        RecipeEntitiesTest::makeIngredient($this->em, $dish, null, $prep, 50.0, 'g');
+        $item = MenuEntitiesTest::makeItem($this->em, MenuEntitiesTest::makeSection($this->em, $this->menu(), 'Mains'), 'Burger', 8.0);
+        $item->setRecipe($dish);
+        $this->em->flush();
+        $dishId = $dish->getId();
+        $name = $dish->getName();
+
+        $response = $this->call(DuplicateRecipe::class, 'POST', "/admin/api/recipes/$dishId/duplicate", null, ['id' => (string) $dishId]);
+
+        $this->assertSame(201, $response->getStatusCode());
+        $body = $this->json($response);
+        $this->assertNotSame($dishId, $body['recipe']['id']);
+        $this->assertSame($name . ' (αντίγραφο)', $body['recipe']['name']);
+        $this->assertSame('dish', $body['recipe']['kind']);
+        $this->assertEquals(2.0, $body['recipe']['yield']);
+        $this->assertSame('Bake it', $body['recipe']['method']);
+        $this->assertCount(2, $body['recipe']['ingredients']);
+        $this->assertSame(2, $body['summary']['ingredientCount']);
+        $this->assertSame([], $body['recipe']['menuItems']);
+        $this->assertSame(0, $body['summary']['menuItemCount']);
+
+        $this->em->clear();
+        $copy = $this->em->find(Recipe::class, $body['recipe']['id']);
+        $this->assertCount(0, $copy->getMenuItems());
+        $this->assertCount(2, $copy->getIngredients());
+        $this->assertCount(2, $this->em->find(Recipe::class, $dishId)->getIngredients());
+        $this->assertSame($dishId, $this->em->find(MenuItem::class, $item->getId())->getRecipe()->getId());
+    }
+
+    public function test_duplicate_unknown_recipe_is_404(): void
+    {
+        $this->assertSame(404, $this->call(DuplicateRecipe::class, 'POST', '/admin/api/recipes/0/duplicate', null, ['id' => '0'])->getStatusCode());
     }
 }
