@@ -1,0 +1,146 @@
+<script setup>
+import { computed } from 'vue'
+import { BoHeader, BoTabs, BoToast, BoIcon } from '../../components/index.js'
+import { t, plural } from '../../lib/i18n.js'
+import { useToast } from '../../lib/toast.js'
+import { useSupplies } from './useSupplies.js'
+import CategoryPane from './CategoryPane.vue'
+import SuppliesTable from './SuppliesTable.vue'
+import SuppliersTable from './SuppliersTable.vue'
+import SupplyDrawer from './SupplyDrawer.vue'
+import SupplierDrawer from './SupplierDrawer.vue'
+
+const props = defineProps({
+  data: { type: Object, required: true },
+  shoppingUrl: { type: String, required: true },
+})
+
+const {
+  groups, supplies, suppliers, units, tab, q, busy, newKind, supplyId, supplierId,
+  sortedGroups, visibleSupplies, visibleSuppliers, currentGroup, openSupply, openSupplier, countsByGroup, summary,
+  setTab, selectCat, setSearch, openNew, closeDrawers,
+  saveSupply, deleteSupply, createGroup, renameGroup, deleteGroup, moveGroup, saveSupplier, deleteSupplier,
+} = useSupplies(props)
+const { show } = useToast()
+
+const tabs = computed(() => [
+  { id: 'supplies', label: t('supplies.tabs.supplies') },
+  { id: 'suppliers', label: t('supplies.tabs.suppliers') },
+])
+const searching = computed(() => q.value.trim() !== '')
+const selectedGroupId = computed(() => (currentGroup.value ? currentGroup.value.id : null))
+const catName = computed(() => (currentGroup.value ? currentGroup.value.name : ''))
+
+const suppliesTitle = computed(() => {
+  const n = visibleSupplies.value.length
+  if (searching.value) return t('supplies.list.searchTitle', { q: q.value.trim(), n })
+  return currentGroup.value ? t('supplies.list.catTitle', { cat: catName.value, n }) : t('supplies.list.allTitle', { n })
+})
+const suppliesEmpty = computed(() => {
+  if (searching.value) return t('supplies.list.emptySearch', { q: q.value.trim() })
+  return currentGroup.value ? t('supplies.list.emptyCat', { cat: catName.value }) : t('supplies.list.emptyAll')
+})
+const suppliersTitle = computed(() => plural('supplies.summary.suppliers', visibleSuppliers.value.length))
+const suppliersEmpty = computed(() => (searching.value ? t('supplies.list.emptySearch', { q: q.value.trim() }) : t('supplies.list.emptySuppliers')))
+
+const supplyDrawerOpen = computed(() => newKind.value === 'supply' || openSupply.value !== null)
+const supplyDrawerKey = computed(() => (newKind.value === 'supply' ? 'new' : openSupply.value ? openSupply.value.id : 'none'))
+const supplierDrawerOpen = computed(() => newKind.value === 'supplier' || openSupplier.value !== null)
+const supplierDrawerKey = computed(() => (newKind.value === 'supplier' ? 'new' : openSupplier.value ? openSupplier.value.id : 'none'))
+
+/** Each tab has its own search field, so a query typed on one must not filter the other. */
+function changeTab(next) {
+  if (next === tab.value) return
+  setTab(next)
+  setSearch('')
+}
+
+function openSupplyRow(id) { supplyId.value = id }
+function openSupplierRow(id) { supplierId.value = id }
+
+function addNew(kind) {
+  changeTab(kind === 'supply' ? 'supplies' : 'suppliers')
+  openNew(kind)
+}
+
+async function addGroup(name) {
+  const group = await createGroup(name)
+  if (group) selectCat(group.id)
+}
+
+async function removeGroup(id) {
+  try {
+    await deleteGroup(id)
+  } catch (e) {
+    show(e.message)
+  }
+}
+</script>
+
+<template>
+  <BoHeader :title="t('supplies.title')" :summary="summary">
+    <template #actions>
+      <a class="bo-link-muted" :href="shoppingUrl" data-test="shopping-link">{{ t('supplies.shoppingLink') }}</a>
+      <button type="button" class="bo-btn bo-btn--outline" data-test="add-supplier" @click="addNew('supplier')"><BoIcon name="plus" :size="16" />{{ t('supplies.addSupplier') }}</button>
+      <button type="button" class="bo-btn bo-btn--primary" data-test="add-supply" :disabled="groups.length === 0" @click="addNew('supply')"><BoIcon name="plus" :size="16" />{{ t('supplies.addSupply') }}</button>
+    </template>
+    <template #below>
+      <BoTabs :tabs="tabs" :model-value="tab" @update:model-value="changeTab" />
+    </template>
+  </BoHeader>
+
+  <div class="bo-page">
+    <div v-if="tab === 'supplies'" class="bo-page--pane">
+      <CategoryPane :groups="sortedGroups" :counts="countsByGroup" :total="supplies.length" :selected-id="selectedGroupId" :busy="busy" :on-rename="renameGroup" @select="selectCat" @move="moveGroup" @add="addGroup" @delete="removeGroup" />
+
+      <section class="bo-card">
+        <div class="bo-toolbar">
+          <span class="bo-toolbar__title" data-test="list-title">{{ suppliesTitle }}</span>
+          <label class="bo-search">
+            <BoIcon name="search" :size="16" />
+            <input type="search" data-test="search" :value="q" :placeholder="t('supplies.list.search')" :aria-label="t('supplies.list.search')" @input="setSearch($event.target.value)" />
+          </label>
+        </div>
+        <SuppliesTable :supplies="visibleSupplies" :groups="groups" :suppliers="suppliers" :units="units" :searching="searching" :empty-text="suppliesEmpty" @open="openSupplyRow" />
+      </section>
+    </div>
+
+    <section v-else class="bo-card">
+      <div class="bo-toolbar">
+        <span class="bo-toolbar__title" data-test="list-title">{{ suppliersTitle }}</span>
+        <label class="bo-search">
+          <BoIcon name="search" :size="16" />
+          <input type="search" data-test="search" :value="q" :placeholder="t('supplies.list.searchSuppliers')" :aria-label="t('supplies.list.searchSuppliers')" @input="setSearch($event.target.value)" />
+        </label>
+      </div>
+      <SuppliersTable :suppliers="visibleSuppliers" :supplies="supplies" :groups="groups" :empty-text="suppliersEmpty" @open="openSupplierRow" />
+    </section>
+  </div>
+
+  <SupplyDrawer
+    :key="`supply-${supplyDrawerKey}`"
+    :open="supplyDrawerOpen"
+    :supply="newKind === 'supply' ? null : openSupply"
+    :group-id="selectedGroupId"
+    :groups="sortedGroups"
+    :suppliers="suppliers"
+    :units="units"
+    :busy="busy"
+    :on-save="saveSupply"
+    :on-delete="deleteSupply"
+    @close="closeDrawers"
+  />
+
+  <SupplierDrawer
+    :key="`supplier-${supplierDrawerKey}`"
+    :open="supplierDrawerOpen"
+    :supplier="newKind === 'supplier' ? null : openSupplier"
+    :supplies="supplies"
+    :busy="busy"
+    :on-save="saveSupplier"
+    :on-delete="deleteSupplier"
+    @close="closeDrawers"
+  />
+
+  <BoToast />
+</template>
