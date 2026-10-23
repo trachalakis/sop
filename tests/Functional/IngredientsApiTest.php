@@ -257,6 +257,21 @@ final class IngredientsApiTest extends ApiTestCase
         $this->assertSame(0, $data['summary']['menuItemCount']);
     }
 
+    public function test_an_out_of_range_body_id_is_422_not_a_500(): void
+    {
+        $item = $this->menuItem();
+        $top = $this->prep('Top');
+        $this->em->flush();
+
+        // A hand-crafted body can carry an id past PostgreSQL's integer range. It must read as "no such record",
+        // never reach the column and raise SQLSTATE 22003.
+        $this->assertArrayHasKey('recipeId', $this->link($item, ['recipeId' => 3000000000], 422)['error']['fields']);
+        $this->assertNull($item->getRecipe());
+        $this->assertArrayHasKey('refId', $this->add($top, ['kind' => 'supply', 'refId' => 3000000000], 422)['error']['fields']);
+        $this->assertArrayHasKey('refId', $this->add($top, ['kind' => 'preparation', 'refId' => '99999999999999999999999'], 422)['error']['fields']);
+        $this->assertArrayHasKey('refId', $this->add($top, ['kind' => 'preparation', 'refId' => 2147483648], 422)['error']['fields']);
+    }
+
     public function test_link_response_carries_the_item_it_just_linked(): void
     {
         $item = $this->menuItem('Burger');
