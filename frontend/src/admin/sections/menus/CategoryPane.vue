@@ -37,14 +37,13 @@ function add() {
         :key="s.id"
         class="bo-cats__row"
         :class="{ 'is-selected': s.id === selectedId, 'is-empty': !(counts[s.id] > 0) }"
-        role="button"
-        tabindex="0"
         :data-test="`cat-${s.id}`"
         @click="emit('select', s.id)"
-        @keydown.enter="emit('select', s.id)"
       >
-        <span class="bo-cats__name">{{ nameOf(s, defaultLanguage) }}</span>
-        <span class="bo-cats__count">{{ counts[s.id] || 0 }}</span>
+        <button type="button" class="bo-cats__row-main" :aria-pressed="s.id === selectedId ? 'true' : 'false'">
+          <span class="bo-cats__name">{{ nameOf(s, defaultLanguage) }}</span>
+          <span class="bo-cats__count">{{ counts[s.id] || 0 }}</span>
+        </button>
         <span v-if="s.id === selectedId" class="bo-cats__tools">
           <BoReorder :up-disabled="busy || index === 0" :down-disabled="busy || index === sections.length - 1" :up-label="t('menus.cats.moveUp')" :down-label="t('menus.cats.moveDown')" @up="emit('move', s.id, -1)" @down="emit('move', s.id, 1)" />
           <button type="button" class="bo-btn bo-btn--ghost bo-btn--icon" data-test="cat-settings" :aria-label="t('menus.cats.settings')" :disabled="busy" @click.stop="emit('settings', s.id)"><BoIcon name="gear" :size="16" /></button>

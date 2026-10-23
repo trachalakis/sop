@@ -30,6 +30,18 @@ describe('CategoryPane', () => {
     expect(w.emitted('select')[1]).toEqual([null])
   })
 
+  it('selects once per activation of a row button and the gear does not select', async () => {
+    const w = mount(CategoryPane, { props: { sections, counts: { 10: 4, 20: 1 }, total: 5, selectedId: 20, busy: false, defaultLanguage: 'el' } })
+    const main = w.find('[data-test="cat-10"] .bo-cats__row-main')
+    expect(main.attributes('aria-pressed')).toBe('false')
+    expect(w.find('[data-test="cat-20"] .bo-cats__row-main').attributes('aria-pressed')).toBe('true')
+    await main.trigger('click')
+    expect(w.emitted('select')).toEqual([[10]])
+    await w.find('[data-test="cat-settings"]').trigger('click')
+    expect(w.emitted('settings')).toEqual([[20]])
+    expect(w.emitted('select')).toHaveLength(1)
+  })
+
   it('adds a category from the field and clears it', async () => {
     const w = mount(CategoryPane, { props: { sections, counts: {}, total: 0, selectedId: null, busy: false, defaultLanguage: 'el' } })
     expect(w.find('[data-test="add-cat"]').attributes('disabled')).toBeDefined()

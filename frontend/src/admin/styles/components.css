@@ -238,6 +238,7 @@
 .bo-cats__row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 6px 10px 6px 16px; border: none; border-bottom: 1px solid var(--bo-divider); background: transparent; color: var(--bo-ink); font-size: 14px; text-align: left; cursor: pointer; }
 .bo-cats__row.is-selected { background: var(--bo-selected-bg); box-shadow: inset 3px 0 0 var(--bo-accent); font-weight: 700; }
 .bo-cats__row.is-empty .bo-cats__name { color: var(--bo-ink-3); }
+.bo-cats__row-main { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0; border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .bo-cats__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bo-cats__count { font-size: 12px; color: var(--bo-ink-3); }
 .bo-cats__tools { display: flex; align-items: center; gap: 2px; }
