@@ -87,6 +87,7 @@ Supplies (2026-10-23):
 ```bash
 ddev exec php migrations/expand_invoice_schema_for_mydata.php   # if not yet run (adds suppliers.afm)
 ddev exec php migrations/add_supplier_contacts_and_backup_suppliers.php
+ddev exec php migrations/add_api_permissions_for_supplies.php   # grants the three supplies API paths to the roles allowed on /admin/supplies
 ```
 
 Shared helper: `migrations/lib/migration_bootstrap.php` (env, PDO, `--dry-run`).
