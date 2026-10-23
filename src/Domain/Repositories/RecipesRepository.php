@@ -49,11 +49,11 @@ class RecipesRepository extends EntityRepository
         )->getResult();
     }
 
-    /** @return array<int, int> number of menu items linked to each recipe (archived ones included), keyed by recipe id */
+    /** @return array<int, int> number of active, non-archived menu items linked to each recipe, keyed by recipe id */
     public function menuItemCounts(): array
     {
         $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
-            'SELECT recipe_id, COUNT(*) AS n FROM menu_items WHERE recipe_id IS NOT NULL GROUP BY recipe_id'
+            'SELECT recipe_id, COUNT(*) AS n FROM menu_items WHERE recipe_id IS NOT NULL AND is_active AND NOT is_archived GROUP BY recipe_id'
         );
         return array_column(array_map(fn(array $r) => [(int) $r['recipe_id'], (int) $r['n']], $rows), 1, 0);
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Application\Actions\Admin\Api\Recipes;
 
 use Doctrine\ORM\EntityManager;
+use Application\Serializers\RecipeSerializer;
 use Domain\Entities\Recipe;
 use Domain\Repositories\MenuItemsRepository;
 use Domain\Repositories\RecipesRepository;
@@ -42,6 +43,22 @@ final class RecipeApiSupport
     public function cost(): RecipeCostService
     {
         return $this->cost;
+    }
+
+    /**
+     * The `{recipe, summary}` pair every recipe write answers with: the recalculated detail and the list row.
+     * The recipe must be flushed (the cost service keys on ids).
+     *
+     * @return array{recipe: array, summary: array}
+     */
+    public function pair(Recipe $recipe): array
+    {
+        $cost = $this->cost->costOf($recipe);
+        $detail = RecipeSerializer::detail($recipe, $cost, $this->recipes->ingredientsUsing($recipe));
+        return [
+            'recipe' => $detail,
+            'summary' => RecipeSerializer::summary($recipe, $cost, $detail['menuItemCount'], $detail['usedInCount']),
+        ];
     }
 
     /** @return array<int, array{id: string, label: string}> the units a recipe or ingredient can be measured in */

@@ -220,6 +220,74 @@ final class RecipesApiTest extends ApiTestCase
         $this->assertEquals(0.0, $recipe['ingredients'][0]['cost']);
     }
 
+    public function test_list_leaves_out_an_inactive_supply_but_a_line_on_it_still_costs(): void
+    {
+        $retired = $this->supply($this->unique('Group'), $this->unique('Retired'), 9.0, 'g', 1000.0);
+        $retired->setIsActive(false);
+        $dish = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Dish'), RecipeKind::dish, 1.0, 'portion');
+        $line = RecipeEntitiesTest::makeIngredient($this->em, $dish, $retired, null, 200.0, 'g');
+        $this->em->flush();
+        [$retiredId, $dishId, $lineId, $retiredName] = [$retired->getId(), $dish->getId(), $line->getId(), $retired->getName()];
+        $this->em->clear();
+
+        $data = $this->list();
+        $this->assertNull($this->byId($data['supplies'], $retiredId));
+        $this->assertEqualsWithDelta(1.8, $this->byId($data['recipes'], $dishId)['batchCost'], 1e-9);
+
+        $recipe = $this->json($this->call(GetRecipe::class, 'GET', "/admin/api/recipes/$dishId", null, ['id' => (string) $dishId]))['recipe'];
+        $this->assertSame($lineId, $recipe['ingredients'][0]['id']);
+        $this->assertSame($retiredName, $recipe['ingredients'][0]['name']);
+        $this->assertSame($retiredId, $recipe['ingredients'][0]['refId']);
+        $this->assertEqualsWithDelta(1.8, $recipe['ingredients'][0]['cost'], 1e-9);
+        $this->assertSame([], $recipe['problems']);
+    }
+
+    public function test_menu_item_count_covers_only_active_non_archived_items(): void
+    {
+        $section = MenuEntitiesTest::makeSection($this->em, $this->menu(), 'Mains');
+        $dish = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Dish'), RecipeKind::dish, 1.0, 'portion');
+        $live = MenuEntitiesTest::makeItem($this->em, $section, 'Live', 5.0, 1);
+        $old = MenuEntitiesTest::makeItem($this->em, $section, 'Old', 5.0, 2);
+        $old->setIsArchived(true);
+        $off = MenuEntitiesTest::makeItem($this->em, $section, 'Off', 5.0, 3);
+        $off->setIsActive(false);
+        foreach ([$live, $old, $off] as $item) {
+            $item->setRecipe($dish);
+        }
+        $this->em->flush();
+        [$dishId, $liveId] = [$dish->getId(), $live->getId()];
+        $this->em->clear();
+
+        $this->assertSame(1, $this->byId($this->list()['recipes'], $dishId)['menuItemCount']);
+
+        $recipe = $this->json($this->call(GetRecipe::class, 'GET', "/admin/api/recipes/$dishId", null, ['id' => (string) $dishId]))['recipe'];
+        $this->assertSame(1, $recipe['menuItemCount']);
+        $this->assertSame([$liveId], array_column($recipe['menuItems'], 'id'));
+    }
+
+    public function test_pair_returns_the_detail_and_the_matching_summary(): void
+    {
+        $supply = $this->supply($this->unique('Group'), $this->unique('Flour'), 9.0, 'g', 1000.0);
+        $prep = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Prep'), RecipeKind::prep, 1000.0, 'g');
+        $dish = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Dish'), RecipeKind::dish, 1.0, 'portion');
+        RecipeEntitiesTest::makeIngredient($this->em, $prep, $supply, null, 100.0, 'g');
+        RecipeEntitiesTest::makeIngredient($this->em, $dish, null, $prep, 50.0, 'g');
+        $this->em->flush();
+        [$prepId, $dishId] = [$prep->getId(), $dish->getId()];
+        $this->em->clear();
+
+        $pair = $this->container->get(\Application\Actions\Admin\Api\Recipes\RecipeApiSupport::class)
+            ->pair($this->em->find(Recipe::class, $prepId));
+
+        $this->assertSame(['recipe', 'summary'], array_keys($pair));
+        $this->assertSame($prepId, $pair['summary']['id']);
+        $this->assertSame(1, $pair['summary']['usedInCount']);
+        $this->assertSame($dishId, $pair['recipe']['usedIn'][0]['recipeId']);
+        foreach ($pair['summary'] as $key => $value) {
+            $this->assertSame($value, $pair['recipe'][$key], "summary.$key matches the detail");
+        }
+    }
+
     public function test_detail_food_cost_is_null_for_a_zero_price_item(): void
     {
         $supply = $this->supply($this->unique('Group'), $this->unique('Flour'), 9.0, 'g', 1000.0);

@@ -39,7 +39,11 @@ final class RecipeSerializer
      */
     public static function detail(Recipe $recipe, RecipeCost $cost, array $usedIn): array
     {
-        $menuItems = $recipe->getMenuItems()->toArray();
+        // Only the items the page can show: the same active, non-archived set the list payload offers.
+        $menuItems = array_values(array_filter(
+            $recipe->getMenuItems()->toArray(),
+            fn(MenuItem $item) => $item->getIsActive() && !$item->getIsArchived()
+        ));
         $usedInRecipes = array_unique(array_map(fn(Ingredient $i) => $i->getRecipe()->getId(), $usedIn));
 
         $problemByLine = [];

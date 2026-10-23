@@ -22,14 +22,15 @@ class SuppliesRepository extends EntityRepository
 	}
 
 	/**
-	 * Every supply, ordered by name, with its group fetch-joined (the recipe picker shows the group name).
+	 * Every active supply, ordered by name, with its group fetch-joined (the recipe picker shows the group name).
+	 * Inactive supplies are left out so they cannot be picked as new ingredients; lines already on them still cost.
 	 *
 	 * @return Supply[]
 	 */
-	public function findAllWithGroup(): array
+	public function findActiveWithGroup(): array
 	{
 		return $this->getEntityManager()
-			->createQuery('SELECT s, g FROM ' . Supply::class . ' s JOIN s.supplyGroup g ORDER BY s.name ASC, s.id ASC')
+			->createQuery('SELECT s, g FROM ' . Supply::class . ' s JOIN s.supplyGroup g WHERE s.isActive = true ORDER BY s.name ASC, s.id ASC')
 			->getResult();
 	}
 

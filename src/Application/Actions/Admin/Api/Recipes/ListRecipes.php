@@ -47,7 +47,7 @@ final class ListRecipes
 
         return [
             'recipes' => $summaries,
-            'supplies' => array_map(fn(Supply $s) => self::supplyRef($s), $this->support->supplies()->findAllWithGroup()),
+            'supplies' => array_map(fn(Supply $s) => self::supplyRef($s), $this->support->supplies()->findActiveWithGroup()),
             'menuItems' => MenuItemRefSerializer::collection($this->support->menuItems()->findActiveWithMenu()),
             'units' => $this->support->units(),
         ];
