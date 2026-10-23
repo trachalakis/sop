@@ -9,7 +9,9 @@ use Application\Actions\Admin\Api\Supplies\DeleteSupply;
 use Application\Actions\Admin\Api\Supplies\ListSupplies;
 use Application\Actions\Admin\Api\Supplies\UpdateSupply;
 use Doctrine\Common\Collections\ArrayCollection;
-use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Driver\AbstractPostgreSQLDriver;
+use Doctrine\DBAL\Driver\PDO\Connection as PdoConnection;
 use Doctrine\DBAL\Logging\Middleware as LoggingMiddleware;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\ORMSetup;
@@ -45,11 +47,14 @@ final class SuppliesApiTest extends ApiTestCase
         $supply = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Supply'), 2.5);
         $supply->setSupplier($a);
         $supply->setBackupSuppliers(new ArrayCollection([$b]));
-        $history = new SupplyPriceHistory();
-        $history->setSupply($supply);
-        $history->setPrice(2.0);
-        $history->setValidFrom(new \DateTimeImmutable('2026-01-01 12:00:00'));
-        $this->em->persist($history);
+        // Two rows: 2.0 was valid from January, 2.5 (the current price) from mid-February.
+        foreach ([['2026-01-01', 2.0], ['2026-02-15', 2.5]] as [$date, $price]) {
+            $history = new SupplyPriceHistory();
+            $history->setSupply($supply);
+            $history->setPrice($price);
+            $history->setValidFrom(new \DateTimeImmutable($date . ' 12:00:00'));
+            $this->em->persist($history);
+        }
         $this->em->flush();
 
         $response = $this->call(ListSupplies::class, 'GET', '/admin/api/supplies');
@@ -76,7 +81,7 @@ final class SuppliesApiTest extends ApiTestCase
                 'supplierId' => $a->getId(),
                 'backupSupplierIds' => [$b->getId()],
                 // JSON carries 2.0 as 2, so it decodes to an int.
-                'previousPrice' => ['price' => 2, 'validFrom' => '2026-01-01'],
+                'previousPrice' => ['price' => 2, 'validFrom' => '2026-02-15'],
             ],
             $this->byId($payload['supplies'], $supply->getId())
         );
@@ -97,7 +102,7 @@ final class SuppliesApiTest extends ApiTestCase
         $this->assertLessThan(array_search($b->getName(), $names), array_search($a->getName(), $names));
     }
 
-    public function test_previous_price_is_the_newest_history_row(): void
+    public function test_previous_price_is_the_row_before_the_newest(): void
     {
         $group = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'));
         $supply = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Supply'), 4.0);
@@ -111,9 +116,46 @@ final class SuppliesApiTest extends ApiTestCase
         }
         $this->em->flush();
 
+        // The newest row (3.0 from March) is the current price; the one before it (2.5) is the previous
+        // price, shown with the date the current price took effect.
         $previous = $this->em->getRepository(Supply::class)->previousPrices();
-        $this->assertEquals(['price' => 3.0, 'validFrom' => '2026-03-01'], $previous[$supply->getId()]);
+        $this->assertEquals(['price' => 2.5, 'validFrom' => '2026-03-01'], $previous[$supply->getId()]);
         $this->assertArrayNotHasKey($bare->getId(), $previous);
+    }
+
+    public function test_a_supply_with_a_single_history_row_has_no_previous_price(): void
+    {
+        $group = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'));
+        $supply = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Supply'), 0.0);
+        $history = new SupplyPriceHistory();
+        $history->setSupply($supply);
+        $history->setPrice(0.0);
+        $history->setValidFrom(new \DateTimeImmutable('2026-01-01 12:00:00'));
+        $this->em->persist($history);
+        $this->em->flush();
+
+        $this->assertArrayNotHasKey($supply->getId(), $this->em->getRepository(Supply::class)->previousPrices());
+
+        $payload = $this->json($this->call(ListSupplies::class, 'GET', '/admin/api/supplies'));
+        $this->assertNull($this->byId($payload['supplies'], $supply->getId())['previousPrice']);
+    }
+
+    public function test_previous_price_date_is_the_athens_day(): void
+    {
+        $group = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'));
+        $supply = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Supply'), 3.0);
+        // 22:30 UTC on 1 March is 00:30 on 2 March in Athens.
+        foreach ([['2026-01-01 12:00:00', 2.0], ['2026-03-01 22:30:00', 3.0]] as [$when, $price]) {
+            $history = new SupplyPriceHistory();
+            $history->setSupply($supply);
+            $history->setPrice($price);
+            $history->setValidFrom(new \DateTimeImmutable($when, new \DateTimeZone('UTC')));
+            $this->em->persist($history);
+        }
+        $this->em->flush();
+
+        $previous = $this->em->getRepository(Supply::class)->previousPrices();
+        $this->assertSame('2026-03-02', $previous[$supply->getId()]['validFrom']);
     }
 
     public function test_reference_counts_are_zero_for_an_unreferenced_supply(): void
@@ -130,9 +172,26 @@ final class SuppliesApiTest extends ApiTestCase
 
     public function test_list_runs_a_fixed_number_of_queries(): void
     {
-        // A fresh EntityManager on its own connection, with every statement logged. It reads the dev
-        // data (hundreds of supplies), so a per-supply query would show up as a large count.
-        $db = $this->container->get('settings')['db'];
+        // Seed a handful of supplies (with suppliers, back-ups and history) so that a per-supply query
+        // would show up as a count above the fixed one.
+        $group = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'));
+        $a = SupplyEntitiesTest::makeSupplier($this->em, $this->unique('Supplier A'));
+        $b = SupplyEntitiesTest::makeSupplier($this->em, $this->unique('Supplier B'));
+        for ($i = 0; $i < 5; $i++) {
+            $supply = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Supply'), 1.0 + $i);
+            $supply->setSupplier($a);
+            $supply->setBackupSuppliers(new ArrayCollection([$b]));
+            foreach ([['2026-01-01', 1.0], ['2026-02-01', 2.0]] as [$date, $price]) {
+                $history = new SupplyPriceHistory();
+                $history->setSupply($supply);
+                $history->setPrice($price);
+                $history->setValidFrom(new \DateTimeImmutable($date . ' 12:00:00'));
+                $this->em->persist($history);
+            }
+        }
+        $this->em->flush();
+
+        // A fresh EntityManager on its own connection, with every statement logged.
         $logger = new class extends AbstractLogger {
             /** @var string[] */
             public array $sql = [];
@@ -146,14 +205,20 @@ final class SuppliesApiTest extends ApiTestCase
         };
         $config = ORMSetup::createAttributeMetadataConfig(paths: [__DIR__ . '/../../src/Domain/Entities'], isDevMode: true);
         $config->enableNativeLazyObjects(true);
-        $config->setMiddlewares([new LoggingMiddleware($logger)]);
-        $connection = DriverManager::getConnection([
-            'driver' => 'pdo_pgsql',
-            'host' => $db['host'],
-            'user' => $db['username'],
-            'password' => $db['password'],
-            'dbname' => $db['databaseName'],
-        ], $config);
+        // The seeded rows live in the test's uncommitted transaction, so the logged connection has to reuse
+        // the test's own PDO handle rather than open a second one.
+        $pdo = $this->em->getConnection()->getNativeConnection();
+        $driver = new class ($pdo) extends AbstractPostgreSQLDriver {
+            public function __construct(private \PDO $pdo)
+            {
+            }
+
+            public function connect(array $params): PdoConnection
+            {
+                return new PdoConnection($this->pdo);
+            }
+        };
+        $connection = new Connection([], (new LoggingMiddleware($logger))->wrap($driver), $config);
         $em = new EntityManager($connection, $config);
         $support = new SupplyApiSupport(
             $em->getRepository(Supply::class),
@@ -164,7 +229,7 @@ final class SuppliesApiTest extends ApiTestCase
 
         $payload = (new ListSupplies($support))->payload();
 
-        $this->assertGreaterThan(50, count($payload['supplies']));
+        $this->assertGreaterThanOrEqual(5, count($payload['supplies']));
         $selects = array_filter($logger->sql, fn(string $sql) => str_starts_with(ltrim($sql), 'SELECT'));
         // groups, supplies + back-ups (fetch-join), suppliers, and the three grouped helpers.
         $this->assertSame(6, count($selects), implode("\n", $logger->sql));
@@ -216,6 +281,12 @@ final class SuppliesApiTest extends ApiTestCase
         $a = SupplyEntitiesTest::makeSupplier($this->em, $this->unique('Supplier A'));
         $supply = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Supply'), 2.5);
         $supply->setSupplier($a);
+        // The seeded row: 2.5 has been valid since January.
+        $seed = new SupplyPriceHistory();
+        $seed->setSupply($supply);
+        $seed->setPrice(2.5);
+        $seed->setValidFrom(new \DateTimeImmutable('2026-01-01 12:00:00'));
+        $this->em->persist($seed);
         $this->em->flush();
         $id = $supply->getId();
         $path = '/admin/api/supplies/' . $id;
@@ -225,11 +296,15 @@ final class SuppliesApiTest extends ApiTestCase
         $this->assertSame(200, $response->getStatusCode());
         $payload = $this->json($response)['supply'];
         $this->assertSame(4, $payload['price']);
+        // The new price is recorded (valid from now); the seeded row is the previous price.
         $this->assertSame(2.5, $payload['previousPrice']['price']);
-        $this->assertSame(1, $historyCount());
+        $this->assertSame(2, $historyCount());
+        $newest = $this->em->getRepository(SupplyPriceHistory::class)->findOneBy(['supply' => $supply], ['id' => 'DESC']);
+        $this->assertSame(4.0, $newest->getPrice());
+        $this->assertSame((new \DateTimeImmutable())->format('Y-m-d'), $newest->getValidFrom()->format('Y-m-d'));
 
         $this->call(UpdateSupply::class, 'PUT', $path, ['price' => 4], ['id' => (string) $id]);
-        $this->assertSame(1, $historyCount());
+        $this->assertSame(2, $historyCount());
 
         $response = $this->call(UpdateSupply::class, 'PUT', $path, ['groupId' => $other->getId(), 'supplierId' => null], ['id' => (string) $id]);
         $payload = $this->json($response)['supply'];
@@ -244,7 +319,26 @@ final class SuppliesApiTest extends ApiTestCase
         $response = $this->call(UpdateSupply::class, 'PUT', $path, ['supplierId' => 999999], ['id' => (string) $id]);
         $this->assertSame(422, $response->getStatusCode());
         $this->assertArrayHasKey('supplierId', $this->json($response)['error']['fields']);
-        $this->assertSame(1, $historyCount());
+        $this->assertSame(2, $historyCount());
+    }
+
+    public function test_backup_supplier_ids_are_ordered_by_supplier_name(): void
+    {
+        $group = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'));
+        // Created in the opposite order to their names, so the ids sort the other way round.
+        $zeta = SupplyEntitiesTest::makeSupplier($this->em, $this->unique('Zeta'));
+        $alpha = SupplyEntitiesTest::makeSupplier($this->em, $this->unique('Alpha'));
+        $mid = SupplyEntitiesTest::makeSupplier($this->em, $this->unique('Mid'));
+        $supply = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Supply'));
+        $supply->setBackupSuppliers(new ArrayCollection([$zeta, $mid, $alpha]));
+        $this->em->flush();
+        $this->assertLessThan($alpha->getId(), $zeta->getId());
+
+        $payload = $this->json($this->call(ListSupplies::class, 'GET', '/admin/api/supplies'));
+        $this->assertSame(
+            [$alpha->getId(), $mid->getId(), $zeta->getId()],
+            $this->byId($payload['supplies'], $supply->getId())['backupSupplierIds']
+        );
     }
 
     public function test_update_keeps_preferred_out_of_the_backups(): void
@@ -347,7 +441,7 @@ final class SuppliesApiTest extends ApiTestCase
         $this->assertTrue($stored->getIsActive());
     }
 
-    public function test_price_from_unknown_zero_records_no_history(): void
+    public function test_price_from_unknown_zero_records_the_new_price(): void
     {
         $group = SupplyEntitiesTest::makeGroup($this->em, $this->unique('Group'));
         $supply = SupplyEntitiesTest::makeSupply($this->em, $group, $this->unique('Supply'), 0.0);
@@ -357,8 +451,12 @@ final class SuppliesApiTest extends ApiTestCase
         $response = $this->call(UpdateSupply::class, 'PUT', '/admin/api/supplies/' . $id, ['price' => 5], ['id' => (string) $id]);
         $payload = $this->json($response)['supply'];
         $this->assertSame(5, $payload['price']);
+        // One row only, so there is no previous price to show...
         $this->assertNull($payload['previousPrice']);
-        $this->assertSame(0, $this->em->getRepository(SupplyPriceHistory::class)->count(['supply' => $supply]));
+        // ...but the row exists, holding the new price valid from now, so getPriceAt() never keeps answering 0.
+        $rows = $this->em->getRepository(SupplyPriceHistory::class)->findBy(['supply' => $supply]);
+        $this->assertCount(1, $rows);
+        $this->assertSame(5.0, $rows[0]->getPrice());
     }
 
     public function test_update_replaces_and_clears_backups(): void

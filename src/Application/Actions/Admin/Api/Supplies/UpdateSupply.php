@@ -48,12 +48,12 @@ final class UpdateSupply
         if ($errors !== null) {
             return JsonResponse::error($response, 422, 'validation', 'Μη έγκυρα στοιχεία', $errors);
         }
-        // History rows hold the price that was replaced. Only when both prices are known (> 0): a 0 price
-        // means "unknown", and a row holding it would show a bogus "previous price".
-        if (array_key_exists('price', $data) && abs($data['price'] - $oldPrice) > 0.000001 && $data['price'] > 0 && $oldPrice > 0) {
+        // A history row means "this price is valid from valid_from" (what Supply::getPriceAt() reads), so
+        // every change of price records the NEW price, including 0 -> positive.
+        if (array_key_exists('price', $data) && abs($data['price'] - $oldPrice) > 0.000001) {
             $history = new SupplyPriceHistory();
             $history->setSupply($supply);
-            $history->setPrice($oldPrice);
+            $history->setPrice($data['price']);
             $history->setValidFrom(new DateTimeImmutable());
             $this->support->em()->persist($history);
         }

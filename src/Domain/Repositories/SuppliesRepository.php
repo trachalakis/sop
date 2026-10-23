@@ -22,21 +22,27 @@ class SuppliesRepository extends EntityRepository
 	}
 
 	/**
-	 * The newest price-history row per supply. History rows hold the price that was replaced, so the
-	 * newest one is the supply's previous price.
+	 * The price a supply had before its current one, with the date the current one took effect. A history
+	 * row means "this price is valid from valid_from", so for each supply the newest row (rn = 1) is the
+	 * current price and the one before it (rn = 2) is the previous price. Supplies with a single row have
+	 * no previous price and get no entry.
 	 *
 	 * @return array<int, array{price: float, validFrom: string}> keyed by supply id
 	 */
 	public function previousPrices(): array
 	{
 		$rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
-			"SELECT supply_id, price, to_char(valid_from, 'YYYY-MM-DD') AS valid_from
+			"SELECT supply_id,
+			        MAX(price) FILTER (WHERE rn = 2) AS price,
+			        to_char(MAX(valid_from) FILTER (WHERE rn = 1) AT TIME ZONE 'Europe/Athens', 'YYYY-MM-DD') AS valid_from
 			 FROM (
 			     SELECT supply_id, price, valid_from,
 			            ROW_NUMBER() OVER (PARTITION BY supply_id ORDER BY valid_from DESC, id DESC) AS rn
 			     FROM supply_price_history
 			 ) h
-			 WHERE rn = 1"
+			 WHERE rn <= 2
+			 GROUP BY supply_id
+			 HAVING COUNT(*) = 2"
 		);
 		$out = [];
 		foreach ($rows as $row) {
