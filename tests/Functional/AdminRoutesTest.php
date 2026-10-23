@@ -57,11 +57,20 @@ final class AdminRoutesTest extends TestCase
                 $this->assertStringEndsNotWith(' ' . $pattern, $route, "$pattern should be gone");
             }
         }
+        // Every recipes API test calls its action through the container, so a wrong path or verb here
+        // would ship green: the whole surface is pinned.
         foreach ([
             'GET /admin/recipes',
             'GET /admin/recipes/print',
             'GET /admin/api/recipes',
+            'POST /admin/api/recipes',
+            'GET /admin/api/recipes/{id:[0-9]+}',
+            'PUT /admin/api/recipes/{id:[0-9]+}',
+            'DELETE /admin/api/recipes/{id:[0-9]+}',
             'POST /admin/api/recipes/{id:[0-9]+}/duplicate',
+            'POST /admin/api/recipes/{id:[0-9]+}/ingredients',
+            'PUT /admin/api/ingredients/{id:[0-9]+}',
+            'DELETE /admin/api/ingredients/{id:[0-9]+}',
             'PUT /admin/api/menu-items/{id:[0-9]+}/recipe',
             'GET /admin/invoices',
             'GET /admin/supplies',
