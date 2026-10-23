@@ -77,7 +77,7 @@ final class SupplyGroupsApiTest extends ApiTestCase
 
         $blocked = $this->call(DeleteGroup::class, 'DELETE', '/admin/api/supply-groups/' . $usedId, null, ['id' => (string) $usedId]);
         $this->assertSame(409, $blocked->getStatusCode());
-        $this->assertSame('Η κατηγορία έχει προμήθειες — μετακινήστε ή διαγράψτε τες πρώτα', $this->json($blocked)['error']['message']);
+        $this->assertSame('Μετακινήστε ή διαγράψτε πρώτα τις προμήθειες', $this->json($blocked)['error']['message']);
         $this->assertNotNull($this->em->find(SupplyGroup::class, $usedId));
 
         $deleted = $this->call(DeleteGroup::class, 'DELETE', '/admin/api/supply-groups/' . $emptyId, null, ['id' => (string) $emptyId]);

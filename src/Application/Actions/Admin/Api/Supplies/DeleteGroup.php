@@ -10,7 +10,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 
 final class DeleteGroup
 {
-    private const NOT_EMPTY = 'Η κατηγορία έχει προμήθειες — μετακινήστε ή διαγράψτε τες πρώτα';
+    private const NOT_EMPTY = 'Μετακινήστε ή διαγράψτε πρώτα τις προμήθειες';
 
     public function __construct(private SupplyApiSupport $support)
     {
