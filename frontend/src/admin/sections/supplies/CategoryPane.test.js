@@ -12,7 +12,7 @@ const base = { groups, counts: { 10: 4, 30: 1 }, total: 5, selectedId: 10, busy:
 const mountPane = (props = {}) => mount(CategoryPane, { props: { ...base, ...props } })
 
 describe('CategoryPane', () => {
-  it('lists categories with counts, marks the selection and shows tools only on the selected row', async () => {
+  it('lists categories with counts, marks the selection and shows tools only for the selected category', async () => {
     const w = mountPane({ selectedId: 20 })
     expect(w.find('.bo-cats__head').text()).toBe('Κατηγορίες')
     expect(w.find('[data-test="cat-all"]').text()).toContain('Όλες οι προμήθειες')
@@ -22,8 +22,7 @@ describe('CategoryPane', () => {
     expect(w.find('[data-test="cat-10"] .bo-cats__count').text()).toBe('4')
     expect(w.find('[data-test="cat-20"]').classes()).toContain('is-selected')
     expect(w.find('[data-test="cat-20"]').classes()).toContain('is-empty')
-    expect(w.find('[data-test="cat-10"]').find('.bo-reorder').exists()).toBe(false)
-    expect(w.find('[data-test="cat-20"]').find('.bo-reorder').exists()).toBe(true)
+    expect(w.findAll('.bo-reorder')).toHaveLength(1)
     expect(w.findAll('[data-test="cat-rename"]')).toHaveLength(1)
     expect(w.findAll('[data-test="cat-delete"]')).toHaveLength(1)
     expect(w.find('[data-test="cat-rename"]').text()).toBe('Μετονομασία')
@@ -42,9 +41,23 @@ describe('CategoryPane', () => {
     expect(w.emitted('select')).toEqual([[30]])
     await w.find('[data-test="cat-all"]').trigger('click')
     expect(w.emitted('select')[1]).toEqual([null])
-    await w.find('[data-test="cat-10"] .bo-reorder__btn:last-child').trigger('click')
+    await w.find('.bo-reorder__btn:last-child').trigger('click')
     expect(w.emitted('move')).toEqual([[10, 1]])
     expect(w.emitted('select')).toHaveLength(2)
+  })
+
+  it('keeps the category tools outside the list block so they stay reachable beside the chip row', async () => {
+    const w = mountPane({ selectedId: 20 })
+    for (const hook of ['[data-test="cat-rename"]', '[data-test="cat-delete"]', '.bo-reorder']) {
+      expect(w.find(hook).exists()).toBe(true)
+      expect(w.find(`.bo-cats--list ${hook}`).exists()).toBe(false)
+      expect(w.find(`.bo-cats--chips ${hook}`).exists()).toBe(false)
+    }
+    await w.find('[data-test="cat-rename"]').trigger('click')
+    expect(w.find('[data-test="rename-input"]').exists()).toBe(true)
+    expect(w.find('.bo-cats--list [data-test="rename-input"]').exists()).toBe(false)
+    await w.setProps({ selectedId: null })
+    expect(w.find('[data-test="cat-rename"]').exists()).toBe(false)
   })
 
   it('disables the arrows at the ends of the list and while busy', async () => {
