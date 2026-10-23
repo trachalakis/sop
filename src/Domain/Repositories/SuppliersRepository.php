@@ -20,4 +20,21 @@ class SuppliersRepository extends EntityRepository
         $this->getEntityManager()->remove($supplier);
         $this->getEntityManager()->flush();
     }
+
+    /** @return array<int, array{preferred:int, backup:int, invoices:int}> keyed by supplier id */
+    public function statsByPreferred(): array
+    {
+        $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
+            'SELECT sp.id,
+                    (SELECT COUNT(*) FROM supplies s WHERE s.supplier_id = sp.id) AS preferred,
+                    (SELECT COUNT(*) FROM supply_backup_suppliers b WHERE b.supplier_id = sp.id) AS backup,
+                    (SELECT COUNT(*) FROM invoices i WHERE i.supplier_id = sp.id) AS invoices
+             FROM suppliers sp'
+        );
+        $out = [];
+        foreach ($rows as $row) {
+            $out[(int) $row['id']] = ['preferred' => (int) $row['preferred'], 'backup' => (int) $row['backup'], 'invoices' => (int) $row['invoices']];
+        }
+        return $out;
+    }
 }
