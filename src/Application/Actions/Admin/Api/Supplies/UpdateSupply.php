@@ -48,8 +48,9 @@ final class UpdateSupply
         if ($errors !== null) {
             return JsonResponse::error($response, 422, 'validation', 'Μη έγκυρα στοιχεία', $errors);
         }
-        // History rows hold the price that was replaced (the legacy rule: only for a positive new price).
-        if (array_key_exists('price', $data) && abs($data['price'] - $oldPrice) > 0.000001 && $data['price'] > 0) {
+        // History rows hold the price that was replaced. Only when both prices are known (> 0): a 0 price
+        // means "unknown", and a row holding it would show a bogus "previous price".
+        if (array_key_exists('price', $data) && abs($data['price'] - $oldPrice) > 0.000001 && $data['price'] > 0 && $oldPrice > 0) {
             $history = new SupplyPriceHistory();
             $history->setSupply($supply);
             $history->setPrice($oldPrice);

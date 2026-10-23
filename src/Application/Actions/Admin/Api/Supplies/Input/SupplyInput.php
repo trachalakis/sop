@@ -22,7 +22,7 @@ final class SupplyInput
         $errors = [];
 
         if ($create || array_key_exists('name', $body)) {
-            $name = is_scalar($body['name'] ?? null) ? trim((string) $body['name']) : '';
+            $name = is_string($body['name'] ?? null) ? trim($body['name']) : '';
             if ($name === '' || mb_strlen($name) > 128) {
                 $errors['name'] = 'Δώστε ένα όνομα (έως 128 χαρακτήρες)';
             } else {
@@ -31,10 +31,10 @@ final class SupplyInput
         }
         if (array_key_exists('note', $body)) {
             $note = $body['note'];
-            if ($note !== null && !is_scalar($note)) {
+            if ($note !== null && !is_string($note)) {
                 $errors['note'] = 'Μη έγκυρη σημείωση';
             } else {
-                $trimmed = $note === null ? '' : trim((string) $note);
+                $trimmed = $note === null ? '' : trim($note);
                 if (mb_strlen($trimmed) > 255) {
                     $errors['note'] = 'Η σημείωση δεν μπορεί να ξεπερνά τους 255 χαρακτήρες';
                 } else {
@@ -51,7 +51,8 @@ final class SupplyInput
             }
         }
         if ($create || array_key_exists('unit', $body)) {
-            $raw = $body['unit'] ?? 'kg';
+            // The default applies only when the key is absent (create); a present value must be valid.
+            $raw = array_key_exists('unit', $body) ? $body['unit'] : 'kg';
             $unit = is_string($raw) ? SupplyUnit::tryFrom($raw) : null;
             if ($unit === null) {
                 $errors['unit'] = 'Μη έγκυρη μονάδα';
@@ -60,7 +61,7 @@ final class SupplyInput
             }
         }
         if ($create || array_key_exists('price', $body)) {
-            $price = $body['price'] ?? 0;
+            $price = array_key_exists('price', $body) ? $body['price'] : 0;
             if (!is_numeric($price) || !is_finite((float) $price) || (float) $price < 0 || (float) $price > 1000000) {
                 $errors['price'] = 'Δώστε μια τιμή (0 ή μεγαλύτερη)';
             } else {
@@ -78,7 +79,13 @@ final class SupplyInput
             }
         }
         if (array_key_exists('isActive', $body)) {
-            $data['isActive'] = filter_var($body['isActive'], FILTER_VALIDATE_BOOLEAN);
+            $raw = $body['isActive'];
+            $flag = is_bool($raw) ? $raw : (is_string($raw) || is_int($raw) ? filter_var($raw, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) : null);
+            if ($flag === null || $raw === '') {
+                $errors['isActive'] = 'Μη έγκυρη τιμή ενεργής κατάστασης';
+            } else {
+                $data['isActive'] = $flag;
+            }
         } elseif ($create) {
             $data['isActive'] = true;
         }
