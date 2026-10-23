@@ -44,6 +44,28 @@ export function costText(summary, units = []) {
   return t('recipes.list.cost.other', { price: money(cost), unit: shortUnit(units, unit) })
 }
 
+/**
+ * The editor's read-only cost card: the server's per-unit cost, shown in the unit the label names
+ * ("Κόστος ανά μερίδα" €2,84, "Κόστος ανά 100 g" €0,42, "Κόστος ανά τεμάχιο" €0,35), plus the line
+ * under it — the ingredient count for a one-portion dish, the batch price otherwise.
+ */
+export function costCard(recipe, units = []) {
+  const unit = recipe.kind === 'dish' ? 'portion' : recipe.yieldUnit
+  const cost = Number(recipe.perUnitCost) || 0
+  let label = t('recipes.editor.cost.perPortion')
+  let value = money(cost)
+  if (unit === 'pc') {
+    label = t('recipes.editor.cost.perPiece')
+  } else if (unit === 'g' || unit === 'ml') {
+    label = t('recipes.editor.cost.per100', { unit: shortUnit(units, unit) })
+    value = money(cost * 100)
+  }
+  const sub = recipe.kind === 'dish' && Number(recipe.yield) === 1
+    ? plural('recipes.editor.cost.subIngredients', Number(recipe.ingredientCount) || 0)
+    : t('recipes.editor.cost.subBatch', { price: money(recipe.batchCost) })
+  return { label, value, sub }
+}
+
 /** "4 μερίδες" for a dish, "2000 g ανά παρτίδα" for a preparation. */
 export function yieldText(recipe) {
   const n = quantityText(recipe.yield)

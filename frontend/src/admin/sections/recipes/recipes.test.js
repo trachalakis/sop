@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  kindLabel, unitLabel, costText, yieldText, listSubline, ingredientSubline, foodCostBand, foodCostText, summaryText, unlinkedCount,
+  kindLabel, unitLabel, costText, costCard, yieldText, listSubline, ingredientSubline, foodCostBand, foodCostText, summaryText, unlinkedCount,
   searchRecipes, parseQuantity, quantityText,
 } from './recipes.js'
 
@@ -38,6 +38,27 @@ describe('costText', () => {
 describe('costText on an unexpected unit', () => {
   it('falls back to the unit label from the payload', () => {
     expect(costText(prep({ yieldUnit: 'l', perUnitCost: 1.5 }), [{ id: 'l', label: 'Λίτρο' }])).toBe('€1,50 / Λίτρο')
+  })
+})
+
+describe('costCard', () => {
+  it('shows a dish per portion, with its ingredient count under it', () => {
+    expect(costCard(recipe({ ingredientCount: 3 }), units)).toEqual({
+      label: 'Κόστος ανά μερίδα', value: '€2,84', sub: '3 υλικά · με τις τελευταίες τιμές',
+    })
+    expect(costCard(recipe({ ingredientCount: 1 }), units).sub).toBe('1 υλικό · με τις τελευταίες τιμές')
+  })
+  it('shows a dish of several portions with its batch price', () => {
+    expect(costCard(recipe({ yield: 4, batchCost: 11.36 }), units)).toEqual({
+      label: 'Κόστος ανά μερίδα', value: '€2,84', sub: 'παρτίδα €11,36 · με τις τελευταίες τιμές',
+    })
+  })
+  it('shows a preparation per 100 of its unit, or per piece', () => {
+    expect(costCard(prep({ batchCost: 4.2 }), units)).toEqual({
+      label: 'Κόστος ανά 100 g', value: '€0,42', sub: 'παρτίδα €4,20 · με τις τελευταίες τιμές',
+    })
+    expect(costCard(prep({ yieldUnit: 'pc', yield: 24, perUnitCost: 0.35 }), units).label).toBe('Κόστος ανά τεμάχιο')
+    expect(costCard(prep({ yieldUnit: 'pc', yield: 24, perUnitCost: 0.35 }), units).value).toBe('€0,35')
   })
 })
 
