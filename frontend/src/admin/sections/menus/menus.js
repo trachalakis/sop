@@ -21,7 +21,7 @@ export function descriptionOf(item, lang) {
 
 /** Lower-cases and strips accents so "σαλατα" matches "Σαλάτα". */
 export function normalize(text) {
-  return String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
+  return String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/ς/g, 'σ').trim()
 }
 
 export function typeLabel(menuType) { return t(`menus.types.${menuType}`) }

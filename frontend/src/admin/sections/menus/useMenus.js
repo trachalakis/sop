@@ -1,4 +1,4 @@
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { api } from '../../lib/api.js'
 import { t, plural } from '../../lib/i18n.js'
 import { useToast } from '../../lib/toast.js'
@@ -62,6 +62,11 @@ export function useMenus(props) {
   })
   const liveCount = computed(() => items.value.filter((i) => !i.isArchived).length)
   const totalItems = computed(() => menus.value.reduce((n, m) => n + (m.itemCount || 0), 0))
+  /* Bulk actions only touch rows the user can see: drop selected ids that a filter has hidden. */
+  watch(visible, (rows) => {
+    const visibleIds = new Set(rows.map((x) => x.id))
+    if (selectedIds.value.some((id) => !visibleIds.has(id))) selectedIds.value = selectedIds.value.filter((id) => visibleIds.has(id))
+  })
   const allVisibleSelected = computed(() => visible.value.length > 0 && visible.value.every((x) => selectedIds.value.includes(x.id)))
 
   async function run(fn) {
@@ -180,8 +185,10 @@ export function useMenus(props) {
       syncCounts(target)
       const first = itemsOf(target).find((x) => x.id === ids[0])
       show(t(isArchived ? 'menus.item.toast.archived' : 'menus.item.toast.restored', { name: first ? itemName(first) : '' }))
+      return true
     } catch (e) {
       show(e.message)
+      return false
     }
   }
 

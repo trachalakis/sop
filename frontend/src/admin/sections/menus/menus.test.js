@@ -24,6 +24,7 @@ describe('text helpers', () => {
     expect(nameOf(item(), 'el')).toBe('Χωριάτικη')
     expect(nameOf(item(), 'de')).toBe('')
     expect(normalize('  Σαλάτα ')).toBe('σαλατα')
+    expect(normalize('Ελιές')).toBe(normalize('ελιεσ'))
   })
 
   it('tabNote prefers the note over the type label', () => {

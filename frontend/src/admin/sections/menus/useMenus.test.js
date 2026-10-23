@@ -115,6 +115,26 @@ describe('useMenus', () => {
     expect(m.visible.value.map((x) => x.id)).toEqual([1, 2, 3, 4])
   })
 
+  it('turning a filter off drops the hidden rows from the selection', async () => {
+    const m = useMenus(props())
+    m.toggleArchived()
+    await nextTick()
+    m.toggleSelectAll()
+    expect(m.selectedIds.value).toEqual([1, 2, 3, 4])
+    m.toggleArchived()
+    await nextTick()
+    expect(m.selectedIds.value).toEqual([1, 3, 4])
+  })
+
+  it('archiveItems resolves true on success and false after a failure', async () => {
+    const m = useMenus(props())
+    api.put.mockResolvedValueOnce(null)
+    expect(await m.archiveItems([1], true)).toBe(true)
+    api.put.mockRejectedValueOnce(new ApiError(500, 'error', 'Σφάλμα'))
+    expect(await m.archiveItems([3], true)).toBe(false)
+    expect(useToast().message.value).toBe('Σφάλμα')
+  })
+
   it('moveItem swaps across a hidden archived row, sends the full category order and rolls back on failure', async () => {
     const m = useMenus(props())
     m.selectCat(10)

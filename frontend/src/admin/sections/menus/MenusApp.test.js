@@ -120,6 +120,22 @@ describe('MenusApp', () => {
     expect(rows(w)[1].classes()).toContain('is-out')
   })
 
+  it('keeps the checkboxes where they were when the save fails', async () => {
+    const w = mountApp()
+    api.put.mockRejectedValueOnce(new ApiError(500, 'error', 'Σφάλμα'))
+    const active = rows(w)[0].find('[data-test="active"]')
+    await active.setValue(false)
+    await flushPromises()
+    expect(active.element.checked).toBe(true)
+    expect(w.find('.bo-toast').text()).toBe('Σφάλμα')
+    api.put.mockRejectedValueOnce(new ApiError(500, 'error', 'Σφάλμα'))
+    const stock = rows(w)[1].find('[data-test="stock"]')
+    await stock.setValue(false)
+    await flushPromises()
+    expect(stock.element.checked).toBe(true)
+    expect(rows(w)[1].classes()).not.toContain('is-out')
+  })
+
   it('reorders inside a category and restores the order when the server fails', async () => {
     const w = mountApp()
     await w.find('[data-test="cat-10"]').trigger('click')
@@ -147,6 +163,28 @@ describe('MenusApp', () => {
     expect(w.find('.bo-toast').text()).toBe('Εκτός διαθεσιμότητας · 3 προϊόντα')
     await w.find('[data-test="bulk-clear"]').trigger('click')
     expect(w.find('[data-test="bulk"]').exists()).toBe(false)
+  })
+
+  it('bulk actions skip rows a filter has hidden since they were selected', async () => {
+    const w = mountApp()
+    await w.find('[data-test="archived-chip"]').trigger('click')
+    await w.find('[data-test="select-all"]').trigger('change')
+    expect(w.find('[data-test="bulk"] .bo-bulkbar__text').text()).toBe('4 προϊόντα επιλεγμένα')
+    await w.find('[data-test="archived-chip"]').trigger('click')
+    expect(w.find('[data-test="bulk"] .bo-bulkbar__text').text()).toBe('3 προϊόντα επιλεγμένα')
+    api.put.mockResolvedValueOnce(null)
+    await w.find('[data-test="bulk-out"]').trigger('click')
+    await flushPromises()
+    expect(api.put).toHaveBeenCalledWith('/admin/api/items/stock', { ids: [1, 3, 4], inStock: false })
+  })
+
+  it('treats an unknown ?cat= as all items and adds into the first category', async () => {
+    window.history.replaceState(null, '', '/admin/menus?menu=1&cat=99')
+    const w = mountApp()
+    expect(w.find('[data-test="cat-all"]').classes()).toContain('is-selected')
+    await w.find('[data-test="add-item"]').trigger('click')
+    expect(w.find('.bo-drawer__kicker').text()).toBe('Νέο προϊόν · À la carte · Σαλάτες')
+    expect(w.find('[data-test="section"]').element.value).toBe('10')
   })
 
   it('opens the drawer from ?item= even for an archived item', () => {

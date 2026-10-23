@@ -15,7 +15,7 @@ const existing = {
 }
 
 function mountDrawer(over = {}) {
-  const handlers = { onSave: vi.fn().mockResolvedValue({}), onDelete: vi.fn().mockResolvedValue(undefined), onArchive: vi.fn().mockResolvedValue(undefined) }
+  const handlers = { onSave: vi.fn().mockResolvedValue({}), onDelete: vi.fn().mockResolvedValue(undefined), onArchive: vi.fn().mockResolvedValue(true) }
   const w = mount(ItemDrawer, {
     props: { open: true, item: null, sectionId: 20, menuName: 'À la carte', sections, languages, defaultLanguage: 'el', printers, busy: false, ...handlers, ...over },
     attachTo: document.body,
@@ -93,6 +93,14 @@ describe('ItemDrawer', () => {
     await flushPromises()
     expect(w.find('[data-test="error"]').text()).toBe('Κάτι πήγε στραβά')
     expect(w.findAll('.bo-field.is-error')).toHaveLength(0)
+  })
+
+  it('stays open when archiving fails', async () => {
+    const { w, onArchive } = mountDrawer({ item: existing, sectionId: 10, onArchive: vi.fn().mockResolvedValue(false) })
+    await w.find('[data-test="archive"]').trigger('click')
+    await flushPromises()
+    expect(onArchive).toHaveBeenCalledWith(1, true)
+    expect(w.emitted('close')).toBeUndefined()
   })
 
   it('copy, archive and the delete flow with a 409', async () => {

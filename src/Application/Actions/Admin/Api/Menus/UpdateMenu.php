@@ -68,6 +68,6 @@ final class UpdateMenu
         } catch (UniqueConstraintViolationException) {
             return JsonResponse::error($response, 409, 'conflict', 'Υπάρχει ήδη μενού με αυτό το όνομα', ['name' => 'Υπάρχει ήδη μενού με αυτό το όνομα']);
         }
-        return JsonResponse::ok($response, ['menu' => MenuSerializer::summary($menu)]);
+        return JsonResponse::ok($response, ['menu' => MenuSerializer::summary($menu, $this->menus->countsByMenu()[$menu->getId()] ?? null)]);
     }
 }

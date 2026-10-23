@@ -86,8 +86,7 @@ async function save() {
 }
 
 async function archive() {
-  await props.onArchive(props.item.id, !props.item.isArchived)
-  emit('close')
+  if (await props.onArchive(props.item.id, !props.item.isArchived)) emit('close')
 }
 
 async function remove() {

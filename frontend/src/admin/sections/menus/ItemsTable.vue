@@ -13,6 +13,13 @@ defineProps({
   emptyText: { type: String, required: true },
 })
 const emit = defineEmits(['toggle-select', 'toggle-all', 'move', 'active', 'stock', 'open'])
+
+/** Checkboxes follow the server: undo the browser's toggle now, the row re-renders it once the save is confirmed. */
+function onToggle(event, name, id) {
+  const value = event.target.checked
+  event.target.checked = !value
+  emit(name, id, value)
+}
 </script>
 
 <template>
@@ -47,8 +54,8 @@ const emit = defineEmits(['toggle-select', 'toggle-all', 'move', 'active', 'stoc
         </span>
         <span data-test="price">{{ formatPrice(item.price) }}{{ item.priceUnit === 'kg' ? ' ' + t('menus.list.perKg') : '' }}</span>
         <span class="bo-row bo-col-options" style="gap: 4px"><BoChip v-for="(chip, i) in optionChips(item)" :key="i" :tone="chip.tone">{{ chip.text }}</BoChip></span>
-        <span class="bo-table__controls bo-col-active"><input type="checkbox" class="bo-check" data-test="active" :checked="item.isActive" :disabled="busy" :aria-label="t('menus.list.activeLabel', { name: nameOf(item, ctx.defaultLanguage) })" @change="emit('active', item.id, $event.target.checked)" /></span>
-        <span class="bo-table__controls bo-col-stock"><input type="checkbox" class="bo-check" data-test="stock" :checked="item.inStock" :disabled="busy" :aria-label="t('menus.list.stockLabel', { name: nameOf(item, ctx.defaultLanguage) })" @change="emit('stock', item.id, $event.target.checked)" /></span>
+        <span class="bo-table__controls bo-col-active"><input type="checkbox" class="bo-check" data-test="active" :checked="item.isActive" :disabled="busy" :aria-label="t('menus.list.activeLabel', { name: nameOf(item, ctx.defaultLanguage) })" @change="onToggle($event, 'active', item.id)" /></span>
+        <span class="bo-table__controls bo-col-stock"><input type="checkbox" class="bo-check" data-test="stock" :checked="item.inStock" :disabled="busy" :aria-label="t('menus.list.stockLabel', { name: nameOf(item, ctx.defaultLanguage) })" @change="onToggle($event, 'stock', item.id)" /></span>
         <span class="bo-table__right bo-table__controls"><button type="button" class="bo-btn bo-btn--outline bo-btn--icon" data-test="edit" :aria-label="t('menus.list.editItem', { name: nameOf(item, ctx.defaultLanguage) })" @click="emit('open', item.id)"><BoIcon name="pencil" /></button></span>
       </div>
     </section>

@@ -4242,9 +4242,11 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
 
 ## Deploy order (after merge)
 
-1. `cd frontend && npm ci && npm run build`
-2. `ddev exec php migrations/add_menu_note.php` (idempotent; `--dry-run` first on production)
-3. Deploy the code; the `user_permissions` rows for the removed legacy paths can stay (they match nothing) and the `admin/api/menus|sections|items` rows from 2a already grant the page's API to the roles allowed on `/admin/menus`.
+Once `Menu` maps `note`, every admin page fails until the migration has run, so run `add_menu_note.php` immediately after pulling the code and before traffic reaches it.
+
+1. Pull the code and run `ddev exec php migrations/add_menu_note.php` straight away (idempotent; `--dry-run` first on production)
+2. `cd frontend && npm ci && npm run build`
+3. Finish the rollout; the `user_permissions` rows for the removed legacy paths can stay (they match nothing) and the `admin/api/menus|sections|items` rows from 2a already grant the page's API to the roles allowed on `/admin/menus`.
 
 ## Manual checklist (user, at 1280px and 390px, on the 505-item menu)
 
