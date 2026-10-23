@@ -357,6 +357,19 @@ describe('RecipeEditor', () => {
     expect(hook(w, 'delete-error').text()).toBe('Χρησιμοποιείται σε: Μπιφτέκι — αφαιρέστε το από εκεί πρώτα')
   })
 
+  it('drops a refused delete when the confirmation is asked again', async () => {
+    const onDelete = vi.fn().mockRejectedValue(apiError('Χρησιμοποιείται σε: Μπιφτέκι — αφαιρέστε το από εκεί πρώτα'))
+    const { w } = mountEditor({ onDelete }, { recipe: prep() })
+    await hook(w, 'delete').trigger('click')
+    await hook(w, 'delete-confirm').findAll('button')[0].trigger('click')
+    await flushPromises()
+    expect(hook(w, 'delete-error').exists()).toBe(true)
+
+    await hook(w, 'delete').trigger('click')
+    await hook(w, 'delete-confirm').findAll('button')[1].trigger('click')
+    expect(hook(w, 'delete-error').exists()).toBe(false)
+  })
+
   it('duplicates through its handler', async () => {
     const { w, onDuplicate } = mountEditor()
     expect(hook(w, 'duplicate').text()).toBe('Αντίγραφο')

@@ -32,8 +32,9 @@ const optionText = (item) => t('recipes.panels.menu.linkOption', { name: item.na
 async function link() {
   const id = Number(choice.value)
   choice.value = ''
-  if (!Number.isInteger(id) || id <= 0) return
+  // Cleared before the early return too: going back to the placeholder must not leave a previous refusal on screen.
   error.value = ''
+  if (!Number.isInteger(id) || id <= 0) return
   try {
     await props.onLink(id)
   } catch (e) {

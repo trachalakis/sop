@@ -205,6 +205,12 @@ const losesHint = computed(() => (props.recipe && props.recipe.menuItemCount > 0
   ? plural('recipes.editor.confirmDeleteLoses', props.recipe.menuItemCount)
   : ''))
 
+/** The confirmation reopening drops the last refusal: it belonged to a delete this one has not attempted yet. */
+function askDelete() {
+  deleteError.value = ''
+  confirming.value = true
+}
+
 async function confirmDelete() {
   const id = props.recipe.id
   confirming.value = false
@@ -398,7 +404,7 @@ watch(() => (props.recipe ? props.recipe.id : null), () => {
         @keep="confirming = false"
       />
       <template v-else>
-        <button type="button" class="bo-btn bo-btn--danger-outline bo-btn--sm" data-test="delete" :disabled="busy" @click="confirming = true">{{ t('recipes.editor.delete') }}</button>
+        <button type="button" class="bo-btn bo-btn--danger-outline bo-btn--sm" data-test="delete" :disabled="busy" @click="askDelete">{{ t('recipes.editor.delete') }}</button>
         <button type="button" class="bo-btn bo-btn--outline bo-btn--sm" data-test="duplicate" :disabled="busy" @click="quietly(onDuplicate(recipe.id))">{{ t('recipes.editor.duplicate') }}</button>
         <a class="bo-btn bo-btn--outline bo-btn--sm" :href="`/admin/recipes/print?id=${recipe.id}`" target="_blank" rel="noopener" data-test="print">{{ t('recipes.editor.print') }}</a>
         <span v-if="deleteError" class="bo-error" role="alert" data-test="delete-error">{{ deleteError }}</span>

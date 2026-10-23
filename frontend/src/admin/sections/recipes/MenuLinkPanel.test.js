@@ -87,6 +87,17 @@ describe('MenuLinkPanel', () => {
     expect(hook(w, 'link-error').text()).toBe('Το προϊόν ανήκει σε άλλη συνταγή.')
   })
 
+  it('clears a refusal when the select goes back to its placeholder', async () => {
+    const onLink = vi.fn().mockRejectedValue(apiError('Το προϊόν ανήκει σε άλλη συνταγή.'))
+    const { w } = mountPanel({ onLink })
+    await hook(w, 'link-select').setValue('21')
+    await flushPromises()
+    expect(hook(w, 'link-error').exists()).toBe(true)
+    await hook(w, 'link-select').setValue('')
+    await flushPromises()
+    expect(hook(w, 'link-error').exists()).toBe(false)
+  })
+
   it('points the select at the refusal, so it is read out on the way back to the select', async () => {
     const onLink = vi.fn().mockRejectedValue(apiError('Το προϊόν ανήκει σε άλλη συνταγή.'))
     const { w } = mountPanel({ onLink })
