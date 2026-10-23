@@ -55,6 +55,7 @@ Output goes to `public/assets/admin/dist/` (gitignored). Twig reads the manifest
 - The sidebar is `src/templates/admin/partials/bo_shell.twig`.
 - Menus API: `/admin/api/menus`, `/admin/api/sections`, `/admin/api/items` (see docs/superpowers/specs/2026-10-22-menus-model-and-api-design.md §4). Item/section option groups are stored as OptionGroup rows over extras; "in stock" is menu_items.in_stock; the default language (settings.defaultLanguage, el) is mandatory for names.
 - Menus page: `/admin/menus?menu=&cat=&item=&archived=1` is the Vue section `frontend/src/admin/sections/menus/` (action `Application\Actions\Admin\Menus`). The legacy menu/section/item editors were removed in sub-project 2b; statistics, recipe and print pages remain on the legacy skeleton and link back with `?menu=…&item=…` / `&cat=…`.
+- Supplies page: `/admin/supplies?tab=&cat=&supply=&supplier=` is the Vue section `frontend/src/admin/sections/supplies/` (action `Application\Actions\Admin\Supplies`); `/admin/suppliers` redirects to its suppliers tab; invoices and supply-aliases pages stay legacy and link to `?supply=`.
 
 ## Environment Configuration
 

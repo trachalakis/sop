@@ -10,7 +10,6 @@ use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Domain\Entities\SupplyGroup;
 use Domain\Entities\Supplier;
-use Domain\Enums\PriceUnit;
 use Domain\Enums\SupplyUnit;
 use Domain\Repositories\SuppliesRepository;
 
@@ -159,10 +158,9 @@ class Supply
         $this->price = $price;
     }
 
-    /** The legacy PriceUnit enum is still accepted until the old supply forms are removed. */
-    public function setPriceUnit(SupplyUnit|PriceUnit $priceUnit): void
+    public function setPriceUnit(SupplyUnit $priceUnit): void
     {
-        $this->priceUnit = $priceUnit instanceof PriceUnit ? SupplyUnit::from($priceUnit->value) : $priceUnit;
+        $this->priceUnit = $priceUnit;
     }
 
     public function getNote(): ?string

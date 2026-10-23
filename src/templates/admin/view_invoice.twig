@@ -80,7 +80,7 @@
             </td>
             <td>
                 {% if entry.getSupplyAlias %}
-                    <a href="/admin/supplies/update?id={{entry.getSupplyAlias.getSupply.getId}}" class="text-decoration-none">
+                    <a href="/admin/supplies?supply={{entry.getSupplyAlias.getSupply.getId}}" class="text-decoration-none">
                         {{entry.getSupplyAlias.getSupply.getName}}
                     </a>
                 {% else %}

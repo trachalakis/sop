@@ -45,4 +45,21 @@ final class AdminRoutesTest extends TestCase
             $this->assertContains($kept, $routes);
         }
     }
+
+    public function test_legacy_supplies_routes_are_not_registered(): void
+    {
+        $routes = $this->routes();
+        $removed = [
+            '/admin/supplies/create', '/admin/supplies/update', '/admin/supplies/delete', '/admin/supply-groups/sort',
+            '/admin/suppliers/create', '/admin/suppliers/update', '/admin/suppliers/delete',
+        ];
+        foreach ($removed as $pattern) {
+            foreach ($routes as $route) {
+                $this->assertStringEndsNotWith(' ' . $pattern, $route, "$pattern should be gone");
+            }
+        }
+        foreach (['GET /admin/supplies', 'GET /admin/suppliers', 'GET /admin/invoices', 'GET /admin/supply-aliases', 'GET /admin/api/supplies', 'PUT /admin/api/supply-groups/order', 'DELETE /admin/api/suppliers/{id:[0-9]+}'] as $kept) {
+            $this->assertContains($kept, $routes);
+        }
+    }
 }
