@@ -232,7 +232,7 @@
 .bo-tabs-row { display: flex; align-items: flex-end; gap: 6px; min-width: 0; }
 .bo-tabs-row .bo-tabs { flex: 1 1 auto; min-width: 0; }
 .bo-tabs-row__actions { display: flex; align-items: center; gap: 6px; flex: none; padding-bottom: 6px; }
-.bo-page--menus { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
+.bo-page--pane { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
 .bo-cats { display: flex; flex-direction: column; }
 .bo-cats__head { padding: 12px 16px; font-size: 11px; font-weight: 700; color: var(--bo-ink-3); text-transform: uppercase; letter-spacing: 0.4px; border-bottom: 1px solid var(--bo-divider); background: var(--bo-bg); }
 .bo-cats__row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 6px 10px 6px 16px; border: none; border-bottom: 1px solid var(--bo-divider); background: transparent; color: var(--bo-ink); font-size: 14px; text-align: left; cursor: pointer; }
@@ -284,11 +284,23 @@
 .bo-target.is-on { border-color: var(--bo-accent); background: var(--bo-selected-bg); }
 .bo-target__meta { font-size: 12px; color: var(--bo-ink-3); }
 @media (max-width: 899.98px) {
-  .bo-page--menus { grid-template-columns: minmax(0, 1fr); }
+  .bo-page--pane { grid-template-columns: minmax(0, 1fr); }
   .bo-cats--list { display: none; }
   .bo-cats--chips { display: flex; }
 }
 @media (max-width: 599.98px) {
   .bo-table--items { --bo-cols: 36px 44px minmax(0, 1fr) 80px 44px; }
   .bo-table--items .bo-col-options, .bo-table--items .bo-col-active, .bo-table--items .bo-col-stock { display: none; }
+}
+.bo-table--supplies { --bo-cols: minmax(180px, 1.6fr) 1fr 80px minmax(140px, 1.3fr) minmax(120px, 1fr) 44px; }
+.bo-table--suppliers { --bo-cols: minmax(160px, 1.4fr) minmax(160px, 1.3fr) minmax(140px, 1.2fr) 1fr 120px 44px; }
+.bo-supplier-card { display: grid; grid-template-columns: 1fr auto; }
+.bo-supplier-card__meta { font-size: 12px; color: var(--bo-ink-3); }
+.bo-day-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.bo-link-muted { color: var(--bo-ink-3); font-size: 13px; text-decoration: underline; }
+.bo-cats__rename { display: flex; gap: 6px; padding: 6px 12px; }
+@media (max-width: 599.98px) {
+  .bo-table--supplies { --bo-cols: minmax(0, 1fr) 80px 44px; }
+  .bo-table--suppliers { --bo-cols: minmax(0, 1fr) 44px; }
+  .bo-col-hide-narrow { display: none; }
 }

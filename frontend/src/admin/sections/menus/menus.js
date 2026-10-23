@@ -1,6 +1,8 @@
 import { t } from '../../lib/i18n.js'
+import { normalize } from '../../lib/text.js'
 
 export { moveInList } from '../../lib/list.js'
+export { normalize } from '../../lib/text.js'
 
 let keySeq = 0
 /** Client-only key for v-for over draft groups/choices (the API has no ids for unsaved rows). */
@@ -17,11 +19,6 @@ export function nameOf(record, lang) {
 export function descriptionOf(item, lang) {
   const tr = item && item.translations ? item.translations[lang] : null
   return tr && tr.description ? tr.description : ''
-}
-
-/** Lower-cases and strips accents so "σαλατα" matches "Σαλάτα". */
-export function normalize(text) {
-  return String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/ς/g, 'σ').trim()
 }
 
 export function typeLabel(menuType) { return t(`menus.types.${menuType}`) }

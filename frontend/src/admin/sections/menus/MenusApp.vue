@@ -89,7 +89,7 @@ function onMenuSubmit(input) {
 
   <div class="bo-page">
     <BoEmpty v-if="!menu && !loading" dashed>{{ t('menus.noMenu') }}</BoEmpty>
-    <div v-else class="bo-page--menus" :aria-busy="loading ? 'true' : 'false'">
+    <div v-else class="bo-page--pane" :aria-busy="loading ? 'true' : 'false'">
       <CategoryPane :sections="sections" :counts="countBySection" :total="liveCount" :selected-id="currentSection ? currentSection.id : null" :busy="busy" :default-language="defaultLanguage" @select="selectCat" @move="moveSection" @settings="catDrawerId = $event" @add="createSection" />
 
       <section class="bo-card">
