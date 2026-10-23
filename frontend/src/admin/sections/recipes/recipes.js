@@ -2,6 +2,9 @@ import { t, plural } from '../../lib/i18n.js'
 import { normalize } from '../../lib/text.js'
 
 const KINDS = ['dish', 'prep']
+// The problems the server reports on an ingredient line. A kind outside this set gets the generic message
+// rather than a raw key on screen and an [i18n] warning in the console.
+const PROBLEMS = ['missing_base_quantity', 'missing_record', 'cycle', 'zero_yield', 'nested_problem']
 const PURCHASE_UNITS = ['kg', 'liters', 'item', 'carton', 'crate', 'bottle', 'pack']
 
 export function kindLabel(kind) {
@@ -106,7 +109,10 @@ export const purchaseUnit = (id) => (PURCHASE_UNITS.includes(id) ? t(`recipes.pu
  * A preparation's price per 100 (per piece) is derived from the line itself, so it needs no recipe list.
  */
 export function ingredientSubline(ingredient, supplies) {
-  if (ingredient.problem) return { text: t(`recipes.editor.line.problem.${ingredient.problem}`), warn: true }
+  if (ingredient.problem) {
+    const kind = PROBLEMS.includes(ingredient.problem) ? ingredient.problem : 'unknown'
+    return { text: t(`recipes.editor.line.problem.${kind}`), warn: true }
+  }
   const share = sharePercent(ingredient)
   const shareOnly = { text: t('recipes.editor.line.share', { share }), warn: false }
   if (ingredient.kind === 'preparation') {

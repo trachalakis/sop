@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import {
   kindLabel, unitLabel, perUnitPrice, costText, costCard, yieldText, listSubline, ingredientSubline, foodCostBand, foodCostText, summaryText, unlinkedCount,
   searchRecipes, parseQuantity, quantityText, errorMessage, quietly,
@@ -140,6 +140,14 @@ describe('ingredientSubline', () => {
     expect(ingredientSubline(line({ kind: null, refId: null, name: null, problem: 'missing_record', cost: 0, shareOfBatch: 0 }), supplies))
       .toEqual({ text: 'Διαγράφηκε — αφαιρέστε τη γραμμή', warn: true })
   })
+  it('a problem kind the server has not taught the page yet still reads as a red problem', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(ingredientSubline(line({ problem: 'something_new' }), supplies))
+      .toEqual({ text: 'Πρόβλημα στη γραμμή — ελέγξτε το υλικό', warn: true })
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
   it('the cycle, zero-yield and nested problems are red too', () => {
     expect(ingredientSubline(line({ problem: 'cycle' }), supplies)).toEqual({ text: 'Κυκλική αναφορά — αφαιρέστε τη γραμμή', warn: true })
     expect(ingredientSubline(line({ problem: 'zero_yield' }), supplies).warn).toBe(true)
