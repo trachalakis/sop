@@ -6,6 +6,7 @@ namespace Application\Actions\Admin;
 
 use Application\Actions\Admin\Api\Recipes\ListRecipes;
 use Application\Actions\Admin\Api\Recipes\RecipeApiSupport;
+use Application\Http\RouteId;
 use Domain\Entities\Recipe;
 use Domain\Repositories\MenuItemsRepository;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -47,7 +48,7 @@ final class Recipes
     /** `?recipe=` first, then the recipe of `?item=`; an id that resolves to nothing is dropped. */
     private function selected(array $query): ?Recipe
     {
-        $recipeId = self::id($query['recipe'] ?? null);
+        $recipeId = RouteId::from($query['recipe'] ?? null);
         if ($recipeId !== null) {
             $recipe = $this->support->recipeOr404($recipeId);
             if ($recipe !== null) {
@@ -55,17 +56,12 @@ final class Recipes
             }
         }
 
-        $itemId = self::id($query['item'] ?? null);
+        $itemId = RouteId::from($query['item'] ?? null);
         if ($itemId === null) {
             return null;
         }
         $item = $this->menuItems->find($itemId);
 
         return $item === null ? null : $item->getRecipe();
-    }
-
-    private static function id(mixed $value): ?int
-    {
-        return is_string($value) && ctype_digit($value) && (int) $value > 0 ? (int) $value : null;
     }
 }

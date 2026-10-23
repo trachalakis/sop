@@ -297,10 +297,42 @@ describe('RecipesApp', () => {
     expect(params()).toEqual({ recipe: '3' })
   })
 
-  it('?item= on an item that already has a recipe offers nothing to create', () => {
+  it('?item= on an item that already has a recipe offers nothing, and drops the key it resolved', async () => {
     window.history.replaceState(null, '', '/admin/recipes?item=11')
     const w = mountApp(props({ selected: dish() }))
     expect(hook(w, 'create-for-item').exists()).toBe(false)
+
+    // The server already turned ?item= into the selection, so only one key is left to read.
+    await flushPromises()
+    expect(params()).toEqual({ recipe: '1' })
+  })
+
+  it('?item= it could not resolve is kept, because it is why the offer is on screen', async () => {
+    window.history.replaceState(null, '', '/admin/recipes?item=12')
+    const w = mountApp()
+    await flushPromises()
+
+    expect(hook(w, 'create-for-item').exists()).toBe(true)
+    expect(params()).toEqual({ item: '12' })
+  })
+
+  it('withholds the footer claim while a recipe is loading, keeping the search and filters', async () => {
+    const w = mountApp()
+    expect(hook(w, 'unlinked-note').exists()).toBe(true)
+
+    let land
+    api.get.mockImplementationOnce(() => new Promise((resolve) => { land = resolve }))
+    await hook(w, 'recipe-1').trigger('click')
+
+    expect(hook(w, 'unlinked-note').exists()).toBe(false)
+    expect(hook(w, 'all-linked').exists()).toBe(false)
+    expect(hook(w, 'list-search').exists()).toBe(true)
+    expect(hook(w, 'filter-dish').exists()).toBe(true)
+    expect(hook(w, 'recipe-1').exists()).toBe(true)
+
+    land({ recipe: dish(), summary: dishRow() })
+    await flushPromises()
+    expect(hook(w, 'unlinked-note').exists()).toBe(true)
   })
 
   it('a 409 on a kind switch surfaces in the editor', async () => {

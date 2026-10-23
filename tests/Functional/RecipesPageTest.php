@@ -87,6 +87,26 @@ final class RecipesPageTest extends DatabaseTestCase
         $this->assertNull($byGarbage['selected']);
     }
 
+    /**
+     * A digit string past int4 would be bound against an integer column and make PostgreSQL raise 22003,
+     * which Doctrine turns into a DriverException: a 500 on a stale bookmark. It is dropped like any other
+     * id that cannot resolve.
+     */
+    public function test_an_out_of_range_id_is_dropped_rather_than_erroring(): void
+    {
+        foreach (['2147483648', '3000000000', '99999999999999999999999'] as $tooBig) {
+            [, $byRecipe] = $this->render(['recipe' => $tooBig]);
+            $this->assertNull($byRecipe['selected'], "?recipe=$tooBig");
+
+            [, $byItem] = $this->render(['item' => $tooBig]);
+            $this->assertNull($byItem['selected'], "?item=$tooBig");
+        }
+
+        // The largest id the column can hold is still looked up, and simply finds nothing.
+        [, $atTheEdge] = $this->render(['recipe' => '2147483647']);
+        $this->assertNull($atTheEdge['selected']);
+    }
+
     public function test_item_query_selects_the_recipe_that_item_is_linked_to(): void
     {
         $recipe = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Burger'), RecipeKind::dish, 1.0, 'portion');

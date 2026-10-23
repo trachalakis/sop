@@ -35,11 +35,11 @@ const pendingItem = computed(() => {
 })
 
 /**
- * The list's footer ("Κάθε προϊόν μενού έχει συνταγή.") and its empty state ("Καμία συνταγή δεν ταιριάζει.")
- * are claims about what exists, and both read as true whenever the arrays are merely empty. The props arrive
- * server-rendered, so this only guards the window in which nothing has been loaded at all.
+ * The server already turned `?item=` into a selection, so leaving the key in the URL would say two things at
+ * once. It is cleared once it has been read, and kept only while it is still the reason the page is offering
+ * to create a recipe.
  */
-const listLoaded = computed(() => !loading.value || recipes.value.length > 0 || menuItems.value.length > 0)
+if (itemId.value !== null && recipe.value) itemId.value = null
 </script>
 
 <template>
@@ -53,12 +53,12 @@ const listLoaded = computed(() => !loading.value || recipes.value.length > 0 || 
   <div class="bo-page">
     <div class="bo-recipes">
       <RecipeList
-        v-if="listLoaded"
         :recipes="visibleRecipes"
         :selected-id="recipeId"
         :filter="filter"
         :q="q"
         :unlinked-count="unlinkedCount"
+        :loading="loading"
         @select="select"
         @filter="setFilter"
         @search="setSearch"
