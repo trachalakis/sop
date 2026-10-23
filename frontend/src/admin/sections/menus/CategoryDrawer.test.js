@@ -1,0 +1,84 @@
+import { describe, it, expect, vi } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import CategoryDrawer from './CategoryDrawer.vue'
+
+const languages = [{ id: 2, code: 'el', name: 'Ελληνικά' }, { id: 1, code: 'en', name: 'English' }]
+const printers = [{ id: 1, name: 'Κουζίνα' }, { id: 2, name: 'Μπαρ' }]
+const group = (title) => ({ id: 1, title, isRequired: false, maxChoices: 1, position: 1, choices: [{ id: 1, name: 'A', price: 0, position: 1 }] })
+const section = (over) => ({ id: 10, menuId: 1, position: 1, isActive: true, translations: { el: { name: 'Σαλάτες' }, en: { name: 'Salads' } }, printerIds: [1], optionGroups: [], itemCount: 2, ...over })
+const item = (over) => ({ id: 1, sectionId: 10, isArchived: false, optionGroups: [], translations: { el: { name: 'X' } }, ...over })
+
+function mountDrawer(over = {}) {
+  const handlers = { onSave: vi.fn().mockResolvedValue({}), onDelete: vi.fn().mockResolvedValue(undefined), onApply: vi.fn().mockResolvedValue(2) }
+  const w = mount(CategoryDrawer, {
+    props: { open: true, section: section(), menu: { id: 1, name: 'À la carte', items: [item(), item({ id: 2 })] }, languages, defaultLanguage: 'el', printers, busy: false, ...handlers, ...over },
+    attachTo: document.body,
+  })
+  return { w, ...handlers }
+}
+
+describe('CategoryDrawer', () => {
+  it('renders the kicker, fields and the apply box for items without saved groups', async () => {
+    const { w, onSave } = mountDrawer()
+    expect(w.find('.bo-drawer__kicker').text()).toBe('Κατηγορία · À la carte')
+    expect(w.find('.bo-drawer__title').text()).toBe('Σαλάτες')
+    expect(w.find('[data-test="same-as"]').exists()).toBe(false)
+    expect(w.find('[data-test="printer-1"]').attributes('aria-pressed')).toBe('true')
+    expect(w.text()).toContain('Προεπιλεγμένες επιλογές')
+    expect(w.find('[data-test="apply-text"]').text()).toBe('2 προϊόντα · προσθέστε ομάδα για να εφαρμοστεί')
+    expect(w.find('[data-test="apply"]').exists()).toBe(false)
+    expect(w.find('[data-test="footer-count"]').text()).toBe('2 προϊόντα στην κατηγορία')
+    expect(w.find('[data-test="delete"]').attributes('disabled')).toBeDefined()
+    expect(w.find('[data-test="delete-blocked"]').text()).toBe('Μετακινήστε ή διαγράψτε πρώτα τα 2 προϊόντα')
+    expect(w.find('a[href="/admin/menu-sections/statistics?id=10"]').exists()).toBe(true)
+    await w.find('[data-test="name-default"]').setValue('Σαλάτες & ορεκτικά')
+    await w.find('[data-test="printer-2"]').trigger('click')
+    await w.find('[data-test="save"]').trigger('click')
+    await flushPromises()
+    expect(onSave).toHaveBeenCalledWith(10, { translations: { el: { name: 'Σαλάτες & ορεκτικά' }, en: { name: 'Salads' } }, printerIds: [1, 2], optionGroups: [] })
+    expect(w.emitted('close')).toHaveLength(1)
+  })
+
+  it('apply box: missing on some items enables the button, all present disables it, no items says so', async () => {
+    const { w, onApply } = mountDrawer({ section: section({ optionGroups: [group('Σως')] }), menu: { id: 1, name: 'M', items: [item({ optionGroups: [{ title: 'σως' }] }), item({ id: 2 }), item({ id: 3, isArchived: true })] } })
+    expect(w.find('[data-test="apply-text"]').text()).toBe('1 από 2 προϊόντα δεν έχουν κάποιες από αυτές τις ομάδες')
+    expect(w.find('[data-test="apply"]').attributes('disabled')).toBeUndefined()
+    await w.find('[data-test="apply"]').trigger('click')
+    await flushPromises()
+    expect(onApply).toHaveBeenCalledWith(10)
+    await w.setProps({ menu: { id: 1, name: 'M', items: [item({ optionGroups: [{ title: 'Σως' }] }), item({ id: 2, optionGroups: [{ title: 'Σως' }] })] } })
+    expect(w.find('[data-test="apply-text"]').text()).toBe('Όλα τα 2 προϊόντα τις έχουν ήδη')
+    expect(w.find('[data-test="apply"]').attributes('disabled')).toBeDefined()
+    await w.setProps({ menu: { id: 1, name: 'M', items: [] } })
+    expect(w.find('[data-test="apply-text"]').text()).toBe('Δεν υπάρχουν προϊόντα')
+  })
+
+  it('save is disabled without a default name and shows server errors', async () => {
+    const { w, onSave } = mountDrawer()
+    await w.find('[data-test="name-default"]').setValue('  ')
+    expect(w.find('[data-test="save"]').attributes('disabled')).toBeDefined()
+    await w.find('[data-test="name-default"]').setValue('Σ')
+    onSave.mockRejectedValueOnce({ status: 422, fields: { printerIds: 'Άγνωστος εκτυπωτής' } })
+    await w.find('[data-test="save"]').trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('Άγνωστος εκτυπωτής')
+    expect(w.emitted('close')).toBeUndefined()
+  })
+
+  it('deletes an empty category after confirming and shows a 409 message', async () => {
+    const { w, onDelete } = mountDrawer({ menu: { id: 1, name: 'M', items: [] } })
+    expect(w.find('[data-test="delete"]').attributes('disabled')).toBeUndefined()
+    expect(w.find('[data-test="delete-blocked"]').exists()).toBe(false)
+    await w.find('[data-test="delete"]').trigger('click')
+    expect(w.find('.bo-confirm__title').text()).toBe('Διαγραφή κατηγορίας «Σαλάτες»;')
+    onDelete.mockRejectedValueOnce({ status: 409, message: 'Η κατηγορία έχει προϊόντα' })
+    await w.find('.bo-btn--danger').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-test="error"]').text()).toBe('Η κατηγορία έχει προϊόντα')
+    await w.find('[data-test="delete"]').trigger('click')
+    await w.find('.bo-btn--danger').trigger('click')
+    await flushPromises()
+    expect(onDelete).toHaveBeenCalledTimes(2)
+    expect(w.emitted('close')).toHaveLength(1)
+  })
+})
