@@ -109,8 +109,10 @@ Validation (a key that is **present** must validate — never a silent fallback;
 clears a value):
 
 - `name` 1–160 characters after trimming; `email` required and must parse as an address.
-- Email uniqueness is enforced **in the application**, case-insensitively on the trimmed value, and
-  **only when the submitted value differs from the person's current one**. There is no unique index
+- Email **validity and uniqueness** are both enforced **in the application**, case-insensitively on the
+  trimmed value, and **only when the submitted value differs from the person's current one** (13 live rows
+  hold an empty email and 4 more hold a value with no `@`; an ungated check would refuse every edit to
+  those 17 people, so reactivating a seasonal worker would be impossible). There is no unique index
   on `users.email_address` and the existing data already breaks uniqueness — 14 rows share
   `john@doe.com` and 13 are empty, all of them inactive — so a blanket check would refuse to save any
   edit to those rows. A collision is **422 with `fields.email`**, not 409, because it is a typo in a

@@ -180,7 +180,9 @@ Why a library function and a test: this is the one irreversible step of the bran
   `test_out_of_range_person_id_is_not_found` — `PUT /admin/api/staff/3000000000` → 404.
   `test_you_cannot_lock_yourself_out` — with the session user set to a webmaster: deactivating themselves → 409, and dropping `webmaster` from their own `roleIds` → 409.
   `test_the_last_webmaster_keeps_the_role` — the only webmaster is someone else: removing their `webmaster` role → 409, deactivating them → 409; with a second webmaster present, both succeed.
-- [ ] **Step 2: Run to verify failure.** **Step 3: Implement** `PersonInput` on the `SupplierInput::parse/apply` pattern with the spec's bounds (`name` 1–160, `email` required on create and must parse, `pin` `^\d{4,8}$`, `roleIds` through `RouteId::from()` then `StaffApiSupport::rolesById()`, `hourlyRate` 0–200, `phone` ≤32 or null, `notes` ≤2000 or null, `isActive` a real bool), `StaffGuards::refuseOnSave()`, and the two actions.
+- [ ] **Step 2: Run to verify failure.** **Step 3: Implement** `PersonInput` on the `SupplierInput::parse/apply` pattern with the spec's bounds (`name` 1–160, `email` required on create and must parse — **corrected during execution:** the format check is
+  gated on change exactly as uniqueness is, because 13 live rows hold an empty email and 4 more hold a value with
+  no `@`, so an ungated check refuses every edit to those 17 people — `pin` `^\d{4,8}$`, `roleIds` through `RouteId::from()` then `StaffApiSupport::rolesById()`, `hourlyRate` 0–200, `phone` ≤32 or null, `notes` ≤2000 or null, `isActive` a real bool), `StaffGuards::refuseOnSave()`, and the two actions.
 - [ ] **Step 4: Register** `$group->post('/api/staff', …)` and `$group->put('/api/staff/{id:[0-9]+}', …)`.
 - [ ] **Step 5: Run the tests → PASS.** **Step 6: Commit** — `feat(staff): create and update a person, with the lock-out guards`.
 
