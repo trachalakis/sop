@@ -170,8 +170,8 @@ Why a library function and a test: this is the one irreversible step of the bran
 
 - [ ] **Step 1: Write the failing tests** in `StaffApiTest`:
   `test_create_requires_name_email_and_pin` — `{}` → 422 with all three field keys.
-  `test_create_saves_a_person_and_their_roles` — valid body → 200, the person comes back with `roleIds`, and `password_verify('4420', hash)` is true on the stored user.
-  `test_create_accepts_an_empty_role_list` — `roleIds: []` → 200 with `roleIds: []`.
+  `test_create_saves_a_person_and_their_roles` — valid body → **201** (the section convention; corrected during execution), the person comes back with `roleIds`, and `password_verify('4420', hash)` is true on the stored user.
+  `test_create_accepts_an_empty_role_list` — `roleIds: []` → 201 with `roleIds: []`.
   `test_pin_must_be_four_to_eight_digits` — `'12a4'`, `'123'`, `'123456789'` each → 422 on `pin`.
   `test_a_duplicate_email_is_a_field_error` — second create with the same address in different case and with surrounding spaces → 422 `fields.email`, and no row is written.
   `test_update_validates_present_keys_and_leaves_the_rest` — `{"hourlyRate": 9.5}` keeps name and email; `{"hourlyRate": 9999}` → 422; `{"name": ""}` → 422; `{"phone": null}` clears it; `{"email": "<the person's own address>"}` → 200 (the uniqueness check only runs on a change).

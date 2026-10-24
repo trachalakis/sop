@@ -108,7 +108,7 @@ Shapes. `Person`:
 Validation (a key that is **present** must validate — never a silent fallback; `null` only where it
 clears a value):
 
-- `name` 1–160 characters after trimming; `email` required and must parse as an address.
+- `name` 1–160 characters after trimming; `email` required and must parse as an address — on create always, and on update only when the submitted value differs from the stored one (see the next bullet).
 - Email **validity and uniqueness** are both enforced **in the application**, case-insensitively on the
   trimmed value, and **only when the submitted value differs from the person's current one** (13 live rows
   hold an empty email and 4 more hold a value with no `@`; an ungated check would refuse every edit to
