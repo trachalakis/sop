@@ -68,14 +68,11 @@ final class ListStaff
             ?: $text($a['label'], $b['label'])
             ?: $a['id'] <=> $b['id']);
 
-        $active = count(array_filter($people, fn(array $p) => $p['isActive']));
-        $onShift = count(array_filter($people, fn(array $p) => $p['isActive'] && $p['lastActive']['onShift']));
-
         return [
             'people' => $people,
             'roles' => $roles,
             'permissions' => $permissions,
-            'summary' => ['active' => $active, 'onShift' => $onShift, 'inactive' => count($people) - $active],
+            'summary' => StaffApiSupport::summary($users, $activity),
         ];
     }
 

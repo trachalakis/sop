@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use Application\Actions\Admin\Api\Staff\CreatePerson;
 use Application\Actions\Admin\Api\Staff\ListStaff;
 use Application\Actions\Admin\Api\Staff\StaffApiSupport;
+use Application\Actions\Admin\Api\Staff\UpdatePerson;
 use DateTime;
 use DateTimeImmutable;
 use Domain\Entities\DailyRoleSlot;
@@ -15,6 +17,9 @@ use Domain\Entities\Scan;
 use Domain\Entities\User;
 use Domain\Entities\UserPermission;
 use Domain\Entities\WorkShift;
+use Psr\Http\Message\ResponseInterface;
+use Slim\Psr7\Factory\ServerRequestFactory;
+use Slim\Psr7\Response;
 use Tests\Support\ApiTestCase;
 use Tests\Support\QueryLog;
 
@@ -366,5 +371,417 @@ final class StaffApiTest extends ApiTestCase
         // people + their roles (fetch-join), roles, people per role, permissions, last scans, blockers.
         $this->assertCount(6, $log->selects(), $log->dump());
         $this->assertCount(6, $log->sql, 'the page load only reads');
+    }
+
+    // ---- Task 5: create and update a person ------------------------------------------------------------------
+
+    /** Actions are built by hand so a test can say who is logged in. */
+    private function create(?array $body, ?int $sessionUserId = null): ResponseInterface
+    {
+        $request = (new ServerRequestFactory())->createServerRequest('POST', '/admin/api/staff');
+        if ($body !== null) {
+            $request = $request->withParsedBody($body);
+        }
+        return (new CreatePerson($this->support($sessionUserId)))($request, new Response());
+    }
+
+    private function update(int|string $id, ?array $body, ?int $sessionUserId = null): ResponseInterface
+    {
+        $request = (new ServerRequestFactory())->createServerRequest('PUT', '/admin/api/staff/' . $id);
+        if ($body !== null) {
+            $request = $request->withParsedBody($body);
+        }
+        return (new UpdatePerson($this->support($sessionUserId)))($request, new Response(), ['id' => (string) $id]);
+    }
+
+    private function newPerson(array $overrides = []): array
+    {
+        return $overrides + ['name' => 'New Person', 'email' => $this->email(), 'pin' => '4420'];
+    }
+
+    /** Re-reads the row from the database, so a test sees what was really written. */
+    private function fresh(User $user): User
+    {
+        $this->em->refresh($user);
+        return $user;
+    }
+
+    /** Switches off every webmaster already in the (live) database for this test, so a test controls who is the last. */
+    private function retireWebmasters(): Role
+    {
+        $support = $this->support();
+        foreach ($support->webmasterIds(true) as $id) {
+            $support->users()->find($id)->setIsActive(false);
+        }
+        $this->em->flush();
+        return $this->roleNamed('webmaster', 'Webmaster');
+    }
+
+    public function test_create_requires_name_email_and_pin(): void
+    {
+        $before = $this->support()->users()->count([]);
+        $response = $this->create([]);
+
+        $this->assertSame(422, $response->getStatusCode());
+        $error = $this->json($response)['error'];
+        $this->assertSame('validation', $error['code']);
+        $this->assertEqualsCanonicalizing(['name', 'email', 'pin'], array_keys($error['fields']));
+        $this->assertSame($before, $this->support()->users()->count([]));
+
+        $this->assertSame(400, $this->create(null)->getStatusCode());
+    }
+
+    public function test_create_saves_a_person_and_their_roles(): void
+    {
+        $cook = StaffEntitiesTest::makeRole($this->em, $this->unique('cook'), 'Cook');
+        $host = StaffEntitiesTest::makeRole($this->em, $this->unique('host'), 'Host');
+        $before = $this->listPayload()['summary'];
+        $email = $this->email();
+
+        $response = $this->create([
+            'name' => '  Maria Papa  ', 'email' => " $email ", 'pin' => '4420', 'roleIds' => [$cook->getId(), $host->getId()],
+            'hourlyRate' => 11.5, 'phone' => '6900000000', 'notes' => 'opens on Fridays',
+        ]);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $body = $this->json($response);
+        $this->assertSame(['person', 'summary'], array_keys($body));
+        $person = $body['person'];
+        $this->assertSame(['Maria Papa', $email, '6900000000', 11.5, 'opens on Fridays', true], [
+            $person['name'], $person['email'], $person['phone'], $person['hourlyRate'], $person['notes'], $person['isActive'],
+        ]);
+        $this->assertSame([$cook->getId(), $host->getId()], $person['roleIds']);
+        $this->assertSame(['scans' => 0, 'shifts' => 0, 'orders' => 0, 'tokens' => 0], $person['blockers']);
+        $this->assertSame(['at' => null, 'onShift' => false], $person['lastActive']);
+        $this->assertSame($before['active'] + 1, $body['summary']['active']);
+        $this->assertSame($before['inactive'], $body['summary']['inactive']);
+
+        // What reached the database, read back from it.
+        $stored = $this->fresh($this->support()->users()->find($person['id']));
+        $this->assertTrue(password_verify('4420', $stored->getPasswordHash()));
+        $this->assertSame('Maria Papa', $stored->getFullName());
+        $this->assertEqualsCanonicalizing([$cook->getId(), $host->getId()], array_map(fn(Role $r) => $r->getId(), $stored->getRoles()));
+        $this->assertSame(
+            [$person['id']],
+            array_column(array_filter($this->listPayload()['people'], fn($p) => $p['email'] === $email), 'id')
+        );
+    }
+
+    public function test_create_defaults_what_is_absent_and_never_echoes_the_pin(): void
+    {
+        $response = $this->create($this->newPerson(['pin' => '90210']));
+
+        $this->assertSame(200, $response->getStatusCode());
+        $raw = (string) $response->getBody();
+        $person = $this->json($response)['person'];
+        $this->assertSame([[], 0, null, null, true], [$person['roleIds'], $person['hourlyRate'], $person['phone'], $person['notes'], $person['isActive']]);
+        foreach (['pin', 'password', 'passwordHash', 'password_hash'] as $key) {
+            $this->assertArrayNotHasKey($key, $person);
+        }
+        $this->assertStringNotContainsString('90210', $raw);
+        $this->assertStringNotContainsString($this->support()->users()->find($person['id'])->getPasswordHash(), $raw);
+
+        $inactive = $this->create($this->newPerson(['isActive' => false, 'hourlyRate' => 0]));
+        $this->assertFalse($this->json($inactive)['person']['isActive']);
+        $this->assertSame(0, $this->json($inactive)['person']['hourlyRate']);
+    }
+
+    public function test_create_accepts_an_empty_role_list(): void
+    {
+        $response = $this->create($this->newPerson(['roleIds' => []]));
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame([], $this->json($response)['person']['roleIds']);
+    }
+
+    public function test_pin_must_be_four_to_eight_digits(): void
+    {
+        foreach (['12a4', '123', '123456789', '', ' 4420', "4420\n", '٤٤٢٠', 4420, null, ['4420']] as $bad) {
+            $response = $this->create($this->newPerson(['pin' => $bad]));
+            $this->assertSame(422, $response->getStatusCode(), json_encode($bad));
+            $this->assertSame(['pin'], array_keys($this->json($response)['error']['fields']), json_encode($bad));
+        }
+        foreach (['0000', '12345678'] as $good) {
+            $this->assertSame(200, $this->create($this->newPerson(['pin' => $good]))->getStatusCode(), $good);
+        }
+
+        $user = StaffEntitiesTest::makeUser($this->em, 'Pin Holder', $this->email(), [], true, '1111');
+        foreach (['12a4', '123', '', 7777, null] as $bad) {
+            $this->assertSame(422, $this->update($user->getId(), ['pin' => $bad])->getStatusCode(), json_encode($bad));
+        }
+        $this->assertTrue(password_verify('1111', $this->fresh($user)->getPasswordHash()));
+    }
+
+    public function test_a_duplicate_email_is_a_field_error(): void
+    {
+        $email = $this->email();
+        StaffEntitiesTest::makeUser($this->em, 'First Holder', $email);
+        $before = $this->support()->users()->count([]);
+
+        $response = $this->create($this->newPerson(['email' => '  ' . strtoupper($email) . ' ']));
+
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertSame(['email'], array_keys($this->json($response)['error']['fields']));
+        $this->assertSame($before, $this->support()->users()->count([]));
+    }
+
+    public function test_update_checks_email_uniqueness_only_when_the_address_changes(): void
+    {
+        $shared = $this->email();
+        $a = StaffEntitiesTest::makeUser($this->em, 'Legacy A', $shared);
+        $b = StaffEntitiesTest::makeUser($this->em, 'Legacy B', $shared);
+        $other = StaffEntitiesTest::makeUser($this->em, 'Other', $this->email());
+
+        // The live data already holds such pairs: saving the same address, or another field, must still work.
+        $this->assertSame(200, $this->update($a->getId(), ['email' => $shared])->getStatusCode());
+        $this->assertSame(200, $this->update($a->getId(), ['email' => strtoupper($shared)])->getStatusCode());
+        $this->assertSame(200, $this->update($b->getId(), ['name' => 'Legacy B2'])->getStatusCode());
+
+        $taken = $this->update($a->getId(), ['email' => ' ' . strtoupper($other->getEmailAddress())]);
+        $this->assertSame(422, $taken->getStatusCode());
+        $this->assertSame(['email'], array_keys($this->json($taken)['error']['fields']));
+        // The earlier case-only edit stands; the refused change did not land.
+        $this->assertSame($shared, strtolower($this->fresh($a)->getEmailAddress()));
+
+        $free = $this->email();
+        $moved = $this->update($a->getId(), ['email' => $free]);
+        $this->assertSame(200, $moved->getStatusCode());
+        $this->assertSame($free, $this->json($moved)['person']['email']);
+    }
+
+    public function test_update_validates_present_keys_and_leaves_the_rest(): void
+    {
+        $role = StaffEntitiesTest::makeRole($this->em, $this->unique('keep'), 'Keep');
+        $user = StaffEntitiesTest::makeUser($this->em, 'Untouched', $this->email(), [$role]);
+        $user->setPhone('6911111111');
+        $user->setNotes('note');
+        $this->em->flush();
+        $email = $user->getEmailAddress();
+
+        $response = $this->update($user->getId(), ['hourlyRate' => 9.5]);
+        $this->assertSame(200, $response->getStatusCode());
+        $body = $this->json($response);
+        $this->assertSame(['person', 'summary'], array_keys($body));
+        $this->assertSame(['Untouched', $email, 9.5, '6911111111', 'note', [$role->getId()]], [
+            $body['person']['name'], $body['person']['email'], $body['person']['hourlyRate'],
+            $body['person']['phone'], $body['person']['notes'], $body['person']['roleIds'],
+        ]);
+        $this->assertSame(9.5, $this->fresh($user)->getHourlyRate());
+
+        // Every present key must validate; each bad body leaves the person exactly as it was.
+        $bad = [
+            'hourlyRate' => [9999, -1, 200.01, null, '9.5', true, []],
+            'name' => ['', '   ', null, 7, str_repeat('n', 161)],
+            'email' => ['', 'not-an-email', null, 7, 'a@b c', str_repeat('e', 130) . '@x.gr'],
+            'phone' => [str_repeat('1', 33), 123, true, []],
+            'notes' => [str_repeat('n', 2001), 5, false],
+            'isActive' => ['false', 0, 1, null, 'yes'],
+            'roleIds' => ['1', null, 7, [[1]], ['a'], [1.5], [true], ['k' => 1], [0], [-1]],
+        ];
+        foreach ($bad as $key => $values) {
+            foreach ($values as $value) {
+                $response = $this->update($user->getId(), [$key => $value]);
+                $this->assertSame(422, $response->getStatusCode(), $key . ' = ' . json_encode($value));
+                $this->assertSame([$key], array_keys($this->json($response)['error']['fields']), $key . ' = ' . json_encode($value));
+            }
+        }
+        $fresh = $this->fresh($user);
+        $this->assertSame(['Untouched', $email, 9.5, '6911111111', 'note', true], [
+            $fresh->getFullName(), $fresh->getEmailAddress(), $fresh->getHourlyRate(), $fresh->getPhone(), $fresh->getNotes(), $fresh->getIsActive(),
+        ]);
+
+        $response = $this->update($user->getId(), ['name' => '']);
+        $this->assertSame(422, $response->getStatusCode());
+
+        $cleared = $this->update($user->getId(), ['phone' => null, 'notes' => '   ']);
+        $this->assertSame(200, $cleared->getStatusCode());
+        $this->assertSame([null, null], [$this->json($cleared)['person']['phone'], $this->json($cleared)['person']['notes']]);
+        $this->assertSame(['Untouched', $email], [$this->fresh($user)->getFullName(), $this->fresh($user)->getEmailAddress()]);
+
+        $this->assertSame(200, $this->update($user->getId(), ['email' => $email])->getStatusCode());
+        $zero = $this->update($user->getId(), ['hourlyRate' => 0]);
+        $this->assertSame([200, 0], [$zero->getStatusCode(), $this->json($zero)['person']['hourlyRate']]);
+        $this->assertSame(200, $this->update($user->getId(), [])->getStatusCode());
+        $this->assertSame(400, $this->update($user->getId(), null)->getStatusCode());
+    }
+
+    public function test_update_reports_every_field_error_at_once_and_writes_nothing(): void
+    {
+        $user = StaffEntitiesTest::makeUser($this->em, 'Stays', $this->email());
+
+        $response = $this->update($user->getId(), ['name' => '', 'pin' => '1', 'roleIds' => [999999], 'phone' => 5]);
+
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertEqualsCanonicalizing(['name', 'pin', 'roleIds', 'phone'], array_keys($this->json($response)['error']['fields']));
+        $this->assertSame('Stays', $this->fresh($user)->getFullName());
+    }
+
+    public function test_update_can_change_the_pin(): void
+    {
+        $user = StaffEntitiesTest::makeUser($this->em, 'Pin Changer', $this->email(), [], true, '1111');
+
+        $response = $this->update($user->getId(), ['pin' => '7777']);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertStringNotContainsString('7777', (string) $response->getBody());
+        $this->assertArrayNotHasKey('pin', $this->json($response)['person']);
+        $hash = $this->fresh($user)->getPasswordHash();
+        $this->assertTrue(password_verify('7777', $hash));
+        $this->assertFalse(password_verify('1111', $hash));
+        $this->assertStringNotContainsString($hash, (string) $response->getBody());
+    }
+
+    public function test_update_replaces_the_role_list(): void
+    {
+        $a = StaffEntitiesTest::makeRole($this->em, $this->unique('a'), 'A');
+        $b = StaffEntitiesTest::makeRole($this->em, $this->unique('b'), 'B');
+        $user = StaffEntitiesTest::makeUser($this->em, 'Role Holder', $this->email(), [$a]);
+
+        $response = $this->update($user->getId(), ['roleIds' => [$b->getId(), $b->getId()]]);
+        $this->assertSame([$b->getId()], $this->json($response)['person']['roleIds']);
+        $this->assertSame([$b->getId()], array_map(fn(Role $r) => $r->getId(), $this->fresh($user)->getRoles()));
+
+        $response = $this->update($user->getId(), ['roleIds' => []]);
+        $this->assertSame([], $this->json($response)['person']['roleIds']);
+        $this->assertSame([], $this->fresh($user)->getRoles());
+    }
+
+    public function test_unknown_or_out_of_range_role_ids_are_rejected(): void
+    {
+        $user = StaffEntitiesTest::makeUser($this->em, 'Role Shopper', $this->email());
+        $role = StaffEntitiesTest::makeRole($this->em, $this->unique('real'), 'Real');
+
+        foreach ([[999999], [3000000000], [$role->getId(), 999999], ['3000000000']] as $ids) {
+            $update = $this->update($user->getId(), ['roleIds' => $ids]);
+            $this->assertSame(422, $update->getStatusCode(), json_encode($ids));
+            $this->assertSame(['roleIds'], array_keys($this->json($update)['error']['fields']));
+
+            $before = $this->support()->users()->count([]);
+            $create = $this->create($this->newPerson(['roleIds' => $ids]));
+            $this->assertSame(422, $create->getStatusCode(), json_encode($ids));
+            $this->assertSame(['roleIds'], array_keys($this->json($create)['error']['fields']));
+            $this->assertSame($before, $this->support()->users()->count([]));
+        }
+        $this->assertSame([], $this->fresh($user)->getRoles());
+    }
+
+    public function test_out_of_range_or_unknown_person_id_is_not_found(): void
+    {
+        foreach ([3000000000, 2147483647, 0, '99999999999999999999'] as $id) {
+            $response = $this->update($id, ['name' => 'Ghost']);
+            $this->assertSame(404, $response->getStatusCode(), (string) $id);
+            $this->assertSame('not_found', $this->json($response)['error']['code']);
+        }
+        // The 404 comes before the body is looked at.
+        $this->assertSame(404, $this->update(3000000000, null)->getStatusCode());
+    }
+
+    public function test_you_cannot_lock_yourself_out(): void
+    {
+        $webmaster = $this->retireWebmasters();
+        $me = StaffEntitiesTest::makeUser($this->em, 'Me Owner', $this->email(), [$webmaster]);
+        // A second active webmaster exists, so only the self rule can be what refuses.
+        StaffEntitiesTest::makeUser($this->em, 'Other Owner', $this->email(), [$webmaster]);
+        $other = StaffEntitiesTest::makeRole($this->em, $this->unique('other'), 'Other');
+
+        $deactivate = $this->update($me->getId(), ['isActive' => false], $me->getId());
+        $this->assertSame(409, $deactivate->getStatusCode());
+        $this->assertSame('conflict', $this->json($deactivate)['error']['code']);
+        $this->assertStringContainsString('δικό σας', $this->json($deactivate)['error']['message']);
+
+        $drop = $this->update($me->getId(), ['roleIds' => [$other->getId()]], $me->getId());
+        $this->assertSame(409, $drop->getStatusCode());
+        $this->assertStringContainsString('webmaster', $this->json($drop)['error']['message']);
+        $this->assertSame(409, $this->update($me->getId(), ['roleIds' => []], $me->getId())->getStatusCode());
+
+        $me = $this->fresh($me);
+        $this->assertTrue($me->getIsActive());
+        $this->assertTrue($me->hasRole('webmaster'));
+
+        // Everything else about yourself is fine, including keeping the role among others.
+        $this->assertSame(200, $this->update($me->getId(), ['name' => 'Me Renamed', 'isActive' => true], $me->getId())->getStatusCode());
+        $keep = $this->update($me->getId(), ['roleIds' => [$webmaster->getId(), $other->getId()]], $me->getId());
+        $this->assertSame(200, $keep->getStatusCode());
+        // Someone else's account is not covered by the self rule.
+        $someone = StaffEntitiesTest::makeUser($this->em, 'Someone', $this->email(), [$webmaster]);
+        $this->assertSame(200, $this->update($someone->getId(), ['isActive' => false], $me->getId())->getStatusCode());
+    }
+
+    public function test_a_person_without_webmaster_cannot_deactivate_themselves_either(): void
+    {
+        // A non-webmaster is locked out by deactivating themselves just the same.
+        $this->retireWebmasters();
+        $me = StaffEntitiesTest::makeUser($this->em, 'Plain Me', $this->email());
+
+        $this->assertSame(409, $this->update($me->getId(), ['isActive' => false], $me->getId())->getStatusCode());
+        $this->assertTrue($this->fresh($me)->getIsActive());
+    }
+
+    public function test_the_last_webmaster_keeps_the_role(): void
+    {
+        $webmaster = $this->retireWebmasters();
+        $last = StaffEntitiesTest::makeUser($this->em, 'Last Owner', $this->email(), [$webmaster]);
+        $cook = StaffEntitiesTest::makeRole($this->em, $this->unique('cook'), 'Cook');
+        // Someone else is logged in, so the self rule is out of the picture.
+        $session = 987654;
+
+        $drop = $this->update($last->getId(), ['roleIds' => [$cook->getId()]], $session);
+        $this->assertSame(409, $drop->getStatusCode());
+        $this->assertStringContainsString('τελευταίος', $this->json($drop)['error']['message']);
+        $deactivate = $this->update($last->getId(), ['isActive' => false], $session);
+        $this->assertSame(409, $deactivate->getStatusCode());
+        $this->assertStringContainsString('τελευταίος', $this->json($deactivate)['error']['message']);
+        $last = $this->fresh($last);
+        $this->assertTrue($last->getIsActive());
+        $this->assertTrue($last->hasRole('webmaster'));
+
+        // Edits that keep them an active webmaster go through.
+        $this->assertSame(200, $this->update($last->getId(), ['name' => 'Last Renamed', 'isActive' => true], $session)->getStatusCode());
+        $this->assertSame(200, $this->update($last->getId(), ['roleIds' => [$webmaster->getId(), $cook->getId()]], $session)->getStatusCode());
+
+        // An inactive webmaster cannot sign in, so does not count as a second one.
+        $inactive = StaffEntitiesTest::makeUser($this->em, 'Retired Owner', $this->email(), [$webmaster], false);
+        $this->assertSame(409, $this->update($last->getId(), ['isActive' => false], $session)->getStatusCode());
+        $this->assertSame(409, $this->update($last->getId(), ['roleIds' => []], $session)->getStatusCode());
+        // ...and losing that role costs nothing.
+        $this->assertSame(200, $this->update($inactive->getId(), ['roleIds' => []], $session)->getStatusCode());
+    }
+
+    public function test_with_a_second_active_webmaster_both_changes_succeed(): void
+    {
+        $webmaster = $this->retireWebmasters();
+        $first = StaffEntitiesTest::makeUser($this->em, 'First Owner', $this->email(), [$webmaster]);
+        $second = StaffEntitiesTest::makeUser($this->em, 'Second Owner', $this->email(), [$webmaster]);
+        $session = 987654;
+
+        $drop = $this->update($first->getId(), ['roleIds' => []], $session);
+        $this->assertSame(200, $drop->getStatusCode());
+        $this->assertSame([], $this->json($drop)['person']['roleIds']);
+
+        $deactivate = $this->update($second->getId(), ['isActive' => false], $session);
+        $this->assertSame(409, $deactivate->getStatusCode(), 'now the second is the last one');
+        // Put the first back, and then either can go.
+        $this->assertSame(200, $this->update($first->getId(), ['roleIds' => [$webmaster->getId()]], $session)->getStatusCode());
+        $deactivate = $this->update($second->getId(), ['isActive' => false], $session);
+        $this->assertSame(200, $deactivate->getStatusCode());
+        $this->assertFalse($this->json($deactivate)['person']['isActive']);
+    }
+
+    public function test_the_write_summary_matches_the_list_summary(): void
+    {
+        $user = StaffEntitiesTest::makeUser($this->em, 'Counted Worker', $this->email());
+        StaffEntitiesTest::makeScan($this->em, $user, '2030-02-01 09:00:00', null);
+        $before = $this->listPayload()['summary'];
+
+        $response = $this->update($user->getId(), ['isActive' => false]);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $summary = $this->json($response)['summary'];
+        $this->assertSame($this->listPayload()['summary'], $summary);
+        $this->assertSame(
+            ['active' => $before['active'] - 1, 'onShift' => $before['onShift'] - 1, 'inactive' => $before['inactive'] + 1],
+            $summary
+        );
+        $this->assertTrue($this->json($response)['person']['lastActive']['onShift']);
     }
 }

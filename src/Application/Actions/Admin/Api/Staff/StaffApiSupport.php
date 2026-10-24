@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Application\Actions\Admin\Api\Staff;
 
 use Application\Http\RouteId;
+use Application\Serializers\PersonSerializer;
 use Closure;
 use Doctrine\ORM\EntityManager;
 use Domain\Entities\Role;
@@ -170,6 +171,49 @@ final class StaffApiSupport
             . ($activeOnly ? ' AND u.isActive = true' : '') . ' ORDER BY u.id';
         $ids = $this->em->createQuery($dql)->setParameter('name', 'webmaster')->getSingleColumnResult();
         return array_map('intval', $ids);
+    }
+
+    /**
+     * The header counts: active people, active people on shift, and inactive people. The one rule the list
+     * and the write endpoints share. An inactive person with an open scan is not counted as on shift.
+     *
+     * @param User[] $users everyone
+     * @param array<int, array{at: \DateTimeImmutable, onShift: bool}> $activity from activity()
+     * @return array{active: int, onShift: int, inactive: int}
+     */
+    public static function summary(array $users, array $activity): array
+    {
+        $active = 0;
+        $onShift = 0;
+        foreach ($users as $user) {
+            if ($user->getIsActive()) {
+                $active++;
+                if ($activity[$user->getId()]['onShift'] ?? false) {
+                    $onShift++;
+                }
+            }
+        }
+        return ['active' => $active, 'onShift' => $onShift, 'inactive' => count($users) - $active];
+    }
+
+    /** What the write endpoints answer: the saved person and the refreshed header counts. */
+    public function personResponse(User $user): array
+    {
+        $activity = $this->activity();
+        return [
+            'person' => PersonSerializer::toArray($user, $activity[$user->getId()] ?? null, $this->blockers($user)),
+            'summary' => self::summary($this->users->findAll(), $activity),
+        ];
+    }
+
+    /** Whether any person already has this address, compared trimmed and case-insensitively. */
+    public function emailInUse(string $email): bool
+    {
+        $count = $this->em
+            ->createQuery('SELECT COUNT(u.id) FROM ' . User::class . ' u WHERE LOWER(TRIM(u.emailAddress)) = :email')
+            ->setParameter('email', mb_strtolower(trim($email)))
+            ->getSingleScalarResult();
+        return (int) $count > 0;
     }
 
     /** @return array<int, array{scans: int, shifts: int, orders: int, tokens: int}> */
