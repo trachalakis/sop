@@ -5,13 +5,8 @@ declare(strict_types=1);
 namespace Application\Actions\Admin\Api\Staff;
 
 use Application\Http\JsonResponse;
-use Application\Serializers\PermissionRowSerializer;
 use Application\Serializers\PersonSerializer;
-use Application\Serializers\RoleRefSerializer;
-use Application\Services\PermissionCatalog;
-use Domain\Entities\Role;
 use Domain\Entities\User;
-use Domain\Entities\UserPermission;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
@@ -44,46 +39,18 @@ final class ListStaff
         );
         // Names and labels are Greek: compare with the el_GR collation so an accented capital (Άννα) sorts with
         // its unaccented letter instead of after every plain one.
-        $text = $this->textComparison();
+        $text = StaffApiSupport::textComparison();
 
         // Active people first, then by name (id breaks ties so the order is stable).
         usort($people, fn(array $a, array $b) => ($b['isActive'] <=> $a['isActive'])
             ?: $text($a['name'], $b['name'])
             ?: $a['id'] <=> $b['id']);
 
-        $counts = $this->support->peopleCounts();
-        $roles = array_map(
-            fn(Role $r) => RoleRefSerializer::toArray($r, $counts[$r->getId()] ?? 0),
-            $this->support->roles()->findAll()
-        );
-        usort($roles, fn(array $a, array $b) => $text($a['label'], $b['label']) ?: $a['id'] <=> $b['id']);
-
-        $groupOrder = array_flip(PermissionCatalog::groups());
-        $groupRank = fn(array $row) => $groupOrder[$row['group']] ?? count($groupOrder);
-        $permissions = array_map(
-            fn(UserPermission $p) => PermissionRowSerializer::toArray($p),
-            $this->support->permissions()->findAll()
-        );
-        usort($permissions, fn(array $a, array $b) => ($groupRank($a) <=> $groupRank($b))
-            ?: $text($a['label'], $b['label'])
-            ?: $a['id'] <=> $b['id']);
-
         return [
             'people' => $people,
-            'roles' => $roles,
-            'permissions' => $permissions,
+            'roles' => $this->support->rolesPayload(),
+            'permissions' => $this->support->permissionsPayload(),
             'summary' => StaffApiSupport::summary($users, $activity),
         ];
-    }
-
-    /** @return callable(string, string): int */
-    private function textComparison(): callable
-    {
-        $collator = class_exists(\Collator::class) ? \Collator::create('el_GR') : null;
-        if ($collator === null) {
-            // Without intl: byte order on the lower-cased text, so Greek accents sort apart, but it still runs.
-            return fn(string $a, string $b): int => strcmp(mb_strtolower($a), mb_strtolower($b));
-        }
-        return fn(string $a, string $b): int => (int) $collator->compare($a, $b);
     }
 }

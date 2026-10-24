@@ -5,11 +5,16 @@ declare(strict_types=1);
 namespace Application\Actions\Admin\Api\Staff;
 
 use Application\Http\RouteId;
+use Application\Serializers\PermissionRowSerializer;
 use Application\Serializers\PersonSerializer;
+use Application\Serializers\RoleRefSerializer;
+use Application\Services\PermissionCatalog;
 use Closure;
 use Doctrine\ORM\EntityManager;
+use Domain\Entities\DailyRoleSlot;
 use Domain\Entities\Role;
 use Domain\Entities\User;
+use Domain\Entities\UserPermission;
 use Domain\Repositories\RolesRepository;
 use Domain\Repositories\ScansRepository;
 use Domain\Repositories\UserPermissionsRepository;
@@ -122,6 +127,99 @@ final class StaffApiSupport
             $counts[(int) $row['id']] = (int) $row['people'];
         }
         return $counts;
+    }
+
+    /**
+     * What still points at this role, for the delete guard: the people holding it (active or not), the daily
+     * schedule slots using it, and the permission rows naming it. The database cascades the first two, so a
+     * delete without this check would silently strip the role from people and wipe it from the schedule.
+     *
+     * @return array{people: int, slots: int, permissions: int}
+     */
+    public function roleBlockers(Role $role): array
+    {
+        $slots = $this->em
+            ->createQuery('SELECT COUNT(s.id) FROM ' . DailyRoleSlot::class . ' s WHERE s.role = :role')
+            ->setParameter('role', $role)
+            ->getSingleScalarResult();
+        return [
+            'people' => $this->peopleCounts()[$role->getId()] ?? 0,
+            'slots' => (int) $slots,
+            'permissions' => $this->permissionsNaming($role->getName()),
+        ];
+    }
+
+    /** How many `user_permissions` rows list this role name in `allowed_roles`. */
+    public function permissionsNaming(string $roleName): int
+    {
+        return count(array_filter(
+            $this->permissions->findAll(),
+            fn(UserPermission $p) => in_array($roleName, $p->getAllowedRoles(), true)
+        ));
+    }
+
+    /**
+     * Greek text compared with the el_GR collation, so an accented capital (Άννα) sorts with its unaccented
+     * letter instead of after every plain one. Without intl it falls back to byte order on the lower-cased text.
+     *
+     * @return callable(string, string): int
+     */
+    public static function textComparison(): callable
+    {
+        $collator = class_exists(\Collator::class) ? \Collator::create('el_GR') : null;
+        if ($collator === null) {
+            return fn(string $a, string $b): int => strcmp(mb_strtolower($a), mb_strtolower($b));
+        }
+        return fn(string $a, string $b): int => (int) $collator->compare($a, $b);
+    }
+
+    /**
+     * Every role as the page shows it, sorted by label (id breaks ties). The one list ListStaff and the role
+     * write endpoints answer with.
+     *
+     * @param array<int, int>|null $counts from peopleCounts(); read here when the caller has none
+     * @return array<int, array>
+     */
+    public function rolesPayload(?array $counts = null): array
+    {
+        $counts ??= $this->peopleCounts();
+        $roles = array_map(
+            fn(Role $r) => RoleRefSerializer::toArray($r, $counts[$r->getId()] ?? 0),
+            $this->roles->findAll()
+        );
+        $text = self::textComparison();
+        usort($roles, fn(array $a, array $b) => $text($a['label'], $b['label']) ?: $a['id'] <=> $b['id']);
+        return $roles;
+    }
+
+    /**
+     * Every permission row as the page shows it: grouped in the catalog's order, then by label.
+     *
+     * @return array<int, array>
+     */
+    public function permissionsPayload(): array
+    {
+        $text = self::textComparison();
+        $groupOrder = array_flip(PermissionCatalog::groups());
+        $groupRank = fn(array $row) => $groupOrder[$row['group']] ?? count($groupOrder);
+        $permissions = array_map(
+            fn(UserPermission $p) => PermissionRowSerializer::toArray($p),
+            $this->permissions->findAll()
+        );
+        usort($permissions, fn(array $a, array $b) => ($groupRank($a) <=> $groupRank($b))
+            ?: $text($a['label'], $b['label'])
+            ?: $a['id'] <=> $b['id']);
+        return $permissions;
+    }
+
+    /** What the role write endpoints answer: the saved role and the refreshed role list. */
+    public function roleResponse(Role $role): array
+    {
+        $counts = $this->peopleCounts();
+        return [
+            'role' => RoleRefSerializer::toArray($role, $counts[$role->getId()] ?? 0),
+            'roles' => $this->rolesPayload($counts),
+        ];
     }
 
     /**

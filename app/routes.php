@@ -9,6 +9,9 @@ use Application\Actions\Admin\Api\Tables\UpdateTable as ApiUpdateTable;
 use Application\Actions\Admin\Api\Tables\DeleteTable as ApiDeleteTable;
 use Application\Actions\Admin\Api\Tables\SortTables as ApiSortTables;
 use Application\Actions\Admin\Api\Menus\ListMenus as ApiListMenus;
+use Application\Actions\Admin\Api\Roles\CreateRole as ApiCreateRole;
+use Application\Actions\Admin\Api\Roles\DeleteRole as ApiDeleteRole;
+use Application\Actions\Admin\Api\Roles\UpdateRole as ApiUpdateRole;
 use Application\Actions\Admin\Api\Staff\CreatePerson as ApiCreatePerson;
 use Application\Actions\Admin\Api\Staff\DeletePerson as ApiDeletePerson;
 use Application\Actions\Admin\Api\Staff\ListStaff as ApiListStaff;
@@ -214,6 +217,9 @@ return function (App $app, $container) {
         $group->post('/api/staff', ApiCreatePerson::class);
         $group->put('/api/staff/{id:[0-9]+}', ApiUpdatePerson::class);
         $group->delete('/api/staff/{id:[0-9]+}', ApiDeletePerson::class);
+        $group->post('/api/roles', ApiCreateRole::class);
+        $group->put('/api/roles/{id:[0-9]+}', ApiUpdateRole::class);
+        $group->delete('/api/roles/{id:[0-9]+}', ApiDeleteRole::class);
 
         // JSON API — Supplies
         $group->get('/api/supplies', ApiListSupplies::class);
