@@ -9,12 +9,6 @@ use Application\Actions\Admin\Api\Supplies\DeleteSupply;
 use Application\Actions\Admin\Api\Supplies\ListSupplies;
 use Application\Actions\Admin\Api\Supplies\UpdateSupply;
 use Doctrine\Common\Collections\ArrayCollection;
-use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Driver\AbstractPostgreSQLDriver;
-use Doctrine\DBAL\Driver\PDO\Connection as PdoConnection;
-use Doctrine\DBAL\Logging\Middleware as LoggingMiddleware;
-use Doctrine\ORM\EntityManager;
-use Doctrine\ORM\ORMSetup;
 use Domain\Entities\ShoppingList;
 use Domain\Entities\ShoppingListEntry;
 use Domain\Entities\Supplier;
@@ -24,8 +18,8 @@ use Domain\Entities\SupplyPriceHistory;
 use Domain\Enums\RecipeKind;
 use Domain\Enums\SupplyUnit;
 use Application\Actions\Admin\Api\Supplies\SupplyApiSupport;
-use Psr\Log\AbstractLogger;
 use Tests\Support\ApiTestCase;
+use Tests\Support\QueryLog;
 
 final class SuppliesApiTest extends ApiTestCase
 {
@@ -194,35 +188,8 @@ final class SuppliesApiTest extends ApiTestCase
         }
         $this->em->flush();
 
-        // A fresh EntityManager on its own connection, with every statement logged.
-        $logger = new class extends AbstractLogger {
-            /** @var string[] */
-            public array $sql = [];
-
-            public function log($level, string|\Stringable $message, array $context = []): void
-            {
-                if (isset($context['sql'])) {
-                    $this->sql[] = $context['sql'];
-                }
-            }
-        };
-        $config = ORMSetup::createAttributeMetadataConfig(paths: [__DIR__ . '/../../src/Domain/Entities'], isDevMode: true);
-        $config->enableNativeLazyObjects(true);
-        // The seeded rows live in the test's uncommitted transaction, so the logged connection has to reuse
-        // the test's own PDO handle rather than open a second one.
-        $pdo = $this->em->getConnection()->getNativeConnection();
-        $driver = new class ($pdo) extends AbstractPostgreSQLDriver {
-            public function __construct(private \PDO $pdo)
-            {
-            }
-
-            public function connect(array $params): PdoConnection
-            {
-                return new PdoConnection($this->pdo);
-            }
-        };
-        $connection = new Connection([], (new LoggingMiddleware($logger))->wrap($driver), $config);
-        $em = new EntityManager($connection, $config);
+        $log = new QueryLog($this->em);
+        $em = $log->em();
         $support = new SupplyApiSupport(
             $em->getRepository(Supply::class),
             $em->getRepository(Supplier::class),
@@ -233,9 +200,8 @@ final class SuppliesApiTest extends ApiTestCase
         $payload = (new ListSupplies($support))->payload();
 
         $this->assertGreaterThanOrEqual(5, count($payload['supplies']));
-        $selects = array_filter($logger->sql, fn(string $sql) => str_starts_with(ltrim($sql), 'SELECT'));
         // groups, supplies + back-ups (fetch-join), suppliers, and the three grouped helpers.
-        $this->assertSame(6, count($selects), implode("\n", $logger->sql));
+        $this->assertCount(6, $log->selects(), $log->dump());
     }
 
     public function test_create_validates_then_persists(): void

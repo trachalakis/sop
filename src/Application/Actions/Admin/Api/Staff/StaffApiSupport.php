@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Application\Actions\Admin\Api\Staff;
 
+use Application\Http\RouteId;
 use Closure;
 use Doctrine\ORM\EntityManager;
 use Domain\Entities\Role;
@@ -80,6 +81,13 @@ final class StaffApiSupport
      */
     public function rolesById(array $ids): ?array
     {
+        // An id outside int4 reaches the column as SQLSTATE 22003 (a 500); it cannot name a role, so no id set
+        // containing one resolves. Guarded here so no caller has to remember to.
+        foreach ($ids as $id) {
+            if (RouteId::from($id) === null) {
+                return null;
+            }
+        }
         $ids = array_values(array_unique($ids));
         if ($ids === []) {
             return [];
@@ -140,12 +148,19 @@ final class StaffApiSupport
     /** The logged-in user's id, or null when nobody is (or the session holds no user). */
     public function sessionUserId(): ?int
     {
-        $id = ($this->sessionUserId)();
+        try {
+            $id = ($this->sessionUserId)();
+        } catch (\Throwable) {
+            // A container miss or a stale serialized user: nobody usable is logged in.
+            return null;
+        }
         return is_int($id) ? $id : null;
     }
 
     /**
      * Ids of the people holding the `webmaster` role, for "never remove the last one" checks.
+     *
+     * An inactive webmaster cannot sign in, so a guard protecting against lock-out passes `$activeOnly = true`.
      *
      * @return int[] ascending; includes inactive people unless $activeOnly
      */

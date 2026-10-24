@@ -7,12 +7,6 @@ namespace Tests\Functional;
 use Application\Actions\Admin\Api\Staff\ListStaff;
 use Application\Actions\Admin\Api\Staff\StaffApiSupport;
 use DateTime;
-use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Driver\AbstractPostgreSQLDriver;
-use Doctrine\DBAL\Driver\PDO\Connection as PdoConnection;
-use Doctrine\DBAL\Logging\Middleware as LoggingMiddleware;
-use Doctrine\ORM\EntityManager;
-use Doctrine\ORM\ORMSetup;
 use DateTimeImmutable;
 use Domain\Entities\DailyRoleSlot;
 use Domain\Entities\Order;
@@ -21,8 +15,8 @@ use Domain\Entities\Scan;
 use Domain\Entities\User;
 use Domain\Entities\UserPermission;
 use Domain\Entities\WorkShift;
-use Psr\Log\AbstractLogger;
 use Tests\Support\ApiTestCase;
+use Tests\Support\QueryLog;
 
 final class StaffApiTest extends ApiTestCase
 {
@@ -149,6 +143,27 @@ final class StaffApiTest extends ApiTestCase
         );
         $this->assertGreaterThanOrEqual(1, $payload['summary']['onShift']);
         $this->assertGreaterThanOrEqual(1, $payload['summary']['inactive']);
+    }
+
+    public function test_people_and_roles_sort_by_greek_alphabet_ignoring_accents(): void
+    {
+        $names = ['Βασιλική', 'Άννα', 'Αλέξης'];
+        $users = [];
+        $roles = [];
+        foreach ($names as $name) {
+            $users[$name] = StaffEntitiesTest::makeUser($this->em, $name, $this->email());
+            $roles[$name] = StaffEntitiesTest::makeRole($this->em, $this->unique('greek'), $name);
+        }
+        $payload = $this->listPayload();
+
+        $order = fn(array $rows, array $byName) => array_values(array_filter(
+            array_column($rows, 'id'),
+            fn(int $id) => in_array($id, array_map(fn($e) => $e->getId(), $byName), true)
+        ));
+        $expect = fn(array $byName) => array_map(fn(string $n) => $byName[$n]->getId(), ['Αλέξης', 'Άννα', 'Βασιλική']);
+
+        $this->assertSame($expect($users), $order($payload['people'], $users));
+        $this->assertSame($expect($roles), $order($payload['roles'], $roles));
     }
 
     public function test_an_inactive_person_with_an_open_scan_is_on_shift_on_the_wire(): void
@@ -288,6 +303,10 @@ final class StaffApiTest extends ApiTestCase
         $this->assertSame([$a->getId(), $b->getId()], array_keys($byId));
         $this->assertNull($support->rolesById([$a->getId(), 2147483647]));
         $this->assertSame([], $support->rolesById([]));
+        // Ids outside int4 (or not positive) can never name a role; they must not reach the query (SQLSTATE 22003).
+        foreach ([2147483648, 0, -1] as $bad) {
+            $this->assertNull($support->rolesById([$a->getId(), $bad]), "id $bad");
+        }
 
         $counts = $support->peopleCounts();
         $this->assertSame([2, 1], [$counts[$a->getId()], $counts[$b->getId()]]);
@@ -295,12 +314,29 @@ final class StaffApiTest extends ApiTestCase
 
         $this->assertNull($support->sessionUserId());
         $this->assertSame(7, $this->support(7)->sessionUserId());
+        // A provider that throws (a container miss, a stale serialized user) means nobody is logged in.
+        $throwing = new StaffApiSupport(
+            $support->users(),
+            $support->roles(),
+            $support->permissions(),
+            $this->container->get(\Domain\Repositories\ScansRepository::class),
+            $this->em,
+            function (): ?int {
+                throw new \RuntimeException('no session');
+            }
+        );
+        $this->assertNull($throwing->sessionUserId());
 
         $webmaster = $this->roleNamed('webmaster', 'Webmaster');
         $admin = StaffEntitiesTest::makeUser($this->em, 'Admin Person', $this->email(), [$webmaster], false);
         $ids = $support->webmasterIds();
         $this->assertContains($admin->getId(), $ids);
         $this->assertNotContains($user->getId(), $ids);
+        // An inactive webmaster cannot sign in, so the active-only list leaves them out.
+        $this->assertNotContains($admin->getId(), $support->webmasterIds(true));
+        $activeAdmin = StaffEntitiesTest::makeUser($this->em, 'Active Admin', $this->email(), [$webmaster], true);
+        $this->assertContains($activeAdmin->getId(), $support->webmasterIds(true));
+        $this->assertContains($activeAdmin->getId(), $support->webmasterIds());
 
     }
 
@@ -314,32 +350,8 @@ final class StaffApiTest extends ApiTestCase
             $this->makeOrder($user, $user);
         }
 
-        $logger = new class extends AbstractLogger {
-            /** @var string[] */
-            public array $sql = [];
-
-            public function log($level, string|\Stringable $message, array $context = []): void
-            {
-                if (isset($context['sql'])) {
-                    $this->sql[] = $context['sql'];
-                }
-            }
-        };
-        $config = ORMSetup::createAttributeMetadataConfig(paths: [__DIR__ . '/../../src/Domain/Entities'], isDevMode: true);
-        $config->enableNativeLazyObjects(true);
-        // The seeded rows live in the test's uncommitted transaction, so reuse the test's own PDO handle.
-        $pdo = $this->em->getConnection()->getNativeConnection();
-        $driver = new class ($pdo) extends AbstractPostgreSQLDriver {
-            public function __construct(private \PDO $pdo)
-            {
-            }
-
-            public function connect(array $params): PdoConnection
-            {
-                return new PdoConnection($this->pdo);
-            }
-        };
-        $em = new EntityManager(new Connection([], (new LoggingMiddleware($logger))->wrap($driver), $config), $config);
+        $log = new QueryLog($this->em);
+        $em = $log->em();
         $support = new StaffApiSupport(
             $em->getRepository(User::class),
             $em->getRepository(Role::class),
@@ -351,9 +363,8 @@ final class StaffApiTest extends ApiTestCase
         $payload = (new ListStaff($support))->payload();
 
         $this->assertGreaterThanOrEqual(5, count($payload['people']));
-        $selects = array_filter($logger->sql, fn(string $sql) => str_starts_with(ltrim($sql), 'SELECT'));
         // people + their roles (fetch-join), roles, people per role, permissions, last scans, blockers.
-        $this->assertSame(6, count($selects), implode("\n", $logger->sql));
-        $this->assertSame(count($logger->sql), count($selects), 'the page load only reads');
+        $this->assertCount(6, $log->selects(), $log->dump());
+        $this->assertCount(6, $log->sql, 'the page load only reads');
     }
 }
