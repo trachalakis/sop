@@ -89,8 +89,10 @@
 **Interfaces:**
 - Consumes: Task 1's fixtures.
 - Produces: `repair_serialized_roles(PDO $pdo, bool $apply): array` in `migrations/lib/serialized_role_repair.php` — the whole repair as one function over one connection, returning
-  `{rows: [{roleId, tokens, droppedTokens, userIds, pairsCreated}], rolesCreated: string[], blockedBySlots: int[]}`.
-  It writes only when `$apply` is true, and when `blockedBySlots` is non-empty it writes nothing at all. The migration script is a thin wrapper: bootstrap, call it, print the report, exit 1 on a block.
+  `{rows: [{roleId, tokens, droppedTokens, userIds, pairsCreated}], rolesCreated: string[], blockedBySlots: int[], blockedByRoleLoss: int[]}`
+  (**corrected during execution:** `blockedByRoleLoss` was added after the task review — a row whose every token is
+  dropped and which has users would otherwise be deleted, cascading away its users' only role attachment silently).
+  It writes only when `$apply` is true, and when either blocked list is non-empty it writes nothing at all. The migration script is a thin wrapper: bootstrap, call it, print the report, exit 1 on a block.
 
 Why a library function and a test: this is the one irreversible step of the branch — it deletes role rows and inserts 60 `user_roles` pairs over historical data — and `--dry-run` alone cannot prove the pairs are the right ones.
 
