@@ -6,7 +6,7 @@ declare(strict_types=1);
 /*
  * Repairs the roles rows whose name/label are serialized PHP arrays: each user attached to one gets the roles it
  * names (creating a role that is reserved or named by a permission, dropping tokens nothing uses), then the
- * corrupt row is deleted. Refuses to run (exit 1) when a daily_role_slots row points at a corrupt role.
+ * corrupt row is deleted. Refuses to run (exit 1) when a daily_role_slots row points at a corrupt role, or when a corrupt row would leave its users with no role.
  * Idempotent. --dry-run runs the whole repair, prints the report and rolls back.
  */
 
@@ -25,7 +25,7 @@ try {
         $pairs += $row['pairsCreated'];
         $users += count($row['userIds']);
         echo sprintf(
-            "Role %d: tokens [%s], dropped [%s], %d user(s), %d pair(s) created, %d skipped as existing.\n",
+            "Role %d: tokens [%s], dropped [%s], %d user(s), %d pair(s) created, %d skipped as already held.\n",
             $row['roleId'], implode(',', $row['tokens']), implode(',', $row['droppedTokens']),
             count($row['userIds']), $row['pairsCreated'], $skipped
         );
@@ -33,9 +33,19 @@ try {
     echo count($report['rows']) . " corrupt role row(s), {$users} user attachment(s), {$pairs} user_roles pair(s) created.\n";
     echo count($report['rolesCreated']) . " role(s) created: [" . implode(',', $report['rolesCreated']) . "].\n";
 
-    if ($report['blockedBySlots'] !== []) {
+    if ($report['blockedBySlots'] !== [] || $report['blockedByRoleLoss'] !== []) {
         $pdo->rollBack();
-        fwrite(STDERR, "Blocked: daily_role_slots reference corrupt role id(s) [" . implode(',', $report['blockedBySlots']) . "]. Nothing written.\n");
+        if ($report['blockedBySlots'] !== []) {
+            fwrite(STDERR, "Blocked: daily_role_slots reference corrupt role id(s) [" . implode(',', $report['blockedBySlots']) . "]. Nothing written.\n");
+        }
+        foreach ($report['rows'] as $row) {
+            if (in_array($row['roleId'], $report['blockedByRoleLoss'], true)) {
+                fwrite(STDERR, sprintf(
+                    "Blocked: role %d names no usable role, so deleting it would leave user(s) [%s] with no role at all. Deal with these rows by hand. Nothing written.\n",
+                    $row['roleId'], implode(',', $row['userIds'])
+                ));
+            }
+        }
         exit(1);
     }
 

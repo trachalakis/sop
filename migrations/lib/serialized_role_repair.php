@@ -17,16 +17,24 @@ const SERIALIZED_ROLE_REPAIR_RESERVED_NAMES = ['webmaster', 'employee', 'termina
  * @return array{
  *     rows: list<array{roleId: int, tokens: list<string>, droppedTokens: list<string>, userIds: list<int>, pairsCreated: int}>,
  *     rolesCreated: list<string>,
- *     blockedBySlots: list<int>
+ *     blockedBySlots: list<int>,
+ *     blockedByRoleLoss: list<int>
  * }
  *
  * A token with no role of that name becomes a role only when it is reserved or some user_permissions.allowed_roles
  * value names it; any other token is dropped. Writes only when $apply is true, and writes nothing at all when
- * blockedBySlots is non-empty (deleting a role cascades to its daily_role_slots, which would erase scheduling history).
+ * blockedBySlots or blockedByRoleLoss is non-empty. Deleting a role cascades to its daily_role_slots (scheduling
+ * history), and a corrupt row whose every token is dropped but which has users would leave those users with no role
+ * at all, so both are blocks for a human to resolve, never warnings.
+ * Must be called inside a transaction owned by the caller.
  */
 function repair_serialized_roles(PDO $pdo, bool $apply): array
 {
-    $report = ['rows' => [], 'rolesCreated' => [], 'blockedBySlots' => []];
+    if (!$pdo->inTransaction()) {
+        throw new RuntimeException('repair_serialized_roles() must run inside a transaction opened by the caller.');
+    }
+
+    $report = ['rows' => [], 'rolesCreated' => [], 'blockedBySlots' => [], 'blockedByRoleLoss' => []];
 
     $corrupt = $pdo->query("SELECT id, name FROM roles WHERE name ~ '^a:\\d+:\\{' ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
     if ($corrupt === []) {
@@ -57,6 +65,7 @@ function repair_serialized_roles(PDO $pdo, bool $apply): array
     }
 
     $usersOf = $pdo->prepare('SELECT user_id FROM user_roles WHERE role_id = ? ORDER BY user_id');
+    $planned = []; // "userId:token" pairs already counted for an earlier corrupt row
     $holds = $pdo->prepare('SELECT 1 FROM user_roles WHERE user_id = ? AND role_id = ?');
 
     $plan = []; // list of [roleId, kept tokens, userIds]
@@ -72,13 +81,12 @@ function repair_serialized_roles(PDO $pdo, bool $apply): array
             }
             $tokens[trim($token)] = true;
         }
-        $tokens = array_keys($tokens);
+        $tokens = array_map('strval', array_keys($tokens)); // numeric-looking keys come back as int
 
         $kept = [];
         $dropped = [];
         foreach ($tokens as $token) {
-            $token = (string) $token;
-            if (isset($roleIds[$token])) {
+            if (array_key_exists($token, $roleIds)) {
                 $kept[] = $token;
             } elseif (in_array($token, SERIALIZED_ROLE_REPAIR_RESERVED_NAMES, true) || isset($permitted[$token])) {
                 $roleIds[$token] = null; // to be created; the id arrives when applying
@@ -95,12 +103,17 @@ function repair_serialized_roles(PDO $pdo, bool $apply): array
         $pairs = 0;
         foreach ($kept as $token) {
             foreach ($userIds as $userId) {
-                $already = false;
+                if (isset($planned["{$userId}:{$token}"])) {
+                    continue;
+                }
+                $planned["{$userId}:{$token}"] = true;
                 if ($roleIds[$token] !== null) {
                     $holds->execute([$userId, $roleIds[$token]]);
-                    $already = $holds->fetchColumn() !== false;
+                    if ($holds->fetchColumn() !== false) {
+                        continue;
+                    }
                 }
-                $pairs += $already ? 0 : 1;
+                $pairs++;
             }
         }
 
@@ -112,9 +125,12 @@ function repair_serialized_roles(PDO $pdo, bool $apply): array
             'pairsCreated' => $pairs,
         ];
         $plan[] = [$kept, $userIds];
+        if ($kept === [] && $userIds !== []) {
+            $report['blockedByRoleLoss'][] = (int) $row['id'];
+        }
     }
 
-    if (!$apply || $report['blockedBySlots'] !== []) {
+    if (!$apply || $report['blockedBySlots'] !== [] || $report['blockedByRoleLoss'] !== []) {
         return $report;
     }
 

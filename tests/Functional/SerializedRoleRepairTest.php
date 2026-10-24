@@ -72,8 +72,8 @@ final class SerializedRoleRepairTest extends DatabaseTestCase
 
     public function test_a_corrupt_row_is_expanded_into_the_roles_it_names(): void
     {
-        $employee = $this->role('employee');
-        $waiter = $this->role('waiter');
+        $this->role('employee');
+        $this->role('waiter');
         $corrupt = $this->corruptRole(['employee', 'waiter', 'boh']);
         $a = $this->user('Repair A', [$corrupt]);
         $b = $this->user('Repair B', [$corrupt]);
@@ -190,7 +190,7 @@ final class SerializedRoleRepairTest extends DatabaseTestCase
 
         $report = repair_serialized_roles($this->pdo, true);
 
-        $this->assertSame(['rows' => [], 'rolesCreated' => [], 'blockedBySlots' => []], $report);
+        $this->assertSame(['rows' => [], 'rolesCreated' => [], 'blockedBySlots' => [], 'blockedByRoleLoss' => []], $report);
         $this->assertSame($before, $this->snapshot());
     }
 
@@ -202,5 +202,124 @@ final class SerializedRoleRepairTest extends DatabaseTestCase
 
         $this->assertTrue($this->pdo->inTransaction(), 'the caller owns the transaction');
         $this->assertSame(1, $this->em->getConnection()->getTransactionNestingLevel());
+    }
+
+    public function test_two_corrupt_rows_naming_the_same_missing_role_create_it_once(): void
+    {
+        $token = 'shared_' . bin2hex(random_bytes(3));
+        $this->pdo->prepare('INSERT INTO user_permissions (path, allowed_roles) VALUES (?, ?)')
+            ->execute(['/test/repair-' . $token, $token]);
+        $first = $this->corruptRole([$token, 'one_' . bin2hex(random_bytes(3))]);
+        $second = $this->corruptRole([$token, 'two_' . bin2hex(random_bytes(3))]);
+        $a = $this->user('Repair First', [$first]);
+        $b = $this->user('Repair Second', [$second]);
+
+        $report = repair_serialized_roles($this->pdo, true);
+
+        $this->assertSame([$token], $report['rolesCreated']);
+        $this->assertSame([$token], $this->roleNamesOf($a->getId()));
+        $this->assertSame([$token], $this->roleNamesOf($b->getId()));
+    }
+
+    public function test_a_row_whose_every_token_is_dropped_blocks_the_whole_repair_when_it_has_users(): void
+    {
+        $this->role('employee');
+        $lossy = $this->corruptRole(['foh_' . bin2hex(random_bytes(3))]);
+        $healthy = $this->corruptRole(['employee', 'boh_' . bin2hex(random_bytes(3))]);
+        $stranded = $this->user('Repair Stranded', [$lossy]);
+        $this->user('Repair Healthy', [$healthy]);
+        $before = $this->snapshot();
+
+        $report = repair_serialized_roles($this->pdo, true);
+
+        $this->assertSame([$lossy->getId()], $report['blockedByRoleLoss']);
+        $this->assertSame([], $report['blockedBySlots']);
+        $this->assertSame($before, $this->snapshot(), 'a block writes nothing, not even for the healthy row');
+        $this->assertTrue($this->roleExists($lossy->getName()));
+        $this->assertTrue($this->roleExists($healthy->getName()));
+        $this->assertNotSame([], $this->roleNamesOf($stranded->getId()));
+    }
+
+    public function test_a_row_whose_every_token_is_dropped_is_deleted_when_it_has_no_users(): void
+    {
+        $lossy = $this->corruptRole(['foh_' . bin2hex(random_bytes(3))]);
+        $name = $lossy->getName();
+
+        $report = repair_serialized_roles($this->pdo, true);
+
+        $this->assertSame([], $report['blockedByRoleLoss']);
+        $this->assertFalse($this->roleExists($name));
+        $this->assertSame([], $report['rows'][0]['userIds']);
+        $this->assertSame(0, $report['rows'][0]['pairsCreated']);
+    }
+
+    public function test_a_user_attached_to_two_corrupt_rows_sharing_a_token_is_counted_and_paired_once(): void
+    {
+        $this->role('employee');
+        $this->role('waiter');
+        $first = $this->corruptRole(['employee']);
+        $second = $this->corruptRole(['employee', 'waiter']);
+        $user = $this->user('Repair Twice', [$first, $second]);
+
+        $report = repair_serialized_roles($this->pdo, true);
+
+        $this->assertSame(2, array_sum(array_column($report['rows'], 'pairsCreated')));
+        $this->assertSame(['employee', 'waiter'], $this->roleNamesOf($user->getId()));
+    }
+
+    public function test_a_numeric_token_stays_a_string_in_the_report(): void
+    {
+        $this->role('employee');
+        $this->corruptRole(['123', 'employee']);
+
+        $report = repair_serialized_roles($this->pdo, false);
+
+        $this->assertSame(['123', 'employee'], $report['rows'][0]['tokens']);
+        $this->assertSame(['123'], $report['rows'][0]['droppedTokens']);
+    }
+
+    public function test_it_refuses_to_run_outside_a_transaction(): void
+    {
+        $params = $this->em->getConnection()->getParams();
+        $bare = new PDO(
+            sprintf('pgsql:host=%s;dbname=%s', $params['host'], $params['dbname']),
+            $params['user'],
+            $params['password'],
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+        );
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('transaction');
+        repair_serialized_roles($bare, false);
+    }
+
+    /** @return array<string, array{0: string}> */
+    public static function unparseableRoleNames(): array
+    {
+        return [
+            'not unserializable' => ['a:2:{broken'],
+            'a nested array' => [serialize([['employee']])],
+            'a non-string scalar' => [serialize([5])],
+            'an empty token' => [serialize([''])],
+            'a whitespace token' => [serialize(['   '])],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('unparseableRoleNames')]
+    public function test_a_malformed_serialized_row_aborts_without_writing(string $name): void
+    {
+        $this->role('employee');
+        $healthy = $this->corruptRole(['employee']);
+        $this->user('Repair Healthy', [$healthy]);
+        // unique name per case; the marker keeps a:N:{ prefix and, for a:2:{broken, stays unparseable
+        StaffEntitiesTest::makeRole($this->em, $name . '#' . bin2hex(random_bytes(3)), 'Malformed');
+        $before = $this->snapshot();
+
+        try {
+            repair_serialized_roles($this->pdo, true);
+            $this->fail('Expected a RuntimeException');
+        } catch (\RuntimeException) {
+            $this->assertSame($before, $this->snapshot());
+        }
     }
 }
