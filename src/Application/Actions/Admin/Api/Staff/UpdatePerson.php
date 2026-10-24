@@ -28,6 +28,7 @@ final class UpdatePerson
         }
         ['data' => $data, 'errors' => $errors] = PersonInput::parse($body, false);
         ['rolesById' => $rolesById, 'errors' => $lookupErrors] = StaffGuards::lookupErrors($data, $user, $this->support);
+        // parse() keeps a key out of `data` when it errored, so a lookup error never collides with a parse error.
         $errors += $lookupErrors;
         if ($errors !== []) {
             return JsonResponse::error($response, 422, 'validation', 'Μη έγκυρα στοιχεία', $errors);

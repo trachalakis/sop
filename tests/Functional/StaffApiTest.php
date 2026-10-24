@@ -25,6 +25,9 @@ use Tests\Support\QueryLog;
 
 final class StaffApiTest extends ApiTestCase
 {
+    /** Added to a person's id to get a session user id that is not the person being saved. */
+    private const NOT_THE_TARGET = 1_000_000;
+
     private function email(): string
     {
         return 'staff-' . bin2hex(random_bytes(4)) . '@example.test';
@@ -443,7 +446,7 @@ final class StaffApiTest extends ApiTestCase
             'hourlyRate' => 11.5, 'phone' => '6900000000', 'notes' => 'opens on Fridays',
         ]);
 
-        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(201, $response->getStatusCode());
         $body = $this->json($response);
         $this->assertSame(['person', 'summary'], array_keys($body));
         $person = $body['person'];
@@ -471,7 +474,7 @@ final class StaffApiTest extends ApiTestCase
     {
         $response = $this->create($this->newPerson(['pin' => '90210']));
 
-        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(201, $response->getStatusCode());
         $raw = (string) $response->getBody();
         $person = $this->json($response)['person'];
         $this->assertSame([[], 0, null, null, true], [$person['roleIds'], $person['hourlyRate'], $person['phone'], $person['notes'], $person['isActive']]);
@@ -490,7 +493,7 @@ final class StaffApiTest extends ApiTestCase
     {
         $response = $this->create($this->newPerson(['roleIds' => []]));
 
-        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(201, $response->getStatusCode());
         $this->assertSame([], $this->json($response)['person']['roleIds']);
     }
 
@@ -502,7 +505,7 @@ final class StaffApiTest extends ApiTestCase
             $this->assertSame(['pin'], array_keys($this->json($response)['error']['fields']), json_encode($bad));
         }
         foreach (['0000', '12345678'] as $good) {
-            $this->assertSame(200, $this->create($this->newPerson(['pin' => $good]))->getStatusCode(), $good);
+            $this->assertSame(201, $this->create($this->newPerson(['pin' => $good]))->getStatusCode(), $good);
         }
 
         $user = StaffEntitiesTest::makeUser($this->em, 'Pin Holder', $this->email(), [], true, '1111');
@@ -723,7 +726,7 @@ final class StaffApiTest extends ApiTestCase
         $last = StaffEntitiesTest::makeUser($this->em, 'Last Owner', $this->email(), [$webmaster]);
         $cook = StaffEntitiesTest::makeRole($this->em, $this->unique('cook'), 'Cook');
         // Someone else is logged in, so the self rule is out of the picture.
-        $session = 987654;
+        $session = $last->getId() + self::NOT_THE_TARGET;
 
         $drop = $this->update($last->getId(), ['roleIds' => [$cook->getId()]], $session);
         $this->assertSame(409, $drop->getStatusCode());
@@ -752,7 +755,7 @@ final class StaffApiTest extends ApiTestCase
         $webmaster = $this->retireWebmasters();
         $first = StaffEntitiesTest::makeUser($this->em, 'First Owner', $this->email(), [$webmaster]);
         $second = StaffEntitiesTest::makeUser($this->em, 'Second Owner', $this->email(), [$webmaster]);
-        $session = 987654;
+        $session = $first->getId() + self::NOT_THE_TARGET;
 
         $drop = $this->update($first->getId(), ['roleIds' => []], $session);
         $this->assertSame(200, $drop->getStatusCode());
@@ -783,5 +786,47 @@ final class StaffApiTest extends ApiTestCase
             $summary
         );
         $this->assertTrue($this->json($response)['person']['lastActive']['onShift']);
+    }
+
+    public function test_a_stored_email_that_is_not_an_address_can_be_resent_but_not_replaced_by_another(): void
+    {
+        // The live data holds '' and bare words like "menia"; a form that PUTs the whole person sends them back.
+        foreach (['', 'menia'] as $stored) {
+            $user = StaffEntitiesTest::makeUser($this->em, 'Legacy Mail', $stored, [], false);
+
+            $resent = $this->update($user->getId(), ['name' => 'Legacy Mail 2', 'email' => $stored, 'isActive' => true]);
+            $this->assertSame(200, $resent->getStatusCode(), "resending '$stored'");
+            $this->assertSame([$stored, 'Legacy Mail 2', true], [
+                $this->json($resent)['person']['email'], $this->fresh($user)->getFullName(), $this->fresh($user)->getIsActive(),
+            ]);
+            $this->assertSame($stored, $this->fresh($user)->getEmailAddress());
+
+            foreach (['', 'also-not-an-address', 'a@b c'] as $bad) {
+                if ($bad === $stored) {
+                    continue;
+                }
+                $changed = $this->update($user->getId(), ['email' => $bad]);
+                $this->assertSame(422, $changed->getStatusCode(), "'$stored' -> '$bad'");
+                $this->assertSame(['email'], array_keys($this->json($changed)['error']['fields']));
+            }
+            $this->assertSame($stored, $this->fresh($user)->getEmailAddress());
+
+            // A real address is still accepted, and then the old value is no longer exempt.
+            $fixed = $this->email();
+            $this->assertSame(200, $this->update($user->getId(), ['email' => $fixed])->getStatusCode());
+            $this->assertSame(422, $this->update($user->getId(), ['email' => $stored])->getStatusCode(), "back to '$stored'");
+        }
+        // On create there is no stored value to resend: the format always applies.
+        $this->assertSame(422, $this->create($this->newPerson(['email' => 'menia']))->getStatusCode());
+        $this->assertSame(422, $this->create($this->newPerson(['email' => '']))->getStatusCode());
+    }
+
+    public function test_resending_the_state_a_person_already_has_is_not_a_lock_out(): void
+    {
+        $this->retireWebmasters();
+        $me = StaffEntitiesTest::makeUser($this->em, 'Inactive Me', $this->email(), [], false);
+
+        // The self rule is about the transition: an already-inactive self staying inactive changes nothing.
+        $this->assertSame(200, $this->update($me->getId(), ['isActive' => false, 'name' => 'Still Inactive'], $me->getId())->getStatusCode());
     }
 }

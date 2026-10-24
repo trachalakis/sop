@@ -24,6 +24,7 @@ final class CreatePerson
         ['data' => $data, 'errors' => $errors] = PersonInput::parse($body, true);
         // Look up only what parsed cleanly, then report every field problem in one answer.
         ['rolesById' => $rolesById, 'errors' => $lookupErrors] = StaffGuards::lookupErrors($data, null, $this->support);
+        // parse() keeps a key out of `data` when it errored, so a lookup error never collides with a parse error.
         $errors += $lookupErrors;
         if ($errors !== []) {
             return JsonResponse::error($response, 422, 'validation', 'Μη έγκυρα στοιχεία', $errors);
@@ -32,6 +33,6 @@ final class CreatePerson
         $user = PersonInput::create($data, $rolesById);
         $this->support->em()->persist($user);
         $this->support->flush();
-        return JsonResponse::ok($response, $this->support->personResponse($user));
+        return JsonResponse::ok($response, $this->support->personResponse($user), 201);
     }
 }

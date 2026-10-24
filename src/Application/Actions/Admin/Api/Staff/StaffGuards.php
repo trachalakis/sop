@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Application\Actions\Admin\Api\Staff;
 
+use Application\Actions\Admin\Api\Staff\Input\PersonInput;
 use Domain\Entities\Role;
 use Domain\Entities\User;
 
@@ -16,9 +17,10 @@ final class StaffGuards
     /**
      * Looks up the submitted roles and checks the email is free, so a form shows every field error at once.
      *
-     * The email check runs only when the address differs from the person's current one (compared trimmed and
-     * case-insensitively): there is no unique index and existing rows already share addresses, so a blanket
-     * check would refuse every edit to them.
+     * The email format and uniqueness checks run only when the address differs from the person's current one
+     * (compared trimmed and case-insensitively): there is no unique index, existing rows share addresses, and some
+     * hold '' or a bare word, so a blanket check would refuse every edit to them. A new person always gets both.
+     * `parse()` records an error for a key only when it could not read it, so no key is checked twice here.
      *
      * @param User|null $current the person being edited; null on create
      * @return array{rolesById: array<int, Role>, errors: array<string,string>}
@@ -36,9 +38,14 @@ final class StaffGuards
         }
         if (array_key_exists('email', $data)) {
             $email = mb_strtolower($data['email']);
+            // Resending the stored value is always accepted, whatever it holds (see the method comment).
             $changed = $current === null || mb_strtolower(trim($current->getEmailAddress())) !== $email;
-            if ($changed && $support->emailInUse($email)) {
-                $errors['email'] = self::EMAIL_TAKEN;
+            if ($changed) {
+                if (PersonInput::emailError($data['email']) !== null) {
+                    $errors['email'] = PersonInput::EMAIL_INVALID;
+                } elseif ($support->emailInUse($email)) {
+                    $errors['email'] = self::EMAIL_TAKEN;
+                }
             }
         }
         return ['rolesById' => $rolesById, 'errors' => $errors];
@@ -54,7 +61,8 @@ final class StaffGuards
      */
     public static function refuseOnSave(User $user, array $data, StaffApiSupport $support): ?string
     {
-        $deactivates = ($data['isActive'] ?? true) === false;
+        // Both rules are about the transition, not the submitted value: resending the current state is a no-op.
+        $deactivates = ($data['isActive'] ?? true) === false && $user->getIsActive();
         $dropsWebmaster = false;
         if (array_key_exists('roleIds', $data)) {
             $roles = $support->rolesById($data['roleIds']);
@@ -73,12 +81,18 @@ final class StaffGuards
             }
         }
 
-        if (($deactivates || $dropsWebmaster) && $support->webmasterIds(true) === [$user->getId()]) {
+        if (($deactivates || $dropsWebmaster) && self::isOnlyActiveWebmaster($user, $support)) {
             return $deactivates
-                ? 'Είναι ο τελευταίος ενεργός webmaster — δεν μπορεί να απενεργοποιηθεί'
-                : 'Είναι ο τελευταίος ενεργός webmaster — δεν μπορείτε να του αφαιρέσετε τον ρόλο webmaster';
+                ? 'Το άτομο είναι ο τελευταίος ενεργός webmaster — δεν μπορεί να απενεργοποιηθεί'
+                : 'Το άτομο είναι ο τελευταίος ενεργός webmaster — δεν μπορεί να χάσει τον ρόλο webmaster';
         }
         return null;
+    }
+
+    private static function isOnlyActiveWebmaster(User $user, StaffApiSupport $support): bool
+    {
+        $ids = $support->webmasterIds(true);
+        return count($ids) === 1 && $ids[0] === $user->getId();
     }
 
     /** @param iterable<Role> $roles */

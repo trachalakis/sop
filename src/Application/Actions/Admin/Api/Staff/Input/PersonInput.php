@@ -11,10 +11,14 @@ use Domain\Entities\User;
 final class PersonInput
 {
     public const MAX_HOURLY_RATE = 200;
+    public const EMAIL_INVALID = 'Δώστε μια έγκυρη διεύθυνση email (έως 128 χαρακτήρες)';
 
     /**
      * Shape-checks the body. On update only the keys present in the body end up in `data`; a present key
      * must validate (`null` is accepted only where it clears a value: `phone` and `notes`).
+     *
+     * `email` on update is only type-checked here (a string); a value that differs from the stored one is
+     * format-checked in StaffGuards::lookupErrors().
      *
      * `data` keys: name, email, pin, roleIds (int[], not yet looked up), hourlyRate (float), phone, notes, isActive.
      *
@@ -39,9 +43,11 @@ final class PersonInput
         }
 
         if ($create || array_key_exists('email', $body)) {
-            $email = is_string($body['email'] ?? null) ? trim($body['email']) : '';
-            if ($email === '' || mb_strlen($email) > 128 || !self::looksLikeEmail($email)) {
-                $errors['email'] = 'Δώστε μια έγκυρη διεύθυνση email (έως 128 χαρακτήρες)';
+            $email = is_string($body['email'] ?? null) ? trim($body['email']) : null;
+            // On create the format always applies. On update it is checked against the stored value by
+            // StaffGuards::lookupErrors(): live rows hold '' or a bare word, and resending one must keep working.
+            if ($email === null || ($create && self::emailError($email) !== null)) {
+                $errors['email'] = self::EMAIL_INVALID;
             } else {
                 $data['email'] = $email;
             }
@@ -158,6 +164,12 @@ final class PersonInput
         if (array_key_exists('isActive', $data)) {
             $user->setIsActive($data['isActive']);
         }
+    }
+
+    /** The error for an address that cannot be saved as a new value, or null when it can. */
+    public static function emailError(string $email): ?string
+    {
+        return $email === '' || mb_strlen($email) > 128 || !self::looksLikeEmail($email) ? self::EMAIL_INVALID : null;
     }
 
     /**
