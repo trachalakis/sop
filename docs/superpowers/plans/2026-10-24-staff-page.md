@@ -224,9 +224,18 @@ Why a library function and a test: this is the one irreversible step of the bran
 ### Task 8: `PUT /admin/api/permissions/{id}` — one matrix cell
 
 **Files:**
-- Create: `src/Application/Actions/Admin/Api/Permissions/SetPermissionRoles.php`
-- Modify: `app/routes.php`
+- Create: `src/Application/Actions/Admin/Api/Permissions/SetPermissionRoles.php`, `migrations/allow_empty_permission_roles.php`
+- Modify: `app/routes.php`, `src/Domain/Entities/UserPermission.php`
 - Test: `tests/Functional/PermissionsApiTest.php`
+
+**Added during execution (Task 4's implementer found it, controller ruled):** `user_permissions.allowed_roles` is
+`text NOT NULL`, and Doctrine's `simple_array` converts an empty array to NULL — so `setAllowedRoles([])` raises
+SQLSTATE 23502 and the spec'd "turn every role off" cell is unsavable. The migration drops the NOT NULL constraint
+(idempotent, `--dry-run`) and the column attribute gains `nullable: true`; DBAL already converts NULL back to `[]`
+on hydration, so `getAllowedRoles()` keeps its `array` return and `Middleware\Authorization` denies everyone but
+`webmaster`, which is exactly what an empty row means. Deleting the row instead would be functionally identical —
+an unlisted path is denied too — but it would take the row off the page, and the page is the only place these
+paths are visible.
 
 **Interfaces:**
 - Consumes: `StaffApiSupport`, `PermissionRowSerializer`.
