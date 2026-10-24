@@ -89,6 +89,53 @@ final class StaffGuards
         return null;
     }
 
+    /**
+     * The Greek refusal when this person cannot be deleted, or null when nothing stands in the way.
+     *
+     * Three rules, in this order: nobody deletes themselves; the last ACTIVE webmaster stays (same count as
+     * `refuseOnSave`, an inactive webmaster cannot sign in); and nobody with history is deleted. The history
+     * rule is a count, not a catch: `work_shifts` cascades and `orders` has no foreign key at all, so only a
+     * check beforehand stops a delete erasing shifts or orphaning orders.
+     *
+     * @param array{scans: int, shifts: int, orders: int, tokens: int} $blockers from `StaffApiSupport::blockers()`
+     */
+    public static function refuseOnDelete(User $user, array $blockers, StaffApiSupport $support): ?string
+    {
+        if ($user->getId() === $support->sessionUserId()) {
+            return 'Δεν μπορείτε να διαγράψετε τον δικό σας λογαριασμό';
+        }
+        if (self::isOnlyActiveWebmaster($user, $support)) {
+            return 'Το άτομο είναι ο τελευταίος ενεργός webmaster — δεν μπορεί να διαγραφεί';
+        }
+        return self::blockedBy($blockers);
+    }
+
+    /** The refusal naming what the person has, or null when they have nothing. Kinds with a zero count are left out. */
+    public static function blockedBy(array $blockers): ?string
+    {
+        // [singular, plural] per kind. "Ωράρια" is what the back office calls the scans tab; "καταγεγραμμένα" keeps
+        // it apart from the scheduled shifts («βάρδιες»). Tokens are one signed-in device each.
+        $nouns = [
+            'scans' => ['καταγεγραμμένο ωράριο', 'καταγεγραμμένα ωράρια'],
+            'shifts' => ['βάρδια', 'βάρδιες'],
+            'orders' => ['παραγγελία', 'παραγγελίες'],
+            'tokens' => ['συνδεδεμένη συσκευή', 'συνδεδεμένες συσκευές'],
+        ];
+        $clauses = [];
+        foreach ($nouns as $kind => [$one, $many]) {
+            $count = $blockers[$kind] ?? 0;
+            if ($count > 0) {
+                $clauses[] = $count . ' ' . ($count === 1 ? $one : $many);
+            }
+        }
+        if ($clauses === []) {
+            return null;
+        }
+        $last = array_pop($clauses);
+        $list = $clauses === [] ? $last : implode(', ', $clauses) . ' και ' . $last;
+        return 'Έχει ' . $list . ' — απενεργοποιήστε τον/την αντί να διαγραφεί';
+    }
+
     private static function isOnlyActiveWebmaster(User $user, StaffApiSupport $support): bool
     {
         $ids = $support->webmasterIds(true);

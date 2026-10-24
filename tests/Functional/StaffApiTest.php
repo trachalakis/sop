@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Functional;
 
 use Application\Actions\Admin\Api\Staff\CreatePerson;
+use Application\Actions\Admin\Api\Staff\DeletePerson;
 use Application\Actions\Admin\Api\Staff\ListStaff;
 use Application\Actions\Admin\Api\Staff\StaffApiSupport;
 use Application\Actions\Admin\Api\Staff\UpdatePerson;
@@ -828,5 +829,262 @@ final class StaffApiTest extends ApiTestCase
 
         // The self rule is about the transition: an already-inactive self staying inactive changes nothing.
         $this->assertSame(200, $this->update($me->getId(), ['isActive' => false, 'name' => 'Still Inactive'], $me->getId())->getStatusCode());
+    }
+
+    // ---- Task 6: delete a person -------------------------------------------------------------------------------
+
+    private function delete(int|string $id, ?int $sessionUserId = null): ResponseInterface
+    {
+        $request = (new ServerRequestFactory())->createServerRequest('DELETE', '/admin/api/staff/' . $id);
+        return (new DeletePerson($this->support($sessionUserId)))($request, new Response(), ['id' => (string) $id]);
+    }
+
+    private function rowCount(string $table, int $userId, string $column = 'user_id'): int
+    {
+        return (int) $this->em->getConnection()->fetchOne("SELECT COUNT(*) FROM $table WHERE $column = ?", [$userId]);
+    }
+
+    private function exists(int $userId): bool
+    {
+        return $this->rowCount('users', $userId, 'id') === 1;
+    }
+
+    private function makeToken(User $user): void
+    {
+        $this->em->getConnection()->executeStatement(
+            "INSERT INTO api_tokens (user_id, token_hash, created_at, expires_at) VALUES (?, ?, now(), now() + interval '1 day')",
+            [$user->getId(), bin2hex(random_bytes(16))]
+        );
+    }
+
+    private function makeShift(User $user): void
+    {
+        $role = StaffEntitiesTest::makeRole($this->em, $this->unique('shift'), 'Shift role');
+        $slot = new DailyRoleSlot(new DateTime('2026-10-03'), $role);
+        $this->em->persist($slot);
+        $this->em->persist(new WorkShift($user, $slot, new DateTime('2026-10-03 09:00'), new DateTime('2026-10-03 17:00')));
+        $this->em->flush();
+    }
+
+    /** Asserts a refused delete: 409 conflict, and the person is still there. */
+    private function assertRefused(ResponseInterface $response, User $user): string
+    {
+        $this->assertSame(409, $response->getStatusCode());
+        $error = $this->json($response)['error'];
+        $this->assertSame('conflict', $error['code']);
+        $this->assertTrue($this->exists($user->getId()), 'a refused delete leaves the row');
+        return $error['message'];
+    }
+
+    public function test_a_person_with_no_history_is_deleted(): void
+    {
+        $webmaster = $this->roleNamed('webmaster', 'Webmaster');
+        $cook = StaffEntitiesTest::makeRole($this->em, $this->unique('cook'), 'Cook');
+        $leaver = StaffEntitiesTest::makeUser($this->em, 'Leaving Person', $this->email(), [$cook, $webmaster]);
+        $bystander = StaffEntitiesTest::makeUser($this->em, 'Staying Person', $this->email(), [$cook]);
+        $id = $leaver->getId();
+        $before = $this->listPayload()['summary'];
+        $session = $id + self::NOT_THE_TARGET;
+
+        $response = $this->delete($id, $session);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $payload = $this->json($response);
+        $this->assertSame(['summary'], array_keys($payload));
+        $this->assertSame(
+            ['active' => $before['active'] - 1, 'onShift' => $before['onShift'], 'inactive' => $before['inactive']],
+            $payload['summary']
+        );
+        $this->assertSame($this->listPayload()['summary'], $payload['summary']);
+        $this->assertSame(0, $this->rowCount('users', $id, 'id'));
+        $this->assertSame(0, $this->rowCount('user_roles', $id), 'the role links went with the person');
+        $this->assertSame(1, $this->rowCount('users', $bystander->getId(), 'id'));
+        $this->assertSame(1, $this->rowCount('user_roles', $bystander->getId()), 'nobody else lost a role');
+        $this->assertStringNotContainsString('pin', strtolower((string) $response->getBody()));
+        $this->assertNull($this->byId($this->listPayload()['people'], $id));
+    }
+
+    public function test_deleting_an_inactive_person_lowers_only_the_inactive_count(): void
+    {
+        $gone = StaffEntitiesTest::makeUser($this->em, 'Retired Person', $this->email(), [], false);
+        $before = $this->listPayload()['summary'];
+
+        $response = $this->delete($gone->getId(), $gone->getId() + self::NOT_THE_TARGET);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(
+            ['active' => $before['active'], 'onShift' => $before['onShift'], 'inactive' => $before['inactive'] - 1],
+            $this->json($response)['summary']
+        );
+    }
+
+    public function test_a_person_with_scans_cannot_be_deleted(): void
+    {
+        $user = StaffEntitiesTest::makeUser($this->em, 'Scanned Person', $this->email());
+        StaffEntitiesTest::makeScan($this->em, $user, '2026-10-01 09:00:00', '2026-10-01 17:00:00');
+        StaffEntitiesTest::makeScan($this->em, $user, '2026-10-02 09:00:00', null);
+
+        $message = $this->assertRefused($this->delete($user->getId(), $user->getId() + self::NOT_THE_TARGET), $user);
+
+        $this->assertSame('Έχει 2 καταγεγραμμένα ωράρια — απενεργοποιήστε τον/την αντί να διαγραφεί', $message);
+        $this->assertSame(2, $this->rowCount('scans', $user->getId()));
+    }
+
+    public function test_a_person_with_a_work_shift_cannot_be_deleted(): void
+    {
+        // work_shifts.user_id cascades in the schema, so only this check stands between the delete and the shift.
+        $user = StaffEntitiesTest::makeUser($this->em, 'Rostered Person', $this->email());
+        $this->makeShift($user);
+
+        $message = $this->assertRefused($this->delete($user->getId(), $user->getId() + self::NOT_THE_TARGET), $user);
+
+        $this->assertSame('Έχει 1 βάρδια — απενεργοποιήστε τον/την αντί να διαγραφεί', $message);
+        $this->assertSame(1, $this->rowCount('work_shifts', $user->getId()), 'the shift was not cascaded away');
+    }
+
+    public function test_a_person_who_waited_an_order_cannot_be_deleted(): void
+    {
+        // orders.user_id has no foreign key, so a delete would leave the order pointing at nobody.
+        $user = StaffEntitiesTest::makeUser($this->em, 'Waiter Person', $this->email());
+        $order = $this->makeOrder($user, null);
+
+        $message = $this->assertRefused($this->delete($user->getId(), $user->getId() + self::NOT_THE_TARGET), $user);
+
+        $this->assertSame('Έχει 1 παραγγελία — απενεργοποιήστε τον/την αντί να διαγραφεί', $message);
+        $this->assertSame($user->getId(), (int) $this->em->getConnection()->fetchOne('SELECT user_id FROM orders WHERE id = ?', [$order->getId()]));
+    }
+
+    public function test_a_person_named_as_an_orders_employee_cannot_be_deleted(): void
+    {
+        $user = StaffEntitiesTest::makeUser($this->em, 'Employee Person', $this->email());
+        $order = $this->makeOrder(null, $user);
+
+        $message = $this->assertRefused($this->delete($user->getId(), $user->getId() + self::NOT_THE_TARGET), $user);
+
+        $this->assertSame('Έχει 1 παραγγελία — απενεργοποιήστε τον/την αντί να διαγραφεί', $message);
+        $this->assertSame($user->getId(), (int) $this->em->getConnection()->fetchOne('SELECT employee_id FROM orders WHERE id = ?', [$order->getId()]));
+    }
+
+    public function test_a_person_with_a_device_token_cannot_be_deleted(): void
+    {
+        $user = StaffEntitiesTest::makeUser($this->em, 'Phone Person', $this->email());
+        $this->makeToken($user);
+
+        $message = $this->assertRefused($this->delete($user->getId(), $user->getId() + self::NOT_THE_TARGET), $user);
+
+        $this->assertSame('Έχει 1 συνδεδεμένη συσκευή — απενεργοποιήστε τον/την αντί να διαγραφεί', $message);
+        $this->assertSame(1, $this->rowCount('api_tokens', $user->getId()));
+    }
+
+    public function test_the_refusal_names_every_non_zero_count_with_greek_plurals(): void
+    {
+        $session = 5_000_000;
+        $role = StaffEntitiesTest::makeRole($this->em, $this->unique('shift'), 'Shift role');
+        $slot = new DailyRoleSlot(new DateTime('2026-10-03'), $role);
+        $this->em->persist($slot);
+
+        // Two kinds: "A and B".
+        $two = StaffEntitiesTest::makeUser($this->em, 'Two Kinds', $this->email());
+        for ($i = 0; $i < 12; $i++) {
+            $this->em->persist(new WorkShift($two, $slot, new DateTime(sprintf('2026-10-03 %02d:00', $i)), new DateTime('2026-10-04 00:00')));
+        }
+        $this->em->flush();
+        for ($i = 0; $i < 3; $i++) {
+            $this->makeOrder($two, null);
+        }
+        $this->assertSame(
+            'Έχει 12 βάρδιες και 3 παραγγελίες — απενεργοποιήστε τον/την αντί να διαγραφεί',
+            $this->assertRefused($this->delete($two->getId(), $session), $two)
+        );
+
+        // All four kinds: "A, B, C and D", singular and plural nouns in one sentence.
+        $four = StaffEntitiesTest::makeUser($this->em, 'Four Kinds', $this->email());
+        StaffEntitiesTest::makeScan($this->em, $four, '2026-10-01 09:00:00', '2026-10-01 17:00:00');
+        $this->makeShift($four);
+        $this->makeOrder($four, $four);   // both columns, one order
+        $this->makeToken($four);
+        $this->makeToken($four);
+        $this->assertSame(
+            'Έχει 1 καταγεγραμμένο ωράριο, 1 βάρδια, 1 παραγγελία και 2 συνδεδεμένες συσκευές — απενεργοποιήστε τον/την αντί να διαγραφεί',
+            $this->assertRefused($this->delete($four->getId(), $session), $four)
+        );
+
+        // Three kinds, plural first, the zero kind skipped.
+        $three = StaffEntitiesTest::makeUser($this->em, 'Three Kinds', $this->email());
+        StaffEntitiesTest::makeScan($this->em, $three, '2026-10-01 09:00:00', '2026-10-01 17:00:00');
+        StaffEntitiesTest::makeScan($this->em, $three, '2026-10-02 09:00:00', '2026-10-02 17:00:00');
+        $this->makeOrder($three, null);
+        $this->makeToken($three);
+        $this->assertSame(
+            'Έχει 2 καταγεγραμμένα ωράρια, 1 παραγγελία και 1 συνδεδεμένη συσκευή — απενεργοποιήστε τον/την αντί να διαγραφεί',
+            $this->assertRefused($this->delete($three->getId(), $session), $three)
+        );
+    }
+
+    public function test_an_order_naming_the_person_in_both_columns_counts_once(): void
+    {
+        $user = StaffEntitiesTest::makeUser($this->em, 'Double Role', $this->email());
+        $this->makeOrder($user, $user);
+
+        $message = $this->assertRefused($this->delete($user->getId(), $user->getId() + self::NOT_THE_TARGET), $user);
+
+        $this->assertStringContainsString('Έχει 1 παραγγελία —', $message);
+    }
+
+    public function test_you_cannot_delete_yourself(): void
+    {
+        // Nothing references this person and others exist, so only the self rule can be what refuses.
+        $webmaster = $this->retireWebmasters();
+        $me = StaffEntitiesTest::makeUser($this->em, 'Me Plain', $this->email());
+        StaffEntitiesTest::makeUser($this->em, 'Other Owner', $this->email(), [$webmaster]);
+
+        $message = $this->assertRefused($this->delete($me->getId(), $me->getId()), $me);
+
+        $this->assertStringContainsString('δικό σας', $message);
+        // Someone else's account is not covered by the self rule.
+        $someone = StaffEntitiesTest::makeUser($this->em, 'Someone Else', $this->email());
+        $this->assertSame(200, $this->delete($someone->getId(), $me->getId())->getStatusCode());
+    }
+
+    public function test_the_last_webmaster_cannot_be_deleted(): void
+    {
+        $webmaster = $this->retireWebmasters();
+        $last = StaffEntitiesTest::makeUser($this->em, 'Last Owner', $this->email(), [$webmaster]);
+        $session = $last->getId() + self::NOT_THE_TARGET;
+
+        $message = $this->assertRefused($this->delete($last->getId(), $session), $last);
+        $this->assertStringContainsString('τελευταίος ενεργός webmaster', $message);
+        $this->assertSame(1, $this->rowCount('user_roles', $last->getId()));
+
+        // An inactive webmaster cannot sign in, so does not count as a second one...
+        $inactive = StaffEntitiesTest::makeUser($this->em, 'Retired Owner', $this->email(), [$webmaster], false);
+        $this->assertRefused($this->delete($last->getId(), $session), $last);
+        // ...and may itself be deleted, since it is not the account that keeps the owner in.
+        $inactiveId = $inactive->getId();
+        $this->assertSame(200, $this->delete($inactiveId, $session)->getStatusCode());
+        $this->assertFalse($this->exists($inactiveId));
+    }
+
+    public function test_with_a_second_active_webmaster_either_can_be_deleted(): void
+    {
+        $webmaster = $this->retireWebmasters();
+        $first = StaffEntitiesTest::makeUser($this->em, 'First Owner', $this->email(), [$webmaster]);
+        $second = StaffEntitiesTest::makeUser($this->em, 'Second Owner', $this->email(), [$webmaster]);
+        $session = $first->getId() + self::NOT_THE_TARGET;
+
+        $firstId = $first->getId();
+        $this->assertSame(200, $this->delete($firstId, $session)->getStatusCode());
+        $this->assertFalse($this->exists($firstId));
+        // Now the second is the last one.
+        $this->assertRefused($this->delete($second->getId(), $session), $second);
+    }
+
+    public function test_deleting_an_unknown_person_is_not_found(): void
+    {
+        foreach ([999999, 3000000000, 2147483647, 0] as $id) {
+            $response = $this->delete($id);
+            $this->assertSame(404, $response->getStatusCode(), (string) $id);
+            $this->assertSame('not_found', $this->json($response)['error']['code']);
+        }
     }
 }
