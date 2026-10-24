@@ -9,6 +9,7 @@ use Application\Actions\Admin\Api\Tables\UpdateTable as ApiUpdateTable;
 use Application\Actions\Admin\Api\Tables\DeleteTable as ApiDeleteTable;
 use Application\Actions\Admin\Api\Tables\SortTables as ApiSortTables;
 use Application\Actions\Admin\Api\Menus\ListMenus as ApiListMenus;
+use Application\Actions\Admin\Api\Staff\ListStaff as ApiListStaff;
 use Application\Actions\Admin\Api\Supplies\ListSupplies as ApiListSupplies;
 use Application\Actions\Admin\Api\Supplies\CreateSupply as ApiCreateSupply;
 use Application\Actions\Admin\Api\Supplies\UpdateSupply as ApiUpdateSupply;
@@ -204,6 +205,9 @@ return function (App $app, $container) {
         $group->put('/api/items/archive', ApiBulkArchive::class);
         $group->put('/api/items/{id:[0-9]+}', ApiUpdateItem::class);
         $group->delete('/api/items/{id:[0-9]+}', ApiDeleteItem::class);
+
+        // JSON API — Staff
+        $group->get('/api/staff', ApiListStaff::class);
 
         // JSON API — Supplies
         $group->get('/api/supplies', ApiListSupplies::class);

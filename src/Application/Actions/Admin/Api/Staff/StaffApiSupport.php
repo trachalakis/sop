@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Application\Actions\Admin\Api\Staff;
+
+use Closure;
+use Doctrine\ORM\EntityManager;
+use Domain\Entities\Role;
+use Domain\Entities\User;
+use Domain\Repositories\RolesRepository;
+use Domain\Repositories\ScansRepository;
+use Domain\Repositories\UserPermissionsRepository;
+use Domain\Repositories\UsersRepository;
+
+/** Repositories, lookups and the flush+cache-clear step shared by the staff API actions. */
+final class StaffApiSupport
+{
+    private const NO_BLOCKERS = ['scans' => 0, 'shifts' => 0, 'orders' => 0, 'tokens' => 0];
+
+    /** @var Closure(): ?int */
+    private Closure $sessionUserId;
+
+    /**
+     * @param (callable(): ?int)|null $sessionUserId the logged-in user's id; app/dependencies.php passes the
+     *        'SessionUser' container entry. Without one (a test, a CLI script) nobody is logged in.
+     */
+    public function __construct(
+        private UsersRepository $users,
+        private RolesRepository $roles,
+        private UserPermissionsRepository $permissions,
+        private ScansRepository $scans,
+        private EntityManager $em,
+        ?callable $sessionUserId = null
+    ) {
+        $this->sessionUserId = $sessionUserId === null ? fn() => null : Closure::fromCallable($sessionUserId);
+    }
+
+    public function users(): UsersRepository
+    {
+        return $this->users;
+    }
+
+    public function roles(): RolesRepository
+    {
+        return $this->roles;
+    }
+
+    public function permissions(): UserPermissionsRepository
+    {
+        return $this->permissions;
+    }
+
+    public function em(): EntityManager
+    {
+        return $this->em;
+    }
+
+    public function flush(): void
+    {
+        $this->em->flush();
+        if (function_exists('apcu_clear_cache')) {
+            apcu_clear_cache();
+        }
+    }
+
+    /**
+     * Each person's most recent scan; people with no scan are absent. Read it as `$activity[$id] ?? null`.
+     *
+     * @return array<int, array{at: \DateTimeImmutable, onShift: bool}> keyed by user id
+     */
+    public function activity(): array
+    {
+        return $this->scans->activityByUser();
+    }
+
+    /**
+     * @param int[] $ids
+     * @return array<int, Role>|null keyed by id, in first-seen order; null when any id is not a role
+     */
+    public function rolesById(array $ids): ?array
+    {
+        $ids = array_values(array_unique($ids));
+        if ($ids === []) {
+            return [];
+        }
+        $found = [];
+        foreach ($this->roles->findBy(['id' => $ids]) as $role) {
+            $found[$role->getId()] = $role;
+        }
+        if (count($found) !== count($ids)) {
+            return null;
+        }
+        $byId = [];
+        foreach ($ids as $id) {
+            $byId[$id] = $found[$id];
+        }
+        return $byId;
+    }
+
+    /**
+     * How many people hold each role, active or not, in one query. Roles nobody holds are absent.
+     *
+     * @return array<int, int> role id => people
+     */
+    public function peopleCounts(): array
+    {
+        $rows = $this->em
+            ->createQuery('SELECT r.id AS id, COUNT(u.id) AS people FROM ' . User::class . ' u JOIN u.roles r GROUP BY r.id')
+            ->getScalarResult();
+        $counts = [];
+        foreach ($rows as $row) {
+            $counts[(int) $row['id']] = (int) $row['people'];
+        }
+        return $counts;
+    }
+
+    /**
+     * The rows that still point at this user and that no foreign key would stop a delete from orphaning.
+     * `orders` counts each order once, whichever of its two user columns (waiter `user_id`, employee
+     * `employee_id`) names the user.
+     *
+     * @return array{scans: int, shifts: int, orders: int, tokens: int}
+     */
+    public function blockers(User $user): array
+    {
+        return $this->blockerRows($user->getId())[$user->getId()] ?? self::NO_BLOCKERS;
+    }
+
+    /**
+     * The same counts for everyone in one query; people with nothing pointing at them are absent.
+     *
+     * @return array<int, array{scans: int, shifts: int, orders: int, tokens: int}> keyed by user id
+     */
+    public function blockersByUser(): array
+    {
+        return $this->blockerRows(null);
+    }
+
+    /** The logged-in user's id, or null when nobody is (or the session holds no user). */
+    public function sessionUserId(): ?int
+    {
+        $id = ($this->sessionUserId)();
+        return is_int($id) ? $id : null;
+    }
+
+    /**
+     * Ids of the people holding the `webmaster` role, for "never remove the last one" checks.
+     *
+     * @return int[] ascending; includes inactive people unless $activeOnly
+     */
+    public function webmasterIds(bool $activeOnly = false): array
+    {
+        $dql = 'SELECT u.id FROM ' . User::class . ' u JOIN u.roles r WHERE r.name = :name'
+            . ($activeOnly ? ' AND u.isActive = true' : '') . ' ORDER BY u.id';
+        $ids = $this->em->createQuery($dql)->setParameter('name', 'webmaster')->getSingleColumnResult();
+        return array_map('intval', $ids);
+    }
+
+    /** @return array<int, array{scans: int, shifts: int, orders: int, tokens: int}> */
+    private function blockerRows(?int $userId): array
+    {
+        $only = $userId === null ? '' : ' AND uid = :id';
+        // Orders: a (order, user) pair per column, de-duplicated, so an order naming the user twice counts once.
+        $rows = $this->em->getConnection()->fetchAllAssociative(
+            "SELECT uid, kind, n FROM (
+                SELECT user_id AS uid, 'scans' AS kind, COUNT(*) AS n FROM scans GROUP BY user_id
+                UNION ALL SELECT user_id, 'shifts', COUNT(*) FROM work_shifts GROUP BY user_id
+                UNION ALL SELECT user_id, 'tokens', COUNT(*) FROM api_tokens GROUP BY user_id
+                UNION ALL SELECT uid, 'orders', COUNT(*) FROM (
+                    SELECT id, user_id AS uid FROM orders WHERE user_id IS NOT NULL
+                    UNION SELECT id, employee_id FROM orders WHERE employee_id IS NOT NULL
+                ) o GROUP BY uid
+            ) b WHERE uid IS NOT NULL" . $only,
+            $userId === null ? [] : ['id' => $userId]
+        );
+        $out = [];
+        foreach ($rows as $row) {
+            $out[(int) $row['uid']] ??= self::NO_BLOCKERS;
+            $out[(int) $row['uid']][$row['kind']] = (int) $row['n'];
+        }
+        return $out;
+    }
+}

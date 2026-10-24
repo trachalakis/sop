@@ -36,6 +36,7 @@ use Domain\Repositories\EcrJobsRepository;
 use Domain\Repositories\TakeOutRequestsRepository;
 use Domain\Repositories\DailyRoleSlotsRepository;
 use Domain\Repositories\LanguagesRepository;
+use Application\Actions\Admin\Api\Staff\StaffApiSupport;
 use Domain\Repositories\RolesRepository;
 use Domain\Repositories\WorkShiftsRepository;
 use Domain\Repositories\MenuItemsRepository;
@@ -333,6 +334,17 @@ return function (ContainerBuilder $containerBuilder) {
         ApiTokenService::class => function (ContainerInterface $c) {
             return new ApiTokenService(
                 $c->get(ApiTokensRepository::class)
+            );
+        },
+        StaffApiSupport::class => function (ContainerInterface $c) {
+            return new StaffApiSupport(
+                $c->get(UsersRepository::class),
+                $c->get(RolesRepository::class),
+                $c->get(UserPermissionsRepository::class),
+                $c->get(ScansRepository::class),
+                $c->get(EntityManager::class),
+                // Read lazily: the session user is only known once the request is being handled.
+                fn() => $c->get('SessionUser')?->getId()
             );
         },
         'SessionUser' => function (ContainerInterface $c) {

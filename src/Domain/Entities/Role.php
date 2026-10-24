@@ -11,6 +11,14 @@ use Domain\Repositories\RolesRepository;
 #[ORM\Table(name: 'roles')]
 class Role
 {
+    /**
+     * Role names the code itself depends on: Login, the Authorization middleware, User::isEmployee() /
+     * isWaiter() and RoleAuthorizer::ORDERS_ROLES compare against them as literals, so these rows can be
+     * neither renamed nor deleted. (The Staff page enforces this; the run-once repair migration keeps its
+     * own file-local copy.)
+     */
+    public const RESERVED_NAMES = ['webmaster', 'employee', 'terminal', 'waiter'];
+
     #[ORM\Id]
     #[ORM\Column(type: 'integer')]
     #[ORM\GeneratedValue]
@@ -40,6 +48,11 @@ class Role
     public function getName(): string
     {
         return $this->name;
+    }
+
+    public function isReserved(): bool
+    {
+        return in_array($this->name, self::RESERVED_NAMES, true);
     }
 
     public function getLabel(): string
