@@ -16,7 +16,10 @@ class UserPermission
     #[ORM\GeneratedValue]
     private int $id;
 
-    #[ORM\Column(type: 'simple_array', name: 'allowed_roles')]
+    /**
+     * Nullable because simple_array writes an empty list as NULL; DBAL reads NULL back as [].
+     */
+    #[ORM\Column(type: 'simple_array', name: 'allowed_roles', nullable: true)]
     private array $allowedRoles;
 
     #[ORM\Column(type: 'string', name: 'path')]
@@ -29,7 +32,8 @@ class UserPermission
 
     public function getAllowedRoles(): array
     {
-        return $this->allowedRoles;
+        // simple_array reads '' as [''], one phantom role name; a row with no roles is [] however it was written.
+        return array_values(array_filter($this->allowedRoles, fn($name) => $name !== ''));
     }
 
     public function getPath(): string

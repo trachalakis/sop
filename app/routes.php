@@ -12,6 +12,7 @@ use Application\Actions\Admin\Api\Menus\ListMenus as ApiListMenus;
 use Application\Actions\Admin\Api\Roles\CreateRole as ApiCreateRole;
 use Application\Actions\Admin\Api\Roles\DeleteRole as ApiDeleteRole;
 use Application\Actions\Admin\Api\Roles\UpdateRole as ApiUpdateRole;
+use Application\Actions\Admin\Api\Permissions\SetPermissionRoles as ApiSetPermissionRoles;
 use Application\Actions\Admin\Api\Staff\CreatePerson as ApiCreatePerson;
 use Application\Actions\Admin\Api\Staff\DeletePerson as ApiDeletePerson;
 use Application\Actions\Admin\Api\Staff\ListStaff as ApiListStaff;
@@ -220,6 +221,7 @@ return function (App $app, $container) {
         $group->post('/api/roles', ApiCreateRole::class);
         $group->put('/api/roles/{id:[0-9]+}', ApiUpdateRole::class);
         $group->delete('/api/roles/{id:[0-9]+}', ApiDeleteRole::class);
+        $group->put('/api/permissions/{id:[0-9]+}', ApiSetPermissionRoles::class);
 
         // JSON API — Supplies
         $group->get('/api/supplies', ApiListSupplies::class);
