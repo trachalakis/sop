@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Domain\Repositories;
 
 use DatePeriod;
+use DateTimeImmutable;
 use Domain\Entities\Scan;
 use Domain\Entities\User;
 use Doctrine\ORM\EntityRepository;
@@ -86,5 +87,29 @@ class ScansRepository extends EntityRepository
             ->orderBy('s.checkIn', 'asc');
 
         return $qb->getQuery()->getResult();
+    }
+
+    /**
+     * Each user's most recent scan: when it started and whether it is still open (no check-out).
+     * One query for everyone; users with no scan are absent. Ties on check_in go to the higher id.
+     *
+     * @return array<int, array{at: DateTimeImmutable, onShift: bool}> keyed by user id
+     */
+    public function activityByUser(): array
+    {
+        $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
+            'SELECT DISTINCT ON (user_id) user_id, check_in, check_out IS NULL AS on_shift
+             FROM scans
+             WHERE check_in IS NOT NULL
+             ORDER BY user_id, check_in DESC, id DESC'
+        );
+        $out = [];
+        foreach ($rows as $row) {
+            $out[(int) $row['user_id']] = [
+                'at' => new DateTimeImmutable($row['check_in']),
+                'onShift' => (bool) $row['on_shift'],
+            ];
+        }
+        return $out;
     }
 }
