@@ -1,0 +1,140 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * Repairs roles rows whose name and label hold a serialized PHP array (e.g. a:2:{i:0;s:8:"employee";i:1;s:6:"waiter";}),
+ * left over from an old schema where a user's roles were one serialized column.
+ *
+ * TRANSACTION RULE: this function never opens, commits or rolls back a transaction. The caller owns it
+ * (the migration script wraps the call; the tests rely on DatabaseTestCase's own transaction).
+ */
+
+// Task 4 will move this to Domain\Entities\Role::RESERVED_NAMES; keep the two lists identical until then.
+const SERIALIZED_ROLE_REPAIR_RESERVED_NAMES = ['webmaster', 'employee', 'terminal', 'waiter'];
+
+/**
+ * @return array{
+ *     rows: list<array{roleId: int, tokens: list<string>, droppedTokens: list<string>, userIds: list<int>, pairsCreated: int}>,
+ *     rolesCreated: list<string>,
+ *     blockedBySlots: list<int>
+ * }
+ *
+ * A token with no role of that name becomes a role only when it is reserved or some user_permissions.allowed_roles
+ * value names it; any other token is dropped. Writes only when $apply is true, and writes nothing at all when
+ * blockedBySlots is non-empty (deleting a role cascades to its daily_role_slots, which would erase scheduling history).
+ */
+function repair_serialized_roles(PDO $pdo, bool $apply): array
+{
+    $report = ['rows' => [], 'rolesCreated' => [], 'blockedBySlots' => []];
+
+    $corrupt = $pdo->query("SELECT id, name FROM roles WHERE name ~ '^a:\\d+:\\{' ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
+    if ($corrupt === []) {
+        return $report;
+    }
+
+    $corruptIds = array_map(fn(array $r) => (int) $r['id'], $corrupt);
+    $in = implode(',', $corruptIds);
+
+    $report['blockedBySlots'] = array_map('intval', $pdo->query(
+        "SELECT DISTINCT role_id FROM daily_role_slots WHERE role_id IN ({$in}) ORDER BY role_id"
+    )->fetchAll(PDO::FETCH_COLUMN));
+
+    // role name -> id, for every healthy role
+    $roleIds = [];
+    foreach ($pdo->query("SELECT id, name FROM roles WHERE id NOT IN ({$in})")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $roleIds[$r['name']] = (int) $r['id'];
+    }
+
+    $permitted = [];
+    foreach ($pdo->query('SELECT allowed_roles FROM user_permissions')->fetchAll(PDO::FETCH_COLUMN) as $value) {
+        foreach (explode(',', (string) $value) as $part) {
+            $part = trim($part);
+            if ($part !== '') {
+                $permitted[$part] = true;
+            }
+        }
+    }
+
+    $usersOf = $pdo->prepare('SELECT user_id FROM user_roles WHERE role_id = ? ORDER BY user_id');
+    $holds = $pdo->prepare('SELECT 1 FROM user_roles WHERE user_id = ? AND role_id = ?');
+
+    $plan = []; // list of [roleId, kept tokens, userIds]
+    foreach ($corrupt as $row) {
+        $parsed = @unserialize((string) $row['name'], ['allowed_classes' => false]);
+        if (!is_array($parsed)) {
+            throw new RuntimeException("Role {$row['id']} looks serialized but does not unserialize to an array.");
+        }
+        $tokens = [];
+        foreach ($parsed as $token) {
+            if (!is_string($token) || trim($token) === '') {
+                throw new RuntimeException("Role {$row['id']} holds a token that is not a non-empty string.");
+            }
+            $tokens[trim($token)] = true;
+        }
+        $tokens = array_keys($tokens);
+
+        $kept = [];
+        $dropped = [];
+        foreach ($tokens as $token) {
+            $token = (string) $token;
+            if (isset($roleIds[$token])) {
+                $kept[] = $token;
+            } elseif (in_array($token, SERIALIZED_ROLE_REPAIR_RESERVED_NAMES, true) || isset($permitted[$token])) {
+                $roleIds[$token] = null; // to be created; the id arrives when applying
+                $report['rolesCreated'][] = $token;
+                $kept[] = $token;
+            } else {
+                $dropped[] = $token;
+            }
+        }
+
+        $usersOf->execute([(int) $row['id']]);
+        $userIds = array_map('intval', $usersOf->fetchAll(PDO::FETCH_COLUMN));
+
+        $pairs = 0;
+        foreach ($kept as $token) {
+            foreach ($userIds as $userId) {
+                $already = false;
+                if ($roleIds[$token] !== null) {
+                    $holds->execute([$userId, $roleIds[$token]]);
+                    $already = $holds->fetchColumn() !== false;
+                }
+                $pairs += $already ? 0 : 1;
+            }
+        }
+
+        $report['rows'][] = [
+            'roleId' => (int) $row['id'],
+            'tokens' => $tokens,
+            'droppedTokens' => $dropped,
+            'userIds' => $userIds,
+            'pairsCreated' => $pairs,
+        ];
+        $plan[] = [$kept, $userIds];
+    }
+
+    if (!$apply || $report['blockedBySlots'] !== []) {
+        return $report;
+    }
+
+    $createRole = $pdo->prepare('INSERT INTO roles (name, label) VALUES (?, ?) RETURNING id');
+    foreach ($report['rolesCreated'] as $token) {
+        $createRole->execute([$token, ucfirst($token)]);
+        $roleIds[$token] = (int) $createRole->fetchColumn();
+    }
+
+    $addPair = $pdo->prepare('INSERT INTO user_roles (user_id, role_id) VALUES (?, ?) ON CONFLICT DO NOTHING');
+    foreach ($plan as [$kept, $userIds]) {
+        foreach ($kept as $token) {
+            foreach ($userIds as $userId) {
+                $addPair->execute([$userId, $roleIds[$token]]);
+            }
+        }
+    }
+
+    // ON DELETE CASCADE removes the corrupt rows' own user_roles pairs.
+    $pdo->exec("DELETE FROM roles WHERE id IN ({$in})");
+
+    return $report;
+}
