@@ -33,6 +33,9 @@ class User
     #[ORM\Column(type: 'string', name: 'notes')]
     private ?string $notes;
 
+    #[ORM\Column(type: 'string', name: 'phone', nullable: true)]
+    private ?string $phone = null;
+
     #[ORM\Column(type: 'string', name: 'password_hash')]
     private string $passwordHash;
 
@@ -87,6 +90,11 @@ class User
     public function getNotes(): ?string
     {
         return $this->notes;
+    }
+
+    public function getPhone(): ?string
+    {
+        return $this->phone;
     }
 
     public function getPasswordHash(): string
@@ -152,6 +160,11 @@ class User
     public function setNotes(?string $notes): void
     {
         $this->notes = $notes;
+    }
+
+    public function setPhone(?string $phone): void
+    {
+        $this->phone = $phone;
     }
 
     public function setPassword(string $password): void
