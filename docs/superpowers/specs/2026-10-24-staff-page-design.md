@@ -108,9 +108,14 @@ Shapes. `Person`:
 Validation (a key that is **present** must validate — never a silent fallback; `null` only where it
 clears a value):
 
-- `name` 1–160 characters after trimming; `email` required, must parse as an address, and must be
-  unique — a duplicate is **422 with `fields.email`**, not 409, because it is a typo in a form field,
-  while 409 is reserved for "something else blocks this action".
+- `name` 1–160 characters after trimming; `email` required and must parse as an address.
+- Email uniqueness is enforced **in the application**, case-insensitively on the trimmed value, and
+  **only when the submitted value differs from the person's current one**. There is no unique index
+  on `users.email_address` and the existing data already breaks uniqueness — 14 rows share
+  `john@doe.com` and 13 are empty, all of them inactive — so a blanket check would refuse to save any
+  edit to those rows. A collision is **422 with `fields.email`**, not 409, because it is a typo in a
+  form field, while 409 is reserved for "something else blocks this action". No index is added: that
+  would mean deleting or rewriting 27 historical rows, which is the owner's call, not this branch's.
 - `pin` `^\d{4,8}$`; required on create, optional on update, never echoed back.
 - `roleIds` a list of existing role ids (unknown id → 422). The empty list is accepted: the page warns
   that the person cannot sign in anywhere.
