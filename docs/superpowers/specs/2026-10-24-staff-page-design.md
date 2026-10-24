@@ -39,7 +39,9 @@ Two pieces of real data debt the page would otherwise display, fixed by migratio
 - `roles` rows 13–19 hold a **serialized PHP array** in both `name` and `label`
   (`a:3:{i:0;s:8:"employee";i:1;s:6:"waiter";i:2;s:3:"boh";}`). 48 users — every one of them
   inactive — are attached only to such a row, so `User::hasRole()` matches nothing for them. No
-  `daily_role_slots` row references any of them (verified).
+  `daily_role_slots` row references any of them (verified). One token names a role that does not
+  exist at all: there is no `terminal` row in `roles`, although `Login`, `RoleAuthorizer` and three
+  permission rows all name it.
 - `user_permissions.allowed_roles` is a `simple_array`, and three rows were written with spaces
   (`employee, terminal`), so the value explodes to `' terminal'` and the `terminal` role is silently
   denied `/admin/graph-ql`, `/orders-app/*` and `/reservations-app/*`.
@@ -54,10 +56,15 @@ Two pieces of real data debt the page would otherwise display, fixed by migratio
      paths touched.
 2. `repair_serialized_role_rows.php` — for every `roles.name` matching `^a:\d+:\{`: unserialize it,
    attach each user of that role to every role whose `name` equals one of the tokens (skipping pairs
-   that already exist), then delete the corrupt role row (`user_roles` cascades). Tokens matching no
-   role — `foh`, `boh` — are dropped: no permission, slot or line of code refers to them. Prints, per
-   corrupt row, the token list, the users moved and the pairs created, and refuses to run (exit 1) if
-   any `daily_role_slots` row points at a row it is about to delete.
+   that already exist), then delete the corrupt role row (`user_roles` cascades). A token with no role of that name is created as a
+   role **only if** code or a `user_permissions.allowed_roles` value names it — which is exactly
+   `terminal`, named by `Login`, `RoleAuthorizer::ORDERS_ROLES` and the `/orders-app/*`,
+   `/reservations-app/*` and `/admin/graph-ql` rows, and missing from `roles` altogether (label
+   `Terminal`). `foh` and `boh` are dropped: no permission, slot or line of code refers to them.
+   Prints, per corrupt row, the token list, the users moved and the pairs created, and refuses to run
+   (exit 1) if any `daily_role_slots` row points at a row it is about to delete. On this install that
+   is 7 rows, 48 users, 60 pairs created, one role created, and no pair duplicated — no user on a
+   corrupt row holds a clean role (verified).
 3. `add_api_permissions_for_staff.php` — the usual: grant `/admin/api/staff`, `/admin/api/roles` and
    `/admin/api/permissions` to the roles already allowed on `/admin/users`.
 
