@@ -176,8 +176,9 @@ section does not add a thirteenth copy. Migrating the existing twelve stays a fo
 ### 2.2 State and URL
 
 `?tab` (`people` default), `?person`, `?role`, `?q` through `lib/urlState.js`, as on Supplies. The
-composable holds `people`, `roles`, `permissions`, `summary`, carries a sequence token per fetch so a
-slow GET cannot land over a newer write, and re-reads nothing it can patch from a write's answer.
+composable holds `people`, `roles`, `permissions` and `summary`, and **never refetches**: every write
+returns the records it changed, so there is no second GET for a slow answer to land over, and none of
+the sequence-token machinery the Recipes composable needs.
 
 ### 2.3 The screen (Greek; mapping to the design)
 
