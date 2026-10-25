@@ -219,6 +219,52 @@ today — so the English radio is already blocked, and the screen must say why r
 `done` is a join against those same rows, not a count of translation rows: `menu_item_translations` already
 holds 861 rows per language against 857 items, so counting rows would report more than 100%.
 
+### 1.7 Language identity: the row, not the two-letter code
+
+**The owner has asked for language variants** — `pt_PT` alongside `pt_BR` — so a language's identity is its
+row, and this sub-project makes the application agree with the database about that.
+
+The storage is already right: `menu_item_translations` and `menu_section_translations` both key on
+`language_id`, a foreign key to the row. What collapses a language to `substr(locale, 0, 2)` is nine
+application call sites, and until they change, adding `pt_BR` would overwrite `pt_PT`'s menu names in the
+Menus editor and print the wrong one on a receipt:
+
+| Call site | What it does today | Change |
+|---|---|---|
+| `MenuItemSerializer:17-18`, `MenuSectionSerializer:17-18` | key the Menus payload `{el: …, en: …}` | key by language id |
+| `MenuApiSupport:36` (`codes()`), `:29` (ordering) | resolve and sort by code | resolve by id; order by the new `position` |
+| `Api/Menus/Input/TranslationsInput` | parses a body keyed by code | parse by language id |
+| `MenuItemTranslationType:27`, `MenuSectionTranslationType:26` | GraphQL exposes `language` as the ISO code | expose the id, and the locale alongside it |
+| `LanguageSerializer:13` | exposes `code` as the ISO code | expose the full `locale` as `code` |
+| `MenuCopyService:118` | keys a copy map by code | key by id |
+| `AcceptRequest:106` (take-out) | sends the ISO code | send the locale |
+
+**This is a real expansion of this sub-project, and it is worth being explicit about the cost:** the Menus
+payload's translation keys change shape, so `frontend/src/admin/sections/menus/` — a shipped section with
+its own test suite — changes with it, and so does the receipt builder's
+`_.find(object.translations, t => t.language == isoCode)`. The alternative was to refuse a second language
+sharing a two-letter code, which the owner declined, and refusing it would have been the cheaper lie:
+the Menus editor would have silently shown one column for two languages.
+
+`Language::getIsoCode()` survives only where a bare two-letter code is genuinely what is wanted — an HTML
+`lang` attribute, say — and never as an identity. Adding a catalogue language writes the catalogue's own
+locale (`de_DE` for German, matching the shape of the two existing rows), and the free-text escape accepts
+`^[a-z]{2}(_[A-Z]{2})?$`; a duplicate **locale** is still 422, a duplicate two-letter code is now fine.
+
+### 1.8 The waiter's receipt picker honours this screen
+
+Also at the owner's request, and the reason this sub-project ships something a waiter can see:
+
+- `LanguageType` exposes `isActive`, `isDefault` and `position` alongside what it has now, and
+  `AdminQueryType`'s `languages` resolver returns **active languages ordered by `position`** instead of an
+  unordered `findAll()`.
+- `print_order_receipt.twig:301` preselects the **default** language rather than `this.languages[0]`, which
+  is today English purely because its row has id 1.
+
+So after this sub-project: deactivating a language removes it from the bill picker, reordering changes the
+picker's order, and a bill opens in the default language. The receipt's *fixed wording* is still the three
+hard-coded strings until sub-project 2 — the picker is honest, the labels around the item names are not yet.
+
 ## 2. Front end
 
 ### 2.1 Files (`frontend/src/admin/sections/languages/`, one test each)
@@ -267,7 +313,11 @@ All strings under `languages.*` in `messages/el.js`; no Greek literal in any `.v
 ## 4. Non-goals
 
 Machine translation; the Vue sections' 420 keys and a per-person language preference (sub-project 3); the
-legacy Twig literals (sub-project 4); the receipt and customer site strings (sub-project 2); option-group
-translations; the design's fallback rule, bill language and kitchen-ticket switches, which need the
-guest-facing work and a decided home; and any change to what a screen renders — an untranslated label
-renders exactly what it renders today.
+legacy Twig literals (sub-project 4); the receipt's fixed wording and the customer site strings
+(sub-project 2); option-group translations; and the design's fallback rule, bill language and
+kitchen-ticket switches, which need the guest-facing work and a decided home.
+
+**No change to what any screen renders in Greek** — an untranslated label renders exactly what it renders
+today. Two deliberate exceptions, both asked for by the owner: the Menus editor's translation columns are
+keyed and ordered differently (§1.7), and the waiter's bill picker starts honouring active, order and
+default (§1.8).
