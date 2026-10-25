@@ -209,7 +209,7 @@ final class StaffApiTest extends ApiTestCase
 
     public function test_a_reserved_role_is_flagged(): void
     {
-        $this->assertSame(['webmaster', 'employee', 'terminal', 'waiter'], Role::RESERVED_NAMES);
+        $this->assertSame(['webmaster', 'employee', 'terminal', 'waiter', 'shopping_lists_manager'], Role::RESERVED_NAMES);
         $prep = $this->roleNamed('prep', 'Prep');
         $waiter = $this->roleNamed('waiter', 'Waiter');
 
@@ -539,13 +539,18 @@ final class StaffApiTest extends ApiTestCase
         // The live data already holds such pairs: saving the same address, or another field, must still work.
         $this->assertSame(200, $this->update($a->getId(), ['email' => $shared])->getStatusCode());
         $this->assertSame(200, $this->update($a->getId(), ['email' => strtoupper($shared)])->getStatusCode());
+        // "Unchanged" is decided case-insensitively but nothing is validated then, so nothing may be written:
+        // Login matches email_address exactly, and a case-only resend must not rename the sign-in username.
+        $this->assertSame($shared, $this->fresh($a)->getEmailAddress());
+        $this->assertSame(200, $this->update($a->getId(), ['email' => ' ' . $shared . ' '])->getStatusCode());
+        $this->assertSame($shared, $this->fresh($a)->getEmailAddress());
         $this->assertSame(200, $this->update($b->getId(), ['name' => 'Legacy B2'])->getStatusCode());
 
         $taken = $this->update($a->getId(), ['email' => ' ' . strtoupper($other->getEmailAddress())]);
         $this->assertSame(422, $taken->getStatusCode());
         $this->assertSame(['email'], array_keys($this->json($taken)['error']['fields']));
-        // The earlier case-only edit stands; the refused change did not land.
-        $this->assertSame($shared, strtolower($this->fresh($a)->getEmailAddress()));
+        // The stored address is untouched by the case-only resends and by the refused change.
+        $this->assertSame($shared, $this->fresh($a)->getEmailAddress());
 
         $free = $this->email();
         $moved = $this->update($a->getId(), ['email' => $free]);
@@ -1044,6 +1049,27 @@ final class StaffApiTest extends ApiTestCase
         // Someone else's account is not covered by the self rule.
         $someone = StaffEntitiesTest::makeUser($this->em, 'Someone Else', $this->email());
         $this->assertSame(200, $this->delete($someone->getId(), $me->getId())->getStatusCode());
+    }
+
+    public function test_the_delete_rules_are_applied_in_order_self_then_last_webmaster_then_history(): void
+    {
+        $webmaster = $this->retireWebmasters();
+
+        // Self AND history: the person is told about the self rule, not about their shift.
+        $me = StaffEntitiesTest::makeUser($this->em, 'Me With Shift', $this->email());
+        $this->makeShift($me);
+        $message = $this->assertRefused($this->delete($me->getId(), $me->getId()), $me);
+        $this->assertSame('Δεν μπορείτε να διαγράψετε τον δικό σας λογαριασμό', $message);
+
+        // Last webmaster AND history (someone else is logged in): the webmaster rule wins over the history one.
+        $last = StaffEntitiesTest::makeUser($this->em, 'Owner With Shift', $this->email(), [$webmaster]);
+        $this->makeShift($last);
+        $message = $this->assertRefused($this->delete($last->getId(), $last->getId() + self::NOT_THE_TARGET), $last);
+        $this->assertSame('Το άτομο είναι ο τελευταίος ενεργός webmaster — δεν μπορεί να διαγραφεί', $message);
+
+        // Self AND last webmaster: the self rule is first.
+        $message = $this->assertRefused($this->delete($last->getId(), $last->getId()), $last);
+        $this->assertSame('Δεν μπορείτε να διαγράψετε τον δικό σας λογαριασμό', $message);
     }
 
     public function test_the_last_webmaster_cannot_be_deleted(): void

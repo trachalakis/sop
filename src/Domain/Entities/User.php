@@ -33,7 +33,7 @@ class User
     #[ORM\Column(type: 'string', name: 'notes')]
     private ?string $notes;
 
-    #[ORM\Column(type: 'string', name: 'phone', nullable: true)]
+    #[ORM\Column(type: 'string', name: 'phone', length: 32, nullable: true)]
     private ?string $phone = null;
 
     #[ORM\Column(type: 'string', name: 'password_hash')]

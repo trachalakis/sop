@@ -22,8 +22,12 @@ final class StaffGuards
      * hold '' or a bare word, so a blanket check would refuse every edit to them. A new person always gets both.
      * `parse()` records an error for a key only when it could not read it, so no key is checked twice here.
      *
+     * An email found unchanged is also dropped from the returned `data`: it was accepted without validation, and
+     * `Login` matches `email_address` exactly, so writing back a case- or whitespace-different copy would silently
+     * rename the person's sign-in username. Callers must save from the returned `data`, not their own.
+     *
      * @param User|null $current the person being edited; null on create
-     * @return array{rolesById: array<int, Role>, errors: array<string,string>}
+     * @return array{rolesById: array<int, Role>, errors: array<string,string>, data: array}
      */
     public static function lookupErrors(array $data, ?User $current, StaffApiSupport $support): array
     {
@@ -46,9 +50,11 @@ final class StaffGuards
                 } elseif ($support->emailInUse($email)) {
                     $errors['email'] = self::EMAIL_TAKEN;
                 }
+            } else {
+                unset($data['email']);
             }
         }
-        return ['rolesById' => $rolesById, 'errors' => $errors];
+        return ['rolesById' => $rolesById, 'errors' => $errors, 'data' => $data];
     }
 
     /**

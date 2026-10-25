@@ -9,6 +9,7 @@ use Doctrine\ORM\EntityManager;
 use Domain\Entities\Role;
 use Domain\Entities\Scan;
 use Domain\Entities\User;
+use Domain\Entities\UserPermission;
 use Tests\Support\DatabaseTestCase;
 
 final class StaffEntitiesTest extends DatabaseTestCase
@@ -88,5 +89,26 @@ final class StaffEntitiesTest extends DatabaseTestCase
         $this->assertSame(12.5, $reloaded->getRoles()[0]->getMinimumManHours());
         $this->assertNull($this->em->find(Scan::class, $scanId)->getCheckOut());
         $this->assertNotNull($this->em->find(Scan::class, $closedId)->getCheckOut());
+    }
+
+    public function test_a_permission_row_may_hold_no_roles_at_all(): void
+    {
+        // simple_array writes an empty list as NULL. A schema-diff tool would emit ALTER COLUMN allowed_roles SET
+        // NOT NULL if the mapping said otherwise: that fails while an emptied row holds NULL, or reverts
+        // allow_empty_permission_roles.php and makes the matrix's all-off cell fail again.
+        $mapping = $this->em->getClassMetadata(UserPermission::class)->getFieldMapping('allowedRoles');
+        $this->assertTrue($mapping->nullable, 'UserPermission::$allowedRoles must stay nullable: true');
+        $this->assertSame('YES', $this->em->getConnection()->fetchOne(
+            "SELECT is_nullable FROM information_schema.columns WHERE table_name = 'user_permissions' AND column_name = 'allowed_roles'"
+        ), 'the allowed_roles column is nullable in the database');
+    }
+
+    public function test_the_phone_column_is_mapped_as_wide_as_the_database_column(): void
+    {
+        $mapping = $this->em->getClassMetadata(User::class)->getFieldMapping('phone');
+        $this->assertSame(32, $mapping->length);
+        $this->assertSame(32, (int) $this->em->getConnection()->fetchOne(
+            "SELECT character_maximum_length FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'phone'"
+        ));
     }
 }

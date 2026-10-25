@@ -27,7 +27,7 @@ final class UpdatePerson
             return JsonResponse::error($response, 400, 'bad_request', 'Αναμενόταν JSON σώμα');
         }
         ['data' => $data, 'errors' => $errors] = PersonInput::parse($body, false);
-        ['rolesById' => $rolesById, 'errors' => $lookupErrors] = StaffGuards::lookupErrors($data, $user, $this->support);
+        ['rolesById' => $rolesById, 'errors' => $lookupErrors, 'data' => $data] = StaffGuards::lookupErrors($data, $user, $this->support);
         // parse() keeps a key out of `data` when it errored, so a lookup error never collides with a parse error.
         $errors += $lookupErrors;
         if ($errors !== []) {

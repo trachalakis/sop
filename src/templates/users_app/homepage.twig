@@ -50,6 +50,7 @@
 	        </div>
 	    </div>
 	{% endif %}
+    {# 'shopping_lists_manager' is named here as a literal: it is in Domain\Entities\Role::RESERVED_NAMES so the role cannot be renamed or deleted. #}
     {% if currentUser.hasRole('shopping_lists_manager') %}
         <div class="col-6">
 	        <div class="card text-bg-light mb-3">

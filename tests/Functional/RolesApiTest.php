@@ -286,6 +286,34 @@ final class RolesApiTest extends ApiTestCase
         }
     }
 
+    public function test_shopping_lists_manager_is_protected_because_a_template_names_it(): void
+    {
+        // users_app/homepage.twig shows its "Ψώνια" link with hasRole('shopping_lists_manager'). The in-use guard is
+        // no protection: clearing the role's permission rows from the matrix (see PermissionsApiTest) releases it.
+        $conn = $this->em->getConnection();
+        $role = $this->realRole('shopping_lists_manager');
+        $id = $role->getId();
+        $conn->executeStatement('DELETE FROM user_roles WHERE role_id = ?', [$id]);
+        $conn->executeStatement('DELETE FROM daily_role_slots WHERE role_id = ?', [$id]);
+        $conn->executeStatement(
+            "UPDATE user_permissions SET allowed_roles = array_to_string(array_remove(string_to_array(allowed_roles, ','), ?), ',')",
+            ['shopping_lists_manager']
+        );
+        $this->em->clear();
+        $this->assertSame(['people' => 0, 'slots' => 0, 'permissions' => 0], $this->container
+            ->get(\Application\Actions\Admin\Api\Staff\StaffApiSupport::class)->roleBlockers($this->realRole('shopping_lists_manager')));
+        $before = $this->snapshot();
+
+        $delete = $this->delete($id);
+        $this->assertSame(409, $delete->getStatusCode());
+        $this->assertStringContainsString('από την ίδια την εφαρμογή', $this->json($delete)['error']['message']);
+        $rename = $this->update($id, ['name' => $this->slug('free')]);
+        $this->assertSame(409, $rename->getStatusCode());
+        $this->assertStringContainsString('από την ίδια την εφαρμογή', $this->json($rename)['error']['message']);
+        $this->assertSame($before, $this->snapshot());
+        $this->assertTrue($this->realRole('shopping_lists_manager')->isReserved());
+    }
+
     public function test_a_reserved_role_keeps_its_label_and_hours_editable(): void
     {
         $waiter = $this->realRole('waiter');
