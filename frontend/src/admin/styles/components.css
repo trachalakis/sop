@@ -420,3 +420,31 @@
 @media (max-width: 599.98px) {
   .bo-table--people { --bo-cols: minmax(0, 1fr) minmax(96px, 1fr) 104px; }
 }
+
+/* ===== Staff: permission matrix and roles panel ===== */
+/* One row per permission, one 120px column per role. The columns are the grid's implicit ones, so the number of roles needs no inline style; the
+   matrix is as wide as its columns (the card around it scrolls) and at least as wide as the card. */
+.bo-matrix { width: max-content; min-width: 100%; display: flex; flex-direction: column; }
+.bo-matrix__head, .bo-matrix__row { display: grid; grid-template-columns: minmax(240px, 1fr); grid-auto-flow: column; grid-auto-columns: 120px; gap: 8px; padding: 9px 16px; align-items: center; }
+.bo-matrix__head { padding: 12px 16px; align-items: end; border-bottom: 1px solid var(--bo-divider); background: var(--bo-bg); font-size: 11px; font-weight: 700; color: var(--bo-ink-3); text-transform: uppercase; letter-spacing: 0.4px; }
+.bo-matrix__row { border-top: 1px solid var(--bo-divider); background: var(--bo-surface); }
+.bo-matrix__group { padding: 12px 16px 4px; font-size: 12px; font-weight: 700; color: var(--bo-ink-3); text-transform: uppercase; letter-spacing: 0.4px; background: #FBFAF7; }
+/* The label column stays put while the role columns scroll under it. */
+.bo-matrix__label { display: flex; flex-direction: column; gap: 1px; min-width: 0; position: sticky; left: 0; z-index: 1; background: inherit; }
+.bo-matrix__group > span { position: sticky; left: 16px; }
+.bo-matrix__name { font-size: 14px; font-weight: 500; color: var(--bo-ink); text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
+.bo-matrix__col { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; text-transform: none; letter-spacing: 0; }
+.bo-matrix__role { font-size: 14px; font-weight: 700; color: var(--bo-ink); overflow-wrap: anywhere; }
+.bo-matrix__count, .bo-matrix__note { font-size: 11px; font-weight: 400; color: var(--bo-ink-3); }
+.bo-matrix__note.is-warn { color: var(--bo-red-text); }
+.bo-matrix__col.is-zero .bo-matrix__role { font-weight: 500; color: var(--bo-ink-3); }
+.bo-matrix__col.is-zero .bo-matrix__count { color: var(--bo-muted); }
+.bo-matrix__cell { display: flex; justify-content: center; }
+.bo-matrix__switch { min-width: 44px; min-height: 44px; justify-content: center; }
+/* A click is waiting for the server: the switch has not moved, so it pulses instead of lying about where it is. */
+.bo-matrix__switch.is-pending { cursor: progress; }
+.bo-matrix__switch.is-pending .bo-switch__track { opacity: 0.55; }
+@media (prefers-reduced-motion: no-preference) {
+  .bo-matrix__switch.is-pending .bo-switch__track { animation: bo-matrix-pulse 0.9s ease-in-out infinite alternate; }
+}
+@keyframes bo-matrix-pulse { from { opacity: 0.35; } to { opacity: 0.8; } }

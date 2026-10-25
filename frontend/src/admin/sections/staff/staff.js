@@ -96,3 +96,24 @@ export function rateText(rate) {
   const n = Number(rate)
   return Number.isFinite(n) ? n.toFixed(2).replace('.', ',') : ''
 }
+
+/** The catalog's group names, in display order (PermissionCatalog::groups()). The last one is where a path the catalog does not know goes. */
+export const PERMISSION_GROUPS = ['Εφαρμογές', 'Διαχείριση', 'Άλλα']
+const OTHER_GROUP = PERMISSION_GROUPS[PERMISSION_GROUPS.length - 1]
+
+/**
+ * Permission rows grouped for the matrix: [{name, rows}] in catalog order, a group that has no rows left out, rows in the order given.
+ * A row with no group goes under the last one and one with no label is labelled by its path, so a path added by a new feature shows up.
+ * A group the catalog has never heard of is kept, between the known ones and the last.
+ */
+export function groupPermissions(permissions) {
+  const byGroup = new Map()
+  for (const row of permissions || []) {
+    const name = row.group ? String(row.group) : OTHER_GROUP
+    if (!byGroup.has(name)) byGroup.set(name, [])
+    byGroup.get(name).push({ ...row, label: row.label ? String(row.label) : String(row.path ?? ''), description: row.description || '', roleNames: row.roleNames || [] })
+  }
+  const known = PERMISSION_GROUPS.slice(0, -1)
+  const extra = [...byGroup.keys()].filter((name) => !PERMISSION_GROUPS.includes(name))
+  return [...known, ...extra, OTHER_GROUP].filter((name) => byGroup.has(name)).map((name) => ({ name, rows: byGroup.get(name) }))
+}

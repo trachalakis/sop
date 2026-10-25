@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { initials, avatarTone, statusOf, lastActiveText, filterPeople, sortPeople, generatePin, summaryText, rateText } from './staff.js'
+import { initials, avatarTone, statusOf, lastActiveText, filterPeople, sortPeople, generatePin, summaryText, rateText, groupPermissions } from './staff.js'
 import el from '../../messages/el.js'
 
 const person = (over = {}) => ({
@@ -237,5 +237,30 @@ describe('rateText', () => {
     expect(rateText(undefined)).toBe('')
     expect(rateText('')).toBe('')
     expect(rateText('abc')).toBe('')
+  })
+})
+
+describe('groupPermissions', () => {
+  const row = (id, group, over = {}) => ({ id, path: `/p/${id}`, group, label: `L${id}`, description: '', roleNames: [], ...over })
+
+  it('orders the groups as the catalog does and leaves empty ones out', () => {
+    const groups = groupPermissions([row(1, 'Άλλα'), row(2, 'Εφαρμογές'), row(3, 'Άλλα'), row(4, 'Εφαρμογές')])
+    expect(groups.map((g) => g.name)).toEqual(['Εφαρμογές', 'Άλλα'])
+    expect(groups.map((g) => g.rows.map((r) => r.id))).toEqual([[2, 4], [1, 3]])
+  })
+
+  it('files a row with no group under the last one and labels a row with no label by its path', () => {
+    const [group] = groupPermissions([row(5, undefined, { label: '' })])
+    expect(group.name).toBe('Άλλα')
+    expect(group.rows[0].label).toBe('/p/5')
+  })
+
+  it('keeps a group the catalog does not know, after the known ones and before the last', () => {
+    expect(groupPermissions([row(1, 'Άλλα'), row(2, 'Νέα'), row(3, 'Διαχείριση')]).map((g) => g.name)).toEqual(['Διαχείριση', 'Νέα', 'Άλλα'])
+  })
+
+  it('returns nothing for nothing', () => {
+    expect(groupPermissions([])).toEqual([])
+    expect(groupPermissions(undefined)).toEqual([])
   })
 })
