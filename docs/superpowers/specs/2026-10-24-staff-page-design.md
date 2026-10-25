@@ -136,10 +136,16 @@ clears a value):
 - deactivating, deleting, or removing `webmaster` from **yourself** (the `'SessionUser'` id);
 - taking `webmaster` off the last person who has it, or deactivating that person;
 - renaming or deleting a **reserved** role. The reserved names are `webmaster`, `employee`,
-  `terminal` and `waiter`: they are compiled into `Application\Actions\Login`,
-  `Middleware\Authorization`, `User::isEmployee()`, `User::isWaiter()` and
-  `Application\Services\RoleAuthorizer::ORDERS_ROLES`. Their `label` and `minimumManHours` stay
-  editable;
+  `terminal`, `waiter` and `shopping_lists_manager`: each is compared as a literal somewhere in the
+  code — the first four in `Application\Actions\Login`, `Middleware\Authorization`,
+  `User::isEmployee()`, `User::isWaiter()` and `Application\Services\RoleAuthorizer::ORDERS_ROLES`,
+  and the fifth in `src/templates/users_app/homepage.twig`, which gates the Ψώνια link on
+  `hasRole('shopping_lists_manager')`. Their `label` and `minimumManHours` stay editable;
+  (**corrected after the final review:** the fifth name was missing. It met this list's own criterion
+  all along, and this branch is what made it reachable — before the matrix existed, clearing that role
+  out of every permission row took a database edit, and the in-use guard alone protected it. Unlike the
+  other four, its reference degrades silently: `hasRole()` simply returns false and the link vanishes
+  with no error.)
 - deleting any role that still has people, `daily_role_slots`, or a mention in `allowed_roles`.
 
 **Corrected after the final review:** an earlier draft of the table above also said a role delete strips the role
