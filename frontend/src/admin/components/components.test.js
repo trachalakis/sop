@@ -33,6 +33,14 @@ describe('components', () => {
     expect(w.find('.bo-field__hint').text()).toBe('Υποχρεωτικό')
   })
 
+  it('BoField gives its message the id the input points at with aria-describedby', () => {
+    const w = mount(BoField, { props: { label: 'Όνομα', for: 'f-name', error: 'Υποχρεωτικό' }, slots: { default: '<input id="f-name" class="bo-input">' } })
+    expect(w.find('.bo-field__hint').attributes('id')).toBe('f-name-hint')
+    expect(w.find('label').attributes('for')).toBe('f-name')
+    const bare = mount(BoField, { props: { label: 'Όνομα', error: 'Υποχρεωτικό' } })
+    expect(bare.find('.bo-field__hint').attributes('id')).toBeUndefined()
+  })
+
   it('BoToggleRow emits on click', async () => {
     const w = mount(BoToggleRow, { props: { modelValue: true, title: 'T' } })
     await w.trigger('click')

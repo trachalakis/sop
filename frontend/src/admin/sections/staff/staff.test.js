@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { initials, avatarTone, statusOf, lastActiveText, filterPeople, sortPeople, generatePin, summaryText } from './staff.js'
+import { initials, avatarTone, statusOf, lastActiveText, filterPeople, sortPeople, generatePin, summaryText, rateText } from './staff.js'
 import el from '../../messages/el.js'
 
 const person = (over = {}) => ({
@@ -222,5 +222,20 @@ describe('the staff copy', () => {
   })
   it('the person count has both plural forms', () => {
     expect(el.staff.roles.people).toEqual({ one: '{n} άτομο', other: '{n} άτομα' })
+  })
+})
+
+describe('rateText', () => {
+  it('writes a rate with two decimals and a comma', () => {
+    expect(rateText(7.5)).toBe('7,50')
+    expect(rateText(12)).toBe('12,00')
+    expect(rateText(0)).toBe('0,00')
+    expect(rateText('9.1')).toBe('9,10')
+  })
+  it('is blank for no rate, never "NaN" or "0,00" for a missing one', () => {
+    expect(rateText(null)).toBe('')
+    expect(rateText(undefined)).toBe('')
+    expect(rateText('')).toBe('')
+    expect(rateText('abc')).toBe('')
   })
 })

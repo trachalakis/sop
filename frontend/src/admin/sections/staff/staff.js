@@ -89,3 +89,10 @@ export function generatePin(random = Math.random) {
 export function summaryText(summary) {
   return t('staff.summary', { a: Number(summary.active) || 0, s: Number(summary.onShift) || 0, i: Number(summary.inactive) || 0 })
 }
+
+/** An hourly rate as the table and form show it: two decimals and a comma. Blank when there is no rate (null, empty, not a number). */
+export function rateText(rate) {
+  if (rate === null || rate === undefined || String(rate).trim() === '') return ''
+  const n = Number(rate)
+  return Number.isFinite(n) ? n.toFixed(2).replace('.', ',') : ''
+}

@@ -6,6 +6,6 @@ defineProps({ label: { type: String, required: true }, hint: { type: String, def
   <div class="bo-field" :class="{ 'is-error': !!error }">
     <label class="bo-field__label" :for="$props.for">{{ label }}</label>
     <slot />
-    <span v-if="error || hint" class="bo-field__hint">{{ error || hint }}</span>
+    <span v-if="error || hint" :id="$props.for ? `${$props.for}-hint` : undefined" class="bo-field__hint">{{ error || hint }}</span>
   </div>
 </template>

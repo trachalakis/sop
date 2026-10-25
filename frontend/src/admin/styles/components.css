@@ -389,3 +389,33 @@
   .bo-table--ingredients { --bo-cols: minmax(0, 1fr) 110px 36px; }
   .bo-table--ingredients .bo-col-cost { display: none; }
 }
+
+/* ===== Staff ===== */
+.bo-table--people { --bo-cols: minmax(190px, 1.6fr) minmax(130px, 1.1fr) 64px 76px minmax(120px, 1fr) minmax(112px, 0.9fr) 112px; }
+.bo-people__who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.bo-people__who-text { display: flex; flex-direction: column; min-width: 0; }
+.bo-people__who-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bo-people__role-filter { width: auto; min-height: 40px; font-size: 14px; }
+.bo-people__roles { display: flex; gap: 4px; flex-wrap: wrap; }
+.bo-people__last { font-size: 13px; color: var(--bo-ink-3); }
+.bo-people__last.is-live { color: var(--bo-accent-dark); }
+.bo-avatar { width: 34px; height: 34px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; background: var(--bo-ink-3); color: #FFFFFF; font-size: 13px; font-weight: 700; }
+.bo-avatar--owner { background: var(--bo-ink); }
+.bo-avatar--manager { background: #1F4E8C; }
+.bo-avatar--floor { background: var(--bo-accent); }
+.bo-avatar--kitchen { background: #C2641B; }
+.bo-status { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.bo-status__dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #C9CBCE; }
+.bo-status__dot.is-onShift { background: var(--bo-accent); }
+.bo-status__dot.is-inactive { background: var(--bo-red); }
+.bo-pin { font-family: var(--bo-font-mono); font-size: 14px; font-weight: 500; letter-spacing: 2px; color: var(--bo-ink-2); }
+.bo-pin-box { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--bo-radius-btn); background: var(--bo-bg); }
+.bo-pin-box .bo-pin { flex: 1; min-width: 0; border: none; background: transparent; padding: 0; font-size: 22px; letter-spacing: 6px; color: var(--bo-ink); }
+.bo-pin-box .bo-pin:focus { outline: none; }
+.bo-role-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.bo-role-grid .bo-radio-card__dot { border-radius: 5px; }
+.bo-role-grid .bo-radio-card.is-on .bo-radio-card__dot { border-color: var(--bo-accent); }
+.bo-drawer__footer .bo-confirm { flex: 1; }
+@media (max-width: 599.98px) {
+  .bo-table--people { --bo-cols: minmax(160px, 1.4fr) minmax(110px, 1fr) 56px minmax(104px, 0.9fr) 112px; min-width: 600px; }
+}
