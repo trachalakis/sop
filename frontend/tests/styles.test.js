@@ -38,4 +38,12 @@ describe('design system css', () => {
       expect(css, `missing .${cls}`).toContain(`.${cls}`)
     }
   })
+
+  it('the narrow staff table is name, roles and status in three tracks, with no minimum width to scroll against', () => {
+    const rules = [...read('components.css').matchAll(/\.bo-table--people\s*\{([^}]*)\}/g)].map((m) => m[1])
+    const narrow = rules[rules.length - 1]
+    expect(rules.length).toBeGreaterThan(1)
+    expect(narrow).toContain('--bo-cols: minmax(0, 1fr) minmax(96px, 1fr) 104px')
+    expect(narrow).not.toContain('min-width')
+  })
 })

@@ -78,7 +78,7 @@ describe('PersonDrawer: an existing person', () => {
 
   it('"Νέο PIN" puts four digits in the box, tells the owner to pass it on, and sends it with the save', async () => {
     const w = mountDrawer()
-    expect(w.find('[data-test="pin-told"]').exists()).toBe(false)
+    expect(w.find('[data-test="pin-told"]').text()).toBe('')
     await w.find('[data-test="new-pin"]').trigger('click')
     const shown = w.find('[data-test="pin"]').element.value
     expect(shown).toMatch(/^[1-9]\d{3}$/)
@@ -92,10 +92,27 @@ describe('PersonDrawer: an existing person', () => {
     const w = mountDrawer()
     await w.find('[data-test="new-pin"]').trigger('click')
     const shown = w.find('[data-test="pin"]').element.value
+    await w.find('[data-test="save"]').trigger('click')
     await w.setProps({ person: maria({ name: 'Μαρία Κ' }) }) // the saved person comes back as a new object
     expect(w.find('[data-test="pin"]').element.value).toBe(shown)
     await w.find('[data-test="save"]').trigger('click')
-    expect('pin' in saved(w)[0][0]).toBe(false)
+    expect(saved(w)).toHaveLength(2)
+    expect(saved(w)[0][0].pin).toBe(shown)
+    expect('pin' in saved(w)[1][0]).toBe(false)
+  })
+
+  it('is not wiped by an unrelated change to the list: a new object with the same id and the same values leaves the draft and the pending PIN alone', async () => {
+    const w = mountDrawer()
+    await w.find('[data-test="name"]').setValue('Μαρία Κοκκίνου')
+    await w.find('[data-test="role-3"]').trigger('click')
+    await w.find('[data-test="new-pin"]').trigger('click')
+    const shown = w.find('[data-test="pin"]').element.value
+    await w.setProps({ person: maria() }) // e.g. somebody else was saved, or a filter changed: the list hands over a fresh object
+    expect(w.find('[data-test="name"]').element.value).toBe('Μαρία Κοκκίνου')
+    expect(w.find('[data-test="role-3"]').attributes('aria-pressed')).toBe('true')
+    expect(w.find('[data-test="pin"]').element.value).toBe(shown)
+    await w.find('[data-test="save"]').trigger('click')
+    expect(saved(w)[0][0]).toMatchObject({ name: 'Μαρία Κοκκίνου', roleIds: [2, 3], pin: shown })
   })
 
   it('a refused save keeps the generated PIN pending for the retry', async () => {
@@ -114,7 +131,7 @@ describe('PersonDrawer: an existing person', () => {
     await w.find('[data-test="new-pin"]').trigger('click')
     await w.setProps({ person: maria({ id: 11, name: 'Νίκος' }) })
     expect(w.find('[data-test="pin"]').element.value).toBe('••••')
-    expect(w.find('[data-test="pin-told"]').exists()).toBe(false)
+    expect(w.find('[data-test="pin-told"]').text()).toBe('')
   })
 
   it('never renders a stored PIN: the box shows the mask, whatever the person carries', () => {
@@ -162,6 +179,26 @@ describe('PersonDrawer: an existing person', () => {
     expect(w.find('[data-test="email"]').attributes('aria-invalid')).toBe('false')
     await w.setProps({ fieldErrors: { email: 'Αυτό το email χρησιμοποιείται ήδη' } })
     expect(w.find('#staff-email-hint').text()).toBe('Αυτό το email χρησιμοποιείται ήδη')
+  })
+
+  it('ties the Save button to the hint that says what is missing', async () => {
+    const w = mountDrawer({ person: null })
+    const hint = w.find('[data-test="hint"]')
+    expect(hint.attributes('id')).toBeTruthy()
+    expect(w.find('[data-test="save"]').attributes('aria-describedby')).toBe(hint.attributes('id'))
+    await w.find('[data-test="name"]').setValue('Νίκος')
+    await w.find('[data-test="email"]').setValue('n@example.com')
+    await w.find('[data-test="new-pin"]').trigger('click')
+    expect(w.find('[data-test="save"]').attributes('aria-describedby')).toBeUndefined()
+  })
+
+  it('keeps the PIN announcement region in the page from the start, so filling it is announced', async () => {
+    const w = mountDrawer()
+    const region = w.find('[data-test="pin-told"]')
+    expect(region.attributes('role')).toBe('status')
+    await w.find('[data-test="new-pin"]').trigger('click')
+    expect(w.find('[data-test="pin-told"]').element).toBe(region.element)
+    expect(region.text()).toContain('Μαρία Κ')
   })
 
   it('shows a refusal with no field (and an error for a field the form has no box for) as an alert', () => {

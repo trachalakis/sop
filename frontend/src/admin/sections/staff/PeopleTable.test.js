@@ -10,6 +10,7 @@ const roles = [
 
 const person = (over = {}) => ({
   id: 10, name: 'Μαρία Κ', email: 'maria@example.com', phone: null, hourlyRate: 7.5, notes: null, isActive: true, roleIds: [2],
+  pin: '4821', password: '$2y$10$abcdefghijklmnopqrstuv',
   lastActive: { at: null, onShift: false }, blockers: { scans: 0, shifts: 0, orders: 0, tokens: 0 }, ...over,
 })
 
@@ -37,9 +38,12 @@ describe('PeopleTable', () => {
     expect(row.find('[data-test="last"]').text()).toBe('Ποτέ')
   })
 
-  it('never shows a digit of a PIN, since the data has none', () => {
-    const w = mountTable({ people: [person({ id: 1 }), person({ id: 2, name: 'Νίκος' })] })
-    for (const pin of w.findAll('[data-test="pin"]')) expect(pin.text()).not.toMatch(/\d/)
+  it('never shows a PIN, even one that leaked into the data', () => {
+    const w = mountTable({ people: [person({ id: 1, pin: '4821' }), person({ id: 2, name: 'Νίκος', pin: '1907' })] })
+    for (const pin of w.findAll('[data-test="pin"]')) expect(pin.text()).toBe('••••')
+    expect(w.text()).not.toContain('4821')
+    expect(w.text()).not.toContain('1907')
+    expect(w.text()).not.toContain('$2y$')
   })
 
   it('tints the avatar by the roles held and the status dot by the state', () => {
@@ -129,6 +133,24 @@ describe('PeopleTable', () => {
     const cell = w.find('[data-test="row-10"] [data-test="roles"]')
     expect(cell.findAll('[data-test="role"]')).toHaveLength(0)
     expect(cell.find('[data-test="no-roles"]').text()).toBe('Χωρίς ρόλο δεν μπορεί να συνδεθεί πουθενά')
+  })
+
+  it('on a narrow screen keeps only name, roles and status: PIN, rate, last shift and the Edit cell carry the hide class', () => {
+    const w = mountTable()
+    const hidden = (sel) => w.find(sel).classes().includes('bo-col-hide-narrow')
+    for (const n of [3, 4, 5, 7]) expect(hidden(`.bo-table__head > span:nth-child(${n})`), `head ${n}`).toBe(true)
+    for (const n of [1, 2, 6]) expect(hidden(`.bo-table__head > span:nth-child(${n})`), `head ${n}`).toBe(false)
+    const cells = w.find('[data-test="row-10"]').findAll(':scope > span')
+    expect(cells).toHaveLength(7)
+    expect(cells.map((c) => c.classes().includes('bo-col-hide-narrow'))).toEqual([false, false, true, true, true, false, true])
+  })
+
+  it('keeps a focusable control for the row when the Edit cell is hidden: the name is a button that opens the person once', async () => {
+    const w = mountTable()
+    const name = w.find('[data-test="row-10"] button[data-test="name"]')
+    expect(name.exists()).toBe(true)
+    await name.trigger('click')
+    expect(w.emitted('open')).toEqual([[10]])
   })
 
   it('shows a dash where there is no rate, and hides the rate and last-shift cells on a narrow screen by class', () => {

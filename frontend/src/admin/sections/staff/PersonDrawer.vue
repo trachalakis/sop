@@ -36,7 +36,7 @@ function draftOf(person) {
 }
 
 /*
- * The drawer is a form: the draft is a copy of what the server sent, edits stay in it until Save is pressed, and a new answer
+ * The drawer is a form: the draft is a copy of what the server sent, edits stay in it until Save is pressed, and the server's answer
  * from the server (a different `person` object) replaces it. Closing throws the draft away; nothing here writes anything.
  */
 const draft = ref(draftOf(props.person))
@@ -48,16 +48,27 @@ const confirming = ref(false)
 // Fields the owner has edited since the last answer from the server: their old error no longer describes what is in the box.
 const edited = ref({})
 
+// True from the moment a save is emitted until the parent answers (a different person object, new field errors or a refusal).
+let awaitingAnswer = false
+const contentOf = (person) => JSON.stringify(draftOf(person))
+
+/*
+ * The draft is replaced when the drawer is pointed at another person (or created), when the server's answer to our own save
+ * arrives, or when this person's saved values really changed. A new object carrying the same id and the same values (the
+ * list was rebuilt for an unrelated reason) leaves the owner's edits and the pending PIN alone.
+ */
 watch(() => props.person, (next, prev) => {
+  const samePerson = prev && next && prev.id === next.id
+  if (samePerson && !awaitingAnswer && contentOf(prev) === contentOf(next)) return
+  awaitingAnswer = false
   draft.value = draftOf(next)
   pendingPin.value = null
   confirming.value = false
   edited.value = {}
-  const sameDrawer = (prev === null && next !== null) || (prev && next && prev.id === next.id)
-  if (!sameDrawer) shownPin.value = null
+  if (!samePerson && !(prev === null && next !== null)) shownPin.value = null
 })
-watch(() => props.fieldErrors, () => { edited.value = {} })
-watch(() => props.refusal, (text) => { if (text) confirming.value = false })
+watch(() => props.fieldErrors, () => { edited.value = {}; awaitingAnswer = false })
+watch(() => props.refusal, (text) => { awaitingAnswer = false; if (text) confirming.value = false })
 
 const isNew = computed(() => props.person === null)
 const savedName = computed(() => (props.person ? props.person.name : ''))
@@ -150,6 +161,7 @@ function save() {
     roleIds: ordered,
   }
   if (pendingPin.value !== null) form.pin = pendingPin.value
+  awaitingAnswer = true
   emit('save', form)
 }
 </script>
@@ -178,7 +190,7 @@ function save() {
           <input id="staff-pin" class="bo-pin" readonly :value="pinDisplay" :aria-invalid="invalid('pin')" :aria-describedby="describedBy('pin', 'staff-pin', true)" data-test="pin" />
           <button type="button" class="bo-btn bo-btn--outline bo-btn--sm" data-test="new-pin" @click="newPin">{{ t('staff.drawer.newPin') }}</button>
         </div>
-        <span v-if="pinTold" class="bo-field__hint" role="status" data-test="pin-told">{{ pinTold }}</span>
+        <span class="bo-field__hint bo-pin-told" role="status" data-test="pin-told">{{ pinTold }}</span>
       </BoField>
 
       <BoField :label="t('staff.drawer.email')" :hint="t('staff.drawer.emailHint')" :error="errorOf('email')" for="staff-email">
@@ -212,9 +224,9 @@ function save() {
       <BoConfirmInline v-if="confirming" :title="t('staff.drawer.deleteAsk', { name: savedName })" :confirm-label="t('common.delete')" :keep-label="t('common.keep')" :busy="busy" @confirm="emit('delete', person.id)" @keep="confirming = false" />
       <template v-else>
         <button v-if="!isNew && !isSelf" type="button" class="bo-btn bo-btn--danger-outline" data-test="delete" :disabled="busy" @click="confirming = true"><BoIcon name="trash" :size="16" />{{ t('common.delete') }}</button>
-        <span class="bo-drawer__footer-hint" data-test="hint">{{ hint }}</span>
+        <span id="staff-save-hint" class="bo-drawer__footer-hint" data-test="hint">{{ hint }}</span>
         <button type="button" class="bo-btn bo-btn--outline" data-test="close" @click="emit('close')">{{ isNew ? t('common.cancel') : t('common.close') }}</button>
-        <button type="button" class="bo-btn bo-btn--primary" data-test="save" :disabled="!canSave" @click="save">{{ t('common.save') }}</button>
+        <button type="button" class="bo-btn bo-btn--primary" data-test="save" :disabled="!canSave" :aria-describedby="hint ? 'staff-save-hint' : undefined" @click="save">{{ t('common.save') }}</button>
       </template>
     </template>
   </BoDrawer>
