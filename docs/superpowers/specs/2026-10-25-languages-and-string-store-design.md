@@ -190,7 +190,7 @@ holds nine rows and no `/admin/*` page row — so it inserts nothing and exits 0
 
 `Application\Actions\Admin\Languages` is rewritten to render `admin/bo_skeleton.twig` with
 `section: 'languages'`, `pageTitle: 'Γλώσσες'`, `activeNavLink: 'languages'`, and
-`props: {data: <the languages payload>, strings: <the first page of strings>, tab}`.
+`props: {data: <the languages payload>, strings: <the first page of strings>, sourceCode}`. The tab is URL state, not a prop.
 `/admin/languages?tab=languages|texts&q=&only=`. `Admin\ToggleLanguage` and its route are deleted.
 
 ### 1.6 What a label is, and what the progress bars count
