@@ -31,10 +31,9 @@ final class ListStaff
             ->getResult();
         $activity = $this->support->activity();
         $blockers = $this->support->blockersByUser();
-        $none = ['scans' => 0, 'shifts' => 0, 'orders' => 0, 'tokens' => 0];
 
         $people = array_map(
-            fn(User $u) => PersonSerializer::toArray($u, $activity[$u->getId()] ?? null, $blockers[$u->getId()] ?? $none),
+            fn(User $u) => PersonSerializer::toArray($u, $activity[$u->getId()] ?? null, $blockers[$u->getId()] ?? StaffApiSupport::NO_BLOCKERS),
             $users
         );
         // Names and labels are Greek: compare with the el_GR collation so an accented capital (Άννα) sorts with

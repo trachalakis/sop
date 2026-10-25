@@ -23,7 +23,8 @@ use Domain\Repositories\UsersRepository;
 /** Repositories, lookups and the flush+cache-clear step shared by the staff API actions. */
 final class StaffApiSupport
 {
-    private const NO_BLOCKERS = ['scans' => 0, 'shifts' => 0, 'orders' => 0, 'tokens' => 0];
+    /** The blocker counts of a person nothing points at: the one shape, shared by every caller that needs it. */
+    public const NO_BLOCKERS = ['scans' => 0, 'shifts' => 0, 'orders' => 0, 'tokens' => 0];
 
     /** @var Closure(): ?int */
     private Closure $sessionUserId;

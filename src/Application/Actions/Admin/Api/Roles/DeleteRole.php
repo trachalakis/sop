@@ -29,6 +29,10 @@ final class DeleteRole
 
         // No permission row names the role (the guard above refused otherwise), so no allowed_roles needs
         // stripping: the permission matrix comes back as it already stands.
+        //
+        // Unlike DeletePerson there is no race backstop, and that is deliberate: both foreign keys on roles
+        // (user_roles, daily_role_slots) cascade, so nothing throws. A person or a slot given the role between the
+        // count above and this flush is cascade-deleted silently, and no exception exists to catch and turn into a 409.
         $this->support->em()->remove($role);
         $this->support->flush();
         return JsonResponse::ok($response, [

@@ -9,7 +9,8 @@ declare(strict_types=1);
  * points at /admin/staff, and a permission row for /admin/users does not match that path.
  * Idempotent: re-running only merges roles. --dry-run runs every step, prints the result and rolls back.
  * If no permission row matches /admin/users (the page is webmaster-only, and webmaster bypasses the checks),
- * nothing is inserted and the script exits 0.
+ * nothing is inserted and the script exits 0. `webmaster` is never copied: it bypasses the checks, and the
+ * permission matrix forbids it in allowed_roles.
  */
 
 [$pdo, $dryRun] = require __DIR__ . '/lib/migration_bootstrap.php';
@@ -35,7 +36,8 @@ $rolesAllowedOn = function (string $path) use ($permissionRows, $splitRoles): ar
 
 $roles = [];
 foreach ($pagePaths as $path) {
-    $pathRoles = $rolesAllowedOn($path);
+    // webmaster bypasses every check and is never stored in allowed_roles (the permission matrix refuses it there).
+    $pathRoles = array_values(array_diff($rolesAllowedOn($path), ['webmaster']));
     printf("Roles allowed on %s: %s\n", $path, $pathRoles === [] ? '(none)' : implode(', ', $pathRoles));
     $roles = array_values(array_unique(array_merge($roles, $pathRoles)));
 }

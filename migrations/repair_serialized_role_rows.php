@@ -30,9 +30,6 @@ try {
             count($row['userIds']), $row['pairsCreated'], $skipped
         );
     }
-    echo count($report['rows']) . " corrupt role row(s), {$users} user attachment(s), {$pairs} user_roles pair(s) created.\n";
-    echo count($report['rolesCreated']) . " role(s) created: [" . implode(',', $report['rolesCreated']) . "].\n";
-
     if ($report['blockedBySlots'] !== [] || $report['blockedByRoleLoss'] !== []) {
         $pdo->rollBack();
         if ($report['blockedBySlots'] !== []) {
@@ -48,6 +45,10 @@ try {
         }
         exit(1);
     }
+
+    // After the block check: a blocked run is rolled back, and must not first claim that roles were created.
+    echo count($report['rows']) . " corrupt role row(s), {$users} user attachment(s), {$pairs} user_roles pair(s) created.\n";
+    echo count($report['rolesCreated']) . " role(s) created: [" . implode(',', $report['rolesCreated']) . "].\n";
 
     if ($dryRun) {
         $pdo->rollBack();

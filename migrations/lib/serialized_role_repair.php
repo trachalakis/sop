@@ -10,7 +10,9 @@ declare(strict_types=1);
  * (the migration script wraps the call; the tests rely on DatabaseTestCase's own transaction).
  */
 
-// Task 4 will move this to Domain\Entities\Role::RESERVED_NAMES; keep the two lists identical until then.
+// A file-local copy of the names Domain\Entities\Role::RESERVED_NAMES held when this migration was written, on
+// purpose: a run-once migration must not depend on an entity layer that keeps changing after it runs (the
+// constant has since gained names this repair has no reason to treat as roles). Do not point it at the constant.
 const SERIALIZED_ROLE_REPAIR_RESERVED_NAMES = ['webmaster', 'employee', 'terminal', 'waiter'];
 
 /**
