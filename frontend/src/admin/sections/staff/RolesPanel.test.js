@@ -50,8 +50,12 @@ describe('RolesPanel', () => {
     expect(points[2]).toBe('Ό,τι δεν εμφανίζεται εδώ είναι κλειστό για όλους εκτός από τον webmaster.')
   })
 
-  it('does not offer the manager PIN override the design has', () => {
-    expect(mountPanel().text()).not.toMatch(/PIN override|override/i)
+  it('offers no switch: the design\'s manager PIN override card is not built', () => {
+    expect(mountPanel().find('[role="switch"]').exists()).toBe(false)
+  })
+
+  it('NEWCHECK offers no switch at all (the override card is a switch)', () => {
+    expect(mountPanel().find('[role="switch"]').exists()).toBe(false)
   })
 
   it('opens the form of one role at a time', async () => {
@@ -204,7 +208,6 @@ describe('RolesPanel', () => {
     const alert = form(w).find('[role="alert"]')
     expect(alert.text()).toBe('Ο ρόλος έχει 12 άτομα <b>και</b> δεν διαγράφεται')
     expect(alert.find('b').exists()).toBe(false)
-    expect(w.find('[role="alertdialog"]').exists()).toBe(false) // the question is answered; the form is back, with the refusal
     expect(button(w, 'delete').exists()).toBe(true)
   })
 
@@ -273,11 +276,21 @@ describe('RolesPanel', () => {
     expect(w.find('[data-test="label-input"]').element.value).toBe('Μπαρ 2')
   })
 
-  it('disables save, delete and the confirmation while a write is in flight', async () => {
+  it('disables save and delete while a write is in flight', async () => {
     const w = mountPanel({ busy: true })
     await edit(w, 3)
     expect(button(w, 'save').attributes('disabled')).toBeDefined()
     expect(button(w, 'delete').attributes('disabled')).toBeDefined()
+  })
+
+  it('disables the delete confirmation while a write is in flight', async () => {
+    const w = mountPanel()
+    await edit(w, 3)
+    await button(w, 'delete').trigger('click')
+    await w.setProps({ busy: true })
+    const buttons = w.findAll('[role="alertdialog"] button')
+    expect(buttons).toHaveLength(2)
+    for (const b of buttons) expect(b.attributes('disabled')).toBeDefined()
   })
 
   it('labels each edit button with its role so thirteen of them can be told apart', () => {

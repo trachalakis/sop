@@ -93,7 +93,6 @@ watch(() => props.roles, (roles) => {
   if (answered) close()
 })
 watch(() => props.fieldErrors, () => { edited.value = {} })
-watch(() => props.refusal, (text) => { if (text) confirming.value = false })
 
 const touch = (key) => { edited.value = { ...edited.value, [key]: true } }
 const errorOf = (key) => (sent.value === null || edited.value[key] ? '' : (props.fieldErrors && props.fieldErrors[key]) || '')

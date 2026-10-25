@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { computed } from 'vue'
 import { BoSwitch } from '../../components/index.js'
 import { t, plural } from '../../lib/i18n.js'
 import { groupPermissions } from './staff.js'
@@ -9,8 +9,10 @@ const props = defineProps({
   permissions: { type: Array, required: true },
   // RoleRef: {id, name, label, minimumManHours, peopleCount, reserved}
   roles: { type: Array, required: true },
-  // A write is in flight somewhere on the page.
+  // A write is in flight somewhere on the page (aria-busy on the table).
   busy: { type: Boolean, default: false },
+  // The cells whose write is out, as "<permissionId>:<roleName>". The page owns them: it adds a key when it sends a toggle and removes it when the answer or refusal arrives.
+  pending: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['toggle'])
 
@@ -34,24 +36,20 @@ const columns = computed(() => {
 const groups = computed(() => groupPermissions(props.permissions))
 
 /*
- * The switch never moves ahead of the server. A click is remembered as a wish ({cellKey: requested value}); a cell is "pending"
- * while it has a wish the row does not yet show. The answer either makes the row agree with the wish (the cell stops waiting on
- * its own) or leaves the row alone (a refusal: the composable toasts) and then busy falls and every wish is dropped.
+ * The switch never moves ahead of the server: a pending cell keeps showing what the server last said, and says it is waiting.
+ * Not `disabled` (that would drop keyboard focus and look like the locked webmaster column); `aria-disabled` tells assistive technology the press is ignored.
  */
-const wishes = ref({})
 const keyOf = (permissionId, roleName) => `${permissionId}:${roleName}`
 const isOn = (row, roleName) => (row.roleNames || []).includes(roleName)
-const isPending = (row, roleName) => {
-  const wish = wishes.value[keyOf(row.id, roleName)]
-  return wish !== undefined && wish !== isOn(row, roleName)
-}
+const isPending = (row, roleName) => props.pending.includes(keyOf(row.id, roleName))
 
-watch(() => props.busy, (busy) => { if (!busy) wishes.value = {} })
+/** Names a row holds that no role answers to (the role was deleted). Permissions match by name, so a role created later with one of them would be granted the row. */
+const knownNames = computed(() => new Set(props.roles.map((r) => r.name)))
+const ghostsOf = (row) => (row.roleNames || []).filter((name) => name !== WEBMASTER && !knownNames.value.has(name))
 
 function toggle(row, column, on) {
-  if (column.locked || column.role.name === WEBMASTER) return
-  if (isPending(row, column.role.name)) return // a second click would only repeat the first; the cell is showing that it is waiting
-  wishes.value = { ...wishes.value, [keyOf(row.id, column.role.name)]: on }
+  if (column.locked) return
+  if (isPending(row, column.role.name)) return // the cell is showing that it is waiting, and a second press would only repeat the first
   emit('toggle', { permissionId: row.id, roleName: column.role.name, on })
 }
 </script>
@@ -65,7 +63,7 @@ function toggle(row, column, on) {
           <span class="bo-matrix__role" data-test="role-label">{{ col.role.label }}</span>
           <span class="bo-matrix__count" data-test="count">{{ plural('staff.roles.people', col.role.peopleCount) }}</span>
           <span v-if="col.locked" class="bo-matrix__note" data-test="always">{{ t('staff.roles.always') }}</span>
-          <span v-else-if="col.noGrants" class="bo-matrix__note is-warn" data-test="no-grants">{{ t('staff.roles.noGrants') }}</span>
+          <span v-else-if="col.noGrants" class="bo-matrix__note" data-test="no-grants">{{ t('staff.roles.noGrants') }}</span>
         </span>
       </div>
       <div v-for="group in groups" :key="group.name" role="rowgroup">
@@ -74,6 +72,7 @@ function toggle(row, column, on) {
           <span class="bo-matrix__label" role="rowheader">
             <span class="bo-matrix__name" data-test="label">{{ row.label }}</span>
             <span v-if="row.description" class="bo-table__sub" data-test="description">{{ row.description }}</span>
+            <span v-if="ghostsOf(row).length" class="bo-table__sub" data-test="ghost">{{ plural('staff.roles.ghost', ghostsOf(row).length, { names: ghostsOf(row).join(', ') }) }}</span>
           </span>
           <span v-for="col in columns" :key="col.role.id" class="bo-matrix__cell" role="cell">
             <BoSwitch
@@ -83,6 +82,7 @@ function toggle(row, column, on) {
               :disabled="col.locked"
               :aria-label="`${row.label} — ${col.role.label}`"
               :aria-busy="!col.locked && isPending(row, col.role.name) ? 'true' : undefined"
+              :aria-disabled="!col.locked && isPending(row, col.role.name) ? 'true' : undefined"
               :data-test="`cell-${row.id}-${col.role.name}`"
               @update:model-value="toggle(row, col, $event)"
             />

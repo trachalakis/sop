@@ -458,7 +458,7 @@ export default {
       listTitle: 'Ρόλοι', addRole: '+ Νέος ρόλος', roleName: 'Κωδικό όνομα', roleLabel: 'Όνομα', minHours: 'Ελάχιστες ώρες',
       reserved: 'Το όνομα χρησιμοποιείται από τον κώδικα και δεν αλλάζει',
       deleteAsk: 'Διαγραφή του ρόλου {name};',
-      editRole: 'Επεξεργασία ρόλου: {name}', noGrants: 'Καμία άδεια', hoursHint: 'Κενό αν δεν υπάρχει στόχος',
+      editRole: 'Επεξεργασία ρόλου: {name}', noGrants: 'Καμία άδεια', ghost: { one: 'Ρόλος που δεν υπάρχει πια: {names}', other: 'Ρόλοι που δεν υπάρχουν πια: {names}' }, hoursHint: 'Κενό αν δεν υπάρχει στόχος',
     },
     toast: { saved: 'Αποθηκεύτηκε · {name}', deleted: 'Διαγράφηκε · {name}', roleSaved: 'Ο ρόλος αποθηκεύτηκε · {name}', roleDeleted: 'Ο ρόλος διαγράφηκε · {name}', permission: 'Η άδεια ενημερώθηκε' },
   },
