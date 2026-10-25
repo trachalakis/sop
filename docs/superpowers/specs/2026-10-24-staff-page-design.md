@@ -102,7 +102,7 @@ Shapes. `Person`:
 | `DELETE /admin/api/staff/{id}` | — | `{summary}` |
 | `POST /admin/api/roles` | `name, label, minimumManHours?` | `{role, roles}` |
 | `PUT /admin/api/roles/{id}` | `name?, label?, minimumManHours?` | `{role, roles}` |
-| `DELETE /admin/api/roles/{id}` | — | `{roles, permissions}` (a deleted role leaves every `allowed_roles`) |
+| `DELETE /admin/api/roles/{id}` | — | `{roles, permissions}` |
 | `PUT /admin/api/permissions/{id}` | `roleNames: string[]` | `{permission}` |
 
 Validation (a key that is **present** must validate — never a silent fallback; `null` only where it
@@ -121,7 +121,9 @@ clears a value):
 - `pin` `^\d{4,8}$`; required on create, optional on update, never echoed back.
 - `roleIds` a list of existing role ids (unknown id → 422). The empty list is accepted: the page warns
   that the person cannot sign in anywhere.
-- `hourlyRate` 0–200, two decimals; `phone` ≤ 32 characters or `null`; `notes` ≤ 2000 or `null`.
+- `hourlyRate` 0–200 (**corrected after the final review:** the spec said "two decimals" and nothing rounds — the
+  column is `double precision` and rounding someone's pay rate is the owner's decision, not the API's); `phone` ≤ 32
+  characters or `null`; `notes` ≤ 2000 or `null`.
 - `roles.name` `^[a-z][a-z0-9_]{1,40}$`, unique (422 on `fields.name`); `label` 1–80;
   `minimumManHours` 0–1000 or `null`.
 - `roleNames` must all name existing roles (422), and `webmaster` is refused with
@@ -139,6 +141,12 @@ clears a value):
   `Application\Services\RoleAuthorizer::ORDERS_ROLES`. Their `label` and `minimumManHours` stay
   editable;
 - deleting any role that still has people, `daily_role_slots`, or a mention in `allowed_roles`.
+
+**Corrected after the final review:** an earlier draft of the table above also said a role delete strips the role
+from every `allowed_roles`, which contradicts the 409 directly below it — a role any permission row names cannot be
+deleted at all. The 409 is the shipped and safer reading, so the strip never happens and the `permissions` key in
+that answer only ever returns the matrix unchanged. The owner's path is: clear the role from the matrix first, then
+delete it.
 
 Every write ends with the support class's `flush()`. Fixed sub-paths register before `{id:[0-9]+}`.
 Ids come from `Application\Http\RouteId`, and body ids through it too.
