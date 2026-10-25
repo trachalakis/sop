@@ -37,7 +37,7 @@ function draftOf(person) {
 
 /*
  * The drawer is a form: the draft is a copy of what the server sent, edits stay in it until Save is pressed, and the server's answer
- * from the server (a different `person` object) replaces it. Closing throws the draft away; nothing here writes anything.
+ * to its own save replaces it (see the person watcher below). Closing throws the draft away; nothing here writes anything.
  */
 const draft = ref(draftOf(props.person))
 // `pendingPin` is what the next save sends; `shownPin` is what the box shows. After a successful save the first is gone (it
