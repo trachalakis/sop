@@ -166,7 +166,7 @@
 .bo-drawer__kicker { font-size: 13px; color: var(--bo-ink-3); }
 .bo-drawer__title { font-family: var(--bo-font-title); font-size: 24px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bo-drawer__body { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 24px; display: flex; flex-direction: column; gap: 22px; }
-.bo-drawer__footer { padding: 12px 24px 20px; border-top: 1px solid var(--bo-border); display: flex; gap: 10px; align-items: center; }
+.bo-drawer__footer { padding: 12px 24px 20px; border-top: 1px solid var(--bo-border); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .bo-drawer__footer-hint { flex: 1; font-size: 12px; color: var(--bo-ink-3); }
 .bo-modal { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 24px; }
 .bo-modal__dialog { position: relative; width: 100%; max-width: 460px; background: var(--bo-surface); border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
@@ -417,6 +417,8 @@
 .bo-role-grid .bo-radio-card__dot { border-radius: 5px; }
 .bo-role-grid .bo-radio-card.is-on .bo-radio-card__dot { border-color: var(--bo-accent); }
 .bo-drawer__footer .bo-confirm { flex: 1; }
+/* A refusal takes its own row above the buttons, so it is never squeezed between them. */
+.bo-drawer__footer .bo-drawer__refusal { flex: 1 0 100%; }
 @media (max-width: 599.98px) {
   .bo-table--people { --bo-cols: minmax(0, 1fr) minmax(96px, 1fr) 104px; }
 }

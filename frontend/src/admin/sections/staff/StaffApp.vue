@@ -6,6 +6,7 @@ import PeopleTable from './PeopleTable.vue'
 import PersonDrawer from './PersonDrawer.vue'
 import RolesMatrix from './RolesMatrix.vue'
 import RolesPanel from './RolesPanel.vue'
+import { summaryText } from './staff.js'
 import { useStaff } from './useStaff.js'
 
 const props = defineProps({
@@ -38,7 +39,7 @@ const tabs = computed(() => [
   { id: 'people', label: t('staff.tabs.people') },
   { id: 'roles', label: t('staff.tabs.roles') },
 ])
-const headline = computed(() => t('staff.summary', { a: summary.value.active, s: summary.value.onShift, i: summary.value.inactive }))
+const headline = computed(() => summaryText(summary.value))
 
 /** Each tab is mounted only while it is the one on screen: the roles tab costs nothing until the owner opens it. */
 function changeTab(id) {

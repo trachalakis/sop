@@ -96,6 +96,11 @@ describe('StaffApp', () => {
   })
 
   describe('the first screen', () => {
+    it('writes the header counts through the one rule: a count the payload lacks reads as zero, never "undefined"', () => {
+      const w = mountApp(props({ data: { ...data(), summary: { active: 3 } } }))
+      expect(w.find('.bo-header__summary').text()).toBe('3 ενεργοί · 0 στη βάρδια · 0 ανενεργοί')
+    })
+
     it('renders the header, the tabs and the people table from its props', () => {
       const w = mountApp()
 
@@ -267,6 +272,9 @@ describe('StaffApp', () => {
       await confirmDelete(w)
 
       expect(inDrawer(w, 'refusal').text()).toBe('Έχει καταγεγραμμένες παραγγελίες')
+      // The body scrolls; a refusal there would be off-screen. It sits in the footer, beside the button that caused it.
+      expect(w.find('.bo-drawer__footer [data-test="refusal"]').text()).toBe('Έχει καταγεγραμμένες παραγγελίες')
+      expect(w.find('.bo-drawer__body [data-test="refusal"]').exists()).toBe(false)
       expect(drawer(w).exists()).toBe(true)
       expect(rowNames(w)).toContain('Γιάννης')
       expect(params()).toEqual({ person: '3' })

@@ -136,11 +136,12 @@ function restoreRate() {
   if (draft.value.hourlyRate.trim() === '' && saved !== null && saved !== undefined) draft.value.hourlyRate = rateInput(saved)
 }
 
+/** The rate to send, or undefined when there is none: the contract is a number or no key at all, never null and never ''. */
 function rateValue() {
   const raw = draft.value.hourlyRate.trim()
   if (raw === '') {
     const saved = props.person ? props.person.hourlyRate : null
-    return saved === null || saved === undefined ? '' : saved
+    return saved === null || saved === undefined ? undefined : saved
   }
   const n = Number(raw.replace(',', '.'))
   return Number.isFinite(n) ? n : raw
@@ -155,11 +156,12 @@ function save() {
     name: d.name.trim(),
     email: d.email.trim(),
     phone: d.phone.trim(),
-    hourlyRate: rateValue(),
     notes: d.notes.trim(),
     isActive: d.isActive,
     roleIds: ordered,
   }
+  const rate = rateValue()
+  if (rate !== undefined) form.hourlyRate = rate
   if (pendingPin.value !== null) form.pin = pendingPin.value
   awaitingAnswer = true
   emit('save', form)
@@ -214,13 +216,13 @@ function save() {
         <span class="bo-field__hint">{{ t('staff.drawer.activeHint') }}</span>
         <span v-if="isSelf" class="bo-field__hint" data-test="self-hint">{{ t('staff.drawer.selfHint') }}</span>
       </div>
-
-      <div v-if="alertText" class="bo-confirm" role="alert" data-test="refusal">
-        <span class="bo-confirm__title">{{ alertText }}</span>
-      </div>
     </div>
 
     <template #footer>
+      <!-- In the footer, not the scrolling body: a refusal must be on screen beside the button that caused it. -->
+      <div v-if="alertText" class="bo-confirm bo-drawer__refusal" role="alert" data-test="refusal">
+        <span class="bo-confirm__title">{{ alertText }}</span>
+      </div>
       <BoConfirmInline v-if="confirming" :title="t('staff.drawer.deleteAsk', { name: savedName })" :confirm-label="t('common.delete')" :keep-label="t('common.keep')" :busy="busy" @confirm="emit('delete', person.id)" @keep="confirming = false" />
       <template v-else>
         <button v-if="!isNew && !isSelf" type="button" class="bo-btn bo-btn--danger-outline" data-test="delete" :disabled="busy" @click="confirming = true"><BoIcon name="trash" :size="16" />{{ t('common.delete') }}</button>

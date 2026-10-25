@@ -339,7 +339,7 @@ describe('PersonDrawer: a new person', () => {
     expect(w.find('[data-test="save"]').attributes('disabled')).toBeUndefined()
   })
 
-  it('saves a person with no id, the PIN, and a blank rate left for the server to default', async () => {
+  it('saves a person with no id, the PIN, and a blank rate left out of the payload (never \'\' or null: the server refuses a non-number)', async () => {
     const w = mountDrawer({ person: null })
     await w.find('[data-test="name"]').setValue(' Νίκος ')
     await w.find('[data-test="email"]').setValue(' nikos@example.com ')
@@ -349,8 +349,26 @@ describe('PersonDrawer: a new person', () => {
     await w.find('[data-test="save"]').trigger('click')
     expect(saved(w)).toHaveLength(1)
     expect(saved(w)[0][0]).toEqual({
-      id: null, name: 'Νίκος', email: 'nikos@example.com', phone: '', hourlyRate: '', notes: '', isActive: true, roleIds: [3], pin,
+      id: null, name: 'Νίκος', email: 'nikos@example.com', phone: '', notes: '', isActive: true, roleIds: [3], pin,
     })
+    expect(Object.hasOwn(saved(w)[0][0], 'hourlyRate')).toBe(false)
+  })
+
+  it('a person saved with no rate and a blank box still omits the key', async () => {
+    const w = mountDrawer({ person: maria({ hourlyRate: null }) })
+    expect(w.find('[data-test="rate"]').element.value).toBe('')
+    await w.find('[data-test="save"]').trigger('click')
+    expect(Object.hasOwn(saved(w)[0][0], 'hourlyRate')).toBe(false)
+  })
+
+  it('a rate typed into a new person\'s box is sent as a number', async () => {
+    const w = mountDrawer({ person: null })
+    await w.find('[data-test="name"]').setValue('Νίκος')
+    await w.find('[data-test="email"]').setValue('nikos@example.com')
+    await w.find('[data-test="new-pin"]').trigger('click')
+    await w.find('[data-test="rate"]').setValue('8,5')
+    await w.find('[data-test="save"]').trigger('click')
+    expect(saved(w)[0][0].hourlyRate).toBe(8.5)
   })
 
   it('closing a new person emits close and nothing else: nothing was written, so there is nothing to delete', async () => {
