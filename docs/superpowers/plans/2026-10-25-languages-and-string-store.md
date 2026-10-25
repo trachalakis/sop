@@ -180,7 +180,7 @@
 - Test: `frontend/src/admin/sections/languages/languages.test.js`
 
 **Interfaces:**
-- Produces: `progressText(progress)`, `progressTone(progress)` (`'good' | 'warn' | 'bad'` over the design's 100 / ≥70 / below thresholds), `summaryText(summary)`, `filterCatalog(catalog, q)`, `scopeRows(languages, progress)` (the design's "what gets translated" grid, with receipt wording marked not-yet-translatable), `sortLanguages(languages)` (by `position`, then id), `isSourceLanguage(language, sourceCode)`.
+- Produces: `progressText(progress)`, `progressTone(progress)` (`'good' | 'warn' | 'bad'` over the design's 100 / ≥70 / below thresholds), `summaryText(summary)`, `filterCatalog(catalog, q)`, `scopeRows(languages)` (the design's "what gets translated" grid, built from each row's own `progress`, with receipt wording marked not-yet-translatable), `sortLanguages(languages)` (by `position`, then id), `isSourceLanguage(language, sourceCode)`.
 
 - [ ] **Step 1: Write the failing tests** — each helper with its real shapes, including a language at 0%, one at 100%, the source language, and a catalogue search that matches native name, English name and code.
 - [ ] **Step 2: Run to verify failure.** `cd frontend && npm test`
@@ -197,7 +197,7 @@
 
 **Interfaces:**
 - Consumes: `lib/{api,i18n,toast,urlState}.js`, `lib/errors.js`, `languages.js`.
-- Produces: `useLanguages(props)` returning `{tab, q, only, page, languages, catalog, summary, strings, total, pages, busy, addLanguage(code|locale+name), saveLanguage(form), setDefault(id), removeLanguage(id), setTranslation(stringId, languageId, text), loadStrings()}`. Every write resolves `{ok: true}` or `{ok: false, fields, message}` and never throws; only unexpected failures toast. `loadStrings()` is the **one** place that refetches, because paging and filtering cannot be patched locally — it carries a sequence token so a slow page cannot land over a newer one.
+- Produces: `useLanguages(props)` returning `{tab, q, only, page, languages, catalog, summary, strings, total, pages, busy, addLanguage(code|locale+name), saveLanguage(form), setDefault(id), removeLanguage(id), setTranslation(stringId, languageId, text), moveLanguage(id, direction), loadStrings(), pending}`. `pending` is a reactive list of `"<stringId>:<languageId>"` keys, added before each `setTranslation` and removed in a `finally` — the shape sub-project 5's permission matrix settled on, kept in the composable here because it owns the call. Every write resolves `{ok: true}` or `{ok: false, fields, message}` and never throws; only unexpected failures toast. `loadStrings()` is the **one** place that refetches, because paging and filtering cannot be patched locally — it carries a sequence token so a slow page cannot land over a newer one.
 
 - [ ] **Step 1: Write the failing tests** (only `api` mocked): adding a language appends it and patches the catalogue from the answer; `setDefault` replaces the whole list from the answer, so exactly one row is default; a 409 resolves `{ok: false, message}` without toasting; `removeLanguage` drops the row; `setTranslation` patches that one cell and leaves its neighbours alone; `''` clears the cell; changing the filter or the page refetches once and an older response that arrives late is **discarded**; and the URL carries `tab`, `q`, `only` and `page`.
 - [ ] **Step 2: Run to verify failure.** **Step 3: Implement** on the `useSupplies` pattern. **Step 4: Run → PASS. Step 5: Commit.**
@@ -212,7 +212,7 @@
 - Test: one Vitest file each
 
 **Interfaces:**
-- Produces: `LanguageList` props `{languages, sourceCode, busy}`, emits `save(form)`, `default(id)`, `remove(id)`, `move({id, direction})`. `AddLanguage` props `{catalog, busy, open}`, emits `add(payload)`, `close`. `ScopeTable` props `{languages, progress}`.
+- Produces: `LanguageList` props `{languages, sourceCode, busy}`, emits `save(form)`, `default(id)`, `remove(id)`, `move({id, direction})` — the page turns the last into `moveLanguage(id, direction)`. `AddLanguage` props `{catalog, busy, open}`, emits `add(payload)`, `close`. `ScopeTable` props `{languages}` — each row carries its own `progress`.
 
 - [ ] **Step 1: Read `design/05-back-office/BOLanguages.dc.html`** before writing markup — it is the binding layout for the row, the progress bar, the scope grid and the add dialog.
 - [ ] **Step 2: Write the failing `LanguageList` tests** — a row shows native and English names, the code, the progress bar with its text and tone, the default radio, the active switch and the reorder arrows; the **default row's** radio is checked and its switch and × are absent; a row whose `deletable` is false shows no ×; a row with `missingDefaultNames > 0` shows the warning **before** the radio is clicked, with the count; the source language shows 100% interface progress; clicking the radio emits `default` once with the id.
