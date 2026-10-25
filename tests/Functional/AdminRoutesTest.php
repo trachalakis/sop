@@ -4,20 +4,34 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use Application\Actions\Admin\Permissions;
+use Application\Actions\Admin\Roles;
+use Application\Actions\Admin\UpdateUser;
+use Application\Actions\Admin\Users;
 use PHPUnit\Framework\TestCase;
+use Slim\App;
 use Slim\Factory\AppFactory;
 use Slim\Interfaces\RouteInterface;
+use Slim\Psr7\Factory\ServerRequestFactory;
+use Slim\Psr7\Response;
+use Slim\Routing\RoutingResults;
 
 /** The legacy menu, supplies and recipe editing routes are gone; the page, print, statistics and JSON API routes stay. */
 final class AdminRoutesTest extends TestCase
 {
-    /** @return string[] "METHOD pattern" for every registered route */
-    private function routes(): array
+    private function app(): App
     {
         $container = $GLOBALS['test_container'];
         AppFactory::setContainer($container);
         $app = AppFactory::create();
         (require __DIR__ . '/../../app/routes.php')($app, $container);
+        return $app;
+    }
+
+    /** @return string[] "METHOD pattern" for every registered route */
+    private function routes(): array
+    {
+        $app = $this->app();
         $out = [];
         foreach ($app->getRouteCollector()->getRoutes() as $route) {
             /** @var RouteInterface $route */
@@ -93,6 +107,98 @@ final class AdminRoutesTest extends TestCase
         }
         foreach (['GET /admin/supplies', 'GET /admin/suppliers', 'GET /admin/invoices', 'GET /admin/supply-aliases', 'GET /admin/api/supplies', 'PUT /admin/api/supply-groups/order', 'DELETE /admin/api/suppliers/{id:[0-9]+}'] as $kept) {
             $this->assertContains($kept, $routes);
+        }
+    }
+
+    public function test_legacy_staff_routes_are_not_registered(): void
+    {
+        $routes = $this->routes();
+        $removed = [
+            '/admin/users/create',
+            '/admin/roles/create', '/admin/roles/update', '/admin/roles/delete',
+            '/admin/permissions/create', '/admin/permissions/update', '/admin/permissions/delete',
+        ];
+        foreach ($removed as $pattern) {
+            foreach ($routes as $route) {
+                $this->assertStringEndsNotWith(' ' . $pattern, $route, "$pattern should be gone (any method)");
+            }
+        }
+        // The old URLs answer a GET with a redirect only: a stale form POST must not reach an action.
+        $this->assertNotContains('POST /admin/users/update', $routes);
+
+        // Every staff API test calls its action through the container, so a wrong path or verb here
+        // would ship green: the whole surface is pinned, and so are the routes that must survive the sweep.
+        foreach ([
+            'GET /admin/staff',
+            'GET /admin/users',
+            'GET /admin/users/update',
+            'GET /admin/roles',
+            'GET /admin/permissions',
+            'GET /admin/users/orders',
+            'GET /admin/scans/user',
+            'GET /admin/api/staff',
+            'POST /admin/api/staff',
+            'PUT /admin/api/staff/{id:[0-9]+}',
+            'DELETE /admin/api/staff/{id:[0-9]+}',
+            'POST /admin/api/roles',
+            'PUT /admin/api/roles/{id:[0-9]+}',
+            'DELETE /admin/api/roles/{id:[0-9]+}',
+            'PUT /admin/api/permissions/{id:[0-9]+}',
+        ] as $kept) {
+            $this->assertContains($kept, $routes);
+        }
+    }
+
+    public function test_a_stale_post_to_a_legacy_staff_url_is_refused_not_redirected(): void
+    {
+        $resolver = $this->app()->getRouteResolver();
+        foreach (['/admin/users/update', '/admin/users', '/admin/roles', '/admin/permissions'] as $path) {
+            $this->assertSame(
+                RoutingResults::METHOD_NOT_ALLOWED,
+                $resolver->computeRoutingResults($path, 'POST')->getRouteStatus(),
+                "POST $path"
+            );
+            $this->assertSame(
+                RoutingResults::FOUND,
+                $resolver->computeRoutingResults($path, 'GET')->getRouteStatus(),
+                "GET $path"
+            );
+        }
+        foreach (['/admin/users/create', '/admin/roles/create', '/admin/permissions/delete'] as $path) {
+            foreach (['GET', 'POST'] as $method) {
+                $this->assertSame(
+                    RoutingResults::NOT_FOUND,
+                    $resolver->computeRoutingResults($path, $method)->getRouteStatus(),
+                    "$method $path"
+                );
+            }
+        }
+    }
+
+    /** Asserts a 302 and returns its Location. */
+    private function redirectOf(object $action, string $uri, array $query = []): string
+    {
+        $request = (new ServerRequestFactory())->createServerRequest('GET', $uri)->withQueryParams($query);
+        $response = $action($request, new Response());
+        $this->assertSame(302, $response->getStatusCode());
+        return $response->getHeaderLine('Location');
+    }
+
+    public function test_the_legacy_staff_urls_redirect(): void
+    {
+        $this->assertSame('/admin/staff', $this->redirectOf(new Users(), '/admin/users'));
+        $this->assertSame('/admin/staff?tab=roles', $this->redirectOf(new Roles(), '/admin/roles'));
+        $this->assertSame('/admin/staff?tab=roles', $this->redirectOf(new Permissions(), '/admin/permissions'));
+
+        $update = new UpdateUser();
+        $this->assertSame('/admin/staff?person=7', $this->redirectOf($update, '/admin/users/update', ['id' => '7']));
+        $this->assertSame('/admin/staff?person=12', $this->redirectOf($update, '/admin/users/update', ['id' => '012']));
+        foreach ([[], ['id' => ''], ['id' => 'abc'], ['id' => '7abc'], ['id' => '0'], ['id' => '-3'], ['id' => '1.5'], ['id' => ['7']], ['id' => '7&tab=roles']] as $query) {
+            $this->assertSame(
+                '/admin/staff',
+                $this->redirectOf($update, '/admin/users/update', $query),
+                'junk id ' . json_encode($query)
+            );
         }
     }
 }

@@ -57,6 +57,7 @@ Output goes to `public/assets/admin/dist/` (gitignored). Twig reads the manifest
 - Menus page: `/admin/menus?menu=&cat=&item=&archived=1` is the Vue section `frontend/src/admin/sections/menus/` (action `Application\Actions\Admin\Menus`). The legacy menu/section/item editors were removed in sub-project 2b; statistics and print pages remain on the legacy skeleton and link back with `?menu=…&item=…` / `&cat=…`.
 - Supplies page: `/admin/supplies?tab=&cat=&supply=&supplier=` is the Vue section `frontend/src/admin/sections/supplies/` (action `Application\Actions\Admin\Supplies`); `/admin/suppliers` redirects to its suppliers tab; invoices and supply-aliases pages stay legacy and link to `?supply=`.
 - Recipes page: `/admin/recipes?recipe=&item=` is the Vue section `frontend/src/admin/sections/recipes/`; costs come from `Domain\Services\RecipeCostService` (quantities are base units — g/ml/pc — converted through `supplies.base_quantity`); the print view stays legacy.
+- Staff page: `/admin/staff?tab=&person=&role=&q=` is the Vue section `frontend/src/admin/sections/staff/`; roles are many per person and double as work-schedule slots, the PIN is the password (`User::setPassword()`), and the permission matrix edits `user_permissions.allowed_roles` (`webmaster` bypasses it entirely). `/admin/users`, `/admin/roles` and `/admin/permissions` redirect here.
 
 ## Environment Configuration
 
@@ -97,6 +98,15 @@ Recipes (2026-10-24) — supports `--dry-run` (runs every step, prints the row c
 ```bash
 ddev exec php migrations/add_recipe_kind_menu_item_link_and_base_units.php
 ddev exec php migrations/add_api_permissions_for_recipes.php   # grants /admin/recipes' roles the recipes, ingredients and menu-items API paths
+```
+
+Staff (2026-10-24) — each supports `--dry-run` (runs every step, prints the counts, rolls back); run in this order:
+
+```bash
+ddev exec php migrations/add_user_phone_and_normalise_permission_roles.php   # first: the User entity maps users.phone, so every page that loads a user fails without it
+ddev exec php migrations/repair_serialized_role_rows.php                     # read the --dry-run counts first
+ddev exec php migrations/add_api_permissions_for_staff.php                   # grants the staff, roles and permissions API paths, and /admin/staff, to the roles allowed on /admin/users
+ddev exec php migrations/allow_empty_permission_roles.php                    # lets a permission row hold no roles
 ```
 
 Shared helper: `migrations/lib/migration_bootstrap.php` (env, PDO, `--dry-run`).

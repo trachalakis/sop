@@ -60,21 +60,14 @@ use Application\Actions\Sdp;
 use Application\Actions\PrinterStatus;
 use Application\Actions\Admin\AddDailyRoleSlot;
 use Application\Actions\Admin\AssignWorkShift;
-use Application\Actions\Admin\CreateRole;
 use Application\Actions\Admin\RemoveDailyRoleSlot;
 use Application\Actions\Admin\UnassignWorkShift;
 use Application\Actions\Admin\WorkSchedule;
-use Application\Actions\Admin\DeleteRole;
-use Application\Actions\Admin\CreatePermission;
 use Application\Actions\Admin\Permissions;
-use Application\Actions\Admin\DeletePermission;
-use Application\Actions\Admin\UpdatePermission;
 use Application\Actions\Admin\Roles;
-use Application\Actions\Admin\UpdateRole;
 use Application\Actions\Admin\CreatePrinter;
 use Application\Actions\Admin\CreatePrintJob;
 use Application\Actions\Admin\CreateScan;
-use Application\Actions\Admin\CreateUser;
 use Application\Actions\Admin\DeleteOrder;
 use Application\Actions\Admin\DeletePrinter;
 use Application\Actions\Admin\DeletePrintJob;
@@ -266,18 +259,9 @@ return function (App $app, $container) {
         $group->post('/daily-role-slots/remove', RemoveDailyRoleSlot::class);
 
         $group->get('/roles', Roles::class);
-        $group->map(['GET', 'POST'], '/roles/create', CreateRole::class);
-        $group->map(['GET', 'POST'], '/roles/update', UpdateRole::class);
-        $group->get('/roles/delete', DeleteRole::class);
-
         $group->get('/permissions', Permissions::class);
-        $group->map(['GET', 'POST'], '/permissions/create', CreatePermission::class);
-        $group->map(['GET', 'POST'], '/permissions/update', UpdatePermission::class);
-        $group->get('/permissions/delete', DeletePermission::class);
-
         $group->get('/users', Users::class);
-        $group->map(['GET', 'POST'], '/users/create', CreateUser::class);
-        $group->map(['GET', 'POST'], '/users/update', UpdateUser::class);
+        $group->get('/users/update', UpdateUser::class);
         $group->get('/users/orders', UserOrders::class);
 
         $group->get('/scans', Scans::class);

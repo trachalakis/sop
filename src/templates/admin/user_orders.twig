@@ -1,6 +1,6 @@
 {% extends 'admin/skeleton.twig' %}
 
-{% set activeNavLink = 'users' %}
+{% set activeNavLink = 'staff' %}
 
 {% block pageCss %}
     {{ parent() }}
@@ -23,12 +23,12 @@
         </a>
     </li>
     <li class="breadcrumb-item">
-        <a href="/admin/users" class="text-decoration-none">Χρήστες</a>
+        <a href="/admin/staff" class="text-decoration-none">Χρήστες</a>
     </li>
 </ol>
 <ul class="nav nav-tabs mb-4">
 	<li class="nav-item">
-    	<a class="nav-link fs-5" href="/admin/users/update?id={{user.getId}}">{{user.getFullName}}</a>
+    	<a class="nav-link fs-5" href="/admin/staff?person={{user.getId}}">{{user.getFullName}}</a>
   	</li>
   	<li class="nav-item">
     	<a class="nav-link fs-5" href="/admin/scans/user?id={{user.getId}}">Ωράρια</a>
