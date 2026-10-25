@@ -418,3 +418,44 @@ staff: {
 - [ ] Rename a role's label and confirm the work schedule and the staff list both show the new one; try to rename `waiter` and see the refusal.
 - [ ] Open `/admin/users/update?id=1` from an old bookmark and land on the drawer for that person.
 - [ ] 390px: the table drops to name, role and status; the drawer fills the screen; the matrix scrolls sideways.
+
+## Follow-ups left out of this branch
+
+Recorded here so they outlive the SDD workspace. Nothing below blocks the merge — the fix wave's
+re-review returned "Ready to merge" — and the first two are the ones worth doing first.
+
+- **`migrations/repair_serialized_role_rows.php:22-32`** still prints "… N pair(s) created" per role
+  *before* the block check, so a blocked run announces per-row writes it then rolls back. The fix wave
+  moved only the two summary lines. Collect the loop's lines into an array and echo them after the
+  check. This is the one screen an operator reads before the branch's only irreversible step.
+- **`frontend/vite.config.js`** pins no timezone for the test run, so the `+03:00` assertion in
+  `staff.test.js` only discriminates on a machine that is not at +03:00 — and this machine is
+  Europe/Athens. `env: { TZ: 'UTC' }` in the `test` block makes it bite everywhere; the whole suite
+  already passes under `TZ=UTC`.
+- **`frontend/src/admin/sections/staff/StaffApp.test.js:40`** passes a stale four-name `reservedRoles`
+  fixture. Inert, because the prop is declared and never read, but a reader will trust it.
+- **`frontend/src/admin/styles/components.css:421`** defines `.bo-drawer__footer .bo-drawer__refusal`
+  under the Staff heading rather than with the drawer rules at `:159-170`.
+- **`tests/Functional/RolesApiTest.php:244,265`** now loop all five `RESERVED_NAMES` through a helper
+  that asserts the live database holds each one, so an install without `shopping_lists_manager` fails
+  two tests rather than one.
+- **`src/templates/admin/user_scans.twig:26,31`** still link `/admin/users` and
+  `/admin/users/update`. They work through the redirects; the file was left untouched throughout
+  because it carries uncommitted work. Relink when it is next edited.
+- **`StaffEntitiesTest::test_a_permission_row_may_hold_no_roles_at_all`** never creates an all-off
+  permission row; its name promises more than its metadata assertions deliver.
+- **The guard-bug class elsewhere:** the Tables, Sections, Items, Menus and Supplies API actions still
+  hold ~18 `(int) ($args['id'] ?? 0)` casts — main's code, each a 500 on an id past `int4`. One sweep
+  against `Application\Http\RouteId`, which this branch and the Recipes branch both tested.
+- **`errorMessage`/`quietly`** now live in `frontend/src/admin/lib/errors.js` and are used by the staff
+  section only; the twelve copies across tables, supplies, menus and recipes still await the migration
+  this was extracted for. Note `quietly`'s semantics differ from the copy it replaces (async, returns a
+  promise), which matters for `@click="quietly(...)"` templates.
+- **No avatar in the drawer header**, where the design has a 44px tinted circle: `BoDrawer` has no slot
+  for one. `avatarTone` and `initials` already exist; a `#avatar` slot is the small version.
+- **No focus management on any back-office drawer:** `BoDrawer` sets `role="dialog" aria-modal="true"`
+  but never moves focus in, traps it, or returns it on close. Pre-existing and shared by every section;
+  it is the largest accessibility gap on the page.
+- **Data, not code:** one `users` row has a mixed-case email, 14 share `john@doe.com` and 13 are empty,
+  all inactive. Nothing breaks — the email gate exists precisely so those rows stay editable — but the
+  owner may want to tidy them.
