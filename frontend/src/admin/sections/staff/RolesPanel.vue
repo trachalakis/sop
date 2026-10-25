@@ -57,7 +57,7 @@ const missing = computed(() => {
   if (draft.value.label.trim() === '') list.push(t('staff.roles.roleLabel'))
   return list
 })
-const hint = computed(() => (missing.value.length ? t('staff.drawer.missing', { list: missing.value.join(', ') }) : ''))
+const hint = computed(() => (missing.value.length ? t('staff.missing', { list: missing.value.join(', ') }) : ''))
 const canSave = computed(() => missing.value.length === 0 && !props.busy)
 
 function save() {

@@ -46,4 +46,13 @@ describe('design system css', () => {
     expect(narrow).toContain('--bo-cols: minmax(0, 1fr) minmax(96px, 1fr) 104px')
     expect(narrow).not.toContain('min-width')
   })
+
+  it('the person\'s name in the staff table truncates like the line under it, so a long bold name cannot run into the roles column', () => {
+    const css = read('components.css')
+    const rule = [...css.matchAll(/\.bo-people__who-text\s*>\s*\.bo-table__name\s*\{([^}]*)\}/g)].map((m) => m[1])
+    expect(rule.length).toBe(1)
+    expect(rule[0]).toMatch(/overflow:\s*hidden/)
+    expect(rule[0]).toMatch(/text-overflow:\s*ellipsis/)
+    expect(rule[0]).toMatch(/white-space:\s*nowrap/)
+  })
 })

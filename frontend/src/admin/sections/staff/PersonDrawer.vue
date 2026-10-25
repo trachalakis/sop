@@ -99,7 +99,7 @@ const missing = computed(() => {
   if (isNew.value && pendingPin.value === null) list.push(t('staff.drawer.pin'))
   return list
 })
-const hint = computed(() => (missing.value.length ? t('staff.drawer.missing', { list: missing.value.join(', ') }) : ''))
+const hint = computed(() => (missing.value.length ? t('staff.missing', { list: missing.value.join(', ') }) : ''))
 const canSave = computed(() => missing.value.length === 0 && !props.busy)
 
 const errorOf = (key) => (edited.value[key] ? '' : (props.fieldErrors && props.fieldErrors[key]) || '')

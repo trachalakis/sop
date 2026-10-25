@@ -53,8 +53,9 @@ const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() ==
 export function lastActiveText(at, onShift, now = new Date()) {
   if (onShift) return t('staff.last.onShift')
   if (at === null || at === undefined) return t('staff.last.never')
+  if (typeof at !== 'string') return '' // the contract is string|null: a number would parse as an epoch and read as 1 Jan 1970
   const date = new Date(at)
-  if (typeof at === 'object' || Number.isNaN(date.getTime())) return ''
+  if (Number.isNaN(date.getTime())) return ''
   if (sameDay(date, now)) return t('staff.last.today', { time: `${pad(date.getHours())}:${pad(date.getMinutes())}` })
   return (date.getFullYear() === now.getFullYear() ? dayAndMonth : dayMonthYear).format(date)
 }

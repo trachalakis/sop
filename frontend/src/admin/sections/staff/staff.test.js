@@ -98,11 +98,21 @@ describe('lastActiveText', () => {
     expect(lastActiveText(new Date(2026, 9, 26, 9, 0).toISOString(), false, now)).toBe('26 Οκτ')
   })
   it('an unparseable value renders as blank, never as "Invalid Date" or "never"', () => {
-    for (const bad of ['garbage', '', 'NaN', {}, NaN]) {
+    for (const bad of ['garbage', '', 'NaN', {}, NaN, 0, 12345, true, false, new Date(2026, 9, 24, 17, 25), []]) {
       const text = lastActiveText(bad, false, now)
       expect(text).toBe('')
       expect(text).not.toMatch(/invalid/i)
     }
+  })
+  it('reads an ISO string carrying a +03:00 offset (the shape the API sends on every row) as that instant, in the browser\'s own day and clock', () => {
+    const iso = '2026-10-24T17:25:00+03:00'
+    const when = new Date(iso)
+    const hhmm = `${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}`
+    expect(lastActiveText(iso, false, when)).toBe(`Σήμερα ${hhmm}`)
+    // The same instant written with Z must read identically, so the offset is honoured and not stripped.
+    const older = '2026-09-28T17:25:00+03:00'
+    expect(lastActiveText(older, false, now)).toBe(lastActiveText(new Date(older).toISOString(), false, now))
+    expect(lastActiveText(older, false, now)).toBe(new Intl.DateTimeFormat('el', { day: 'numeric', month: 'short' }).format(new Date(older)))
   })
   it('defaults now to the current time', () => {
     const justNow = new Date().toISOString()

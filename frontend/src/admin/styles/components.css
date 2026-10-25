@@ -394,7 +394,7 @@
 .bo-table--people { --bo-cols: minmax(190px, 1.6fr) minmax(130px, 1.1fr) 64px 76px minmax(120px, 1fr) minmax(112px, 0.9fr) 112px; }
 .bo-people__who { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .bo-people__who-text { display: flex; flex-direction: column; min-width: 0; }
-.bo-people__who-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bo-people__who-text > span, .bo-people__who-text > .bo-table__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bo-people__role-filter { width: auto; min-height: 40px; font-size: 14px; }
 .bo-people__roles { display: flex; gap: 4px; flex-wrap: wrap; }
 .bo-people__last { font-size: 13px; color: var(--bo-ink-3); }
