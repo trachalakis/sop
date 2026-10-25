@@ -287,7 +287,8 @@ describe('useStaff', () => {
       expect(m.personId.value).toBeNull()
       expect(m.summary.value).toEqual({ active: 2, onShift: 0, inactive: 1 })
       expect(m.roles.value.find((r) => r.id === 3).peopleCount).toBe(1)
-      expect(toast()).toBe('')
+      // the drawer is closed, so it cannot show the refusal: the toast is the only outlet
+      expect(toast()).toBe('Το άτομο δεν βρέθηκε')
     })
 
     it('busy is true while a write is in flight and false after, even when it fails', async () => {
@@ -298,6 +299,48 @@ describe('useStaff', () => {
       expect(m.busy.value).toBe(true)
       d.reject(fail(422, 'validation', 'm', { name: 'x' }))
       await pending
+      expect(m.busy.value).toBe(false)
+    })
+    it('a non-numeric rate string is passed through for the server to refuse, never turned into null', async () => {
+      const m = useStaff(props())
+      api.put.mockResolvedValue({ person: person(), summary: data().summary })
+      await m.savePerson({ id: 1, hourlyRate: 'abc' })
+      expect(api.put.mock.calls[0][1]).toEqual({ hourlyRate: 'abc' })
+    })
+
+    it('a create that finishes after the owner opened someone else does not pull the drawer to the new person', async () => {
+      const m = useStaff(props())
+      const d = deferred()
+      api.post.mockReturnValue(d.promise)
+      m.newPerson()
+      const pending = m.savePerson({ id: null, name: 'Αννα' })
+      m.openPerson(2)
+      d.resolve({ person: person({ id: 9, name: 'Αννα' }), summary: data().summary })
+      expect(await pending).toEqual({ ok: true })
+      expect(m.people.value.some((p) => p.id === 9)).toBe(true) // it is saved and listed
+      expect(m.personId.value).toBe(2) // but the drawer stays where the owner put it
+    })
+
+    it('a create that finishes while its own drawer is still open selects the new person', async () => {
+      const m = useStaff(props())
+      const d = deferred()
+      api.post.mockReturnValue(d.promise)
+      m.newPerson()
+      const pending = m.savePerson({ id: null, name: 'Αννα' })
+      d.resolve({ person: person({ id: 9, name: 'Αννα' }), summary: data().summary })
+      await pending
+      expect(m.personId.value).toBe(9)
+    })
+
+    it('a 2xx with an unreadable body resolves {ok:false}, toasts, patches nothing and does not throw', async () => {
+      const m = useStaff(props())
+      const before = m.people.value
+      api.post.mockResolvedValueOnce({})
+      expect((await m.savePerson({ id: null, name: 'Χ' })).ok).toBe(false)
+      expect(toast()).toBe(t('common.error.generic'))
+      api.put.mockResolvedValueOnce(null)
+      expect((await m.savePerson({ id: 1, name: 'Χ' })).ok).toBe(false)
+      expect(m.people.value).toBe(before)
       expect(m.busy.value).toBe(false)
     })
   })
@@ -336,13 +379,14 @@ describe('useStaff', () => {
       expect(toast()).toBe('')
     })
 
-    it('a 404 means it is already gone: the row leaves locally, reported as a refusal without a toast', async () => {
+    it('a 404 means it is already gone: the row leaves locally, reported as a refusal and a toast, since the drawer that would show it is closed', async () => {
       const m = useStaff(props())
       api.delete.mockRejectedValue(fail(404, 'not_found', 'Το άτομο δεν βρέθηκε'))
       const result = await m.deletePerson(4)
       expect(result.ok).toBe(false)
       expect(m.people.value.map((p) => p.id)).toEqual([1, 2, 3])
       expect(m.summary.value).toEqual({ active: 3, onShift: 1, inactive: 0 })
+      expect(toast()).toBe('Το άτομο δεν βρέθηκε')
     })
   })
 
@@ -440,6 +484,49 @@ describe('useStaff', () => {
       expect(api.put).toHaveBeenCalledTimes(2)
     })
 
+    it('turning on a name the row already holds sends the list unchanged, not a duplicate', async () => {
+      const m = useStaff(props())
+      api.put.mockResolvedValue({ permission: permission({ id: 11, roleNames: ['manager', 'ghost'] }) })
+      await m.togglePermission(11, 'manager', true)
+      expect(api.put).toHaveBeenCalledWith('/admin/api/permissions/11', { roleNames: ['manager', 'ghost'] })
+    })
+
+    it('a 409 or a 403 on a toggle leaves the row alone and toasts the server message once each', async () => {
+      const m = useStaff(props())
+      const row = m.permissions.value.find((p) => p.id === 10)
+      const spy = vi.spyOn(globalThis, 'setTimeout')
+      const toasts = () => spy.mock.calls.filter((c) => c[1] === 4000).length
+      api.put.mockRejectedValueOnce(fail(409, 'conflict', 'Σύγκρουση'))
+      expect(await m.togglePermission(10, 'waiter', true)).toEqual({ ok: false, fields: {}, message: 'Σύγκρουση' })
+      expect(toast()).toBe('Σύγκρουση')
+      expect(toasts()).toBe(1)
+      api.put.mockRejectedValueOnce(fail(403, 'forbidden', 'Δεν έχετε πρόσβαση'))
+      await m.togglePermission(10, 'waiter', true)
+      expect(toast()).toBe('Δεν έχετε πρόσβαση')
+      expect(toasts()).toBe(2)
+      expect(m.permissions.value.find((p) => p.id === 10)).toBe(row)
+      spy.mockRestore()
+    })
+
+    it('a 500 on a toggle raises exactly one toast', async () => {
+      const m = useStaff(props())
+      const spy = vi.spyOn(globalThis, 'setTimeout')
+      api.put.mockRejectedValueOnce(fail(500, 'error', 'boom'))
+      await m.togglePermission(10, 'waiter', true)
+      expect(toast()).toBe('boom')
+      expect(spy.mock.calls.filter((c) => c[1] === 4000)).toHaveLength(1)
+      spy.mockRestore()
+    })
+
+    it('a 404 on a toggle keeps the row (nothing in the API deletes permission rows) and toasts', async () => {
+      const m = useStaff(props())
+      const row = m.permissions.value.find((p) => p.id === 10)
+      api.put.mockRejectedValueOnce(fail(404, 'not_found', 'Δεν βρέθηκε'))
+      expect((await m.togglePermission(10, 'waiter', true)).ok).toBe(false)
+      expect(m.permissions.value.find((p) => p.id === 10)).toBe(row)
+      expect(toast()).toBe('Δεν βρέθηκε')
+    })
+
     it('an id that is not in the matrix makes no request', async () => {
       const m = useStaff(props())
       expect(await m.togglePermission(99, 'waiter', true)).toEqual({ ok: false })
@@ -526,6 +613,40 @@ describe('useStaff', () => {
       expect(result.ok).toBe(false)
       expect(m.roles.value.map((r) => r.id)).toEqual([1, 2])
       expect(m.people.value.find((p) => p.id === 3).roleIds).toEqual([])
+      expect(toast()).toBe('Ο ρόλος δεν βρέθηκε')
+    })
+  })
+
+  describe('role 404s', () => {
+    it('a 404 on update drops the role locally, toasts, and clears the people filter on it', async () => {
+      const m = useStaff(props())
+      m.roleId.value = 3
+      api.put.mockRejectedValue(fail(404, 'not_found', 'Ο ρόλος δεν βρέθηκε'))
+      const result = await m.saveRole({ id: 3, name: 'waiter', label: 'Χ' })
+      expect(result).toEqual({ ok: false, fields: {}, message: 'Ο ρόλος δεν βρέθηκε' })
+      expect(m.roles.value.map((r) => r.id)).toEqual([1, 2])
+      expect(m.roleId.value).toBeNull()
+      expect(toast()).toBe('Ο ρόλος δεν βρέθηκε')
+    })
+
+    it('a dropped role also leaves the permission rows that still name it, so later toggles do not resend it', async () => {
+      const m = useStaff(props())
+      api.delete.mockRejectedValue(fail(404, 'not_found', 'Ο ρόλος δεν βρέθηκε'))
+      await m.deleteRole(2) // manager
+      expect(m.permissions.value.map((p) => p.roleNames)).toEqual([[], ['ghost']])
+      api.put.mockResolvedValue({ permission: permission({ id: 11, roleNames: ['ghost', 'waiter'] }) })
+      await m.togglePermission(11, 'waiter', true)
+      expect(api.put).toHaveBeenCalledWith('/admin/api/permissions/11', { roleNames: ['ghost', 'waiter'] })
+    })
+
+    it('a 2xx with an unreadable body resolves {ok:false}, patches nothing and does not throw', async () => {
+      const m = useStaff(props())
+      const roles = m.roles.value
+      api.post.mockResolvedValueOnce({})
+      expect((await m.saveRole({ id: null, name: 'cook', label: 'Μ' })).ok).toBe(false)
+      api.delete.mockResolvedValueOnce(null)
+      expect((await m.deleteRole(2)).ok).toBe(false)
+      expect(m.roles.value).toBe(roles)
     })
   })
 

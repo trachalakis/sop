@@ -69,13 +69,15 @@ export function useStaff(props) {
 
   const status = ref('all')
   const creating = ref(false)
+  // Bumped whenever the drawer is pointed somewhere else, so a create that finishes late can tell it is no longer the one on screen.
+  let drawerEpoch = 0
   const inFlight = ref(0)
   const busy = computed(() => inFlight.value > 0)
 
   const tab = computed({ get: () => (url.tab.value === 'roles' ? 'roles' : 'people'), set: (v) => { url.tab.value = v === 'roles' ? 'roles' : null } })
   const personId = computed({
     get: () => toId(url.person.value),
-    set: (v) => { url.person.value = v === null ? null : String(v); if (v !== null) creating.value = false },
+    set: (v) => { drawerEpoch++; url.person.value = v === null ? null : String(v); if (v !== null) creating.value = false },
   })
   const roleId = computed({ get: () => toId(url.role.value), set: (v) => { url.role.value = blank(v) ? null : String(v) } })
   const q = computed({ get: () => url.q.value ?? '', set: (v) => { url.q.value = blank(v) ? null : String(v) } })
@@ -88,9 +90,12 @@ export function useStaff(props) {
     try { return await fn() } finally { inFlight.value-- }
   }
 
-  /** What the drawer or panel gets back for a write that did not go through. Unexpected failures also toast. */
-  function refusal(e) {
-    if (!EXPECTED.has(e && e.status)) show(errorMessage(e))
+  /**
+   * What the drawer or panel gets back for a write that did not go through. Unexpected failures also toast, and so does any
+   * refusal the caller says has nowhere else to be shown (`always`): a 404 closes the drawer, so it cannot render its own message.
+   */
+  function refusal(e, always = false) {
+    if (always || !EXPECTED.has(e && e.status)) show(errorMessage(e))
     return { ok: false, fields: e && e.fields && typeof e.fields === 'object' ? e.fields : {}, message: errorMessage(e) }
   }
 
@@ -133,17 +138,20 @@ export function useStaff(props) {
   /** Resolves {ok: true} or {ok: false, fields, message}; never throws. A 422 or 409 leaves everything as it was. */
   async function savePerson(form) {
     const isNew = form.id === null || form.id === undefined
+    const epoch = drawerEpoch
     let answer
     try {
       answer = await run(() => (isNew ? api.post(`${BASE}/staff`, personBody(form)) : api.put(`${BASE}/staff/${form.id}`, personBody(form))))
     } catch (e) {
-      if (!isNew && e && e.status === 404) dropPerson(form.id)
-      return refusal(e)
+      const gone = !isNew && e && e.status === 404
+      if (gone) dropPerson(form.id)
+      return refusal(e, gone)
     }
+    if (!answer || !answer.person || !answer.summary) return refusal(null) // a 2xx we cannot read: report it, patch nothing
     people.value = sortPeople([...people.value.filter((p) => p.id !== answer.person.id), answer.person])
     summary.value = answer.summary
     recount()
-    if (isNew) openPerson(answer.person.id)
+    if (isNew && epoch === drawerEpoch) openPerson(answer.person.id) // not if the owner has since opened someone else
     show(t('staff.toast.saved', { name: answer.person.name }))
     return { ok: true }
   }
@@ -154,10 +162,11 @@ export function useStaff(props) {
     try {
       answer = await run(() => api.delete(`${BASE}/staff/${id}`))
     } catch (e) {
-      if (e && e.status === 404) dropPerson(id)
-      return refusal(e)
+      const gone = e && e.status === 404
+      if (gone) dropPerson(id)
+      return refusal(e, gone)
     }
-    dropPerson(id, answer.summary)
+    dropPerson(id, (answer && answer.summary) || null)
     show(t('staff.toast.deleted', { name: victim ? victim.name : '' }))
     return { ok: true }
   }
@@ -192,9 +201,9 @@ export function useStaff(props) {
         show(t('staff.toast.permission'))
         return { ok: true }
       } catch (e) {
-        const result = refusal(e)
-        if (EXPECTED.has(e && e.status)) show(result.message) // a matrix cell has no field to show it under
-        return result
+        // A matrix cell has no field to show a message under, so every failure toasts. A 404 keeps the row (unlike a person or a
+        // role): nothing in the API deletes a permission row, so it can only mean the table was edited by hand.
+        return refusal(e, true)
       }
     }))
   }
@@ -202,7 +211,11 @@ export function useStaff(props) {
   /* ---- roles ---- */
 
   function dropRole(id) {
+    const name = (roles.value.find((r) => r.id === id) || {}).name
     roles.value = roles.value.filter((r) => r.id !== id)
+    if (name !== undefined) {
+      permissions.value = permissions.value.map((p) => (p.roleNames.includes(name) ? { ...p, roleNames: p.roleNames.filter((n) => n !== name) } : p))
+    }
     people.value = people.value.map((p) => ((p.roleIds || []).includes(id) ? { ...p, roleIds: p.roleIds.filter((x) => x !== id) } : p))
     if (roleId.value === id) roleId.value = null
   }
@@ -214,9 +227,11 @@ export function useStaff(props) {
     try {
       answer = await run(() => (isNew ? api.post(`${BASE}/roles`, roleBody(form, null)) : api.put(`${BASE}/roles/${form.id}`, roleBody(form, existing))))
     } catch (e) {
-      if (!isNew && e && e.status === 404) dropRole(form.id)
-      return refusal(e)
+      const gone = !isNew && e && e.status === 404
+      if (gone) dropRole(form.id)
+      return refusal(e, gone)
     }
+    if (!answer || !Array.isArray(answer.roles) || !answer.role) return refusal(null)
     roles.value = answer.roles
     show(t('staff.toast.roleSaved', { name: answer.role.label }))
     return { ok: true }
@@ -229,9 +244,11 @@ export function useStaff(props) {
     try {
       answer = await run(() => api.delete(`${BASE}/roles/${id}`))
     } catch (e) {
-      if (e && e.status === 404) dropRole(id)
-      return refusal(e)
+      const gone = e && e.status === 404
+      if (gone) dropRole(id)
+      return refusal(e, gone)
     }
+    if (!answer || !Array.isArray(answer.roles) || !Array.isArray(answer.permissions)) return refusal(null)
     roles.value = answer.roles
     permissions.value = answer.permissions
     if (roleId.value === id) roleId.value = null
