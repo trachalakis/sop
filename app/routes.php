@@ -97,6 +97,7 @@ use Application\Actions\Admin\Report;
 use Application\Actions\Admin\Scans;
 use Application\Actions\Admin\PrintRecipe;
 use Application\Actions\Admin\Recipes;
+use Application\Actions\Admin\Staff;
 use Application\Actions\ShoppingListsApp\SaveShoppingList as ShoppingListsAppSaveShoppingList;
 use Application\Actions\Admin\Suppliers;
 use Application\Actions\Admin\Supplies;
@@ -254,6 +255,7 @@ return function (App $app, $container) {
         $group->get('/menu-sections/statistics', MenuSectionStatistics::class);
         
         $group->get('/recipes', Recipes::class);
+        $group->get('/staff', Staff::class);
         $group->get('/recipes/print', PrintRecipe::class);
         $group->get('/menu-items/statistics', MenuItemStatistics::class);
         
