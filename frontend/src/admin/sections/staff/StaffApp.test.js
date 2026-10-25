@@ -96,16 +96,16 @@ describe('StaffApp', () => {
   })
 
   describe('the first screen', () => {
-    it('renders the header, the tabs with their counts and the people table from its props', () => {
+    it('renders the header, the tabs and the people table from its props', () => {
       const w = mountApp()
 
       expect(w.find('.bo-header__title').text()).toBe('Προσωπικό')
       expect(w.find('.bo-header__summary').text()).toBe('3 ενεργοί · 0 στη βάρδια · 1 ανενεργοί')
       expect(hook(w, 'new-person').text()).toBe('+ Νέο άτομο')
       const tabs = w.findAll('[role="tab"]')
-      expect(tabs.map((tab) => tab.find('.bo-tab__label').text())).toEqual(['Άτομα4', 'Ρόλοι & άδειες3'])
+      expect(tabs.map((tab) => tab.find('.bo-tab__label').text())).toEqual(['Άτομα', 'Ρόλοι & άδειες'])
       expect(tabs.map((tab) => tab.attributes('aria-selected'))).toEqual(['true', 'false'])
-      // The default filter lists the active people; Δήμητρα is inactive, so she is counted in the tab but not listed.
+      // The default filter lists the active people; Δήμητρα is inactive and not listed.
       expect(rowNames(w)).toEqual(['Αλέξης', 'Βασίλης', 'Γιάννης'])
     })
 
@@ -133,6 +133,15 @@ describe('StaffApp', () => {
 
       expect(inDrawer(w, 'name').element.value).toBe('Γιάννης')
       expect(params()).toEqual({ person: '3' })
+    })
+
+    it('drops a ?person= on the roles tab, where no drawer is shown, so the url never names one that is not there', () => {
+      window.history.replaceState(null, '', '/admin/staff?tab=roles&person=3')
+      const w = mountApp(props({ selected: 3 }))
+
+      expect(w.find('.bo-matrix').exists()).toBe(true)
+      expect(drawer(w).exists()).toBe(false)
+      expect(params()).toEqual({ tab: 'roles' })
     })
 
     it('drops a ?person= that names nobody the list holds instead of leaving it in the url', () => {
@@ -218,8 +227,10 @@ describe('StaffApp', () => {
       await inDrawer(w, 'save').trigger('click')
       await flushPromises()
 
-      expect(api.put.mock.calls[0][1].pin).toMatch(/^\d{4}$/)
+      const sent = api.put.mock.calls[0][1].pin
+      expect(sent).toMatch(/^\d{4}$/)
       expect(drawer(w).exists()).toBe(true)
+      expect(w.find('.bo-drawer #staff-pin').element.value).toBe(sent) // the digits are still on screen, not the mask
       expect(inDrawer(w, 'pin-told').text()).toContain('Βασίλης')
     })
 
@@ -246,7 +257,6 @@ describe('StaffApp', () => {
       expect(drawer(w).exists()).toBe(false)
       expect(rowNames(w)).toEqual(['Αλέξης', 'Βασίλης'])
       expect(w.find('.bo-header__summary').text()).toBe('2 ενεργοί · 0 στη βάρδια · 1 ανενεργοί')
-      expect(w.findAll('[role="tab"]')[0].find('.bo-tab__label').text()).toBe('Άτομα3')
     })
 
     it('a 409 from a delete renders in the drawer footer, and the person stays', async () => {

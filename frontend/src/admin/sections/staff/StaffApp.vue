@@ -29,12 +29,14 @@ const {
 /*
  * A ?person= the list does not hold (the person was deleted since the link was made, or the url was typed) opens nothing, so it
  * must not stay in the url either. The server already drops an id it cannot resolve; this covers the url the browser restored.
+ * The same goes for a ?person= on the roles tab (a hand-written ?tab=roles&person=3): the drawer belongs to the people tab,
+ * so the url must not keep naming one that is not shown.
  */
-if (personId.value !== null && currentPerson.value === null) closePerson()
+if (personId.value !== null && (currentPerson.value === null || tab.value !== 'people')) closePerson()
 
 const tabs = computed(() => [
-  { id: 'people', label: t('staff.tabs.people'), count: people.value.length },
-  { id: 'roles', label: t('staff.tabs.roles'), count: roles.value.length },
+  { id: 'people', label: t('staff.tabs.people') },
+  { id: 'roles', label: t('staff.tabs.roles') },
 ])
 const headline = computed(() => t('staff.summary', { a: summary.value.active, s: summary.value.onShift, i: summary.value.inactive }))
 
@@ -75,6 +77,8 @@ async function clearPersonRefusal() {
 /** A 422's text belongs under its box; only a refusal with no field of its own (409, 403) goes in the alert. */
 function showPersonRefusal(key, result) {
   if (drawerKey() !== key) return // the owner has moved on, or the person is gone
+  // The copy is belt and braces: clearPersonRefusal() already made the identity change. It does not replace the clear, which is
+  // the only thing that makes a second identical 409 register (a 409 has no fields, its text is the whole signal).
   personFields.value = { ...result.fields }
   personRefusal.value = Object.keys(result.fields).length > 0 ? '' : result.message
 }
@@ -86,7 +90,9 @@ async function onSavePerson(form) {
   const result = await savePerson(form)
   if (!result.ok) return showPersonRefusal(key, result)
   // A create has already selected the new person (the drawer stays on them). An edit closes, unless it issued a PIN: the
-  // drawer is the only place that PIN is ever shown, so closing would throw it away.
+  // drawer is the only place that PIN is ever shown, so closing would throw it away. This relies on PersonDrawer adding `pin`
+  // to the form only while a new one is pending (it clears it after a save), so a second Save with no new PIN closes the
+  // drawer, and the owner has by then had the PIN on screen.
   if (!isNew && form.pin === undefined && personId.value === form.id) closePerson()
 }
 
@@ -109,6 +115,7 @@ async function clearRoleRefusal() {
 }
 
 function showRoleRefusal(result) {
+  // Belt and braces, as in showPersonRefusal: the clear in clearRoleRefusal() is what the next identical refusal depends on.
   roleFields.value = { ...result.fields }
   roleRefusal.value = Object.keys(result.fields).length > 0 ? '' : result.message
 }

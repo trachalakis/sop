@@ -102,13 +102,31 @@ final class StaffPageTest extends DatabaseTestCase
     public static function unusableIds(): array
     {
         return [
-            'past int4 (would reach the column and raise 22003)' => ['3000000000'],
+            'past int4, so not an id at all' => ['3000000000'],
             'not a number' => ['abc'],
             'zero' => ['0'],
             'negative' => ['-4'],
             'in range, but nobody has it' => ['2147483647'],
             'empty' => [''],
         ];
+    }
+
+    /**
+     * The one case that needs RouteId: a value a bare (int) cast turns into a real person's id. Built from a fixture, so it
+     * cannot be a provider row. `abc` or `3000000000` are absent from the payload and fail the membership check without
+     * RouteId's help; these two are present once cast.
+     */
+    public function test_a_value_that_only_casts_to_a_real_id_selects_nobody(): void
+    {
+        $id = $this->person('Page Cast Target');
+
+        foreach ([$id . 'abc', $id . '.5', ' ' . $id, $id . ' '] as $value) {
+            [, $props] = $this->render(['person' => $value]);
+            $this->assertNull($props['selected'], "'$value' must not select person $id");
+        }
+        // The same person is selected by the clean id, so the nulls above are the guard working and not an empty payload.
+        [, $props] = $this->render(['person' => (string) $id]);
+        $this->assertSame($id, $props['selected']);
     }
 
     public function test_the_signed_in_user_is_passed_as_current_user_id(): void
