@@ -156,6 +156,11 @@ describe('RolesMatrix', () => {
     expect(w.find('[data-test="row-51"] [data-test="ghost"]').element.querySelector('button, input')).toBeNull() // no control: removal is out of scope
   })
 
+  it('never lists webmaster as a ghost, even when the roles list has no webmaster', () => {
+    const w = mountMatrix({ roles: roles.filter((r) => r.name !== 'webmaster'), permissions: [perm({ id: 61, roleNames: ['manager', 'webmaster'] })] })
+    expect(w.find('[data-test="row-61"] [data-test="ghost"]').exists()).toBe(false)
+  })
+
   it('scrolls horizontally inside its own card', () => {
     const w = mountMatrix()
     expect(w.find('.bo-card.bo-table__scroll .bo-matrix').exists()).toBe(true)
