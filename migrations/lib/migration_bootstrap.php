@@ -5,11 +5,15 @@ declare(strict_types=1);
 /*
  * Shared by the 2026-10 menu migrations: loads app/.env, opens PDO with exceptions,
  * and reports whether --dry-run was passed. Returns [PDO, bool $dryRun].
+ *
+ * A missing .env or a failed connection writes to STDERR and exits 1, never 0: a shell or deploy script must see
+ * that the migration did not run (die() with a string exits 0).
  */
 
 $envFile = __DIR__ . '/../../app/.env';
 if (!file_exists($envFile)) {
-    die("Error: .env file not found at {$envFile}\n");
+    fwrite(STDERR, "Error: .env file not found at {$envFile}\n");
+    exit(1);
 }
 
 foreach (file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
@@ -25,7 +29,8 @@ $dsn = sprintf('pgsql:host=%s;dbname=%s', $_ENV['DB_HOST'] ?? '', $_ENV['DB_NAME
 try {
     $pdo = new PDO($dsn, $_ENV['DB_USERNAME'] ?? '', $_ENV['DB_PASSWORD'] ?? '', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 } catch (PDOException $e) {
-    die("Connection failed: " . $e->getMessage() . "\n");
+    fwrite(STDERR, "Connection failed: " . $e->getMessage() . "\n");
+    exit(1);
 }
 
 $dryRun = in_array('--dry-run', $argv ?? [], true);
