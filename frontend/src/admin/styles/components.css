@@ -448,3 +448,22 @@
   .bo-matrix__switch.is-pending .bo-switch__track { animation: bo-matrix-pulse 0.9s ease-in-out infinite alternate; }
 }
 @keyframes bo-matrix-pulse { from { opacity: 0.35; } to { opacity: 0.8; } }
+.bo-roles__how { font-size: 13px; color: var(--bo-ink-2); gap: 8px; }
+.bo-roles__how p, .bo-roles__how h2, .bo-roles__title { margin: 0; }
+.bo-roles__how h2 { color: var(--bo-ink); }
+.bo-roles__title { font-size: inherit; font-weight: inherit; }
+.bo-roles__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.bo-roles__item { border-top: 1px solid var(--bo-divider); }
+.bo-roles__item:first-child { border-top: none; }
+.bo-role-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 8px 0; }
+.bo-role-line__who { display: flex; flex-direction: column; min-width: 0; }
+.bo-role-line__who > span { overflow: hidden; text-overflow: ellipsis; }
+.bo-role-line__code { font-family: var(--bo-font-mono); font-size: 12px; color: var(--bo-ink-3); }
+.bo-role-line__count { font-size: 12px; color: var(--bo-ink-3); white-space: nowrap; }
+/* Nobody holds the role: still listed (it can be given to someone), but quieter than the ones in use. */
+.bo-role-line.is-zero .bo-table__name { font-weight: 500; color: var(--bo-ink-3); }
+.bo-role-line.is-zero .bo-role-line__count { color: var(--bo-muted); }
+.bo-role-form { display: flex; flex-direction: column; gap: 12px; padding: 12px; margin-bottom: 8px; border-radius: var(--bo-radius-btn); background: var(--bo-bg); }
+.bo-role-form__fixed { background: var(--bo-chip); color: var(--bo-ink-3); font-family: var(--bo-font-mono); }
+.bo-role-form__actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.bo-role-form__hint { flex: 1; min-width: 0; font-size: 12px; color: var(--bo-ink-3); }
