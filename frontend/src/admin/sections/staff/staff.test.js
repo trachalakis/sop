@@ -243,20 +243,26 @@ describe('rateText', () => {
 describe('groupPermissions', () => {
   const row = (id, group, over = {}) => ({ id, path: `/p/${id}`, group, label: `L${id}`, description: '', roleNames: [], ...over })
 
-  it('orders the groups as the catalog does and leaves empty ones out', () => {
-    const groups = groupPermissions([row(1, 'Άλλα'), row(2, 'Εφαρμογές'), row(3, 'Άλλα'), row(4, 'Εφαρμογές')])
-    expect(groups.map((g) => g.name)).toEqual(['Εφαρμογές', 'Άλλα'])
-    expect(groups.map((g) => g.rows.map((r) => r.id))).toEqual([[2, 4], [1, 3]])
+  it('keeps the server\'s order: the groups in the order they first arrive, the rows in the order given', () => {
+    const groups = groupPermissions([row(1, 'Β'), row(2, 'Α'), row(3, 'Β'), row(4, 'Α'), row(5, 'Γ')])
+    expect(groups.map((g) => g.name)).toEqual(['Β', 'Α', 'Γ'])
+    expect(groups.map((g) => g.rows.map((r) => r.id))).toEqual([[1, 3], [2, 4], [5]])
   })
 
-  it('files a row with no group under the last one and labels a row with no label by its path', () => {
+  it('knows no group names of its own: whatever the server calls a group is the heading', () => {
+    expect(groupPermissions([row(1, 'Νέα ομάδα')]).map((g) => g.name)).toEqual(['Νέα ομάδα'])
+  })
+
+  it('files a row with no group under the local fallback heading and labels a row with no label by its path', () => {
     const [group] = groupPermissions([row(5, undefined, { label: '' })])
-    expect(group.name).toBe('Άλλα')
+    expect(group.name).toBe(el.staff.roles.otherGroup)
     expect(group.rows[0].label).toBe('/p/5')
   })
 
-  it('keeps a group the catalog does not know, after the known ones and before the last', () => {
-    expect(groupPermissions([row(1, 'Άλλα'), row(2, 'Νέα'), row(3, 'Διαχείριση')]).map((g) => g.name)).toEqual(['Διαχείριση', 'Νέα', 'Άλλα'])
+  it('a row with no group joins the fallback heading wherever it falls, once', () => {
+    const groups = groupPermissions([row(1, 'Α'), row(2, undefined), row(3, 'Α'), row(4, '')])
+    expect(groups.map((g) => g.name)).toEqual(['Α', el.staff.roles.otherGroup])
+    expect(groups.map((g) => g.rows.map((r) => r.id))).toEqual([[1, 3], [2, 4]])
   })
 
   it('returns nothing for nothing', () => {

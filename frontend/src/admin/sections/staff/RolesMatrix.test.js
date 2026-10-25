@@ -13,11 +13,12 @@ const roles = [
 
 const perm = (over = {}) => ({ id: 1, path: '/orders-app/*', group: 'Εφαρμογές', label: 'Παραγγελίες', description: 'Τραπέζια, παραγγελίες', roleNames: ['manager', 'waiter'], ...over })
 
+// In the order the server sends them: catalog order, so the groups arrive in the order they are shown.
 const permissions = [
-  perm({ id: 11, path: '/something/new', group: 'Άλλα', label: '/something/new', description: '', roleNames: [] }),
-  perm({ id: 12, path: '/admin/graph-ql', group: 'Διαχείριση', label: 'GraphQL API', description: 'Η εφαρμογή κινητού', roleNames: ['manager'] }),
   perm({ id: 13, path: '/orders-app/*', group: 'Εφαρμογές', label: 'Παραγγελίες', roleNames: ['manager', 'waiter'] }),
   perm({ id: 14, path: '/reservations-app/*', group: 'Εφαρμογές', label: 'Κρατήσεις', description: '', roleNames: ['manager'] }),
+  perm({ id: 12, path: '/admin/graph-ql', group: 'Διαχείριση', label: 'GraphQL API', description: 'Η εφαρμογή κινητού', roleNames: ['manager'] }),
+  perm({ id: 11, path: '/something/new', group: 'Άλλα', label: '/something/new', description: '', roleNames: [] }),
 ]
 
 function mountMatrix(over = {}) {
@@ -27,9 +28,11 @@ function mountMatrix(over = {}) {
 const cell = (w, permissionId, roleName) => w.find(`[data-test="cell-${permissionId}-${roleName}"]`)
 
 describe('RolesMatrix', () => {
-  it('groups the rows in the catalog order, whatever order the server sent them in', () => {
+  it('shows the groups in the order the server sent them', () => {
     const w = mountMatrix()
     expect(w.findAll('[data-test="group"]').map((g) => g.text())).toEqual(['Εφαρμογές', 'Διαχείριση', 'Άλλα'])
+    const reversed = mountMatrix({ permissions: [...permissions].reverse() })
+    expect(reversed.findAll('[data-test="group"]').map((g) => g.text())).toEqual(['Άλλα', 'Διαχείριση', 'Εφαρμογές'])
   })
 
   it('keeps the rows of a group in the order they arrived', () => {
@@ -44,8 +47,8 @@ describe('RolesMatrix', () => {
     expect(row.find('[data-test="description"]').text()).toBe('Η εφαρμογή κινητού')
   })
 
-  it('puts a path the catalog does not know under Άλλα, labelled by the path, even when the data carries no group or label', () => {
-    const w = mountMatrix({ permissions: [perm({ id: 21, path: '/brand/new/feature', group: '', label: '', description: '', roleNames: [] }), perm({ id: 22, group: 'Εφαρμογές' })] })
+  it('puts a row with no group under the fallback heading where it arrives, labelled by the path when it has no label', () => {
+    const w = mountMatrix({ permissions: [perm({ id: 22, group: 'Εφαρμογές' }), perm({ id: 21, path: '/brand/new/feature', group: '', label: '', description: '', roleNames: [] })] })
     expect(w.findAll('[data-test="group"]').map((g) => g.text())).toEqual(['Εφαρμογές', 'Άλλα'])
     expect(w.find('[data-test="row-21"] [data-test="label"]').text()).toBe('/brand/new/feature')
   })
@@ -195,7 +198,6 @@ describe('RolesMatrix', () => {
       expect(w.findAll('.is-pending').map((c) => c.attributes('data-test')).sort()).toEqual(['cell-12-waiter', 'cell-13-manager', 'cell-13-warm_cuisine'])
       expect(w.findAll('[aria-disabled="true"]')).toHaveLength(3)
       expect(cell(w, 14, 'manager').attributes('aria-disabled')).toBeUndefined()
-      expect(cell(w, 12, 'waiter').attributes('data-test')).toBe('cell-12-waiter')
     })
 
     it('ignores a click on a pending cell, and takes the next one once the page has released it', async () => {

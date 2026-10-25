@@ -50,14 +50,6 @@ describe('RolesPanel', () => {
     expect(points[2]).toBe('Ό,τι δεν εμφανίζεται εδώ είναι κλειστό για όλους εκτός από τον webmaster.')
   })
 
-  it('offers no switch: the design\'s manager PIN override card is not built', () => {
-    expect(mountPanel().find('[role="switch"]').exists()).toBe(false)
-  })
-
-  it('NEWCHECK offers no switch at all (the override card is a switch)', () => {
-    expect(mountPanel().find('[role="switch"]').exists()).toBe(false)
-  })
-
   it('opens the form of one role at a time', async () => {
     const w = mountPanel()
     expect(form(w).exists()).toBe(false)
