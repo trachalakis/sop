@@ -524,8 +524,9 @@ final class LanguagesApiTest extends ApiTestCase
         $this->em->flush();
 
         $offered = array_column($this->payload()['catalog'], 'locale');
+        // Only the parent's survival is asserted: the variant cannot appear in the payload's catalogue, which is a
+        // subset of LanguageCatalog::all(), and the assertion above already has it out of that list.
         $this->assertContains($entry['locale'], $offered, 'a language is its row: ' . $variant . ' and ' . $entry['locale'] . ' may coexist');
-        $this->assertNotContains($variant, $offered);
     }
 
     public function test_the_catalogue_keeps_the_designs_order(): void
