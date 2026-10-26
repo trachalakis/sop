@@ -18,6 +18,8 @@ use Application\Actions\Admin\Api\Languages\DeleteLanguage as ApiDeleteLanguage;
 use Application\Actions\Admin\Api\Languages\ListLanguages as ApiListLanguages;
 use Application\Actions\Admin\Api\Languages\SetDefaultLanguage as ApiSetDefaultLanguage;
 use Application\Actions\Admin\Api\Languages\UpdateLanguage as ApiUpdateLanguage;
+use Application\Actions\Admin\Api\Strings\ListStrings as ApiListStrings;
+use Application\Actions\Admin\Api\Strings\SetTranslation as ApiSetTranslation;
 use Application\Actions\Admin\Api\Staff\CreatePerson as ApiCreatePerson;
 use Application\Actions\Admin\Api\Staff\DeletePerson as ApiDeletePerson;
 use Application\Actions\Admin\Api\Staff\ListStaff as ApiListStaff;
@@ -218,6 +220,10 @@ return function (App $app, $container) {
         $group->put('/api/languages/{id:[0-9]+}/default', ApiSetDefaultLanguage::class);
         $group->put('/api/languages/{id:[0-9]+}', ApiUpdateLanguage::class);
         $group->delete('/api/languages/{id:[0-9]+}', ApiDeleteLanguage::class);
+
+        // JSON API — Strings (the Κείμενα tab of the languages page)
+        $group->get('/api/strings', ApiListStrings::class);
+        $group->put('/api/strings/{id:[0-9]+}', ApiSetTranslation::class);
 
         // JSON API — Staff
         $group->get('/api/staff', ApiListStaff::class);
