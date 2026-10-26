@@ -2,7 +2,7 @@ import { t, plural } from '../../lib/i18n.js'
 import { normalize } from '../../lib/text.js'
 
 /** The three things the API counts per language, in the order every line and every chip lists them. */
-const KINDS = ['interface', 'items', 'sections']
+const KINDS = Object.freeze(['interface', 'items', 'sections'])
 
 /**
  * Position, then id, so the list never reshuffles. Returns a copy.
@@ -34,6 +34,9 @@ export function translationLanguages(languages, sourceCode) {
  * done / total over the three kinds. "Complete" is a count, never the rounded percentage: 996 of 1000 rounds to 100%
  * and still has four texts missing, so a rounded 100 must not read as finished. An incomplete language therefore tops
  * out at 99%, and one with nothing to translate is complete.
+ *
+ * A progress missing one of the kinds throws, on purpose: the API always sends all three, and a `0/0` fallback here would
+ * paint a malformed row green and complete.
  */
 function measure(progress) {
   const done = KINDS.reduce((n, kind) => n + progress[kind].done, 0)
@@ -66,10 +69,11 @@ export function progressTone(progress) {
   return percent >= 70 ? 'warn' : 'bad'
 }
 
+/** The default row is the one flagged, which is also where the API's `defaultCode` comes from; the code in capitals stands in when the rows do not hold it. */
 function defaultName(summary, languages) {
   if (!summary.defaultCode) return ''
-  const row = languages.find((l) => l.isDefault && l.code === summary.defaultCode) || languages.find((l) => l.code === summary.defaultCode)
-  return row ? row.englishName : summary.defaultCode.toUpperCase()
+  const row = languages.find((l) => l.isDefault)
+  return (row && row.englishName) || summary.defaultCode.toUpperCase()
 }
 
 /** "3 γλώσσες · Greek είναι η προεπιλογή · 2 ενεργές". The default's name needs the rows; without a default the middle part goes. */
@@ -90,7 +94,7 @@ export function summaryText(summary, languages = []) {
  */
 export function filterCatalog(catalog, q) {
   const needle = normalize(q)
-  if (needle === '') return catalog
+  if (needle === '') return [...catalog]
   return catalog.filter(
     (c) => normalize(c.native).includes(needle) || normalize(c.english).includes(needle) || normalize(c.code) === needle || normalize(c.locale) === needle
   )

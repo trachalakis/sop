@@ -151,6 +151,16 @@ describe('progress', () => {
   })
 })
 
+describe('a progress missing one of its kinds', () => {
+  it('throws instead of reading as complete: the API always sends all three, and a 0/0 fallback would hide a bad row', () => {
+    const broken = { interface: { done: 1, total: 2 }, items: { done: 1, total: 2 } }
+    expect(() => progressPercent(broken)).toThrow()
+    expect(() => progressText(broken)).toThrow()
+    expect(() => progressTone(broken)).toThrow()
+    expect(() => scopeRows([language({ progress: broken })])).toThrow()
+  })
+})
+
 describe('summaryText', () => {
   const rows = [
     language({ id: 1, code: 'el', locale: 'el_GR', englishName: 'Greek', isDefault: true }),
@@ -175,8 +185,15 @@ describe('summaryText', () => {
   })
 
   it('falls back to the code in capitals when the rows do not hold the default', () => {
-    expect(summaryText({ total: 2, active: 2, defaultCode: 'pt' }, rows)).toBe('2 γλώσσες · PT είναι η προεπιλογή · 2 ενεργές')
+    const noneFlagged = rows.map((l) => ({ ...l, isDefault: false }))
+    expect(summaryText({ total: 2, active: 2, defaultCode: 'pt' }, noneFlagged)).toBe('2 γλώσσες · PT είναι η προεπιλογή · 2 ενεργές')
+    expect(summaryText({ total: 2, active: 2, defaultCode: 'el' }, noneFlagged)).toBe('2 γλώσσες · EL είναι η προεπιλογή · 2 ενεργές')
     expect(summaryText({ total: 2, active: 2, defaultCode: 'pt' })).toBe('2 γλώσσες · PT είναι η προεπιλογή · 2 ενεργές')
+  })
+
+  it('does not print an empty name when the default row has no English name', () => {
+    const blank = [language({ id: 1, code: 'el', englishName: '', isDefault: true })]
+    expect(summaryText({ total: 1, active: 1, defaultCode: 'el' }, blank)).toBe('1 γλώσσα · EL είναι η προεπιλογή · 1 ενεργή')
   })
 
   it('leaves the default out when there is none, and reads zero', () => {
@@ -199,6 +216,13 @@ describe('filterCatalog', () => {
     expect(filterCatalog(catalog, '')).toEqual(catalog)
     expect(filterCatalog(catalog, '   ')).toEqual(catalog)
     expect(filterCatalog(catalog, undefined)).toEqual(catalog)
+  })
+
+  it('hands back a copy even when it filters nothing, so sorting the result cannot reorder the payload', () => {
+    const result = filterCatalog(catalog, '')
+    expect(result).not.toBe(catalog)
+    result.reverse()
+    expect(catalog.map((c) => c.code)).toEqual(['xa', 'xb', 'zq', 'zr'])
   })
 
   it('matches the native name, folding accents and case', () => {
@@ -235,10 +259,11 @@ describe('filterCatalog', () => {
 
 describe('scopeRows', () => {
   const rows = [
-    language({ id: 4, code: 'fr', englishName: 'French', position: 4, isActive: false, progress: progress([0, 8], [0, 9], [0, 4]) }),
-    language({ id: 3, code: 'de', englishName: 'German', position: 3, progress: FULL }),
-    language({ id: 2, code: 'en', englishName: 'English', position: 2, progress: progress([3, 8], [5, 9], [2, 4]) }),
-    language({ id: 1, code: 'el', locale: 'el_GR', englishName: 'Greek', position: 1, isDefault: true, progress: progress([8, 8], [9, 9], [0, 4]) }),
+    // Position order is el, en, de; id order is de, en, el, so sorting by either one is told apart from the other.
+    language({ id: 40, code: 'fr', englishName: 'French', position: 4, isActive: false, progress: progress([0, 8], [0, 9], [0, 4]) }),
+    language({ id: 10, code: 'de', englishName: 'German', position: 3, progress: FULL }),
+    language({ id: 20, code: 'en', englishName: 'English', position: 2, progress: progress([3, 8], [5, 9], [2, 4]) }),
+    language({ id: 30, code: 'el', locale: 'el_GR', englishName: 'Greek', position: 1, isDefault: true, progress: progress([8, 8], [9, 9], [0, 4]) }),
   ]
   const grid = scopeRows(rows)
   const chipsOf = (key) => grid.find((r) => r.key === key).chips
@@ -246,13 +271,22 @@ describe('scopeRows', () => {
   it('has the four surfaces in the design order', () => {
     expect(grid.map((r) => r.key)).toEqual(['interface', 'items', 'sections', 'receipt'])
     expect(grid.map((r) => r.name)).toEqual([
-      el.languages.scope.rows.interface.name, el.languages.scope.rows.items.name, el.languages.scope.rows.sections.name, el.languages.scope.rows.receipt.name,
+      'Διεπαφή εφαρμογής', 'Ονόματα προϊόντων μενού', 'Κατηγορίες', 'Κείμενα λογαριασμών, αποδείξεων και μηνυμάτων κρατήσεων',
     ])
-    expect(grid.every((r) => r.who !== '')).toBe(true)
+  })
+
+  it('says who translates each surface, and that the receipt wording is fixed for now', () => {
+    expect(grid.map((r) => r.who)).toEqual([
+      'Κουμπιά, οθόνες, μηνύματα · τα μεταφράζετε στα Κείμενα',
+      'Τα μεταφράζετε στα Μενού · εμφανίζονται στους πελάτες στους λογαριασμούς και στο QR μενού',
+      'Τα μεταφράζετε στα Μενού',
+      'Σταθερά κείμενα · δεν είναι ακόμη μεταφράσιμα',
+    ])
   })
 
   it('has one chip per active language, in the back office order and without the inactive one', () => {
     for (const row of grid) expect(row.chips.map((c) => c.code)).toEqual(['el', 'en', 'de'])
+    expect(chipsOf('items').map((c) => c.id)).toEqual([30, 20, 10])
   })
 
   it('reads each language its own count for each kind', () => {
@@ -288,10 +322,13 @@ describe('scopeRows', () => {
 })
 
 describe('the copy the later tasks call', () => {
-  it('has the five toasts, each with the placeholder its caller fills', () => {
-    expect(Object.keys(el.languages.toast).sort()).toEqual(['added', 'defaultSet', 'removed', 'saved', 'translated'])
+  it('has the four toasts, each with the placeholder its caller fills, and none for a saved translation (it saves silently)', () => {
+    expect(Object.keys(el.languages.toast).sort()).toEqual(['added', 'defaultSet', 'removed', 'saved'])
     for (const key of ['added', 'saved', 'removed', 'defaultSet']) expect(el.languages.toast[key]).toContain('{name}')
-    expect(el.languages.toast.translated).not.toContain('{')
+  })
+
+  it('says beside the default radio that changing the default translates nothing', () => {
+    expect(el.languages.list.defaultNote).toContain('δεν μεταφράζει τίποτα')
   })
 
   it('has both forms of every plural the helpers and components use', () => {
