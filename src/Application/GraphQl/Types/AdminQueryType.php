@@ -90,7 +90,7 @@ class AdminQueryType extends ObjectType
                     'resolve' => function ($rootValue, $args, $context, $info) {
                         return $context
                         	->get(LanguagesRepository::class)
-                        	->findAll();
+                        	->findActiveOrdered();
                     }
                 ],
                 

@@ -18,12 +18,18 @@ class MenuSectionTranslationType extends ObjectType
                 return [
                     'id' => Type::id(),
                     'name' => Type::string(),
+                    // Two-letter code, kept because the ordering screens and the iOS app match on it. Several rows can
+                    // share one code (pt_PT, pt_BR): anything that must name one language uses languageId.
                     'language' => Type::string(),
+                    'languageId' => Type::id(),
+                    'locale' => Type::string(),
                 ];
             },
             'resolveField' => function ($object, $args, $context, $info) {
                 switch ($info->fieldName) {
                 	case 'language': return $object->getLanguage()->getIsoCode();
+                	case 'languageId': return (string) $object->getLanguage()->getId();
+                	case 'locale': return $object->getLanguage()->getLocale();
                 	default: return (new FieldResolver)($object, $args, $context, $info);
                 }
                 //return (new FieldResolver)($object, $args, $context, $info);

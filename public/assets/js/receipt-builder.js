@@ -49,6 +49,21 @@
         return _.find(object.translations, t => t.language == isoCode);
     }
 
+    /**
+     * The translation of `object` in the picked language row (`{ id, name, isoCode }`, from the GraphQL `languages`
+     * field). The id is what names a row: two rows can share a two-letter code. A payload fetched without
+     * `languageId` is matched on the code instead. No match throws, naming both, because a receipt printed with a
+     * missing item name is worse than one that refuses to print.
+     */
+    function getTranslationFor(object, language) {
+        const byId = _.find(object.translations, t => t.languageId != null && String(t.languageId) === String(language.id));
+        const found = byId || _.find(object.translations, t => t.languageId == null && t.language == language.isoCode);
+        if (!found) {
+            throw new Error('No translation of item ' + object.id + ' in ' + (language.name || language.isoCode || language.id));
+        }
+        return found;
+    }
+
     function groupedOrderEntries(orderEntries) {
         const entries = [];
         _.each(orderEntries, orderEntry => {
@@ -149,7 +164,7 @@
 
         _.each(grouped, orderEntry => {
             const quantity = orderEntry.quantity;
-            let name = getTranslation(orderEntry.menuItem, language.isoCode).name;
+            let name = getTranslationFor(orderEntry.menuItem, language).name;
             let menuItemBlock = `${quantity} x ${name}`;
             if (menuItemBlock.length >= 31) {
                 name = name.substring(0, name.indexOf('/') - (quantity.toString().length - 1));
@@ -191,6 +206,7 @@
         orderFamilies,
         familyOrderEntries,
         getTranslation,
+        getTranslationFor,
         groupedOrderEntries,
         buildReceiptCanvas,
         canvasToEposXml,

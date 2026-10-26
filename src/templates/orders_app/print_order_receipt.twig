@@ -265,7 +265,7 @@
 		                        orderEntries {
 		                        	id, discount, timing, family, quantity, notes, menuItemPrice, weight, isPaid
 		                        	menuItem {
-		                        		id, price, translations { name, language },
+		                        		id, price, translations { name, language, languageId },
 	                            		printers {id, name, printerAddress}
 		                        	},
 		                        	orderEntryExtras {
@@ -285,20 +285,32 @@
                     this.selectedFamilies = [...this.orderFamilies];
                 });
 
+                // Not cached: the picker must follow the back office the moment a language is switched off, reordered
+                // or made the default, and the server caches `useCachedResults` queries for twelve hours.
+                axios({
+                    url: '/admin/graph-ql',
+                    method: 'post',
+                    data: `{
+                        languages {
+                        	id, name, isoCode, isDefault
+                        }
+                    }`
+                }).then(response => {
+                    this.languages = response.data.data.languages;
+                    // The server sends active languages in the back office's order. Open the bill in the default one;
+                    // if the default has been switched off it is not in the list, so open in the first that is.
+                    this.activeLanguage = _.find(this.languages, 'isDefault') || this.languages[0] || {};
+                });
+
                 axios({
                     url: '/admin/graph-ql?useCachedResults=true',
                     method: 'post',
                     data: `{
-                        languages {
-                        	id, name, isoCode
-                        },
                         printers {
                         	id, name, printerAddress, isReceiptPrinter
                         }
                     }`
                 }).then(response => {
-                    this.languages = response.data.data.languages;
-                    this.activeLanguage = this.languages[0];
                     this.printers = response.data.data.printers;
                 });
 		    },
@@ -389,10 +401,10 @@
 		    		}
 		    		this.printingOrder = true;
 
-		    		// Build XMLs sequentially (shared canvas), then fire all jobs in parallel
-		    		const xmls = this.selectedFamilies.map(family => this.buildReceiptXml(family));
-
 		    		try {
+		    			// Build XMLs sequentially (shared canvas), then fire all jobs in parallel. Inside the try so a
+		    			// receipt that cannot be built (an item with no name in this language) is reported, not swallowed.
+		    			const xmls = this.selectedFamilies.map(family => this.buildReceiptXml(family));
 		    			await Promise.all(xmls.map(xml =>
 		    				axios.post('/admin/print-jobs/create', {
 		    					printer: printer.name,

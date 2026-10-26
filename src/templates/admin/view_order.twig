@@ -211,7 +211,7 @@
 							createdAt, notes
 							orderEntries {
 								id, discount, timing, family, quantity, notes, menuItemPrice, weight, isPaid
-								menuItem { id, price, translations { name, language }, printers { id, name, printerAddress } },
+								menuItem { id, price, translations { name, language, languageId }, printers { id, name, printerAddress } },
 								orderEntryExtras { name, price },
 								orderEntryCancellations { id, createdAt, cancellationReason }
 							}
@@ -222,12 +222,17 @@
 					this.selectedFamilies = [...this.orderFamilies];
 				});
 
-				axios.post('/admin/graph-ql?useCachedResults=true', `{
-					languages { id, name, isoCode },
-					printers { id, name, printerAddress, isReceiptPrinter }
+				// Not cached: see print_order_receipt.twig. Default language first, active ones in the back office's order.
+				axios.post('/admin/graph-ql', `{
+					languages { id, name, isoCode, isDefault }
 				}`).then(response => {
 					this.languages = response.data.data.languages;
-					this.activeLanguage = this.languages[0];
+					this.activeLanguage = _.find(this.languages, 'isDefault') || this.languages[0] || {};
+				});
+
+				axios.post('/admin/graph-ql?useCachedResults=true', `{
+					printers { id, name, printerAddress, isReceiptPrinter }
+				}`).then(response => {
 					this.printers = response.data.data.printers;
 				});
 			},
@@ -261,8 +266,8 @@
 					if (!this.canAct) { return; }
 					this.working = true;
 					this.message = '';
-					const xmls = this.selectedFamilies.map(family => this.buildXml(family));
 					try {
+						const xmls = this.selectedFamilies.map(family => this.buildXml(family));
 						await Promise.all(xmls.map(xml =>
 							axios.post('/admin/print-jobs/create', { printer: printer.name, xml })
 						));

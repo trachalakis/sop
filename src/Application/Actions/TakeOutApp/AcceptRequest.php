@@ -104,6 +104,7 @@ final class AcceptRequest
                 $translations[] = [
                     'name' => $translation->getName(),
                     'language' => $translation->getLanguage()->getIsoCode(),
+                    'languageId' => (string) $translation->getLanguage()->getId(),
                 ];
             }
 

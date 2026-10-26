@@ -19,7 +19,11 @@ class LanguageType extends ObjectType
                 return [
                     'id' => Type::id(),
                     'name' => Type::string(),
+                    'locale' => Type::string(),
                     'isoCode' => Type::string(),
+                    'isActive' => Type::boolean(),
+                    'isDefault' => Type::boolean(),
+                    'position' => Type::int(),
                 ];
             },
             'resolveField' => function ($object, $args, $context, $info) {
