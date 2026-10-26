@@ -171,4 +171,4 @@ A single GraphQL endpoint lives at `POST /admin/graph-ql`. Schema types are in `
 
 ## Templates & i18n
 
-Twig templates use a custom `|_` filter that wraps PHP's `gettext()` for translations. All user-visible strings should use this filter.
+Twig templates use a custom `|_` filter for translations; all user-visible strings should use it. It no longer calls `gettext()` — it resolves the literal through `Application\Services\Translator`, which looks the label up in `po_strings`/`po_string_translations` for the current language and falls back to the label itself, so an untranslated string renders the Greek source text written in the template. The filter takes a **literal** only: `migrations/sync_po_strings.php` harvests the labels by reading the token before each `|_`, and a non-literal operand makes it exit 1.
