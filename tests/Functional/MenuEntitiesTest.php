@@ -169,7 +169,7 @@ final class MenuEntitiesTest extends DatabaseTestCase
         $this->assertCount(1, $item->getEffectivePrinters());
     }
 
-    public function test_default_language_comes_from_settings(): void
+    public function test_default_language_comes_from_the_default_row(): void
     {
         $this->assertSame('el', $this->container->get(DefaultLanguage::class)->code());
     }

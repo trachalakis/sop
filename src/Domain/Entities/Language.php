@@ -25,6 +25,12 @@ class Language
     #[ORM\Column(type: 'string', name: 'name', unique: true)]
     private string $name;
 
+    #[ORM\Column(type: 'boolean', name: 'is_default', options: ['default' => false])]
+    private bool $isDefault = false;
+
+    #[ORM\Column(type: 'integer', name: 'position', options: ['default' => 0])]
+    private int $position = 0;
+
     public function getId(): int
     {
         return $this->id;
@@ -33,6 +39,16 @@ class Language
     public function getIsActive(): bool
     {
     	return $this->isActive;
+    }
+
+    public function getIsDefault(): bool
+    {
+    	return $this->isDefault;
+    }
+
+    public function getPosition(): int
+    {
+    	return $this->position;
     }
 
     public function getIsoCode(): string
@@ -63,5 +79,15 @@ class Language
     public function setName(string $name): void
     {
     	$this->name = $name;
+    }
+
+    public function setIsDefault(bool $isDefault): void
+    {
+    	$this->isDefault = $isDefault;
+    }
+
+    public function setPosition(int $position): void
+    {
+    	$this->position = $position;
     }
 }

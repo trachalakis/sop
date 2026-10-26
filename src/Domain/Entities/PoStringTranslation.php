@@ -22,7 +22,7 @@ class PoStringTranslation
     private PoString $poString;
 
     #[ORM\ManyToOne(targetEntity: Language::class)]
-    #[ORM\JoinColumn(name: 'language_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
+    #[ORM\JoinColumn(name: 'language_id', referencedColumnName: 'id', onDelete: 'RESTRICT')]
     private Language $language;
 
     #[ORM\Column(type: 'string', name: 'translation')]
@@ -35,8 +35,13 @@ class PoStringTranslation
         string $translation
     ) {
         $this->setPoString($poString);
-        $this->setLanguage($language);
+        $this->setLocale($language);
         $this->setTranslation($translation);
+    }
+
+    public function getId(): int
+    {
+        return $this->id;
     }
 
     public function getPoString(): PoString

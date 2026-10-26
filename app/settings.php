@@ -34,8 +34,7 @@ return function (ContainerBuilder $containerBuilder) {
                 'databaseName' => $_ENV['DB_NAME']
             ],
             'siteName' => $_ENV['SITE_NAME'],
-            'appMode' => $_ENV['APP_MODE'],
-            'defaultLanguage' => $_ENV['DEFAULT_LANGUAGE'] ?? 'el'
+            'appMode' => $_ENV['APP_MODE']
         ]
     ]);
 };

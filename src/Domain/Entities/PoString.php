@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Domain\Entities;
 
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: 'Domain\Repositories\PoStringsRepository')]
@@ -21,6 +23,15 @@ class PoString
     #[ORM\Column(type: 'string', name: 'label')]
     private string $label;
 
+    /** @var Collection<int, PoStringTranslation> */
+    #[ORM\OneToMany(targetEntity: PoStringTranslation::class, mappedBy: 'poString')]
+    private Collection $translations;
+
+    public function __construct()
+    {
+        $this->translations = new ArrayCollection();
+    }
+
     public function getId(): int
     {
         return $this->id;
@@ -36,18 +47,8 @@ class PoString
     	return $this->label;
     }
 
-    public function getTranslation(string $language): ?PoStringTranslation
-    {
-    	foreach($this->translations as $translation) {
-    		if ($translation->getLanguage()->getIsoCode() == $language) {
-    			return $translation;
-    		}
-    	}
-
-    	return null;
-    }
-
-    public function getTranslations() //TODO add type
+    /** @return Collection<int, PoStringTranslation> */
+    public function getTranslations(): Collection
     {
     	return $this->translations;
     }

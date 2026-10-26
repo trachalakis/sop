@@ -18,7 +18,7 @@ class MenuSectionTranslation
     private int $id;
 
     #[ORM\ManyToOne(targetEntity: Language::class)]
-    #[ORM\JoinColumn(name: 'language_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
+    #[ORM\JoinColumn(name: 'language_id', referencedColumnName: 'id', onDelete: 'RESTRICT')]
     private Language $language;
 
     #[ORM\ManyToOne(targetEntity: MenuSection::class, inversedBy: 'translations')]
