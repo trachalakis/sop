@@ -19,7 +19,7 @@ class Language
     #[ORM\Column(type: 'boolean', name: 'is_active')]
     private bool $isActive;
 
-    #[ORM\Column(type: 'string', name: 'locale')]
+    #[ORM\Column(type: 'string', name: 'locale', unique: true)]
     private string $locale;
 
     #[ORM\Column(type: 'string', name: 'name', unique: true)]

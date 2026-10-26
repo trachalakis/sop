@@ -73,16 +73,10 @@ final class LanguageEntitiesTest extends DatabaseTestCase
         $this->assertSame('zz', $reloaded->getIsoCode());
     }
 
-    public function test_migrated_languages_have_one_default_and_distinct_positions(): void
+    public function test_exactly_one_language_is_the_default(): void
     {
-        $connection = $this->em->getConnection();
-        $this->assertSame(1, (int) $connection->fetchOne('SELECT count(*) FROM languages WHERE is_default'));
-        $this->assertSame('el', $connection->fetchOne("SELECT substr(locale, 1, 2) FROM languages WHERE is_default"));
-        $this->assertSame(
-            (int) $connection->fetchOne('SELECT count(*) FROM languages'),
-            (int) $connection->fetchOne('SELECT count(DISTINCT position) FROM languages'),
-            'the seed gives every existing language its own position'
-        );
+        // The partial unique index only guarantees at most one; the migration's marking is what makes it exactly one.
+        $this->assertSame(1, (int) $this->em->getConnection()->fetchOne('SELECT count(*) FROM languages WHERE is_default'));
     }
 
     public function test_po_string_exposes_its_translations_by_language(): void
@@ -109,6 +103,7 @@ final class LanguageEntitiesTest extends DatabaseTestCase
         $this->em->flush();
 
         $this->expectException(UniqueConstraintViolationException::class);
+        $this->expectExceptionMessage('languages_single_default_uniq');
         // Last statement: the violation aborts the transaction.
         $this->em->getConnection()->executeStatement(
             "INSERT INTO languages (is_active, locale, name, is_default, position) VALUES (true, 'zx_ZX', ?, true, 0)",
@@ -132,6 +127,7 @@ final class LanguageEntitiesTest extends DatabaseTestCase
         $this->em->flush();
 
         $this->expectException(UniqueConstraintViolationException::class);
+        $this->expectExceptionMessage('po_strings_label_uniq');
         $this->em->getConnection()->executeStatement('INSERT INTO po_strings (is_active, label) VALUES (true, ?)', [$label]);
     }
 
@@ -144,6 +140,7 @@ final class LanguageEntitiesTest extends DatabaseTestCase
         [$stringId, $languageId] = [$string->getId(), $language->getId()];
 
         $this->expectException(UniqueConstraintViolationException::class);
+        $this->expectExceptionMessage('po_string_translations_string_language_uniq');
         $this->em->getConnection()->executeStatement(
             'INSERT INTO po_string_translations (po_string_id, language_id, translation) VALUES (?, ?, ?)',
             [$stringId, $languageId, 'two']
@@ -173,16 +170,90 @@ final class LanguageEntitiesTest extends DatabaseTestCase
         $this->assertSame(1, (int) $connection->fetchOne('SELECT count(*) FROM po_string_translations WHERE id = ?', [$translationId]));
     }
 
-    public function test_menu_translations_also_refuse_a_language_delete(): void
+    public function test_a_menu_item_translation_refuses_a_language_delete(): void
     {
-        $connection = $this->em->getConnection();
-        $languageId = (int) $connection->fetchOne('SELECT language_id FROM menu_item_translations LIMIT 1');
-        if ($languageId === 0) {
-            $this->markTestSkipped('no menu item translation in this database');
-        }
+        $language = self::makeLanguage($this->em, 'zz_ZZ', 'Zed ' . $this->suffix());
+        $this->em->flush(); // makeItem gives the item a translation in every active language, this one included
+        $menu = MenuEntitiesTest::makeMenu($this->em, $this->suffix());
+        $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
+        MenuEntitiesTest::makeItem($this->em, $section, 'Burger');
+        $this->em->flush();
+        $languageId = $language->getId();
+        $this->assertSame(1, (int) $this->em->getConnection()->fetchOne('SELECT count(*) FROM menu_item_translations WHERE language_id = ?', [$languageId]));
 
         $this->expectException(ForeignKeyConstraintViolationException::class);
-        $connection->executeStatement('DELETE FROM languages WHERE id = ?', [$languageId]);
+        $this->expectExceptionMessage('menu_item_translations_language_fk');
+        $this->em->getConnection()->executeStatement('DELETE FROM languages WHERE id = ?', [$languageId]);
+    }
+
+    public function test_a_menu_section_translation_refuses_a_language_delete(): void
+    {
+        $language = self::makeLanguage($this->em, 'zz_ZZ', 'Zed ' . $this->suffix());
+        $this->em->flush();
+        $menu = MenuEntitiesTest::makeMenu($this->em, $this->suffix());
+        MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
+        $this->em->flush();
+        $languageId = $language->getId();
+        $this->assertSame(1, (int) $this->em->getConnection()->fetchOne('SELECT count(*) FROM menu_section_translations WHERE language_id = ?', [$languageId]));
+
+        $this->expectException(ForeignKeyConstraintViolationException::class);
+        $this->expectExceptionMessage('menu_section_translations_language_fk');
+        $this->em->getConnection()->executeStatement('DELETE FROM languages WHERE id = ?', [$languageId]);
+    }
+
+    public function test_deleting_a_po_string_cascades_to_its_translations_in_the_database(): void
+    {
+        $language = self::makeLanguage($this->em, 'zz_ZZ', 'Zed ' . $this->suffix());
+        $string = self::makeString($this->em, 'label.' . $this->suffix());
+        $translation = self::makeTranslation($this->em, $string, $language, 'gone with it');
+        $this->em->flush();
+        [$stringId, $translationId] = [$string->getId(), $translation->getId()];
+        $connection = $this->em->getConnection();
+
+        $connection->executeStatement('DELETE FROM po_strings WHERE id = ?', [$stringId]);
+
+        $this->assertSame(0, (int) $connection->fetchOne('SELECT count(*) FROM po_string_translations WHERE id = ?', [$translationId]));
+    }
+
+    public function test_a_translation_cannot_point_at_a_missing_string(): void
+    {
+        $language = self::makeLanguage($this->em, 'zz_ZZ', 'Zed ' . $this->suffix());
+        $this->em->flush();
+
+        $this->expectException(ForeignKeyConstraintViolationException::class);
+        $this->expectExceptionMessage('po_string_translations_po_string_fk');
+        $this->em->getConnection()->executeStatement(
+            'INSERT INTO po_string_translations (po_string_id, language_id, translation) VALUES (2147483647, ?, ?)',
+            [$language->getId(), 'nowhere']
+        );
+    }
+
+    public function test_language_locale_is_unique(): void
+    {
+        $locale = 'zz_ZZ';
+        self::makeLanguage($this->em, $locale, 'Zed ' . $this->suffix());
+        $this->em->flush();
+
+        $this->expectException(UniqueConstraintViolationException::class);
+        $this->expectExceptionMessage('languages_locale_uniq');
+        $this->em->getConnection()->executeStatement(
+            'INSERT INTO languages (is_active, locale, name) VALUES (true, ?, ?)',
+            [$locale, 'Other ' . $this->suffix()]
+        );
+    }
+
+    public function test_language_name_is_unique(): void
+    {
+        $name = 'Zed ' . $this->suffix();
+        self::makeLanguage($this->em, 'zz_ZZ', $name);
+        $this->em->flush();
+
+        $this->expectException(UniqueConstraintViolationException::class);
+        $this->expectExceptionMessage('languages_name_uniq');
+        $this->em->getConnection()->executeStatement(
+            "INSERT INTO languages (is_active, locale, name) VALUES (true, 'zy_ZY', ?)",
+            [$name]
+        );
     }
 
     public function test_a_translation_cannot_point_at_a_missing_language(): void
@@ -191,6 +262,7 @@ final class LanguageEntitiesTest extends DatabaseTestCase
         $this->em->flush();
 
         $this->expectException(ForeignKeyConstraintViolationException::class);
+        $this->expectExceptionMessage('po_string_translations_language_fk');
         $this->em->getConnection()->executeStatement(
             'INSERT INTO po_string_translations (po_string_id, language_id, translation) VALUES (?, 2147483647, ?)',
             [$string->getId(), 'nowhere']

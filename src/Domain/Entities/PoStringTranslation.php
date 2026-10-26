@@ -35,7 +35,7 @@ class PoStringTranslation
         string $translation
     ) {
         $this->setPoString($poString);
-        $this->setLocale($language);
+        $this->setLanguage($language);
         $this->setTranslation($translation);
     }
 
@@ -49,7 +49,7 @@ class PoStringTranslation
         return $this->poString;
     }
 
-    public function getLocale(): Language
+    public function getLanguage(): Language
     {
         return $this->language;
     }
@@ -64,7 +64,7 @@ class PoStringTranslation
     	$this->poString = $poString;
     }
 
-    public function setLocale(Language $language): void
+    public function setLanguage(Language $language): void
     {
         $this->language = $language;
     }

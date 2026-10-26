@@ -7,6 +7,12 @@ namespace Tests\Functional;
 use Domain\Services\DefaultLanguage;
 use Tests\Support\DatabaseTestCase;
 
+/*
+ * A constraint violation aborts the surrounding transaction that DatabaseTestCase rolls back, so any statement after it
+ * in the same test fails with "current transaction is aborted" and hides the real error. Every table with a foreign key
+ * to languages (po_string_translations, menu_item_translations, menu_section_translations) is therefore emptied BEFORE
+ * languages is deleted from; do not assume any of them is empty in the database the suite runs against.
+ */
 final class DefaultLanguageTest extends DatabaseTestCase
 {
     private function service(): DefaultLanguage
@@ -73,6 +79,7 @@ final class DefaultLanguageTest extends DatabaseTestCase
     public function test_it_never_returns_null_with_no_language_at_all(): void
     {
         $connection = $this->em->getConnection();
+        $connection->executeStatement('DELETE FROM po_string_translations');
         $connection->executeStatement('DELETE FROM menu_item_translations');
         $connection->executeStatement('DELETE FROM menu_section_translations');
         $connection->executeStatement('DELETE FROM languages');
