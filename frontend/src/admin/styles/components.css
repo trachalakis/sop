@@ -495,7 +495,7 @@
 .bo-lang__notes { display: flex; gap: 16px; flex-wrap: wrap; padding: 10px 16px; font-size: 12px; color: var(--bo-ink-3); }
 /* The bar's tone, from the same three tokens the chips use: an incomplete language is never accent-green. */
 .bo-progress__bar--good { background: var(--bo-accent); }
-.bo-progress__bar--warn { background: var(--bo-amber); }
+.bo-progress__bar--warn { background: var(--bo-amber-text); }
 .bo-progress__bar--bad { background: var(--bo-red); }
 /* Nothing to count yet, as the receipt row's chips read: quieter than a default chip, and not a tone that means a number. */
 .bo-chip--muted { background: var(--bo-bg); color: var(--bo-ink-3); }
