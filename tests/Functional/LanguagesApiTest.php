@@ -14,14 +14,14 @@ use Slim\Factory\AppFactory;
 use Tests\Support\ApiTestCase;
 use Tests\Support\QueryLog;
 
+require_once __DIR__ . '/../Support/apcu_clear_cache_spy.php';
+
 /**
  * The read side of the Languages page. The live install is the fixture for the catalogue-sized numbers (it is
  * never assumed to be any particular size: every expectation is either a delta over a baseline taken in the same
  * test, or an independent SQL formulation of the same rule). A language the test creates uses a throwaway `zz_*`
  * locale, so it can never collide with a language the owner adds.
  */
-require_once __DIR__ . '/../Support/apcu_clear_cache_spy.php';
-
 final class LanguagesApiTest extends ApiTestCase
 {
     private function suffix(): string
@@ -548,6 +548,10 @@ final class LanguagesApiTest extends ApiTestCase
         // apc.enable_cli is PHP_INI_SYSTEM, so the CLI cannot turn APCu on from phpunit.xml. The support class
         // calls apcu_clear_cache() unqualified, which PHP resolves in ITS namespace first, so a spy declared there
         // by tests/Support/apcu_clear_cache_spy.php sees the call with no change to production code.
+        //
+        // The spy only fires where the extension is loaded: production's guard is function_exists() with a STRING,
+        // which checks the global name. Asserted first, so a bare CLI reads "no apcu" instead of "flush() is broken".
+        $this->assertTrue(extension_loaded('apcu'), 'this test needs the apcu extension (DDEV has it)');
         $before = \Tests\Support\ApcuSpy::$clears;
 
         $this->support()->flush();
