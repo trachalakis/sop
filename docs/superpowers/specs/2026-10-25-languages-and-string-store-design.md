@@ -56,7 +56,7 @@ Measured, not assumed:
 
 ## 1. Backend
 
-### 1.1 Model changes (one migration: `migrations/add_language_default_and_position.php`, idempotent, `--dry-run`, exit 1 on failure)
+### 1.1 Model changes (one migration: `migrations/add_language_default_position_and_translation_keys.php`, idempotent, `--dry-run`, exit 1 on failure)
 
 - `languages.is_default boolean NOT NULL DEFAULT false`, plus a **partial unique index** so the database
   itself cannot hold two: `CREATE UNIQUE INDEX ... ON languages (is_default) WHERE is_default`.
