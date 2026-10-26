@@ -219,8 +219,10 @@ fixed property of the catalogue, not the same thing as the default language. So:
 
 **"In use" means not archived.** The denominators, measured: 857 `menu_items` of which 170 are archived, and
 72 `menu_sections` of which 71 are active. `items.total` and `sections.total` count the non-archived; the
-make-default refusal counts non-archived items missing a name in that language, which is **30** for `en_EN`
-today — so the English radio is already blocked, and the screen must say why rather than just refusing.
+make-default refusal counts non-archived **items and sections** missing a name in that language — corrected
+after Task 6's review, which found this line contradicting §1.4's "any menu item or section still in use"; §1.4
+is operative, because `TranslationsInput` makes a nameless section exactly as unsaveable as a nameless item —
+which is **30** for `en_EN` today, all of them items — so the English radio is already blocked, and the screen must say why rather than just refusing.
 `done` is a join against those same rows, not a count of translation rows: `menu_item_translations` already
 holds 861 rows per language against 857 items, so counting rows would report more than 100%.
 
