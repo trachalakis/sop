@@ -79,7 +79,11 @@ final class ListStrings
         }
 
         $page = 1;
-        if (array_key_exists('page', $query)) {
+        // An empty value is the first page, the way an empty `only` is the whole store: a present-but-empty
+        // parameter is this endpoint's "nothing asked for". `lib/urlState.js` drops a param whose value is '', so
+        // the URL never carries one; the case this answers is a client building the query out of its own refs,
+        // where an untouched pager is naturally ''. Returning a blank tab for that would be a bad failure.
+        if (array_key_exists('page', $query) && $query['page'] !== '') {
             // A page is not an id, but it is the same thing shaped like one: a positive integer, and capped at the
             // int4 ceiling so the offset arithmetic below cannot be handed a number that overflows it. A page past
             // the end is NOT an error (it answers an empty page with the real total, so the screen says "nothing
@@ -130,7 +134,11 @@ final class ListStrings
             );
         }
         if ($only === self::ONLY_UNTRANSLATED) {
-            $rows = array_filter($rows, fn(array $row) => self::isUntranslated($row));
+            // Retired strings are left out: they are in no template, so a translation typed for one is work that
+            // cannot pay off, and LanguageApiSupport::progress() counts `po_strings WHERE is_active` — a chip that
+            // counted them too would list rows while the Γλώσσες tab's bar beside it reads "complete". They stay
+            // in the unfiltered list, muted, with their translations intact, which is what the design asks for.
+            $rows = array_filter($rows, fn(array $row) => $row['isActive'] && self::isUntranslated($row));
         }
         $rows = array_values($rows);
 
@@ -262,8 +270,12 @@ final class ListStrings
     }
 
     /**
-     * The languages the editor shows a column for: active, and not the one the labels are already written in,
-     * ordered the way the Γλώσσες tab orders them so the inputs line up with it.
+     * The languages the editor shows a column for: active, and not the one the labels are already written in.
+     *
+     * The `ORDER BY` is for a deterministic statement, and nothing more: `translations` is a JSON object keyed by
+     * integer-like strings, and V8 re-sorts those ascending when it parses the body, so the order it returns is
+     * not observable by any client and must not be read as a promise. Which order the inputs appear in is the
+     * screen's own business, decided from the languages payload.
      *
      * The source is excluded by ISO code against LanguageApiSupport::SOURCE_CODE — the very test progress() uses,
      * so a second Greek row (el_CY beside el_GR) is treated the same by the progress bar and by the editor. The

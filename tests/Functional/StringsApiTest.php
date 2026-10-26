@@ -144,7 +144,8 @@ final class StringsApiTest extends ApiTestCase
         $this->assertSame([$mine->getId()], array_column($rows, 'id'));
         foreach (array_merge($rows, $this->payload()['strings']) as $row) {
             $this->assertSame(['id', 'label', 'isActive', 'translations'], array_keys($row));
-            // assertSame on the keys: the order is the languages page's order, so both tabs line the inputs up.
+            // The key set, against an independent read of the rule. Their order is not a promise: a JSON object
+            // keyed by integer-like strings is re-sorted by the browser on parse, so no client can observe it.
             $this->assertSame($expected, array_keys($row['translations']), $row['label']);
         }
     }
@@ -210,7 +211,12 @@ final class StringsApiTest extends ApiTestCase
     public function test_paging_walks_the_whole_store_exactly_once(): void
     {
         // Seeded up to more than one page, so the test does not rest on how many labels the templates yield today.
+        // Two of the seeded rows are a pair: a retired one whose label sorts EARLY and an active one whose label
+        // sorts late, so "actives first" is the only rule that can put them in this order, whatever else the store
+        // holds. Without them the partition below is `$states === $states` on an install with nothing retired.
         $suffix = $this->suffix();
+        $retired = $this->str('zz.page.aaa.' . $suffix, false);
+        $late = $this->str('zz.page.zzz.' . $suffix, true);
         for ($i = $this->one('SELECT count(*) FROM po_strings'); $i <= 50; $i++) {
             LanguageEntitiesTest::makeString($this->em, sprintf('zz.page.%s.%02d', $suffix, $i));
         }
@@ -234,9 +240,15 @@ final class StringsApiTest extends ApiTestCase
         $ids = array_column($seen, 'id');
         $this->assertCount($total, $ids);
         $this->assertCount($total, array_unique($ids), 'no row is served on two pages');
-        // The one order holds across the page boundary too.
+        // The one order holds across the page boundary too: every active row before every retired one.
         $states = array_column($seen, 'isActive');
+        $this->assertContains(false, $states, 'there is a retired row to misplace');
         $this->assertSame($states, array_merge(array_filter($states), array_filter($states, fn(bool $a) => !$a)));
+        $this->assertGreaterThan(
+            array_search($late->getId(), $ids, true),
+            array_search($retired->getId(), $ids, true),
+            'the retired row follows an active row whose label sorts after it'
+        );
     }
 
     public function test_a_page_past_the_end_is_an_empty_page_not_a_404(): void
@@ -349,12 +361,42 @@ final class StringsApiTest extends ApiTestCase
 
     public function test_an_empty_or_all_filter_is_the_whole_store(): void
     {
+        // A finished row of its own: the live store holds no translation at all, so without one "the whole store"
+        // and "the untranslated rows" are the same rows and this test could not tell the chips apart.
+        $this->zz('zz_ZZ', true, 900);
+        $suffix = $this->suffix();
+        $done = $this->str('zz.all.' . $suffix);
+        $this->translateEverywhere($done, 'ok');
         $total = $this->payload()['total'];
 
-        // The page's URL state carries `only=` while the all chip is on, so an empty value is not a 422.
-        $this->assertSame($total, $this->payload('?only=')['total']);
-        $this->assertSame($total, $this->payload('?only=all')['total']);
-        $this->assertSame($total, $this->payload('?q=')['total']);
+        foreach (['?only=', '?only=all', '?q='] as $query) {
+            $this->assertSame($total, $this->payload($query)['total'], $query);
+            $this->assertContains($done->getId(), array_column($this->payload($query . '&q=' . $suffix)['strings'], 'id'), $query);
+        }
+        $this->assertSame(0, $this->payload('?q=' . $suffix . '&only=untranslated')['total'], 'and the filter does hide it');
+    }
+
+    public function test_the_untranslated_filter_leaves_retired_strings_out(): void
+    {
+        // Nothing is translated into a language this test just made, so every live label is missing one and the
+        // chip's total is exactly the Γλώσσες tab's interface denominator. A retired row counted here would push
+        // the two apart, and one screen's two tabs would disagree about whether there is work left.
+        $language = $this->zz('zz_ZZ', true, 900);
+        $suffix = $this->suffix();
+        $live = $this->str('zz.live.' . $suffix, true);
+        $retired = $this->str('zz.gone.' . $suffix, false);
+        $progress = $this->container->get(LanguageApiSupport::class)->progress($language->getId())[$language->getId()];
+
+        $this->assertSame(0, $progress['interface']['done'], 'nothing is translated into it');
+        $this->assertSame($progress['interface']['total'], $this->payload('?only=untranslated')['total']);
+
+        $filtered = array_column($this->payload('?q=' . $suffix . '&only=untranslated')['strings'], 'id');
+        $this->assertSame([$live->getId()], $filtered);
+        $all = array_column($this->payload('?q=' . $suffix)['strings'], 'id');
+        sort($all);
+        $expected = [$live->getId(), $retired->getId()];
+        sort($expected);
+        $this->assertSame($expected, $all, 'the retired row is still listed, muted, with its translations intact');
     }
 
     public function test_with_no_language_to_translate_into_there_is_nothing_to_edit(): void
@@ -378,6 +420,16 @@ final class StringsApiTest extends ApiTestCase
     }
 
     // ---- the query string -------------------------------------------------------------------------------------
+
+    public function test_an_empty_page_is_the_first_page(): void
+    {
+        // A client building the query from its own refs sends `page=` for an untouched pager; a blank tab would be
+        // a bad answer to that, and an empty `only` is already "the whole store".
+        $first = $this->payload('?page=1');
+
+        $this->assertSame($first, $this->payload('?page='));
+        $this->assertSame($first, $this->payload('?q=&only=&page='));
+    }
 
     public function test_a_query_key_that_does_not_validate_is_422_and_names_the_key(): void
     {

@@ -129,6 +129,10 @@ final class SetTranslation
      * would have to answer a 23505 that two screens saving the same input can produce, and no test can stage that
      * race, so this is the version whose every branch is reachable. Nothing reads a translation ENTITY in this
      * request, and the answer is read back from the database, so no identity map goes stale behind it.
+     *
+     * The statement and the flush() that follows it are not one transaction, so a failing flush would leave this
+     * write committed. Nothing is pending when it runs — the flush is there for the cache clear — so there is
+     * nothing for it to fail at; a write that does leave the entity manager dirty has to revisit that.
      */
     private function write(PoString $string, Language $language, string $translation): void
     {
