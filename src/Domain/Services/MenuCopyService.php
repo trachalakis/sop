@@ -32,12 +32,15 @@ final class MenuCopyService
     public function copyItems(array $items, array $targets, bool $overwrite): array
     {
         $this->languages = null;
+        // Resolved once for the whole run: DefaultLanguage is unmemoised, and the name lookups below sit
+        // inside two nested matching loops — a query per call would be thousands for one copy.
+        $default = $this->defaultLanguage->language();
         $copied = 0;
         $skipped = 0;
         foreach ($targets as $target) {
             foreach ($items as $item) {
-                $section = $this->findOrCreateSection($target, $item->getMenuSection());
-                $existing = $this->findItemByName($section, $this->nameOf($item));
+                $section = $this->findOrCreateSection($target, $item->getMenuSection(), $default);
+                $existing = $this->findItemByName($section, $this->nameOf($item, $default), $default);
                 if ($existing !== null && !$overwrite) {
                     $skipped++;
                     continue;
@@ -59,8 +62,9 @@ final class MenuCopyService
     /** @param Menu[] $targets @return array{copied:int, skipped:int} */
     public function copySection(MenuSection $section, array $targets, bool $overwrite): array
     {
+        $default = $this->defaultLanguage->language();
         foreach ($targets as $target) {
-            $this->findOrCreateSection($target, $section);
+            $this->findOrCreateSection($target, $section, $default);
         }
         $items = array_values(array_filter($section->getMenuItems()->toArray(), fn(MenuItem $i) => !$i->getIsArchived()));
         return $this->copyItems($items, $targets, $overwrite);
@@ -74,11 +78,11 @@ final class MenuCopyService
         }
     }
 
-    private function findOrCreateSection(Menu $target, MenuSection $like): MenuSection
+    private function findOrCreateSection(Menu $target, MenuSection $like, ?Language $default): MenuSection
     {
-        $wanted = $this->normalise($this->sectionNameOf($like));
+        $wanted = $this->normalise($this->sectionNameOf($like, $default));
         foreach ($target->getMenuSections() as $candidate) {
-            if ($this->normalise($this->sectionNameOf($candidate)) === $wanted) {
+            if ($this->normalise($this->sectionNameOf($candidate, $default)) === $wanted) {
                 return $candidate;
             }
         }
@@ -92,11 +96,11 @@ final class MenuCopyService
         return $created;
     }
 
-    private function findItemByName(MenuSection $section, string $name): ?MenuItem
+    private function findItemByName(MenuSection $section, string $name, ?Language $default): ?MenuItem
     {
         $wanted = $this->normalise($name);
         foreach ($section->getMenuItems() as $item) {
-            if (!$item->getIsArchived() && $this->normalise($this->nameOf($item)) === $wanted) {
+            if (!$item->getIsArchived() && $this->normalise($this->nameOf($item, $default)) === $wanted) {
                 return $item;
             }
         }
@@ -142,16 +146,14 @@ final class MenuCopyService
         return $max + 1;
     }
 
-    private function nameOf(MenuItem $item): string
+    private function nameOf(MenuItem $item, ?Language $default): string
     {
-        $default = $this->defaultLanguage->language();
         $t = $default !== null ? $item->getTranslationFor($default) : null;
         return $t ? $t->getName() : '';
     }
 
-    private function sectionNameOf(MenuSection $section): string
+    private function sectionNameOf(MenuSection $section, ?Language $default): string
     {
-        $default = $this->defaultLanguage->language();
         $t = $default !== null ? $section->getTranslationFor($default) : null;
         return $t ? $t->getName() : '';
     }

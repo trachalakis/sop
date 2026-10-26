@@ -191,7 +191,6 @@
 .bo-mono { font-family: var(--bo-font-mono); }
 .bo-stack { display: flex; flex-direction: column; gap: 14px; }
 .bo-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.bo-row--tight { gap: 6px; flex-wrap: nowrap; }
 
 /* ===== Responsive ===== */
 @media (max-width: 899.98px) {

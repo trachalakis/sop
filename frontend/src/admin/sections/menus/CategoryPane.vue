@@ -10,7 +10,7 @@ defineProps({
   total: { type: Number, required: true },
   selectedId: { type: Number, default: null },
   busy: { type: Boolean, default: false },
-  defaultLanguageId: { type: Number, required: true },
+  defaultLanguageId: { type: Number, default: null },   // null only when the languages table is empty
 })
 const emit = defineEmits(['select', 'move', 'settings', 'add'])
 

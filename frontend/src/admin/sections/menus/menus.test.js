@@ -23,6 +23,7 @@ describe('text helpers', () => {
     expect(langLabel('en_EN')).toBe('EN')
     expect(langLabel('pt_BR', [{ id: 8, code: 'pt_PT' }, { id: 9, code: 'pt_BR' }])).toBe('PT-BR')
     expect(langLabel('pt_BR', [{ id: 9, code: 'pt_BR' }])).toBe('PT')
+    expect(langLabel('pt_BR', [{ id: 8, code: 'pt_PT' }])).toBe('PT-BR', 'a language outside the list is still disambiguated')
     expect(nameOf(item(), 2)).toBe('Χωριάτικη')
     expect(nameOf(item(), 3)).toBe('')
     expect(normalize('  Σαλάτα ')).toBe('σαλατα')

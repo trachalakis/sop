@@ -16,8 +16,10 @@ export function nextKey() { return `k${++keySeq}` }
 export function langLabel(code, languages = []) {
   const locale = String(code || '')
   const short = locale.slice(0, 2).toUpperCase()
-  const sharing = languages.filter((l) => String(l.code || '').slice(0, 2).toUpperCase() === short).length
-  return sharing > 1 ? locale.toUpperCase().replace('_', '-') : short
+  // Counts the OTHER languages sharing those two letters, so the answer does not depend on `code` itself
+  // being one of `languages`.
+  const sharing = languages.filter((l) => String(l.code || '') !== locale && String(l.code || '').slice(0, 2).toUpperCase() === short).length
+  return sharing >= 1 ? locale.toUpperCase().replace('_', '-') : short
 }
 
 /** `languageId` keys `translations`: numbers index the payload's string keys without conversion. */

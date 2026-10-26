@@ -12,7 +12,7 @@ const props = defineProps({
   section: { type: Object, required: true },
   menu: { type: Object, required: true },
   languages: { type: Array, required: true },
-  defaultLanguageId: { type: Number, required: true },
+  defaultLanguageId: { type: Number, default: null },   // null only when the languages table is empty
   printers: { type: Array, required: true },
   busy: { type: Boolean, default: false },
   onSave: { type: Function, required: true },

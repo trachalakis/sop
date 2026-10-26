@@ -49,4 +49,18 @@ describe('TranslationsFields', () => {
     expect(emitted[8].name).toBe('Pao PT')
   })
 
+
+  it('renders an error instead of fields when the default language is missing from the list', () => {
+    const w = mount(TranslationsFields, { props: { modelValue: {}, languages: [languages[1]], defaultLanguageId: 7, withDescription: true, errors: {} } })
+    expect(w.find('[data-test="no-default"]').exists()).toBe(true)
+    expect(w.find('[data-test="name-default"]').exists()).toBe(false)
+    expect(w.find('[data-test="others-toggle"]').exists()).toBe(false)
+  })
+
+  it('renders the same error when there is no default language at all', () => {
+    const w = mount(TranslationsFields, { props: { modelValue: {}, languages, defaultLanguageId: null, withDescription: false, errors: {} } })
+    expect(w.find('[data-test="no-default"]').exists()).toBe(true)
+    expect(w.find('[data-test="name-default"]').exists()).toBe(false)
+  })
+
 })

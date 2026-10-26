@@ -180,22 +180,23 @@ Conventions as in sub-project 1: actions in `src/Application/Actions/Admin/Api/<
 ### Serialized shapes
 
 ```
-Language     {id, code: "el", name}
+Language     {id, code: "el_GR", name}   // `code` is the full locale since 2026-10-25 sub-project 6 §1.7
 PrinterRef   {id, name}
 MenuSummary  {id, name, menuType, isActive, sectionCount, itemCount}
 Menu         {id, name, menuType, isActive, sections: [Section], items: [Item]}
-Section      {id, menuId, position, isActive, translations: {el: {name}, en: {name}},
+Section      {id, menuId, position, isActive, translations: {"2": {name}, "1": {name}},
               printerIds: [int], optionGroups: [OptionGroup], itemCount}
 Item         {id, sectionId, position, price, priceUnit, isActive, inStock, isArchived,
               barcode, fiscalDepartment, isDrink, trackAvailableQuantity, availableQuantity,
-              translations: {el: {name, description}, en: {...}},
+              translations: {"2": {name, description}, "1": {...}},
               printerIds: [int],            // [] = follows the category
               optionGroups: [OptionGroup]}
 OptionGroup  {id, title, isRequired, maxChoices, position,
               choices: [{id, name, price, position}]}
 ```
 
-`translations` is keyed by language code and contains every **active** language, with empty
+`translations` is keyed by **language id** (as of 2026-10-25 sub-project 6 §1.7 — two locales can share a
+two-letter code) and contains every **active** language, with empty
 strings where no translation row exists. Items are ordered by section position, then item
 position, then id. Only groups are serialized; ungrouped extras are not part of `optionGroups`
 (the legacy forms that create them are retired in 2b).
@@ -204,7 +205,7 @@ position, then id. Only groups are serialized; ungrouped extras are not part of 
 
 | Method | Path | Body → Response |
 |---|---|---|
-| GET | `/admin/api/menus` | → `{menus: [MenuSummary], languages: [Language], printers: [PrinterRef], defaultLanguage: "el"}` (active languages and active non-utility printers) |
+| GET | `/admin/api/menus` | → `{menus: [MenuSummary], languages: [Language], printers: [PrinterRef], defaultLanguageId: 2}` (active languages and active non-utility printers) |
 | POST | `/admin/api/menus` | `{name, menuType, copyFromMenuId?}` → 201 `{menu: Menu}`; 409 on duplicate name; copies via `MenuCopyService::copyMenu` |
 | GET | `/admin/api/menus/{id}` | → `{menu: Menu}` (archived items included with `isArchived: true`) |
 | PUT | `/admin/api/menus/{id}` | `{name?, menuType?, isActive?}` → `{menu: MenuSummary}` |
