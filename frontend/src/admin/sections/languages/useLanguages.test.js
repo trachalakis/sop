@@ -106,8 +106,8 @@ describe('useLanguages', () => {
     vi.resetAllMocks()
     window.history.replaceState(null, '', '/admin/languages')
     useToast().message.value = ''
-    // Any load the filters trigger answers something readable unless a test says otherwise.
-    api.get.mockResolvedValue(stringsPayload())
+    // Any load answers something readable for the endpoint it asked, unless a test says otherwise.
+    api.get.mockImplementation(async (url) => (url.startsWith('/admin/api/languages') ? payload() : stringsPayload()))
   })
 
   /* ---- url state ---- */
@@ -147,7 +147,7 @@ describe('useLanguages', () => {
 
       // A page is a positive integer or nothing: 0, a negative, a fraction and a word are all the first page,
       // because `RouteId::from()` refuses each of them with a 422 and the pager must not ask for one.
-      for (const junk of ['0', '-3', '2.5', 'abc', '']) {
+      for (const junk of ['0', '-3', '2.5', 'abc', '', '2147483648', '1e21']) {
         window.history.replaceState(null, '', `/admin/languages?page=${junk}`)
         expect(useLanguages(props()).page.value).toBe(1)
       }
@@ -155,7 +155,7 @@ describe('useLanguages', () => {
 
     it('goes back to page 1 when the search or the filter changes, and refetches once for the pair', async () => {
       window.history.replaceState(null, '', '/admin/languages?tab=texts&page=3')
-      const m = useLanguages(props())
+      const m = useLanguages(props({ strings: stringsPayload({ page: 3 }) }))
       expect(m.page.value).toBe(3)
 
       m.q.value = 'tab'
@@ -212,12 +212,36 @@ describe('useLanguages', () => {
       expect(m.scope.value[0].chips.map((c) => c.text)).toEqual(['10/10', '5/10', '5/10'])
     })
 
-    it('starts from the strings the page action rendered', () => {
-      const m = useLanguages(props({ strings: stringsPayload({ total: 120, page: 2, pages: 3 }) }))
+    it('starts from the strings the page action rendered, and asks for nothing', async () => {
+      const m = useLanguages(props({ strings: stringsPayload({ total: 120, pages: 3 }) }))
       expect(m.strings.value.map((s) => s.id)).toEqual([1, 2])
-      expect([m.total.value, m.pages.value]).toEqual([120, 3])
+      expect([m.total.value, m.page.value, m.pages.value]).toEqual([120, 1, 3])
       expect(m.pending.value).toEqual([])
       expect(m.busy.value).toBe(false)
+      await flush()
+      expect(api.get).not.toHaveBeenCalled()
+    })
+
+    it('fetches once when the rendered page is not the page the url asks for', async () => {
+      // `ListStrings::payload()` echoes the page it answered, so this one disagreement between the props and the URL
+      // IS detectable — and a pager pointing at a page nobody fetched is a lie that never corrects itself.
+      api.get.mockResolvedValue(stringsPayload({ strings: [str(7, 'Πρώτη', { 2: 'First', 3: '' })], total: 120, page: 1, pages: 3 }))
+      const m = useLanguages(props({ strings: stringsPayload({ total: 120, page: 2, pages: 3 }) }))
+      await flush()
+
+      expect(api.get).toHaveBeenCalledTimes(1)
+      expect(api.get).toHaveBeenCalledWith('/admin/api/strings')
+      expect(m.strings.value.map((s) => s.id)).toEqual([7])
+    })
+
+    it('fetches once when the url asks for a page the page action did not render', async () => {
+      window.history.replaceState(null, '', '/admin/languages?tab=texts&page=3')
+      const m = useLanguages(props())
+      await flush()
+
+      expect(api.get).toHaveBeenCalledTimes(1)
+      expect(lastQuery()).toEqual({ page: '3' })
+      expect(m.page.value).toBe(3)
     })
   })
 
@@ -255,6 +279,17 @@ describe('useLanguages', () => {
       expect(api.post).toHaveBeenCalledWith('/admin/api/languages', { locale: 'pt_BR', name: 'Português' })
       expect(ids(m)).toEqual([1, 2, 3, 7])
       expect(toast()).toBe('Προστέθηκε · Português')
+    })
+
+    it('falls back to what was submitted when the answer holds no row the client did not have', async () => {
+      const m = useLanguages(props({ data: payload({ languages: [greek(), english()] }) }))
+      api.post.mockResolvedValue(payload({ languages: [greek(), english()] }))
+      await m.addLanguage({ locale: 'pt_BR', name: 'Português' })
+      expect(toast()).toBe('Προστέθηκε · Português')
+
+      api.post.mockResolvedValue(payload({ languages: [greek(), english()] }))
+      await m.addLanguage('de')
+      expect(toast()).toBe('Προστέθηκε · de')
     })
 
     it('hands a 422 back with its fields and does not toast', async () => {
@@ -341,6 +376,8 @@ describe('useLanguages', () => {
 
       expect(result).toEqual({ ok: false, fields: {}, message: 'Λείπει το όνομα σε 30 προϊόντα ή κατηγορίες' })
       expect(toast()).toBe('')
+      // A refusal the row renders itself is not a reason to go behind its back to the server.
+      expect(api.get).not.toHaveBeenCalled()
       expect(m.languages.value.filter((l) => l.isDefault).map((l) => l.id)).toEqual([1])
     })
   })
@@ -536,6 +573,9 @@ describe('useLanguages', () => {
 
       second.resolve({ string: str(1, 'Τραπέζι', { 2: 'Table', 3: 'Tischlein' }) })
       await b
+      // One answer releases one occurrence: the other write is still out, and the cell is still working.
+      expect(m.pending.value).toEqual(['1:3'])
+
       first.resolve({ string: str(1, 'Τραπέζι', { 2: 'Table', 3: 'Tisch' }) })
       await a
 
@@ -605,6 +645,26 @@ describe('useLanguages', () => {
       expect(m.loading.value).toBe(false)
     })
 
+    it('stays loading while a newer page is still out', async () => {
+      const m = useLanguages(props())
+      const slow = deferred()
+      const held = deferred()
+      api.get.mockReturnValueOnce(slow.promise).mockReturnValueOnce(held.promise)
+
+      const first = m.loadStrings()
+      const second = m.loadStrings()
+
+      slow.resolve(stringsPayload({ strings: [str(1, 'Παλιό', { 2: 'Old', 3: '' })], total: 99, page: 3, pages: 9 }))
+      await first
+      // The stale answer must not take the spinner down: the page the owner is waiting for has not arrived.
+      expect(m.loading.value).toBe(true)
+
+      held.resolve(stringsPayload({ strings: [str(9, 'Νέο', { 2: 'New', 3: '' })], total: 1, page: 1, pages: 1 }))
+      await second
+      expect(m.loading.value).toBe(false)
+      expect(m.strings.value.map((s) => s.id)).toEqual([9])
+    })
+
     it('keeps the rows it has and toasts when the fetch fails', async () => {
       const m = useLanguages(props())
       api.get.mockRejectedValue(fail(422, 'validation', 'Μη έγκυρα στοιχεία', { page: 'Η σελίδα πρέπει να είναι ακέραιος από 1 και πάνω' }))
@@ -624,6 +684,169 @@ describe('useLanguages', () => {
 
       expect(m.strings.value.map((s) => s.id)).toEqual([1, 2])
       expect(toast()).toBe('Κάτι πήγε στραβά. Δοκιμάστε ξανά.')
+    })
+  })
+
+  /* ---- keeping the two tabs in step ---- */
+
+  describe('what a write makes stale', () => {
+    it('reloads the Κείμενα rows when a language becomes active, because their cells are keyed by the old columns', async () => {
+      // `ListStrings::targetLanguageIds()` builds `translations` for the languages active when it ran, so a column
+      // that appears afterwards has no key in any row: the inputs would render blank for a language that may already
+      // hold translations, and a blur on one of those would clear a real one.
+      const m = useLanguages(props({ data: payload({ languages: [greek(), english(), german({ isActive: false })] }) }))
+      expect(m.columns.value.map((l) => l.id)).toEqual([2])
+      api.put.mockResolvedValue(payload({ languages: [greek(), english(), german()] }))
+      api.get.mockResolvedValue(stringsPayload({ strings: [str(1, 'Τραπέζι', { 2: 'Table', 3: 'Tisch' })], total: 1 }))
+
+      await m.saveLanguage({ id: 3, isActive: true })
+      await flush()
+
+      expect(m.columns.value.map((l) => l.id)).toEqual([2, 3])
+      expect(api.get).toHaveBeenCalledWith('/admin/api/strings')
+      expect(row(m, 1).translations).toEqual({ 2: 'Table', 3: 'Tisch' })
+    })
+
+    it('reloads them when a language is added, and when one is removed', async () => {
+      const m = useLanguages(props({ data: payload({ languages: [greek(), english()] }) }))
+      api.post.mockResolvedValue(payload({ languages: [greek(), english(), german()] }))
+      await m.addLanguage({ code: 'de' })
+      await flush()
+      expect(api.get).toHaveBeenCalledTimes(1)
+
+      api.delete.mockResolvedValue(payload({ languages: [greek(), english()] }))
+      await m.removeLanguage(3)
+      await flush()
+      expect(api.get).toHaveBeenCalledTimes(2)
+    })
+
+    it('leaves them alone when nothing about the columns changed', async () => {
+      const m = useLanguages(props())
+      api.put.mockResolvedValue(payload({ languages: [greek(), english(), german({ nativeName: 'Deutsch (AT)' })] }))
+      await m.saveLanguage({ id: 3, name: 'Deutsch (AT)' })
+      await flush()
+      expect(api.get).not.toHaveBeenCalled()
+
+      // A reorder changes the column ORDER, which the editor takes from `columns`; the cells keep their keys.
+      positionServer([greek({ position: 0 }), english({ position: 1 }), german({ position: 2 })])
+      await m.moveLanguage(3, 'up')
+      await flush()
+      expect(api.get).not.toHaveBeenCalled()
+    })
+
+    it('re-reads the payload when the owner goes back to the Γλώσσες tab after typing a translation', async () => {
+      // A translation moves `progress.interface` and the summary, which only the languages payload knows. The bars
+      // are on the other tab, so the re-read waits for the owner to look at them rather than following every blur.
+      window.history.replaceState(null, '', '/admin/languages?tab=texts')
+      const m = useLanguages(props())
+      api.put.mockResolvedValue({ string: str(1, 'Τραπέζι', { 2: 'Table', 3: 'Tisch' }) })
+      await m.setTranslation(1, 3, 'Tisch')
+      expect(api.get).not.toHaveBeenCalled()
+
+      api.get.mockResolvedValue(payload({ languages: [greek(), english({ progress: { ...HALF, interface: { done: 6, total: 10 } } }), german()] }))
+      m.tab.value = 'languages'
+      await flush()
+
+      expect(api.get).toHaveBeenCalledWith('/admin/api/languages')
+      expect(m.languages.value[1].progress.interface).toEqual({ done: 6, total: 10 })
+
+      // Nothing typed since: going back and forth does not ask again.
+      m.tab.value = 'texts'
+      m.tab.value = 'languages'
+      await flush()
+      expect(api.get).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not let a re-read started on the tab switch undo a write made while it was out', async () => {
+      window.history.replaceState(null, '', '/admin/languages?tab=texts')
+      const m = useLanguages(props())
+      api.put.mockResolvedValueOnce({ string: str(1, 'Τραπέζι', { 2: 'Table', 3: 'Tisch' }) })
+      await m.setTranslation(1, 3, 'Tisch')
+
+      const slow = deferred()
+      api.get.mockReturnValueOnce(slow.promise)
+      m.tab.value = 'languages'
+      await flush()
+
+      // The owner renames a row while the re-read is still out; its answer is the older truth.
+      api.put.mockResolvedValueOnce(payload({ languages: [greek(), english(), german({ nativeName: 'Deutsch (AT)' })] }))
+      await m.saveLanguage({ id: 3, name: 'Deutsch (AT)' })
+      slow.resolve(payload())
+      await flush()
+
+      expect(m.languages.value[2].nativeName).toBe('Deutsch (AT)')
+    })
+
+    it('does not re-read after a refused translation', async () => {
+      window.history.replaceState(null, '', '/admin/languages?tab=texts')
+      const m = useLanguages(props())
+      api.put.mockRejectedValue(fail(422, 'validation', 'Μη έγκυρα στοιχεία', { translation: 'Πολύ μεγάλο' }))
+
+      await m.setTranslation(1, 3, 'x')
+      m.tab.value = 'languages'
+      await flush()
+
+      expect(api.get).not.toHaveBeenCalled()
+    })
+  })
+
+  /* ---- what is gone on the server ---- */
+
+  describe('a 404', () => {
+    it('toasts and re-reads the whole payload, so the row that is gone leaves the screen', async () => {
+      const m = useLanguages(props())
+      api.delete.mockRejectedValue(fail(404, 'not_found', 'Η γλώσσα δεν βρέθηκε'))
+      api.get.mockImplementation(async (url) =>
+        url.startsWith('/admin/api/languages') ? payload({ languages: [greek(), english()], catalog: [CAT.de, CAT.fr, CAT.it] }) : stringsPayload()
+      )
+
+      const result = await m.removeLanguage(3)
+
+      expect(result).toMatchObject({ ok: false, message: 'Η γλώσσα δεν βρέθηκε' })
+      expect(toast()).toBe('Η γλώσσα δεν βρέθηκε')
+      expect(api.get).toHaveBeenCalledWith('/admin/api/languages')
+      expect(ids(m)).toEqual([1, 2])
+      expect(m.catalog.value.map((c) => c.code)).toEqual(['de', 'fr', 'it'])
+    })
+
+    it('re-reads after a save, a default switch and a reorder too', async () => {
+      const m = useLanguages(props())
+      api.put.mockRejectedValue(fail(404, 'not_found', 'Η γλώσσα δεν βρέθηκε'))
+      api.get.mockImplementation(async (url) =>
+        url.startsWith('/admin/api/languages') ? payload({ languages: [greek(), english()] }) : stringsPayload()
+      )
+
+      expect(await m.saveLanguage({ id: 3, isActive: false })).toMatchObject({ ok: false })
+      expect(ids(m)).toEqual([1, 2])
+      expect(await m.setDefault(3)).toMatchObject({ ok: false })
+      expect(await m.moveLanguage(2, 'up')).toMatchObject({ ok: false })
+      await flush()
+      expect(api.get.mock.calls.filter((c) => c[0] === '/admin/api/languages')).toHaveLength(3)
+    })
+
+    it('re-reads the strings when the string is the thing that is gone', async () => {
+      const m = useLanguages(props())
+      api.put.mockRejectedValue(fail(404, 'not_found', 'Το κείμενο δεν βρέθηκε'))
+      api.get.mockResolvedValue(stringsPayload({ strings: [str(2, 'Σύνολο', { 2: 'Total', 3: 'Summe' })], total: 1 }))
+
+      const result = await m.setTranslation(1, 3, 'Tisch')
+
+      expect(result).toMatchObject({ ok: false, message: 'Το κείμενο δεν βρέθηκε' })
+      expect(toast()).toBe('Το κείμενο δεν βρέθηκε')
+      expect(api.get).toHaveBeenCalledWith('/admin/api/strings')
+      expect(m.strings.value.map((s) => s.id)).toEqual([2])
+      expect(m.pending.value).toEqual([])
+    })
+
+    it('keeps what it has when the re-read fails too', async () => {
+      const m = useLanguages(props())
+      api.delete.mockRejectedValue(fail(404, 'not_found', 'Η γλώσσα δεν βρέθηκε'))
+      api.get.mockRejectedValue(fail(500, 'error', 'Κάτι πήγε στραβά. Δοκιμάστε ξανά.'))
+
+      expect(await m.removeLanguage(3)).toMatchObject({ ok: false })
+      expect(ids(m)).toEqual([1, 2, 3])
+      // The write's own refusal is the message on screen; the background re-read does not shout over it.
+      expect(toast()).toBe('Η γλώσσα δεν βρέθηκε')
     })
   })
 
@@ -652,6 +875,16 @@ describe('useLanguages', () => {
       expect(row(m, 1).translations[3]).toBe('')
       expect(m.pending.value).toEqual([])
       expect(m.busy.value).toBe(false)
+    })
+
+    it('toasts a 403, because the likeliest cause is the permissions migration not having been run', async () => {
+      const m = useLanguages(props())
+      api.put.mockRejectedValue(fail(403, 'forbidden', 'Δεν έχετε δικαίωμα'))
+
+      const result = await m.saveLanguage({ id: 3, isActive: false })
+
+      expect(result).toMatchObject({ ok: false, message: 'Δεν έχετε δικαίωμα' })
+      expect(toast()).toBe('Δεν έχετε δικαίωμα')
     })
 
     it('reports a 2xx whose body it cannot read, and patches nothing', async () => {

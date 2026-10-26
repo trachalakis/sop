@@ -14,20 +14,42 @@ const TEXTS = 'texts'
 const UNTRANSLATED = 'untranslated'
 /** `LanguageInput::MAX_POSITION`: a position outside 0–999 is a 422. */
 const MAX_POSITION = 999
-/** The fields `PUT /languages/{id}` accepts; a form sends only the ones it carries. */
+/**
+ * The fields `PUT /languages/{id}` accepts; a form sends only the ones it carries.
+ *
+ * `position` is among them, and nothing — here, in the API or in the database — makes a position unique. Every
+ * position this section writes by itself is distinct (the server appends at `max + 1`, and moveLanguage()'s swap keeps
+ * them distinct), so a free position input or a drag-and-drop that writes one row's position is the thing that can
+ * manufacture the collisions swapPositions() can only partly undo. A caller wiring one owes the list a renumbering
+ * pass, not a single write.
+ */
 const SAVE_FIELDS = ['isActive', 'name', 'position']
 /** What `POST /languages` accepts: a catalogue `code`, or a free `locale` + `name`. */
 const CREATE_FIELDS = ['code', 'locale', 'name']
 /**
- * Refusals a control renders beside itself, so they must not also toast. A 404 is NOT one of them: it means the row
- * or the string is gone on the server, which no field can correct, and the control that asked has nothing to show.
+ * Refusals a control renders beside itself, so they must not also toast — and nothing else, because a refusal nobody
+ * shows is a click that does nothing at all:
+ *
+ * - **404** is not one: the row or the string is gone, which no field can correct. It toasts, and the list it belongs
+ *   to is re-read (see failed()).
+ * - **403** is not one either, and its likeliest cause is `add_api_permissions_for_languages.php` not having been run
+ *   for a non-webmaster role — a deploy mistake, which has to be visible on the first click rather than hidden beside
+ *   a control. (`useStaff.js:12` still treats 403 as expected; recorded as a programme follow-up, not widened here.)
+ * - **401** stays, because `lib/api.js` has already sent the browser to /login by the time it throws.
  */
-const EXPECTED = new Set([401, 403, 409, 422])
+const EXPECTED = new Set([401, 409, 422])
 
-/** A page is a positive integer; anything else (absent, '', junk, 0) is the first page. */
+/** `RouteId`'s ceiling: the API refuses anything past int4, and a page is validated as an id (ListStrings). */
+const MAX_PAGE = 2147483647
+
+/**
+ * A page is a positive integer within int4; anything else (absent, '', junk, 0, a negative, a fraction, 2^31) is the
+ * first page. The bound is not decoration: without it a hand-edited `?page=1e21` would be sent as `page=1e+21`, be
+ * refused, and be written back into the URL to be refused again on the next load.
+ */
 function toPage(value) {
   const n = Number(value)
-  return value !== null && value !== undefined && value !== '' && Number.isInteger(n) && n > 0 ? n : 1
+  return value !== null && value !== undefined && value !== '' && Number.isInteger(n) && n > 0 && n <= MAX_PAGE ? n : 1
 }
 
 /** The filter the strings endpoint understands: `untranslated`, or everything. */
@@ -53,6 +75,12 @@ function body(source, fields) {
  * `languages.position` is not unique and `sortLanguages` tie-breaks on id, so two rows sharing a position cannot be
  * reordered by exchanging their positions — the exchange writes each the value it already had. A collision therefore
  * opens a gap instead, which is the only way two writes can express the new order at all.
+ *
+ * The limit, stated plainly: **three or more rows sharing one position cannot be reordered in two writes.** With ids
+ * 1, 2, 3 all at position 5, moving 1 down (or 2 up) gives `[2, 3, 1]` where `[2, 1, 3]` was asked for, because the
+ * gap at `lo + 1` carries the row past both of its neighbours, not one. Only renumbering the whole list can express
+ * that, which is N writes and no endpoint takes them in one call. No sequence of ordinary actions on this screen
+ * reaches such a state (see SAVE_FIELDS); the migration's `DEFAULT 0` and a hand-edited row can.
  */
 function swapPositions(upper, lower) {
   const lo = Math.min(upper.position, lower.position)
@@ -72,10 +100,15 @@ function swapPositions(upper, lower) {
  * - **Every language write answers the whole payload, and all three keys are replaced from it.** A create spends a
  *   catalogue entry, a delete gives one back, a default switch moves `summary.defaultCode`, and a deactivation moves
  *   `summary.active` — patching the list alone is exactly how the catalogue and the summary drift from the server.
- * - **`loadStrings()` is the only call that refetches.** Paging and filtering are the server's decisions (it folds
- *   accents, counts the matches and pages them), so they cannot be patched locally; it carries a sequence token so a
- *   slow page cannot land over a newer one. The one exception to "the answer is the whole truth" is
- *   `setTranslation`, because `PUT /strings/{id}` answers `{string}` — one row, which is patched in by id.
+ * - **`loadStrings()` is the only call that refetches a page of the store.** Paging and filtering are the server's
+ *   decisions (it folds accents, counts the matches and pages them), so they cannot be patched locally; it carries a
+ *   sequence token so a slow page cannot land over a newer one. The one exception to "the answer is the whole truth"
+ *   is `setTranslation`, because `PUT /strings/{id}` answers `{string}` — one row, which is patched in by id.
+ *
+ * Both lists are also re-read where local state stops being true at all, which is not patching and not paging:
+ * `loadStrings()` when the active languages change (the rows are keyed by the columns that were active when they were
+ * fetched) and after a 404 on a string; `loadLanguages()` after a 404 on a language, and on the way back to the
+ * Γλώσσες tab once a translation has moved a progress bar that only the payload knows.
  *
  * Every write resolves `{ok: true}` or `{ok: false, fields, message}` and never throws. A refusal a control can
  * render (422 fields, 409 message) does not toast; anything unexpected does.
@@ -148,13 +181,42 @@ export function useLanguages(props) {
   }
 
   /**
-   * What a write that did not go through hands back. `always` is for a failure with nowhere to be rendered, and an
-   * unexpected status (a network failure, a 5xx, a 404) toasts, because no field of the form explains it.
+   * What a write that did not go through hands back. A status EXPECTED does not list has nowhere to be rendered, so it
+   * toasts; `always` is for a read whose own caller is not a control at all. There is no second mechanism: a caller
+   * does not get to decide that a 404 or a 403 is quiet, because the one place that decides is EXPECTED.
    */
   function refusal(e, always = false) {
     if (always || !EXPECTED.has(e && e.status)) show(errorMessage(e))
     return { ok: false, fields: e && e.fields && typeof e.fields === 'object' ? e.fields : {}, message: errorMessage(e) }
   }
+
+  /**
+   * A failed write, with the recovery a 404 needs. A 404 means the screen is describing something the server no longer
+   * has, and clicking again would only say so again, so the list it belongs to is re-read: `GET` answers the whole
+   * payload, so nothing is invented and nothing drifts. The refusal is still handed back (and has already toasted).
+   */
+  async function failed(e, reread) {
+    const result = refusal(e)
+    if (e && e.status === 404) await reread()
+    return result
+  }
+
+  // The two sequence counters, declared before apply() because it bumps one of them. Each is bumped by every read
+  // of its list and by everything that lands newer state over it, so a slow answer is dropped instead of reverting.
+  let payloadSeq = 0
+  let listSeq = 0
+  // A saved translation moved `progress.interface` and the summary, and only the payload knows the new numbers. The
+  // bars are on the other tab, so the re-read waits for the owner to go and look at them (the tab watcher below).
+  let progressStale = false
+
+  /**
+   * What `strings[].translations` is keyed by. `ListStrings::targetLanguageIds()` builds those keys from the languages
+   * that were active when the page was fetched, so the moment this set changes every row on the Κείμενα tab is stale:
+   * a newly activated language renders a column of blank inputs although it may already hold translations, and a blur
+   * on one of those blanks would send `''` and delete a real one. The order is not part of it — the editor takes the
+   * order from `columns`, and the cells keep their keys through a reorder.
+   */
+  const columnKey = () => columns.value.map((l) => l.id).sort((a, b) => a - b).join(',')
 
   /**
    * Swaps a write's answer in: the languages, the catalogue and the summary together, never one of the three.
@@ -163,9 +225,15 @@ export function useLanguages(props) {
    */
   function apply(answer) {
     if (!answer || !Array.isArray(answer.languages) || !Array.isArray(answer.catalog) || !answer.summary) return false
+    // Whatever lands here is newer than any payload read still out, so those are invalidated: a re-read started on a
+    // tab switch must not come back a moment later and undo the write the owner made while waiting for it.
+    payloadSeq++
+    const columnsBefore = columnKey()
     languages.value = sortLanguages(answer.languages)
     catalog.value = answer.catalog
     summary.value = answer.summary
+    // Here rather than in the four writes: this is the one place a payload lands, so no later caller can forget it.
+    if (columnKey() !== columnsBefore) quietly(loadStrings())
     return true
   }
 
@@ -173,10 +241,25 @@ export function useLanguages(props) {
   /** What the toasts call a language: the name the owner typed or picked, as the row shows it. */
   const nameOf = (row) => (row ? row.nativeName || row.englishName || row.code || '' : '')
 
-  /* ---- the strings list: the only refetch on the page ---- */
+  /* ---- the two reads ---- */
 
-  // Bumped by every load, so an older page that answers late is dropped instead of landing over a newer one.
-  let listSeq = 0
+  /**
+   * Re-reads the whole languages payload: the list, the catalogue and the summary, which is exactly what a write
+   * answers. Silent either way — every caller has already said what prompted it (a toasted 404) or asked for nothing
+   * to be said (the tab switch) — and a failure leaves the screen with what it had.
+   */
+  async function loadLanguages() {
+    const seq = ++payloadSeq
+    try {
+      const answer = await api.get(`${BASE}/languages`)
+      if (seq !== payloadSeq) return
+      apply(answer)
+    } catch (e) {
+      // The bars stay as they were; the next write or reload corrects them.
+    }
+  }
+
+  /* ---- the strings list ---- */
 
   /**
    * One page of the Κείμενα tab for the filters as they stand. Resolves when it has settled; never throws.
@@ -212,24 +295,39 @@ export function useLanguages(props) {
     }
   }
 
-  // One fetch per change, however many of the three move together; the tab is not among them (switching tabs asks
-  // the server nothing, and the page action rendered the first page).
+  // One fetch per change, however many of the three move together; the tab is not among them (a filter is the only
+  // thing that changes which rows there are).
   watch([q, only, page], () => { quietly(loadStrings()) })
+
+  // Back to the Γλώσσες tab after typing: the progress bars and the summary are what that typing moved.
+  watch(tab, (next) => {
+    if (next !== 'languages' || !progressStale) return
+    progressStale = false
+    quietly(loadLanguages())
+  })
+
+  // The page action renders the first page for the URL it was asked for, and ListStrings echoes WHICH page that was.
+  // `q` and `only` are not echoed, so this is the one disagreement between the props and the URL that can be seen —
+  // and left alone it is a pager pointing at a page nobody fetched, which nothing would ever correct.
+  if (toPage(first.page) !== page.value) quietly(loadStrings())
 
   /* ---- languages ---- */
 
   /** Adds a catalogue language (`{code}`) or a free one (`{locale, name}`); a bare string is read as the code. */
   async function addLanguage(input) {
     const held = new Set(languages.value.map((l) => l.id))
+    const sent = body(typeof input === 'string' ? { code: input } : input || {}, CREATE_FIELDS)
     let answer
     try {
-      answer = await run(() => api.post(`${BASE}/languages`, body(typeof input === 'string' ? { code: input } : input || {}, CREATE_FIELDS)))
+      answer = await run(() => api.post(`${BASE}/languages`, sent))
     } catch (e) {
-      return refusal(e)
+      return failed(e, loadLanguages)
     }
     if (!apply(answer)) return refusal(null)
-    // The answer is the whole list, so the row that was added is the one whose id is new.
-    show(t('languages.toast.added', { name: nameOf(languages.value.find((l) => !held.has(l.id))) }))
+    // The answer is the whole list, so the row that was added is the one whose id is new. An answer that names no new
+    // row (a list the client already had) leaves the toast nameless, so what was submitted stands in for it.
+    const created = languages.value.find((l) => !held.has(l.id))
+    show(t('languages.toast.added', { name: nameOf(created) || sent.name || sent.code || sent.locale || '' }))
     return { ok: true }
   }
 
@@ -242,7 +340,7 @@ export function useLanguages(props) {
     try {
       answer = await run(() => api.put(`${BASE}/languages/${row.id}`, body(row, SAVE_FIELDS)))
     } catch (e) {
-      return refusal(e, e && e.status === 404)
+      return failed(e, loadLanguages)
     }
     if (!apply(answer)) return refusal(null)
     show(t('languages.toast.saved', { name: nameOf(byId(row.id) || before) }))
@@ -256,7 +354,7 @@ export function useLanguages(props) {
     try {
       answer = await run(() => api.put(`${BASE}/languages/${id}/default`))
     } catch (e) {
-      return refusal(e, e && e.status === 404)
+      return failed(e, loadLanguages)
     }
     if (!apply(answer)) return refusal(null)
     show(t('languages.toast.defaultSet', { name: nameOf(byId(id) || before) }))
@@ -271,7 +369,7 @@ export function useLanguages(props) {
     try {
       answer = await run(() => api.delete(`${BASE}/languages/${id}`))
     } catch (e) {
-      return refusal(e, e && e.status === 404)
+      return failed(e, loadLanguages)
     }
     if (!apply(answer)) return refusal(null)
     show(t('languages.toast.removed', { name: nameOf(victim) }))
@@ -303,7 +401,7 @@ export function useLanguages(props) {
       apply(await run(() => api.put(`${BASE}/languages/${upper.id}`, { position: lo })))
       answer = await run(() => api.put(`${BASE}/languages/${lower.id}`, { position: hi }))
     } catch (e) {
-      return refusal(e, e && e.status === 404)
+      return failed(e, loadLanguages)
     }
     if (!apply(answer)) return refusal(null)
     return { ok: true }
@@ -333,9 +431,10 @@ export function useLanguages(props) {
       // A newer blur on this very cell has already answered; this text is the older one.
       if (cellSeq.get(key) !== seq) return { ok: true }
       strings.value = strings.value.map((s) => (s.id === answer.string.id ? answer.string : s))
+      progressStale = true
       return { ok: true }
     } catch (e) {
-      return refusal(e, e && e.status === 404)
+      return failed(e, loadStrings)
     } finally {
       if (cellSeq.get(key) === seq) cellSeq.delete(key)
       // One occurrence, not every one: the same cell can have two writes out.
