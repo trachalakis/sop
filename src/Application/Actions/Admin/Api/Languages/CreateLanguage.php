@@ -37,20 +37,13 @@ final class CreateLanguage
         try {
             $this->support->flush();
         } catch (UniqueConstraintViolationException $e) {
-            // A language added on another screen between the lookup above and this insert. The index named in
-            // the message is all the aborted transaction leaves us to go on, and only these two mean a taken
-            // value: `languages` also carries its primary key and the single-default index, and reporting a
-            // desynced `languages_id_seq` as "that code is taken" would send the owner after the wrong thing.
-            $taken = [
-                'languages_locale_uniq' => ['locale', LanguageGuards::LOCALE_TAKEN],
-                'languages_name_uniq' => ['name', LanguageGuards::NAME_TAKEN],
-            ];
-            foreach ($taken as $index => [$field, $message]) {
-                if (str_contains($e->getMessage(), $index)) {
-                    return JsonResponse::error($response, 422, 'validation', 'Μη έγκυρα στοιχεία', [$field => $message]);
-                }
+            // A language added on another screen between the lookup above and this insert — or a 23505 that is
+            // not about a taken value at all, which belongs to the error handler rather than to this form.
+            $field = LanguageGuards::fieldForUniqueViolation($e->getMessage());
+            if ($field === null) {
+                throw $e;
             }
-            throw $e;
+            return JsonResponse::error($response, 422, 'validation', 'Μη έγκυρα στοιχεία', [$field => LanguageGuards::takenMessage($field)]);
         }
 
         return JsonResponse::ok($response, $this->support->payload(), 201);

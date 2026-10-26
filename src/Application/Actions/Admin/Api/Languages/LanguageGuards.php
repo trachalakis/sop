@@ -12,6 +12,16 @@ final class LanguageGuards
     public const LOCALE_TAKEN = 'Υπάρχει ήδη γλώσσα με αυτόν τον κωδικό';
     public const NAME_TAKEN = 'Υπάρχει ήδη γλώσσα με αυτό το όνομα';
 
+    /**
+     * The only two unique indexes on `languages` that mean "a value the owner typed is taken", and the field
+     * each one belongs to. `languages` also carries `idx_16413_primary` and `languages_single_default_uniq`,
+     * and both raise the very same `UniqueConstraintViolationException`.
+     */
+    private const TAKEN_BY_INDEX = [
+        'languages_locale_uniq' => 'locale',
+        'languages_name_uniq' => 'name',
+    ];
+
     public const DEFAULT_DEACTIVATE = 'Η προεπιλεγμένη γλώσσα δεν μπορεί να απενεργοποιηθεί — ορίστε πρώτα άλλη γλώσσα ως προεπιλογή';
     public const DEFAULT_DEMOTE = 'Η προεπιλεγμένη γλώσσα δεν μπορεί να πάψει να είναι προεπιλογή — ορίστε άλλη γλώσσα ως προεπιλογή';
     public const DEFAULT_ELSEWHERE = 'Η προεπιλογή ορίζεται με την ενέργεια προεπιλογής, όχι με αποθήκευση της γλώσσας';
@@ -47,6 +57,35 @@ final class LanguageGuards
         }
 
         return $errors;
+    }
+
+    /**
+     * The field a 23505 on `languages` is about — `'locale'`, `'name'` — or null when the violation is not a
+     * taken value and the caller must rethrow.
+     *
+     * The write endpoints look a locale and a name up before writing, so reaching here at all means a second
+     * screen wrote between the lookup and the insert; the index named in the driver's message is the only thing
+     * left to go on, because a 23505 aborts the transaction and no query may run after it. A desynced
+     * `languages_id_seq` and a second default raise the same exception class, and reporting either as "that code
+     * is already taken" would send the owner after a duplicate that is not there.
+     *
+     * @param string $driverMessage UniqueConstraintViolationException::getMessage()
+     */
+    public static function fieldForUniqueViolation(string $driverMessage): ?string
+    {
+        foreach (self::TAKEN_BY_INDEX as $index => $field) {
+            if (str_contains($driverMessage, $index)) {
+                return $field;
+            }
+        }
+
+        return null;
+    }
+
+    /** The refusal for a value another language holds, by the field fieldForUniqueViolation() named. */
+    public static function takenMessage(string $field): string
+    {
+        return $field === 'name' ? self::NAME_TAKEN : self::LOCALE_TAKEN;
     }
 
     /**

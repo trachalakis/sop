@@ -107,16 +107,27 @@ final class LanguagesApiTest extends ApiTestCase
 
     public function test_the_live_rows_as_the_page_shows_them(): void
     {
+        // Every live row against an independent read of the same row. Nothing here names a locale, a name, a
+        // position or the default: this page renames languages, reorders them and moves the default, so a test
+        // that spelled today's two rows out would go red the first time the owner used it.
         $payload = $this->payload();
-        $en = $this->row($payload, $this->languageId('en_EN'));
-        $el = $this->row($payload, $this->languageId('el_GR'));
+        $stored = $this->em->getConnection()->fetchAllAssociative('SELECT id, is_active, locale, name, is_default, position FROM languages');
+        $this->assertSameSize($stored, $payload['languages']);
 
-        $this->assertSame(['en', 'en_EN', 'English', 'English', true, false, 0], [$en['code'], $en['locale'], $en['nativeName'], $en['englishName'], $en['isActive'], $en['isDefault'], $en['position']]);
-        $this->assertSame(['el', 'el_GR', 'Ελληνικά', 'Greek', true, true, 1], [$el['code'], $el['locale'], $el['nativeName'], $el['englishName'], $el['isActive'], $el['isDefault'], $el['position']]);
-        $this->assertIsInt($en['id']);
-        $this->assertIsInt($en['missingDefaultNames']);
-        $this->assertIsBool($en['deletable']);
-        $this->assertIsInt($en['progress']['items']['done']);
+        foreach ($stored as $row) {
+            $served = $this->row($payload, (int) $row['id']);
+            $this->assertNotNull($served, $row['locale']);
+            $code = substr($row['locale'], 0, 2);
+            $this->assertSame(
+                [$code, $row['locale'], $row['name'], LanguageCatalog::find($code)['english'] ?? $row['name'], (bool) $row['is_active'], (bool) $row['is_default'], (int) $row['position']],
+                [$served['code'], $served['locale'], $served['nativeName'], $served['englishName'], $served['isActive'], $served['isDefault'], $served['position']],
+                $row['locale']
+            );
+            $this->assertIsInt($served['id']);
+            $this->assertIsInt($served['missingDefaultNames']);
+            $this->assertIsBool($served['deletable']);
+            $this->assertIsInt($served['progress']['items']['done']);
+        }
     }
 
     public function test_languages_come_in_position_then_id_order(): void
@@ -416,7 +427,12 @@ final class LanguagesApiTest extends ApiTestCase
     public function test_summary_counts_every_language_the_active_ones_and_names_the_default(): void
     {
         $before = $this->payload()['summary'];
-        $this->assertSame('el', $before['defaultCode']);
+        // Whichever row holds the default, not the one that holds it today: moving it is this page's headline
+        // action. `test_summary_default_code_is_null_when_no_row_is_marked` covers the other branch.
+        $this->assertSame(
+            substr((string) $this->em->getConnection()->fetchOne('SELECT locale FROM languages WHERE is_default'), 0, 2),
+            $before['defaultCode']
+        );
         $this->assertSame(count($this->payload()['languages']), $before['total']);
 
         $this->zz('zz_ZZ', false);
@@ -470,25 +486,46 @@ final class LanguagesApiTest extends ApiTestCase
     {
         $payload = $this->payload();
         $offered = array_column($payload['catalog'], 'locale');
-
-        $this->assertNotContains('en_EN', $offered, 'English is a live row');
-        $this->assertNotContains('el_GR', $offered, 'Greek is a live row');
-        $this->assertContains('de_DE', $offered);
         $live = array_column($this->em->getConnection()->fetchAllAssociative('SELECT locale FROM languages'), 'locale');
+
+        foreach ($live as $locale) {
+            $this->assertNotContains($locale, $offered, $locale . ' is a live row');
+        }
         $expected = array_values(array_filter(array_column(LanguageCatalog::all(), 'locale'), fn(string $l) => !in_array($l, $live, true)));
         $this->assertSame($expected, $offered, 'every catalogue entry whose locale is not a row, in the catalogue order');
 
-        LanguageEntitiesTest::makeLanguage($this->em, 'de_DE', 'Deutsch ' . $this->suffix());
+        // And adding one spends it — whichever one is still on offer, never a named language the owner may
+        // already have added through this very page.
+        $entry = $this->unspentCatalogEntry();
+        LanguageEntitiesTest::makeLanguage($this->em, $entry['locale'], $this->unique('Added'));
         $this->em->flush();
-        $this->assertNotContains('de_DE', array_column($this->payload()['catalog'], 'locale'));
+        $this->assertNotContains($entry['locale'], array_column($this->payload()['catalog'], 'locale'));
     }
 
     public function test_a_variant_of_a_listed_language_does_not_hide_its_catalogue_entry(): void
     {
-        LanguageEntitiesTest::makeLanguage($this->em, 'de_AT', 'Deutsch (AT) ' . $this->suffix());
+        // The pair is built here rather than borrowed from the install: the rule needs a catalogue entry that is
+        // still on offer AND a row sharing its two-letter code, and `de_DE`/`de_AT` only demonstrate it for as
+        // long as nobody has added German. No catalogue entry uses ZZ as its region, so `xx_ZZ` is a variant of
+        // `xx_XX` and is never a catalogue locale itself.
+        $entry = null;
+        foreach ($this->payload()['catalog'] as $candidate) {
+            $variant = $candidate['code'] . '_ZZ';
+            if ($this->one('SELECT count(*) FROM languages WHERE locale = ?', [$variant]) === 0) {
+                $entry = $candidate;
+                break;
+            }
+        }
+        $this->assertNotNull($entry, 'the catalogue has an entry on offer whose _ZZ variant is free');
+        $this->assertSame($entry['code'], substr($variant, 0, 2), 'the variant really shares the two-letter code');
+        $this->assertNotContains($variant, array_column(LanguageCatalog::all(), 'locale'), 'the variant is not itself a catalogue entry');
+
+        LanguageEntitiesTest::makeLanguage($this->em, $variant, $this->unique('Variant'));
         $this->em->flush();
 
-        $this->assertContains('de_DE', array_column($this->payload()['catalog'], 'locale'), 'a language is its row: de_AT and de_DE may coexist');
+        $offered = array_column($this->payload()['catalog'], 'locale');
+        $this->assertContains($entry['locale'], $offered, 'a language is its row: ' . $variant . ' and ' . $entry['locale'] . ' may coexist');
+        $this->assertNotContains($variant, $offered);
     }
 
     public function test_the_catalogue_keeps_the_designs_order(): void
@@ -1173,6 +1210,42 @@ final class LanguagesApiTest extends ApiTestCase
 
         $this->assertSame(['interface' => 1, 'items' => 1, 'sections' => 1], $this->support()->translationCounts($language->getId()));
         $this->assertSame(['interface' => 0, 'items' => 0, 'sections' => 0], $this->support()->translationCounts(2147483646), 'a language that is not there holds nothing');
+    }
+
+    // ---- which 23505 is a taken value -------------------------------------------------------------------------
+
+    /**
+     * The four messages below are the real ones, captured from this install by running each violation through
+     * `Connection::executeStatement()` inside a savepoint. All four arrive as the same
+     * `UniqueConstraintViolationException`, which is exactly why the catch cannot assume a taken value.
+     */
+    public static function uniqueViolationMessages(): array
+    {
+        $message = fn(string $index, string $detail) => 'An exception occurred while executing a query: SQLSTATE[23505]: '
+            . 'Unique violation: 7 ERROR:  duplicate key value violates unique constraint "' . $index . '"' . "\n"
+            . 'DETAIL:  Key (' . $detail . ') already exists.';
+
+        return [
+            'a locale another language holds' => [$message('languages_locale_uniq', 'locale)=(el_GR'), 'locale'],
+            'a name another language holds' => [$message('languages_name_uniq', 'name)=(Ελληνικά'), 'name'],
+            'a second default' => [$message('languages_single_default_uniq', 'is_default)=(t'), null],
+            'a desynced languages_id_seq' => [$message('idx_16413_primary', 'id)=(1'), null],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('uniqueViolationMessages')]
+    public function test_only_the_locale_and_name_indexes_are_read_as_a_taken_value(string $driverMessage, ?string $field): void
+    {
+        $this->assertSame($field, LanguageGuards::fieldForUniqueViolation($driverMessage));
+    }
+
+    public function test_a_violation_naming_no_index_is_not_a_taken_value_either(): void
+    {
+        $this->assertNull(LanguageGuards::fieldForUniqueViolation('SQLSTATE[23505]: Unique violation: 7 ERROR:  duplicate key value violates unique constraint'));
+        $this->assertNull(LanguageGuards::fieldForUniqueViolation(''));
+        // The field the mapping names is the field the answer carries, so a swap of the two cannot pass.
+        $this->assertSame(LanguageGuards::LOCALE_TAKEN, LanguageGuards::takenMessage('locale'));
+        $this->assertSame(LanguageGuards::NAME_TAKEN, LanguageGuards::takenMessage('name'));
     }
 
     // ---- ids --------------------------------------------------------------------------------------------------
