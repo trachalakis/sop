@@ -155,6 +155,11 @@ catalogue does not list.
 409 `conflict`, each naming what blocks it:
 
 - deactivating, deleting or demoting **the default language**;
+- **making an inactive language the default** (added after Task 5's review). Both bill-printing screens
+  preselect the language whose `isDefault` is true *from the active list*, so an inactive default means no row
+  matches and every bill silently opens in the first active language instead — a wrong-language receipt with no
+  symptom anywhere. `DefaultLanguage::language()` can also fall back to an inactive row, which is why the
+  refusal belongs on the mutation rather than on the read;
 - making a language default while it is **missing a name on any menu item or section still in use** — the
   Menus API treats the default language's name as mandatory, so the switch would make those items
   unsaveable. The message carries the count, and `GET /admin/api/languages` carries it per language so
