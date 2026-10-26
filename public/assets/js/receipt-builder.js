@@ -50,6 +50,16 @@
     }
 
     /**
+     * The language a bill opens in, from the GraphQL `languages` list (active rows, in the back office's order): the one
+     * marked default, else the first listed. The default is absent from the list when it has been switched off, so then
+     * the first active language wins. An empty or missing list gives `{}`, which the pages' print guards refuse.
+     */
+    function pickLanguage(languages) {
+        const list = languages || [];
+        return list.find(l => l.isDefault) || list[0] || {};
+    }
+
+    /**
      * The translation of `object` in the picked language row (`{ id, name, isoCode }`, from the GraphQL `languages`
      * field). The id is what names a row: two rows can share a two-letter code. A payload fetched without
      * `languageId` is matched on the code instead. No match throws, naming both, because a receipt printed with a
@@ -207,6 +217,7 @@
         familyOrderEntries,
         getTranslation,
         getTranslationFor,
+        pickLanguage,
         groupedOrderEntries,
         buildReceiptCanvas,
         canvasToEposXml,

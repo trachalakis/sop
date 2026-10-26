@@ -3,7 +3,9 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 // public/assets/js/receipt-builder.js is a plain script that hangs ReceiptBuilder on `window` and reads lodash from a
-// global `_`. Only the translation lookup is exercised here, so the one lodash function it uses is stubbed.
+// global `_`. Only the translation lookup and the picker's preselect are exercised here, so the one lodash function they
+// need (`find`) is the only one stubbed: a future `_.filter` or `_.some` inside them would fail here with an obscure
+// "is not a function", and the stub must grow with it.
 function load() {
   const source = readFileSync(resolve(__dirname, '../../public/assets/js/receipt-builder.js'), 'utf8')
   const win = {}
@@ -48,5 +50,27 @@ describe('ReceiptBuilder.getTranslation', () => {
   it('still matches a plain two-letter code, which the ordering page uses for its Greek item names', () => {
     const { getTranslation } = load()
     expect(getTranslation(item, 'el').name).toBe('Souvlaki EL')
+  })
+})
+
+describe('ReceiptBuilder.pickLanguage', () => {
+  const el = { id: '2', name: 'Greek', isoCode: 'el', isDefault: true }
+  const en = { id: '1', name: 'English', isoCode: 'en', isDefault: false }
+  const fr = { id: '3', name: 'French', isoCode: 'fr', isDefault: false }
+
+  it('opens in the default even when it is not first in the back office order', () => {
+    const { pickLanguage } = load()
+    expect(pickLanguage([en, el, fr])).toBe(el)
+  })
+
+  it('opens in the first listed language when none is marked default (the default is switched off, so not in the list)', () => {
+    const { pickLanguage } = load()
+    expect(pickLanguage([en, fr])).toBe(en)
+  })
+
+  it('returns an empty object for an empty or missing list, so the page can render and the print guard can refuse', () => {
+    const { pickLanguage } = load()
+    expect(pickLanguage([])).toEqual({})
+    expect(pickLanguage(undefined)).toEqual({})
   })
 })

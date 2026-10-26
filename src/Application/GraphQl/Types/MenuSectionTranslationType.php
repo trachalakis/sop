@@ -32,7 +32,6 @@ class MenuSectionTranslationType extends ObjectType
                 	case 'locale': return $object->getLanguage()->getLocale();
                 	default: return (new FieldResolver)($object, $args, $context, $info);
                 }
-                //return (new FieldResolver)($object, $args, $context, $info);
             }
         ];
         parent::__construct($config);

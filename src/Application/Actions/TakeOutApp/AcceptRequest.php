@@ -104,6 +104,9 @@ final class AcceptRequest
                 $translations[] = [
                     'name' => $translation->getName(),
                     'language' => $translation->getLanguage()->getIsoCode(),
+                    // No consumer yet: receipt-canvas.js and take_out_app/homepage.twig match on `language` (hard-coded
+                    // 'el'/'en'), so the locale cannot replace it. Kept so these entries carry the same fields as the
+                    // GraphQL translations, ready for the day `language` is retired.
                     'languageId' => (string) $translation->getLanguage()->getId(),
                 ];
             }

@@ -227,7 +227,7 @@
 					languages { id, name, isoCode, isDefault }
 				}`).then(response => {
 					this.languages = response.data.data.languages;
-					this.activeLanguage = _.find(this.languages, 'isDefault') || this.languages[0] || {};
+					this.activeLanguage = ReceiptBuilder.pickLanguage(this.languages);
 				});
 
 				axios.post('/admin/graph-ql?useCachedResults=true', `{
@@ -241,7 +241,7 @@
 				orderFamilies() { return ReceiptBuilder.orderFamilies(this.order); },
 				orderHasManyFamilies() { return this.orderFamilies.length > 1; },
 				allFamiliesSelected() { return _.isEqual([...this.selectedFamilies].sort(), [...this.orderFamilies].sort()); },
-				canAct() { return !this.working && this.selectedFamilies.length > 0; },
+				canAct() { return !this.working && this.selectedFamilies.length > 0 && !!this.activeLanguage.id; },
 			},
 			methods: {
 				toggleFamily(family) {
@@ -312,6 +312,8 @@
 						});
 
 						pdf.save(`order-${this.order.id}.pdf`);
+					} catch (error) {
+						alert(error);
 					} finally {
 						this.working = false;
 					}

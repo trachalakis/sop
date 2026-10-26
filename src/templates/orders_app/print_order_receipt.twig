@@ -297,9 +297,8 @@
                     }`
                 }).then(response => {
                     this.languages = response.data.data.languages;
-                    // The server sends active languages in the back office's order. Open the bill in the default one;
-                    // if the default has been switched off it is not in the list, so open in the first that is.
-                    this.activeLanguage = _.find(this.languages, 'isDefault') || this.languages[0] || {};
+                    // Active languages in the back office's order; the bill opens in the default (tested in receipt-builder.test.js).
+                    this.activeLanguage = ReceiptBuilder.pickLanguage(this.languages);
                 });
 
                 axios({
@@ -396,7 +395,8 @@
 		    		return ReceiptBuilder.canvasToEposXml(this.canvasCtx, height);
 		    	},
 		    	async print(printer) {
-		    		if (this.printingOrder) {
+		    		// No language yet means the languages request has not answered: refuse rather than throw mid-build.
+		    		if (this.printingOrder || !this.activeLanguage.id) {
 		    			return;
 		    		}
 		    		this.printingOrder = true;
