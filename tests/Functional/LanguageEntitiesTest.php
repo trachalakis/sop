@@ -30,12 +30,32 @@ final class LanguageEntitiesTest extends DatabaseTestCase
         return $language;
     }
 
+    /**
+     * The string with this label, active or not as asked: found when one exists, created otherwise.
+     *
+     * `po_strings.label` is unique and the catalogue holds the real template labels, so a plain insert of a label
+     * that is already there (or was persisted a moment ago and not yet flushed) is a unique violation at flush time.
+     * Finding it first fixes that collision class for every fixture at once. A found string takes the requested
+     * `is_active` (the test's transaction is rolled back, so the catalogue itself is never altered), which keeps the
+     * contract of the return value regardless of what was already there. Prefer a suffixed synthetic label anyway:
+     * a test that edits a real label's translations is coupled to the catalogue's contents.
+     */
     public static function makeString(EntityManager $em, string $label, bool $active = true): PoString
     {
-        $string = new PoString();
-        $string->setLabel($label);
+        $string = null;
+        foreach ($em->getUnitOfWork()->getScheduledEntityInsertions() as $pending) {
+            if ($pending instanceof PoString && $pending->getLabel() === $label) {
+                $string = $pending;
+                break;
+            }
+        }
+        $string ??= $em->getRepository(PoString::class)->findOneBy(['label' => $label]);
+        if ($string === null) {
+            $string = new PoString();
+            $string->setLabel($label);
+            $em->persist($string);
+        }
         $string->setIsActive($active);
-        $em->persist($string);
         return $string;
     }
 
@@ -129,6 +149,30 @@ final class LanguageEntitiesTest extends DatabaseTestCase
         $this->expectException(UniqueConstraintViolationException::class);
         $this->expectExceptionMessage('po_strings_label_uniq');
         $this->em->getConnection()->executeStatement('INSERT INTO po_strings (is_active, label) VALUES (true, ?)', [$label]);
+    }
+
+    public function test_make_string_finds_a_label_the_catalogue_already_holds_instead_of_colliding(): void
+    {
+        $existing = $this->em->getConnection()->fetchAssociative('SELECT id, label FROM po_strings ORDER BY id LIMIT 1');
+        $this->assertNotFalse($existing, 'the catalogue is populated');
+
+        $found = self::makeString($this->em, $existing['label'], false);
+        $this->em->flush();
+
+        $this->assertSame((int) $existing['id'], $found->getId(), 'the existing row, not a second insert');
+        $this->assertSame(1, (int) $this->em->getConnection()->fetchOne('SELECT count(*) FROM po_strings WHERE label = ?', [$existing['label']]));
+        $this->assertFalse($found->getIsActive(), 'the requested is_active wins, inside the rolled-back transaction');
+    }
+
+    public function test_make_string_returns_the_same_string_for_a_label_persisted_but_not_yet_flushed(): void
+    {
+        $label = 'label.' . $this->suffix();
+        $first = self::makeString($this->em, $label);
+        $second = self::makeString($this->em, $label);
+        $this->em->flush();
+
+        $this->assertSame($first, $second);
+        $this->assertSame(1, (int) $this->em->getConnection()->fetchOne('SELECT count(*) FROM po_strings WHERE label = ?', [$label]));
     }
 
     public function test_a_string_has_one_translation_per_language(): void

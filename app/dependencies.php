@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Domain\Entities\Language;
+use Domain\Entities\PoString;
 use Domain\Entities\Menu;
 use Domain\Entities\DailyRoleSlot;
 use Domain\Entities\Role;
@@ -35,6 +36,7 @@ use Domain\Repositories\EcrJobsRepository;
 use Domain\Repositories\TakeOutRequestsRepository;
 use Domain\Repositories\DailyRoleSlotsRepository;
 use Domain\Repositories\LanguagesRepository;
+use Domain\Repositories\PoStringsRepository;
 use Domain\Repositories\RolesRepository;
 use Domain\Repositories\WorkShiftsRepository;
 use Domain\Repositories\MenuItemsRepository;
@@ -296,11 +298,11 @@ return function (ContainerBuilder $containerBuilder) {
 
             return $em->getRepository(PrintJob::class);
         },
-        /*'Domain\Repositories\PoStringsRepository' => function (ContainerInterface $c) {
+        PoStringsRepository::class => function (ContainerInterface $c) {
             $em = $c->get(EntityManager::class);
 
             return $em->getRepository(PoString::class);
-        },*/
+        },
         UserPermissionsRepository::class => function (ContainerInterface $c) {
             $em = $c->get(EntityManager::class);
 

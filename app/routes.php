@@ -13,6 +13,7 @@ use Application\Actions\Admin\Api\Roles\CreateRole as ApiCreateRole;
 use Application\Actions\Admin\Api\Roles\DeleteRole as ApiDeleteRole;
 use Application\Actions\Admin\Api\Roles\UpdateRole as ApiUpdateRole;
 use Application\Actions\Admin\Api\Permissions\SetPermissionRoles as ApiSetPermissionRoles;
+use Application\Actions\Admin\Api\Languages\ListLanguages as ApiListLanguages;
 use Application\Actions\Admin\Api\Staff\CreatePerson as ApiCreatePerson;
 use Application\Actions\Admin\Api\Staff\DeletePerson as ApiDeletePerson;
 use Application\Actions\Admin\Api\Staff\ListStaff as ApiListStaff;
@@ -206,6 +207,9 @@ return function (App $app, $container) {
         $group->put('/api/items/archive', ApiBulkArchive::class);
         $group->put('/api/items/{id:[0-9]+}', ApiUpdateItem::class);
         $group->delete('/api/items/{id:[0-9]+}', ApiDeleteItem::class);
+
+        // JSON API — Languages
+        $group->get('/api/languages', ApiListLanguages::class);
 
         // JSON API — Staff
         $group->get('/api/staff', ApiListStaff::class);
