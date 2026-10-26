@@ -102,7 +102,6 @@ use Application\Actions\ShoppingListsApp\SaveShoppingList as ShoppingListsAppSav
 use Application\Actions\Admin\Suppliers;
 use Application\Actions\Admin\Supplies;
 use Application\Actions\Admin\Tables;
-use Application\Actions\Admin\ToggleLanguage;
 use Application\Actions\Admin\UpdatePrinter;
 use Application\Actions\Admin\UpdatePrintJob;
 use Application\Actions\Admin\UpdateScan;
@@ -304,7 +303,6 @@ return function (App $app, $container) {
         $group->get('/supply-aliases/delete', DeleteSupplyAlias::class);
 
         $group->get('/languages', Languages::class);
-        $group->get('/languages/toggle', ToggleLanguage::class);
 
         $group->get('/printers', Printers::class);
         $group->get('/printers/requests', PrinterRequests::class);

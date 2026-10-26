@@ -175,6 +175,44 @@ final class AdminRoutesTest extends TestCase
         }
     }
 
+    public function test_the_legacy_language_toggle_route_is_gone_and_the_languages_surface_is_pinned(): void
+    {
+        // GET /admin/languages/toggle flipped languages.is_active with no guard, so it could deactivate the
+        // default language and bypass the 409 that PUT /admin/api/languages/{id} raises. It must not resolve
+        // for any verb: this goes through the router itself, not through a list of patterns.
+        $resolver = $this->app()->getRouteResolver();
+        foreach (['GET', 'POST', 'PUT', 'DELETE'] as $method) {
+            $this->assertSame(
+                RoutingResults::NOT_FOUND,
+                $resolver->computeRoutingResults('/admin/languages/toggle', $method)->getRouteStatus(),
+                "$method /admin/languages/toggle"
+            );
+        }
+        // The check above can only fail if it can see a route that is there: the page must still resolve.
+        $this->assertSame(
+            RoutingResults::FOUND,
+            $resolver->computeRoutingResults('/admin/languages', 'GET')->getRouteStatus()
+        );
+
+        // Every API test calls its action through the container, so a wrong path or verb here would ship green.
+        $routes = $this->routes();
+        foreach ([
+            'GET /admin/languages',
+            'GET /admin/api/languages',
+            'POST /admin/api/languages',
+            'PUT /admin/api/languages/{id:[0-9]+}/default',
+            'PUT /admin/api/languages/{id:[0-9]+}',
+            'DELETE /admin/api/languages/{id:[0-9]+}',
+            'GET /admin/api/strings',
+            'PUT /admin/api/strings/{id:[0-9]+}',
+        ] as $kept) {
+            $this->assertContains($kept, $routes);
+        }
+        foreach ($routes as $route) {
+            $this->assertStringEndsNotWith('/admin/languages/toggle', $route);
+        }
+    }
+
     /** Asserts a 302 and returns its Location. */
     private function redirectOf(object $action, string $uri, array $query = []): string
     {

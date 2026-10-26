@@ -58,6 +58,7 @@ Output goes to `public/assets/admin/dist/` (gitignored). Twig reads the manifest
 - Supplies page: `/admin/supplies?tab=&cat=&supply=&supplier=` is the Vue section `frontend/src/admin/sections/supplies/` (action `Application\Actions\Admin\Supplies`); `/admin/suppliers` redirects to its suppliers tab; invoices and supply-aliases pages stay legacy and link to `?supply=`.
 - Recipes page: `/admin/recipes?recipe=&item=` is the Vue section `frontend/src/admin/sections/recipes/`; costs come from `Domain\Services\RecipeCostService` (quantities are base units — g/ml/pc — converted through `supplies.base_quantity`); the print view stays legacy.
 - Staff page: `/admin/staff?tab=&person=&role=&q=` is the Vue section `frontend/src/admin/sections/staff/`; roles are many per person and double as work-schedule slots, the PIN is the password (`User::setPassword()`), and the permission matrix edits `user_permissions.allowed_roles` (`webmaster` bypasses it entirely). `/admin/users`, `/admin/roles` and `/admin/permissions` redirect here.
+- Languages page: `/admin/languages?tab=&q=&only=&page=` is the Vue section `frontend/src/admin/sections/languages/`; a language's identity is its row, not its two-letter code, so variants like `pt_PT`/`pt_BR` are separate languages; interface strings live in `po_strings` and resolve through `Application\Services\Translator`, falling back to the label, which is the Greek source text; `|_` takes a literal only.
 
 ## Environment Configuration
 
@@ -107,6 +108,14 @@ ddev exec php migrations/add_user_phone_and_normalise_permission_roles.php   # f
 ddev exec php migrations/repair_serialized_role_rows.php                     # read the --dry-run counts first
 ddev exec php migrations/add_api_permissions_for_staff.php                   # grants the staff, roles and permissions API paths, and /admin/staff, to the roles allowed on /admin/users
 ddev exec php migrations/allow_empty_permission_roles.php                    # lets a permission row hold no roles
+```
+
+Languages (2026-10-25) — run in this order:
+
+```bash
+ddev exec php migrations/add_language_default_position_and_translation_keys.php   # first: the Language entity maps the new columns, so every page that loads a language fails without it
+ddev exec php migrations/sync_po_strings.php                                      # fills the string store from the catalogue; the |_ filter reads it
+ddev exec php migrations/add_api_permissions_for_languages.php                    # grants the languages and strings API paths to the roles allowed on /admin/languages
 ```
 
 Shared helper: `migrations/lib/migration_bootstrap.php` (env, PDO, `--dry-run`).
