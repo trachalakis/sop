@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use Application\Services\Translator;
 use Doctrine\ORM\EntityManager;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -17,6 +18,11 @@ abstract class DatabaseTestCase extends TestCase
     {
         $this->container = $GLOBALS['test_container'];
         $this->em = $this->container->get(EntityManager::class);
+
+        // The container is built once for the whole suite, but Translator memoises its catalogue for the life of
+        // the instance (one request in production). A fresh one per test keeps a test that seeds translations from
+        // poisoning, or being poisoned by, every other test that renders a |_ through this container.
+        $this->container->set(Translator::class, $this->container->make(Translator::class));
 
         // Isolate every test: open a transaction now, roll it back in tearDown.
         // Doctrine's flush() will run inside this transaction and never commit.

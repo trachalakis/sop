@@ -217,7 +217,95 @@ final class TranslatorTest extends DatabaseTestCase
         LanguageEntitiesTest::makeTranslation($this->em, LanguageEntitiesTest::makeString($this->em, $label), $br, 'Pão (BR)');
         $this->em->flush();
 
+        $this->assertSame($label, $this->translator()->translate($label), 'pt_PT is default and has no text of its own');
+
+        // Control: the same row does resolve once pt_BR is the current language, so the fallback above is a real miss.
+        $pt->setIsDefault(false);
+        $this->em->flush();
+        $br->setIsDefault(true);
+        $this->em->flush();
+        $this->assertSame('Pão (BR)', $this->translator()->translate($label));
+    }
+
+    public function test_a_blank_translation_falls_back_to_the_label(): void
+    {
+        $default = $this->language('zz_ZZ', true);
+        $control = $this->label('Control');
+        $spaces = $this->label('Κενό');
+        $empty = $this->label('Άδειο');
+        foreach ([$control => 'Controlled', $spaces => "  \t ", $empty => ''] as $label => $text) {
+            LanguageEntitiesTest::makeTranslation($this->em, LanguageEntitiesTest::makeString($this->em, $label), $default, $text);
+        }
+        $this->em->flush();
+
+        $translator = $this->translator();
+        $this->assertSame('Controlled', $translator->translate($control));
+        $this->assertSame($spaces, $translator->translate($spaces), 'a whitespace-only translation is not usable');
+        $this->assertSame($empty, $translator->translate($empty));
+    }
+
+    public function test_a_stored_label_that_was_never_normalised_is_still_reachable(): void
+    {
+        $default = $this->language('zz_ZZ', true);
+        $suffix = $this->suffix();
+        LanguageEntitiesTest::makeTranslation(
+            $this->em,
+            LanguageEntitiesTest::makeString($this->em, "Νέα   παραγγελία\n$suffix "),
+            $default,
+            'New order'
+        );
+        $this->em->flush();
+
+        $this->assertSame('New order', $this->translator()->translate("Νέα παραγγελία $suffix"));
+    }
+
+    public function test_with_no_languages_at_all_the_label_comes_back(): void
+    {
+        // The three tables that reference languages, emptied inside the test's transaction (rolled back in tearDown).
+        $db = $this->em->getConnection();
+        foreach (['po_string_translations', 'menu_item_translations', 'menu_section_translations', 'languages'] as $table) {
+            $db->executeStatement("DELETE FROM $table");
+        }
+        $this->em->clear();
+        $this->assertSame('el', $this->container->get(DefaultLanguage::class)->code(), 'premise: nothing is current');
+
+        $label = $this->label();
         $this->assertSame($label, $this->translator()->translate($label));
+    }
+
+    public function test_the_shell_renders_its_own_greek_when_nothing_is_translated(): void
+    {
+        // A current language that owns no translations: the empty store, by construction, whatever the ambient
+        // store holds. Once real el_GR translations exist for these labels the ambient page legitimately changes.
+        $this->language('zz_ZZ', true);
+        $twig = $this->freshContainerWith($this->translator())->get(Twig::class);
+        $twig->offsetSet('siteName', 'Test Site');
+        $twig->offsetSet('currentUser', null);
+        $twig->offsetSet('menus', []);
+
+        $html = $twig->fetch('admin/partials/bo_shell.twig', ['activeNavLink' => 'supplies']);
+
+        foreach (['Προμήθειες', 'Αποσύνδεση', 'Μενού', 'Συνταγές'] as $greek) {
+            $this->assertStringContainsString($greek, $html);
+        }
+    }
+
+    public function test_the_shell_shows_a_translation_when_one_exists(): void
+    {
+        // The pair of the test above: proves that render goes through the store, so the Greek there is a miss.
+        $default = $this->language('zz_ZZ', true);
+        LanguageEntitiesTest::makeTranslation($this->em, LanguageEntitiesTest::makeString($this->em, 'Προμήθειες'), $default, 'Supplies');
+        $this->em->flush();
+        $twig = $this->freshContainerWith($this->translator())->get(Twig::class);
+        $twig->offsetSet('siteName', 'Test Site');
+        $twig->offsetSet('currentUser', null);
+        $twig->offsetSet('menus', []);
+
+        $html = $twig->fetch('admin/partials/bo_shell.twig', ['activeNavLink' => 'supplies']);
+
+        $this->assertStringContainsString('Supplies', $html);
+        $this->assertStringNotContainsString('Προμήθειες', $html);
+        $this->assertStringContainsString('Αποσύνδεση', $html, 'an untranslated label beside it is still Greek');
     }
 
     private function freshContainerWith(Translator $translator): \Psr\Container\ContainerInterface

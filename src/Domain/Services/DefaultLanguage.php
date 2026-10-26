@@ -24,7 +24,7 @@ final class DefaultLanguage
     {
         $language = $this->language();
 
-        return $language instanceof Language ? $language->getIsoCode() : self::LAST_RESORT;
+        return $language !== null ? $language->getIsoCode() : self::LAST_RESORT;
     }
 
     /**

@@ -72,7 +72,13 @@ final class Translator
 
         $catalogue = [];
         foreach ($rows as $row) {
-            $catalogue[$row['label']] = $row['translation'];
+            // The catalogue means "translations that are usable": a blank one would render an empty label where
+            // the design guarantees today's Greek. And the stored label is normalised here, so an un-normalised
+            // po_strings.label is reachable rather than silently dead.
+            if (trim($row['translation']) === '') {
+                continue;
+            }
+            $catalogue[self::normalise($row['label'])] = $row['translation'];
         }
 
         return $this->catalogue = $catalogue;
