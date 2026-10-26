@@ -28,7 +28,7 @@ final class UpdateSection
         if (!is_array($body)) {
             return JsonResponse::error($response, 400, 'bad_request', 'Αναμενόταν JSON σώμα');
         }
-        $parsed = SectionInput::parse($body, $this->support->codes(), $this->support->defaultCode(), false);
+        $parsed = SectionInput::parse($body, $this->support->localesById(), $this->support->defaultId(), false);
         $fieldErrors = $parsed['errors'] + $this->writer->validate($parsed['data']);
         if ($fieldErrors !== []) {
             return JsonResponse::error($response, 422, 'validation', 'Μη έγκυρα στοιχεία', $fieldErrors);

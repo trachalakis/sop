@@ -12,10 +12,11 @@ final class MenuSectionSerializer
     /** @param Language[] $languages active languages, in display order */
     public static function toArray(MenuSection $section, array $languages): array
     {
+        // Keyed by language id, as in MenuItemSerializer.
         $translations = [];
         foreach ($languages as $language) {
-            $t = $section->getTranslation($language->getIsoCode());
-            $translations[$language->getIsoCode()] = ['name' => $t ? $t->getName() : ''];
+            $t = $section->getTranslationFor($language);
+            $translations[$language->getId()] = ['name' => $t ? $t->getName() : ''];
         }
         $printerIds = [];
         foreach ($section->getPrinters() as $printer) {

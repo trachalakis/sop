@@ -124,10 +124,23 @@ class MenuSection
         return $this->position;
     }
 
+    /** By two-letter ISO code, which two locales can share: see MenuItem::getTranslation(). */
     public function getTranslation(string $language): ?MenuSectionTranslation
     {
     	foreach($this->getTranslations() as $translation) {
     		if ($translation->getLanguage()->getIsoCode() == $language) {
+    			return $translation;
+    		}
+    	}
+
+    	return null;
+    }
+
+    /** The translation belonging to this language row: see MenuItem::getTranslationFor(). */
+    public function getTranslationFor(Language $language): ?MenuSectionTranslation
+    {
+    	foreach ($this->getTranslations() as $translation) {
+    		if ($translation->getLanguage()->getId() === $language->getId()) {
     			return $translation;
     		}
     	}

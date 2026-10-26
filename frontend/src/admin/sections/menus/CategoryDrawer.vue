@@ -12,7 +12,7 @@ const props = defineProps({
   section: { type: Object, required: true },
   menu: { type: Object, required: true },
   languages: { type: Array, required: true },
-  defaultLanguage: { type: String, required: true },
+  defaultLanguageId: { type: Number, required: true },
   printers: { type: Array, required: true },
   busy: { type: Boolean, default: false },
   onSave: { type: Function, required: true },
@@ -36,8 +36,8 @@ watch(() => props.open, (open) => {
   confirming.value = false
 })
 
-const savedName = computed(() => nameOf(props.section, props.defaultLanguage))
-const draftName = computed(() => ((draft.value.translations[props.defaultLanguage] || {}).name || '').trim())
+const savedName = computed(() => nameOf(props.section, props.defaultLanguageId))
+const draftName = computed(() => ((draft.value.translations[props.defaultLanguageId] || {}).name || '').trim())
 const title = computed(() => draftName.value || savedName.value)
 const allItems = computed(() => props.menu.items.filter((i) => i.sectionId === props.section.id))
 const liveItems = computed(() => allItems.value.filter((i) => !i.isArchived))
@@ -100,7 +100,7 @@ async function remove() {
 <template>
   <BoDrawer :open="open" :title="title" :kicker="t('menus.cat.kicker', { menu: menu.name })" :width="520" @close="emit('close')">
     <div class="bo-stack">
-      <TranslationsFields v-model="draft.translations" :languages="languages" :default-language="defaultLanguage" :errors="translationErrors" id-prefix="cat" />
+      <TranslationsFields v-model="draft.translations" :languages="languages" :default-language-id="defaultLanguageId" :errors="translationErrors" id-prefix="cat" />
       <PrinterChips v-model="draft.printerIds" :printers="printers" :hint="printerHint" />
       <OptionGroupsEditor v-model="draft.optionGroups" :title="t('menus.groups.defaultsTitle')" />
       <span v-if="fieldErrors.optionGroups" class="bo-field__hint" style="color: var(--bo-red-text)" data-test="groups-error">{{ fieldErrors.optionGroups }}</span>

@@ -30,7 +30,7 @@ final class UpdateItem
         if (!is_array($body)) {
             return JsonResponse::error($response, 400, 'bad_request', 'Αναμενόταν JSON σώμα');
         }
-        $parsed = ItemInput::parse($body, $this->support->codes(), $this->support->defaultCode(), false);
+        $parsed = ItemInput::parse($body, $this->support->localesById(), $this->support->defaultId(), false);
         $data = $parsed['data'];
         $fieldErrors = $parsed['errors'] + $this->writer->validate($data);
         $target = null;

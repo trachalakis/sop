@@ -33,29 +33,29 @@ final class SectionsApiTest extends ApiTestCase
         $printerId = $this->printerId();
 
         $create = $this->call(CreateSection::class, 'POST', '/admin/api/menus/' . $menu->getId() . '/sections', [
-            'translations' => ['el' => ['name' => 'Ψητά'], 'en' => ['name' => 'Grill']],
+            'translations' => [$this->languageId('el_GR') => ['name' => 'Ψητά'], $this->languageId('en_EN') => ['name' => 'Grill']],
             'printerIds' => $printerId ? [$printerId] : [],
             'optionGroups' => [['title' => 'Sauce', 'isRequired' => false, 'maxChoices' => 1, 'choices' => [['name' => 'BBQ', 'price' => 0]]]],
         ], ['id' => (string) $menu->getId()]);
         $this->assertSame(201, $create->getStatusCode(), (string) $create->getBody());
         $section = $this->json($create)['section'];
         $this->assertSame(2, $section['position']);
-        $this->assertSame('Ψητά', $section['translations']['el']['name']);
-        $this->assertSame('Grill', $section['translations']['en']['name']);
+        $this->assertSame('Ψητά', $section['translations'][$this->languageId('el_GR')]['name']);
+        $this->assertSame('Grill', $section['translations'][$this->languageId('en_EN')]['name']);
         $this->assertSame($printerId ? [$printerId] : [], $section['printerIds']);
         $this->assertSame('Sauce', $section['optionGroups'][0]['title']);
 
         $update = $this->call(UpdateSection::class, 'PUT', '/admin/api/sections/' . $section['id'], [
-            'translations' => ['en' => ['name' => '']],
+            'translations' => [$this->languageId('en_EN') => ['name' => '']],
             'optionGroups' => [['title' => 'Side', 'isRequired' => true, 'maxChoices' => 1, 'choices' => [['name' => 'Fries', 'price' => 0], ['name' => 'Salad', 'price' => 1]]]],
         ], ['id' => (string) $section['id']]);
         $this->assertSame(200, $update->getStatusCode(), (string) $update->getBody());
         $updated = $this->json($update)['section'];
-        $this->assertSame('', $updated['translations']['en']['name'], 'empty name clears the translation');
-        $this->assertSame('Ψητά', $updated['translations']['el']['name'], 'omitted language untouched');
+        $this->assertSame('', $updated['translations'][$this->languageId('en_EN')]['name'], 'empty name clears the translation');
+        $this->assertSame('Ψητά', $updated['translations'][$this->languageId('el_GR')]['name'], 'omitted language untouched');
         $this->assertSame(['Side'], array_column($updated['optionGroups'], 'title'), 'groups replaced');
 
-        $bad = $this->call(UpdateSection::class, 'PUT', '/admin/api/sections/' . $section['id'], ['translations' => ['el' => ['name' => '']], 'printerIds' => [999999]], ['id' => (string) $section['id']]);
+        $bad = $this->call(UpdateSection::class, 'PUT', '/admin/api/sections/' . $section['id'], ['translations' => [$this->languageId('el_GR') => ['name' => '']], 'printerIds' => [999999]], ['id' => (string) $section['id']]);
         $this->assertSame(422, $bad->getStatusCode());
         $this->assertArrayHasKey('name', $this->json($bad)['error']['fields']);
         $this->assertArrayHasKey('printerIds', $this->json($bad)['error']['fields']);

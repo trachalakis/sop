@@ -10,7 +10,7 @@ defineProps({
   total: { type: Number, required: true },
   selectedId: { type: Number, default: null },
   busy: { type: Boolean, default: false },
-  defaultLanguage: { type: String, required: true },
+  defaultLanguageId: { type: Number, required: true },
 })
 const emit = defineEmits(['select', 'move', 'settings', 'add'])
 
@@ -41,7 +41,7 @@ function add() {
         @click="emit('select', s.id)"
       >
         <button type="button" class="bo-cats__row-main" :aria-pressed="s.id === selectedId ? 'true' : 'false'">
-          <span class="bo-cats__name">{{ nameOf(s, defaultLanguage) }}</span>
+          <span class="bo-cats__name">{{ nameOf(s, defaultLanguageId) }}</span>
           <span class="bo-cats__count">{{ counts[s.id] || 0 }}</span>
         </button>
         <span v-if="s.id === selectedId" class="bo-cats__tools">
@@ -53,7 +53,7 @@ function add() {
 
     <div class="bo-cats--chips">
       <BoChip filter :tone="selectedId === null ? 'on' : 'default'" @click="emit('select', null)">{{ t('menus.cats.all') }} · {{ total }}</BoChip>
-      <BoChip v-for="s in sections" :key="s.id" filter :tone="s.id === selectedId ? 'on' : 'default'" @click="emit('select', s.id)">{{ nameOf(s, defaultLanguage) }} · {{ counts[s.id] || 0 }}</BoChip>
+      <BoChip v-for="s in sections" :key="s.id" filter :tone="s.id === selectedId ? 'on' : 'default'" @click="emit('select', s.id)">{{ nameOf(s, defaultLanguageId) }} · {{ counts[s.id] || 0 }}</BoChip>
       <button v-if="selectedId !== null" type="button" class="bo-btn bo-btn--ghost bo-btn--icon" data-test="cat-settings-narrow" :aria-label="t('menus.cats.settings')" :disabled="busy" @click="emit('settings', selectedId)"><BoIcon name="gear" :size="16" /></button>
     </div>
 

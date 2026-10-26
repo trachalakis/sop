@@ -8,14 +8,17 @@ use Domain\Enums\PriceUnit;
 
 final class ItemInput
 {
-    /** @return array{data: array, errors: array<string,string>} */
-    public static function parse(array $body, array $activeCodes, string $defaultCode, bool $create): array
+    /**
+     * @param array<int, string> $languages active languages as id => locale (MenuApiSupport::localesById())
+     * @return array{data: array, errors: array<string,string>}
+     */
+    public static function parse(array $body, array $languages, ?int $defaultId, bool $create): array
     {
         $data = [];
         $errors = [];
 
         if ($create || array_key_exists('translations', $body)) {
-            $t = TranslationsInput::parse($body['translations'] ?? null, $activeCodes, $defaultCode, $create, true);
+            $t = TranslationsInput::parse($body['translations'] ?? null, $languages, $defaultId, $create, true);
             $errors += $t['errors'];
             $data['translations'] = $t['translations'];
         }

@@ -8,9 +8,10 @@ use Domain\Entities\Language;
 
 final class LanguageSerializer
 {
+    /** `code` is the full locale (`el_GR`), not the two-letter code: `pt_PT` and `pt_BR` are two languages. */
     public static function toArray(Language $language): array
     {
-        return ['id' => $language->getId(), 'code' => $language->getIsoCode(), 'name' => $language->getName()];
+        return ['id' => $language->getId(), 'code' => $language->getLocale(), 'name' => $language->getName()];
     }
 
     /** @param Language[] $languages */

@@ -43,20 +43,20 @@ function onToggle(event, name, id) {
         :class="{ 'is-selected': selectedIds.includes(item.id), 'is-inactive': !item.isActive, 'is-out': !item.inStock, 'is-archived': item.isArchived }"
         :data-test="`row-${item.id}`"
       >
-        <span class="bo-table__controls"><input type="checkbox" class="bo-check" data-test="select" :checked="selectedIds.includes(item.id)" :aria-label="t('menus.list.select', { name: nameOf(item, ctx.defaultLanguage) })" @change="emit('toggle-select', item.id)" /></span>
+        <span class="bo-table__controls"><input type="checkbox" class="bo-check" data-test="select" :checked="selectedIds.includes(item.id)" :aria-label="t('menus.list.select', { name: nameOf(item, ctx.defaultLanguageId) })" @change="emit('toggle-select', item.id)" /></span>
         <span class="bo-table__pos bo-table__controls" :title="canReorder ? undefined : t('menus.list.reorderHint')">
           <span data-test="pos">{{ item.position }}</span>
           <BoReorder :up-disabled="!canReorder || busy || index === 0" :down-disabled="!canReorder || busy || index === items.length - 1" :up-label="t('menus.list.moveUp')" :down-label="t('menus.list.moveDown')" @up="emit('move', item.id, -1)" @down="emit('move', item.id, 1)" />
         </span>
         <span class="bo-stack" style="gap: 2px; min-width: 0">
-          <button type="button" class="bo-table__name bo-link-btn" data-test="name" @click="emit('open', item.id)">{{ nameOf(item, ctx.defaultLanguage) }}</button>
+          <button type="button" class="bo-table__name bo-link-btn" data-test="name" @click="emit('open', item.id)">{{ nameOf(item, ctx.defaultLanguageId) }}</button>
           <span class="bo-table__sub bo-table__sub--wrap" data-test="sub">{{ itemSubline(item, ctx) }}</span>
         </span>
         <span data-test="price">{{ formatPrice(item.price) }}{{ item.priceUnit === 'kg' ? ' ' + t('menus.list.perKg') : '' }}</span>
         <span class="bo-row bo-col-options" style="gap: 4px"><BoChip v-for="(chip, i) in optionChips(item)" :key="i" :tone="chip.tone">{{ chip.text }}</BoChip></span>
-        <span class="bo-table__controls bo-col-active"><input type="checkbox" class="bo-check" data-test="active" :checked="item.isActive" :disabled="busy" :aria-label="t('menus.list.activeLabel', { name: nameOf(item, ctx.defaultLanguage) })" @change="onToggle($event, 'active', item.id)" /></span>
-        <span class="bo-table__controls bo-col-stock"><input type="checkbox" class="bo-check" data-test="stock" :checked="item.inStock" :disabled="busy" :aria-label="t('menus.list.stockLabel', { name: nameOf(item, ctx.defaultLanguage) })" @change="onToggle($event, 'stock', item.id)" /></span>
-        <span class="bo-table__right bo-table__controls"><button type="button" class="bo-btn bo-btn--outline bo-btn--icon" data-test="edit" :aria-label="t('menus.list.editItem', { name: nameOf(item, ctx.defaultLanguage) })" @click="emit('open', item.id)"><BoIcon name="pencil" /></button></span>
+        <span class="bo-table__controls bo-col-active"><input type="checkbox" class="bo-check" data-test="active" :checked="item.isActive" :disabled="busy" :aria-label="t('menus.list.activeLabel', { name: nameOf(item, ctx.defaultLanguageId) })" @change="onToggle($event, 'active', item.id)" /></span>
+        <span class="bo-table__controls bo-col-stock"><input type="checkbox" class="bo-check" data-test="stock" :checked="item.inStock" :disabled="busy" :aria-label="t('menus.list.stockLabel', { name: nameOf(item, ctx.defaultLanguageId) })" @change="onToggle($event, 'stock', item.id)" /></span>
+        <span class="bo-table__right bo-table__controls"><button type="button" class="bo-btn bo-btn--outline bo-btn--icon" data-test="edit" :aria-label="t('menus.list.editItem', { name: nameOf(item, ctx.defaultLanguageId) })" @click="emit('open', item.id)"><BoIcon name="pencil" /></button></span>
       </div>
     </section>
   </div>

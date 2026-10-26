@@ -65,13 +65,13 @@ final class MenuWritersTest extends DatabaseTestCase
     {
         $item = $this->itemWithGroupAndLoose();
         $languages = $this->languages();
-        (new TranslationWriter())->applyToItem($item, ['el' => ['name' => 'Νέο', 'description' => 'Περ.']], $languages);
+        (new TranslationWriter())->applyToItem($item, [$this->languageId('el_GR') => ['name' => 'Νέο', 'description' => 'Περ.']], $languages);
         $this->em->flush();
         $this->assertSame('Νέο', $item->getTranslation('el')->getName());
         $this->assertSame('Περ.', $item->getTranslation('el')->getDescription());
         $this->assertSame('Item en', $item->getTranslation('en')->getName(), 'omitted language untouched');
 
-        (new TranslationWriter())->applyToItem($item, ['en' => ['name' => '', 'description' => null]], $languages);
+        (new TranslationWriter())->applyToItem($item, [$this->languageId('en_EN') => ['name' => '', 'description' => null]], $languages);
         $this->em->flush();
         $id = $item->getId();
         $this->em->clear();

@@ -2,16 +2,16 @@ import { describe, it, expect, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import CategoryDrawer from './CategoryDrawer.vue'
 
-const languages = [{ id: 2, code: 'el', name: 'Ελληνικά' }, { id: 1, code: 'en', name: 'English' }]
+const languages = [{ id: 2, code: 'el_GR', name: 'Ελληνικά' }, { id: 1, code: 'en_EN', name: 'English' }]
 const printers = [{ id: 1, name: 'Κουζίνα' }, { id: 2, name: 'Μπαρ' }]
 const group = (title) => ({ id: 1, title, isRequired: false, maxChoices: 1, position: 1, choices: [{ id: 1, name: 'A', price: 0, position: 1 }] })
-const section = (over) => ({ id: 10, menuId: 1, position: 1, isActive: true, translations: { el: { name: 'Σαλάτες' }, en: { name: 'Salads' } }, printerIds: [1], optionGroups: [], itemCount: 2, ...over })
-const item = (over) => ({ id: 1, sectionId: 10, isArchived: false, optionGroups: [], translations: { el: { name: 'X' } }, ...over })
+const section = (over) => ({ id: 10, menuId: 1, position: 1, isActive: true, translations: { 2: { name: 'Σαλάτες' }, 1: { name: 'Salads' } }, printerIds: [1], optionGroups: [], itemCount: 2, ...over })
+const item = (over) => ({ id: 1, sectionId: 10, isArchived: false, optionGroups: [], translations: { 2: { name: 'X' } }, ...over })
 
 function mountDrawer(over = {}) {
   const handlers = { onSave: vi.fn().mockResolvedValue({}), onDelete: vi.fn().mockResolvedValue(undefined), onApply: vi.fn().mockResolvedValue(2) }
   const w = mount(CategoryDrawer, {
-    props: { open: true, section: section(), menu: { id: 1, name: 'À la carte', items: [item(), item({ id: 2 })] }, languages, defaultLanguage: 'el', printers, busy: false, ...handlers, ...over },
+    props: { open: true, section: section(), menu: { id: 1, name: 'À la carte', items: [item(), item({ id: 2 })] }, languages, defaultLanguageId: 2, printers, busy: false, ...handlers, ...over },
     attachTo: document.body,
   })
   return { w, ...handlers }
@@ -35,7 +35,7 @@ describe('CategoryDrawer', () => {
     await w.find('[data-test="printer-2"]').trigger('click')
     await w.find('[data-test="save"]').trigger('click')
     await flushPromises()
-    expect(onSave).toHaveBeenCalledWith(10, { translations: { el: { name: 'Σαλάτες & ορεκτικά' }, en: { name: 'Salads' } }, printerIds: [1, 2], optionGroups: [] })
+    expect(onSave).toHaveBeenCalledWith(10, { translations: { 2: { name: 'Σαλάτες & ορεκτικά' }, 1: { name: 'Salads' } }, printerIds: [1, 2], optionGroups: [] })
     expect(w.emitted('close')).toHaveLength(1)
   })
 

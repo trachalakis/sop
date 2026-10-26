@@ -22,23 +22,37 @@ final class MenuApiSupport
     ) {
     }
 
-    /** @return Language[] active languages, default first then by id */
+    /** @return Language[] active languages, the default first then by position */
     public function languages(): array
     {
-        $all = $this->languages->findBy(['isActive' => true], ['id' => 'asc']);
-        usort($all, fn(Language $a, Language $b) => [$a->getIsoCode() === $this->defaultCode() ? 0 : 1, $a->getId()] <=> [$b->getIsoCode() === $this->defaultCode() ? 0 : 1, $b->getId()]);
+        $all = $this->languages->findBy(['isActive' => true], ['position' => 'asc', 'id' => 'asc']);
+        // Resolved once: DefaultLanguage is deliberately unmemoised, so asking it inside the comparator
+        // would be a query per comparison.
+        $defaultId = $this->defaultId();
+        usort($all, fn(Language $a, Language $b) => [$a->getId() === $defaultId ? 0 : 1, $a->getPosition(), $a->getId()]
+            <=> [$b->getId() === $defaultId ? 0 : 1, $b->getPosition(), $b->getId()]);
         return $all;
     }
 
-    /** @return string[] */
-    public function codes(): array
+    /**
+     * The active languages as `id => locale`: the keys are the only language keys a translations body may carry,
+     * and the locale is what an error message names. A language is its row, so neither is the two-letter code.
+     *
+     * @return array<int, string>
+     */
+    public function localesById(): array
     {
-        return array_map(fn(Language $l) => $l->getIsoCode(), $this->languages());
+        $out = [];
+        foreach ($this->languages() as $language) {
+            $out[$language->getId()] = $language->getLocale();
+        }
+        return $out;
     }
 
-    public function defaultCode(): string
+    /** The id of the language whose name is mandatory, or null on an empty languages table. */
+    public function defaultId(): ?int
     {
-        return $this->defaultLanguage->code();
+        return $this->defaultLanguage->language()?->getId();
     }
 
     /** @return Printer[] active, non-utility, by name */

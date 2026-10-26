@@ -12,23 +12,23 @@ import { api, ApiError } from '../../lib/api.js'
 import { useToast } from '../../lib/toast.js'
 import MenusApp from './MenusApp.vue'
 
-const languages = [{ id: 2, code: 'el', name: 'Ελληνικά' }, { id: 1, code: 'en', name: 'English' }]
+const languages = [{ id: 2, code: 'el_GR', name: 'Ελληνικά' }, { id: 1, code: 'en_EN', name: 'English' }]
 const printers = [{ id: 1, name: 'Κουζίνα' }]
 const item = (over) => ({
   id: 1, sectionId: 10, position: 1, price: 8.5, priceUnit: 'item', isActive: true, inStock: true, isArchived: false, printerIds: [], optionGroups: [],
-  translations: { el: { name: 'Χωριάτικη', description: null }, en: { name: 'Greek salad', description: null } }, ...over,
+  translations: { 2: { name: 'Χωριάτικη', description: null }, 1: { name: 'Greek salad', description: null } }, ...over,
 })
-const section = (over) => ({ id: 10, menuId: 1, position: 1, isActive: true, translations: { el: { name: 'Σαλάτες' }, en: { name: 'Salads' } }, printerIds: [1], optionGroups: [], itemCount: 3, ...over })
+const section = (over) => ({ id: 10, menuId: 1, position: 1, isActive: true, translations: { 2: { name: 'Σαλάτες' }, 1: { name: 'Salads' } }, printerIds: [1], optionGroups: [], itemCount: 3, ...over })
 
 function detail() {
   return {
     id: 1, name: 'À la carte', note: null, menuType: 'a_la_carte', isActive: true,
-    sections: [section(), section({ id: 20, position: 2, translations: { el: { name: 'Κυρίως' }, en: { name: '' } }, itemCount: 1 })],
+    sections: [section(), section({ id: 20, position: 2, translations: { 2: { name: 'Κυρίως' }, 1: { name: '' } }, itemCount: 1 })],
     items: [
       item({ id: 1 }),
-      item({ id: 2, position: 2, isArchived: true, translations: { el: { name: 'Παλιό', description: null }, en: { name: '', description: null } } }),
-      item({ id: 3, position: 3, translations: { el: { name: 'Ντάκος', description: 'Με ντομάτα' }, en: { name: '', description: null } } }),
-      item({ id: 4, sectionId: 20, translations: { el: { name: 'Μπριζόλα', description: null }, en: { name: 'Steak', description: null } } }),
+      item({ id: 2, position: 2, isArchived: true, translations: { 2: { name: 'Παλιό', description: null }, 1: { name: '', description: null } } }),
+      item({ id: 3, position: 3, translations: { 2: { name: 'Ντάκος', description: 'Με ντομάτα' }, 1: { name: '', description: null } } }),
+      item({ id: 4, sectionId: 20, translations: { 2: { name: 'Μπριζόλα', description: null }, 1: { name: 'Steak', description: null } } }),
     ],
   }
 }
@@ -40,7 +40,7 @@ function props(over = {}) {
         { id: 1, name: 'À la carte', note: null, menuType: 'a_la_carte', isActive: true, sectionCount: 2, itemCount: 3, archivedCount: 1 },
         { id: 7, name: 'Stuff', note: 'Κουζίνα', menuType: 'stuff', isActive: true, sectionCount: 1, itemCount: 5, archivedCount: 0 },
       ],
-      languages, printers, defaultLanguage: 'el',
+      languages, printers, defaultLanguageId: 2,
     },
     menu: detail(),
     printUrl: '/admin/menu/print?menu={id}&template=menu&lang=el',
@@ -77,7 +77,7 @@ describe('MenusApp', () => {
   it('switches tab: fetches the menu, resets the category and shows the new rows', async () => {
     const w = mountApp()
     await w.find('[data-test="cat-10"]').trigger('click')
-    api.get.mockResolvedValueOnce({ menu: { ...detail(), id: 7, name: 'Stuff', sections: [section({ id: 70, menuId: 7 })], items: [item({ id: 70, sectionId: 70, translations: { el: { name: 'Φαγητό προσωπικού' }, en: { name: '' } } })] } })
+    api.get.mockResolvedValueOnce({ menu: { ...detail(), id: 7, name: 'Stuff', sections: [section({ id: 70, menuId: 7 })], items: [item({ id: 70, sectionId: 70, translations: { 2: { name: 'Φαγητό προσωπικού' }, 1: { name: '' } } })] } })
     await w.findAll('.bo-tab')[1].trigger('click')
     await flushPromises()
     expect(api.get).toHaveBeenCalledWith('/admin/api/menus/7')
@@ -113,7 +113,7 @@ describe('MenusApp', () => {
     expect(api.put).toHaveBeenCalledWith('/admin/api/items/1', { isActive: false })
     expect(rows(w)[0].classes()).toContain('is-inactive')
     expect(w.find('.bo-toast').text()).toBe('Κρυφό · Χωριάτικη')
-    api.put.mockResolvedValueOnce({ item: item({ id: 3, inStock: false, translations: { el: { name: 'Ντάκος' }, en: { name: '' } } }) })
+    api.put.mockResolvedValueOnce({ item: item({ id: 3, inStock: false, translations: { 2: { name: 'Ντάκος' }, 1: { name: '' } } }) })
     await rows(w)[1].find('[data-test="stock"]').setValue(false)
     await flushPromises()
     expect(api.put).toHaveBeenCalledWith('/admin/api/items/3', { inStock: false })
@@ -218,7 +218,7 @@ describe('MenusApp', () => {
     expect(w.find('.bo-drawer__kicker').text()).toBe('Νέο προϊόν · À la carte · Κυρίως')
     await w.find('[data-test="name-default"]').setValue('Σουβλάκι')
     await w.find('.bo-drawer [data-test="price"]').setValue('4')
-    api.post.mockResolvedValueOnce({ item: item({ id: 9, sectionId: 20, position: 2, price: 4, translations: { el: { name: 'Σουβλάκι' }, en: { name: '' } } }) })
+    api.post.mockResolvedValueOnce({ item: item({ id: 9, sectionId: 20, position: 2, price: 4, translations: { 2: { name: 'Σουβλάκι' }, 1: { name: '' } } }) })
     await w.find('[data-test="save"]').trigger('click')
     await flushPromises()
     expect(api.post.mock.calls[0][0]).toBe('/admin/api/sections/20/items')
@@ -234,7 +234,7 @@ describe('MenusApp', () => {
     expect(w.find('.bo-modal__title').text()).toBe('Αντιγραφή 2 προϊόντα')
     await w.find('[data-test="target-7"]').setValue(true)
     api.post.mockResolvedValueOnce({ copied: 2, skipped: 0 })
-    api.get.mockResolvedValueOnce({ menus: props().list.menus.map((m) => (m.id === 7 ? { ...m, itemCount: 7 } : m)), languages, printers, defaultLanguage: 'el' })
+    api.get.mockResolvedValueOnce({ menus: props().list.menus.map((m) => (m.id === 7 ? { ...m, itemCount: 7 } : m)), languages, printers, defaultLanguageId: 2 })
     await w.find('[data-test="submit"]').trigger('click')
     await flushPromises()
     expect(api.post).toHaveBeenCalledWith('/admin/api/items/copy', { ids: [1, 3], targetMenuIds: [7], overwrite: false })
@@ -251,7 +251,7 @@ describe('MenusApp', () => {
     expect(w.find('.bo-modal__title').text()).toBe('Αντιγραφή Σαλάτες (2 προϊόντα)')
     await w.find('[data-test="target-7"]').setValue(true)
     api.post.mockResolvedValueOnce({ copied: 2, skipped: 0 })
-    api.get.mockResolvedValueOnce({ menus: props().list.menus, languages, printers, defaultLanguage: 'el' })
+    api.get.mockResolvedValueOnce({ menus: props().list.menus, languages, printers, defaultLanguageId: 2 })
     await w.find('[data-test="submit"]').trigger('click')
     await flushPromises()
     expect(api.post).toHaveBeenCalledWith('/admin/api/sections/10/copy', { targetMenuIds: [7], overwrite: false })
@@ -297,11 +297,11 @@ describe('MenusApp', () => {
     expect(w.find('[data-test="footer-count"]').text()).toBe('2 προϊόντα στην κατηγορία')
     await w.find('.bo-drawer__header .bo-btn--round').trigger('click')
     expect(w.find('.bo-drawer').exists()).toBe(false)
-    api.post.mockResolvedValueOnce({ section: section({ id: 30, position: 3, translations: { el: { name: 'Γλυκά' }, en: { name: '' } }, itemCount: 0 }) })
+    api.post.mockResolvedValueOnce({ section: section({ id: 30, position: 3, translations: { 2: { name: 'Γλυκά' }, 1: { name: '' } }, itemCount: 0 }) })
     await w.find('[data-test="new-cat"]').setValue('Γλυκά')
     await w.find('.bo-cats__add').trigger('submit')
     await flushPromises()
-    expect(api.post).toHaveBeenCalledWith('/admin/api/menus/1/sections', { translations: { el: { name: 'Γλυκά' } } })
+    expect(api.post).toHaveBeenCalledWith('/admin/api/menus/1/sections', { translations: { 2: { name: 'Γλυκά' } } })
     expect(w.find('[data-test="cat-30"]').classes()).toContain('is-selected')
     expect(w.find('.bo-empty').text()).toContain('Δεν υπάρχουν ακόμη προϊόντα σε αυτή την κατηγορία')
   })
@@ -322,7 +322,7 @@ describe('MenusApp', () => {
   })
 
   it('shows the empty prompt when there are no menus', () => {
-    const w = mountApp(props({ list: { menus: [], languages, printers, defaultLanguage: 'el' }, menu: null }))
+    const w = mountApp(props({ list: { menus: [], languages, printers, defaultLanguageId: 2 }, menu: null }))
     expect(w.find('.bo-card--dashed').text()).toContain('Δημιουργήστε το πρώτο')
     expect(w.find('[data-test="print"]').exists()).toBe(false)
     expect(w.find('[data-test="menu-create"]').exists()).toBe(true)

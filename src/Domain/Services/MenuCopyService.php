@@ -113,11 +113,11 @@ final class MenuCopyService
         $existing->setTrackAvailableQuantity($source->getTrackAvailableQuantity());
         $existing->setPrinters(new ArrayCollection($source->getPrinters()->toArray()));
 
+        // Keyed by language id: pt_PT and pt_BR are two languages, and a copy must carry both.
         $translations = [];
         foreach ($this->languages() as $language) {
-            $code = $language->getIsoCode();
-            $t = $source->getTranslation($code);
-            $translations[$code] = $t !== null
+            $t = $source->getTranslationFor($language);
+            $translations[$language->getId()] = $t !== null
                 ? ['name' => $t->getName(), 'description' => $t->getDescription()]
                 : ['name' => '', 'description' => null];
         }
@@ -144,13 +144,15 @@ final class MenuCopyService
 
     private function nameOf(MenuItem $item): string
     {
-        $t = $item->getTranslation($this->defaultLanguage->code());
+        $default = $this->defaultLanguage->language();
+        $t = $default !== null ? $item->getTranslationFor($default) : null;
         return $t ? $t->getName() : '';
     }
 
     private function sectionNameOf(MenuSection $section): string
     {
-        $t = $section->getTranslation($this->defaultLanguage->code());
+        $default = $this->defaultLanguage->language();
+        $t = $default !== null ? $section->getTranslationFor($default) : null;
         return $t ? $t->getName() : '';
     }
 

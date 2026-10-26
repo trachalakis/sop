@@ -14,7 +14,7 @@ const props = defineProps({
   menuName: { type: String, required: true },
   sections: { type: Array, required: true },
   languages: { type: Array, required: true },
-  defaultLanguage: { type: String, required: true },
+  defaultLanguageId: { type: Number, required: true },
   printers: { type: Array, required: true },
   busy: { type: Boolean, default: false },
   onSave: { type: Function, required: true },
@@ -49,12 +49,12 @@ watch(() => props.open, (open) => {
 
 const isNew = computed(() => draft.value.id === null)
 const section = computed(() => props.sections.find((s) => s.id === draft.value.sectionId) || null)
-const catName = computed(() => (section.value ? nameOf(section.value, props.defaultLanguage) : ''))
-const savedName = computed(() => (props.item ? nameOf(props.item, props.defaultLanguage) : ''))
-const draftName = computed(() => ((draft.value.translations[props.defaultLanguage] || {}).name || '').trim())
+const catName = computed(() => (section.value ? nameOf(section.value, props.defaultLanguageId) : ''))
+const savedName = computed(() => (props.item ? nameOf(props.item, props.defaultLanguageId) : ''))
+const draftName = computed(() => ((draft.value.translations[props.defaultLanguageId] || {}).name || '').trim())
 const title = computed(() => draftName.value || savedName.value || t('menus.item.newTitle'))
 const kicker = computed(() => t(isNew.value ? 'menus.item.newKicker' : 'menus.item.editKicker', { menu: props.menuName, cat: catName.value }))
-const problem = computed(() => itemDraftProblem(draft.value, props.defaultLanguage))
+const problem = computed(() => itemDraftProblem(draft.value, props.defaultLanguageId))
 const hint = computed(() => {
   if (problem.value === 'name') return t('menus.item.hintName')
   if (problem.value === 'price') return t('menus.item.hintPrice')
@@ -104,11 +104,11 @@ async function remove() {
 <template>
   <BoDrawer :open="open" :title="title" :kicker="kicker" :width="520" @close="emit('close')">
     <div class="bo-stack">
-      <TranslationsFields v-model="draft.translations" :languages="languages" :default-language="defaultLanguage" with-description :errors="translationErrors" id-prefix="item" />
+      <TranslationsFields v-model="draft.translations" :languages="languages" :default-language-id="defaultLanguageId" with-description :errors="translationErrors" id-prefix="item" />
 
       <BoField :label="t('menus.item.category')" :error="fieldErrors.sectionId || ''" for="item-section">
         <select id="item-section" v-model.number="draft.sectionId" class="bo-input" data-test="section">
-          <option v-for="s in sections" :key="s.id" :value="s.id">{{ nameOf(s, defaultLanguage) }}</option>
+          <option v-for="s in sections" :key="s.id" :value="s.id">{{ nameOf(s, defaultLanguageId) }}</option>
         </select>
       </BoField>
 

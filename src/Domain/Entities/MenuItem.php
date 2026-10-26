@@ -209,10 +209,30 @@ class MenuItem
         return $this->trackAvailableQuantity;
     }
 
+    /**
+     * By two-letter ISO code. Two locales can share one (pt_PT, pt_BR), so this cannot identify a language:
+     * new code takes the row through getTranslationFor(). Kept for the legacy screens that pass 'el' or 'en'.
+     */
     public function getTranslation(string $language): ?MenuItemTranslation
     {
     	foreach($this->translations as $translation) {
     		if ($translation->getLanguage()->getIsoCode() == $language) {
+    			return $translation;
+    		}
+    	}
+
+    	return null;
+    }
+
+    /**
+     * The translation belonging to this language row. Matching on the id also keeps a row left over from before
+     * the ON DELETE RESTRICT foreign keys harmless: a lazy Language answers getId() without loading the missing
+     * row, where getIsoCode() would raise EntityNotFoundException.
+     */
+    public function getTranslationFor(Language $language): ?MenuItemTranslation
+    {
+    	foreach ($this->translations as $translation) {
+    		if ($translation->getLanguage()->getId() === $language->getId()) {
     			return $translation;
     		}
     	}

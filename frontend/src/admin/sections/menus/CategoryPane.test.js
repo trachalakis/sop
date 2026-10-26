@@ -3,14 +3,14 @@ import { mount } from '@vue/test-utils'
 import CategoryPane from './CategoryPane.vue'
 
 const sections = [
-  { id: 10, position: 1, translations: { el: { name: 'Σαλάτες' } } },
-  { id: 20, position: 2, translations: { el: { name: 'Κυρίως' } } },
-  { id: 30, position: 3, translations: { el: { name: 'Γλυκά' } } },
+  { id: 10, position: 1, translations: { 2: { name: 'Σαλάτες' } } },
+  { id: 20, position: 2, translations: { 2: { name: 'Κυρίως' } } },
+  { id: 30, position: 3, translations: { 2: { name: 'Γλυκά' } } },
 ]
 
 describe('CategoryPane', () => {
   it('lists categories with counts, marks the selection and shows tools only on the selected row', async () => {
-    const w = mount(CategoryPane, { props: { sections, counts: { 10: 4, 20: 1 }, total: 5, selectedId: 20, busy: false, defaultLanguage: 'el' } })
+    const w = mount(CategoryPane, { props: { sections, counts: { 10: 4, 20: 1 }, total: 5, selectedId: 20, busy: false, defaultLanguageId: 2 } })
     expect(w.find('.bo-cats__head').text()).toBe('Κατηγορίες · 3')
     expect(w.find('[data-test="cat-all"]').text()).toContain('Όλα τα προϊόντα')
     expect(w.find('[data-test="cat-all"]').text()).toContain('5')
@@ -31,7 +31,7 @@ describe('CategoryPane', () => {
   })
 
   it('selects once per activation of a row button and the gear does not select', async () => {
-    const w = mount(CategoryPane, { props: { sections, counts: { 10: 4, 20: 1 }, total: 5, selectedId: 20, busy: false, defaultLanguage: 'el' } })
+    const w = mount(CategoryPane, { props: { sections, counts: { 10: 4, 20: 1 }, total: 5, selectedId: 20, busy: false, defaultLanguageId: 2 } })
     const main = w.find('[data-test="cat-10"] .bo-cats__row-main')
     expect(main.attributes('aria-pressed')).toBe('false')
     expect(w.find('[data-test="cat-20"] .bo-cats__row-main').attributes('aria-pressed')).toBe('true')
@@ -43,7 +43,7 @@ describe('CategoryPane', () => {
   })
 
   it('adds a category from the field and clears it', async () => {
-    const w = mount(CategoryPane, { props: { sections, counts: {}, total: 0, selectedId: null, busy: false, defaultLanguage: 'el' } })
+    const w = mount(CategoryPane, { props: { sections, counts: {}, total: 0, selectedId: null, busy: false, defaultLanguageId: 2 } })
     expect(w.find('[data-test="add-cat"]').attributes('disabled')).toBeDefined()
     await w.find('[data-test="new-cat"]').setValue('  Ποτά ')
     expect(w.find('[data-test="add-cat"]').attributes('disabled')).toBeUndefined()

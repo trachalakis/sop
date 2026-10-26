@@ -58,7 +58,7 @@ final class Menus
                     'menus' => array_map(fn(Menu $m) => MenuSerializer::summary($m, $counts[$m->getId()] ?? null), $all),
                     'languages' => LanguageSerializer::collection($languages),
                     'printers' => PrinterRefSerializer::collection($this->support->activePrinters()),
-                    'defaultLanguage' => $this->support->defaultCode(),
+                    'defaultLanguageId' => $this->support->defaultId(),
                 ],
                 'menu' => $detail,
                 'printUrl' => self::PRINT_URL,

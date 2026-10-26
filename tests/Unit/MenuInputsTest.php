@@ -13,7 +13,10 @@ use PHPUnit\Framework\TestCase;
 
 final class MenuInputsTest extends TestCase
 {
-    private const CODES = ['el', 'en'];
+    /** The active languages as the API passes them: locale by id. A language is its row; the id is the key. */
+    private const LANGS = [self::EL => 'el_GR', self::EN => 'en_EN'];
+    private const EL = 2;
+    private const EN = 1;
 
     public function test_option_groups_normalise_and_cap_max_choices(): void
     {
@@ -38,30 +41,34 @@ final class MenuInputsTest extends TestCase
 
     public function test_translations_require_default_name_and_allow_clearing_others(): void
     {
-        $r = TranslationsInput::parse(['el' => ['name' => ' Σουβλάκι ', 'description' => ' Χοιρινό '], 'en' => ['name' => '', 'description' => '']], self::CODES, 'el', true, true);
+        $r = TranslationsInput::parse([self::EL => ['name' => ' Σουβλάκι ', 'description' => ' Χοιρινό '], self::EN => ['name' => '', 'description' => '']], self::LANGS, self::EL, true, true);
         $this->assertSame([], $r['errors']);
-        $this->assertSame(['el' => ['name' => 'Σουβλάκι', 'description' => 'Χοιρινό'], 'en' => ['name' => '', 'description' => null]], $r['translations']);
+        $this->assertSame([self::EL => ['name' => 'Σουβλάκι', 'description' => 'Χοιρινό'], self::EN => ['name' => '', 'description' => null]], $r['translations']);
 
-        $missing = TranslationsInput::parse(['en' => ['name' => 'Souvlaki']], self::CODES, 'el', true, false);
+        $missing = TranslationsInput::parse([self::EN => ['name' => 'Souvlaki']], self::LANGS, self::EL, true, false);
         $this->assertArrayHasKey('name', $missing['errors']);
 
-        $partial = TranslationsInput::parse(['en' => ['name' => 'Souvlaki']], self::CODES, 'el', false, false);
+        $partial = TranslationsInput::parse([self::EN => ['name' => 'Souvlaki']], self::LANGS, self::EL, false, false);
         $this->assertSame([], $partial['errors']);
-        $this->assertSame(['en' => ['name' => 'Souvlaki', 'description' => null]], $partial['translations']);
+        $this->assertSame([self::EN => ['name' => 'Souvlaki', 'description' => null]], $partial['translations']);
 
-        $emptyDefault = TranslationsInput::parse(['el' => ['name' => '  ']], self::CODES, 'el', false, false);
+        $emptyDefault = TranslationsInput::parse([self::EL => ['name' => '  ']], self::LANGS, self::EL, false, false);
         $this->assertArrayHasKey('name', $emptyDefault['errors'], 'default language can never be emptied');
 
-        $unknown = TranslationsInput::parse(['de' => ['name' => 'x']], self::CODES, 'el', false, false);
-        $this->assertArrayHasKey('translations', $unknown['errors']);
+        $unknown = TranslationsInput::parse([999999 => ['name' => 'x']], self::LANGS, self::EL, false, false);
+        $this->assertArrayHasKey('translations', $unknown['errors'], 'a key that is present but matches no language is a 422, never a silent skip');
+        $this->assertSame([], $unknown['translations']);
 
-        $long = TranslationsInput::parse(['el' => ['name' => str_repeat('α', 129)]], self::CODES, 'el', false, false);
+        $notAnId = TranslationsInput::parse(['el' => ['name' => 'x']], self::LANGS, self::EL, false, false);
+        $this->assertArrayHasKey('translations', $notAnId['errors'], 'the old two-letter code is no longer a language');
+
+        $long = TranslationsInput::parse([self::EL => ['name' => str_repeat('α', 129)]], self::LANGS, self::EL, false, false);
         $this->assertArrayHasKey('name', $long['errors']);
     }
 
     public function test_item_input_create_requires_price_and_default_name(): void
     {
-        $r = ItemInput::parse(['translations' => ['el' => ['name' => 'Μπύρα']], 'price' => '4.50', 'priceUnit' => 'item', 'printerIds' => ['3', 4]], self::CODES, 'el', true);
+        $r = ItemInput::parse(['translations' => [self::EL => ['name' => 'Μπύρα']], 'price' => '4.50', 'priceUnit' => 'item', 'printerIds' => ['3', 4]], self::LANGS, self::EL, true);
         $this->assertSame([], $r['errors']);
         $this->assertSame(4.5, $r['data']['price']);
         $this->assertSame(PriceUnit::item, $r['data']['priceUnit']);
@@ -71,49 +78,49 @@ final class MenuInputsTest extends TestCase
         $this->assertFalse($r['data']['isDrink']);
         $this->assertArrayNotHasKey('optionGroups', $r['data'], 'absent groups mean "use the section defaults"');
 
-        $bad = ItemInput::parse(['translations' => ['en' => ['name' => 'Beer']], 'price' => -1, 'priceUnit' => 'ton', 'availableQuantity' => -3, 'fiscalDepartment' => 'x', 'barcode' => str_repeat('1', 65)], self::CODES, 'el', true);
+        $bad = ItemInput::parse(['translations' => [self::EN => ['name' => 'Beer']], 'price' => -1, 'priceUnit' => 'ton', 'availableQuantity' => -3, 'fiscalDepartment' => 'x', 'barcode' => str_repeat('1', 65)], self::LANGS, self::EL, true);
         foreach (['name', 'price', 'priceUnit', 'availableQuantity', 'fiscalDepartment', 'barcode'] as $field) {
             $this->assertArrayHasKey($field, $bad['errors'], $field);
         }
-        $infinite = ItemInput::parse(['translations' => ['el' => ['name' => 'Μπύρα']], 'price' => '1e400'], self::CODES, 'el', true);
+        $infinite = ItemInput::parse(['translations' => [self::EL => ['name' => 'Μπύρα']], 'price' => '1e400'], self::LANGS, self::EL, true);
         $this->assertArrayHasKey('price', $infinite['errors'], 'non-finite price');
     }
 
     public function test_item_input_update_is_partial(): void
     {
-        $r = ItemInput::parse(['inStock' => false, 'optionGroups' => [], 'sectionId' => '12'], self::CODES, 'el', false);
+        $r = ItemInput::parse(['inStock' => false, 'optionGroups' => [], 'sectionId' => '12'], self::LANGS, self::EL, false);
         $this->assertSame([], $r['errors']);
         $this->assertSame(['inStock' => false, 'optionGroups' => [], 'sectionId' => 12], $r['data']);
     }
 
     public function test_section_input(): void
     {
-        $r = SectionInput::parse(['translations' => ['el' => ['name' => 'Ψητά']], 'printerIds' => [1], 'optionGroups' => [['title' => 'Sauce', 'choices' => [['name' => 'BBQ', 'price' => 0]]]]], self::CODES, 'el', true);
+        $r = SectionInput::parse(['translations' => [self::EL => ['name' => 'Ψητά']], 'printerIds' => [1], 'optionGroups' => [['title' => 'Sauce', 'choices' => [['name' => 'BBQ', 'price' => 0]]]]], self::LANGS, self::EL, true);
         $this->assertSame([], $r['errors']);
-        $this->assertSame(['el' => ['name' => 'Ψητά', 'description' => null]], $r['data']['translations']);
+        $this->assertSame([self::EL => ['name' => 'Ψητά', 'description' => null]], $r['data']['translations']);
         $this->assertSame([1], $r['data']['printerIds']);
         $this->assertSame('Sauce', $r['data']['optionGroups'][0]['title']);
         $this->assertSame(1, $r['data']['optionGroups'][0]['maxChoices']);
         $this->assertFalse($r['data']['optionGroups'][0]['isRequired']);
 
-        $bad = SectionInput::parse(['printerIds' => 'x'], self::CODES, 'el', true);
+        $bad = SectionInput::parse(['printerIds' => 'x'], self::LANGS, self::EL, true);
         $this->assertArrayHasKey('name', $bad['errors']);
         $this->assertArrayHasKey('printerIds', $bad['errors']);
     }
 
     public function test_malformed_translation_entries_and_array_values_are_rejected(): void
     {
-        $r = TranslationsInput::parse(['en' => 'Souvlaki'], self::CODES, 'el', false, false);
+        $r = TranslationsInput::parse([self::EN => 'Souvlaki'], self::LANGS, self::EL, false, false);
         $this->assertArrayHasKey('translations', $r['errors']);
         $this->assertSame([], $r['translations'], 'nothing is marked for deletion');
 
-        $r = TranslationsInput::parse(['el' => ['name' => ['x']]], self::CODES, 'el', true, true);
+        $r = TranslationsInput::parse([self::EL => ['name' => ['x']]], self::LANGS, self::EL, true, true);
         $this->assertArrayHasKey('name', $r['errors']);
 
         $this->assertNotNull(OptionGroupsInput::parse([['title' => ['x'], 'choices' => [['name' => 'a', 'price' => 0]]]])['error']);
         $this->assertNotNull(OptionGroupsInput::parse([['title' => 'X', 'choices' => [['name' => ['a'], 'price' => 0]]]])['error']);
 
-        $item = ItemInput::parse(['barcode' => ['1'], 'priceUnit' => ['kg']], self::CODES, 'el', false);
+        $item = ItemInput::parse(['barcode' => ['1'], 'priceUnit' => ['kg']], self::LANGS, self::EL, false);
         $this->assertArrayHasKey('barcode', $item['errors']);
         $this->assertArrayHasKey('priceUnit', $item['errors']);
     }

@@ -6,6 +6,7 @@ namespace Tests\Support;
 
 use Application\Services\Translator;
 use Doctrine\ORM\EntityManager;
+use Domain\Entities\Language;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 
@@ -45,5 +46,17 @@ abstract class DatabaseTestCase extends TestCase
         $this->container->set(Translator::class, $this->container->make(Translator::class));
 
         $_SESSION = [];
+    }
+
+    /**
+     * The id of the language with this locale. A language is its row, so the Menus payload and every
+     * translations body key on this id, never on the two-letter code two locales can share.
+     */
+    protected function languageId(string $locale): int
+    {
+        $language = $this->em->getRepository(Language::class)->findOneBy(['locale' => $locale]);
+        $this->assertNotNull($language, sprintf('the %s language row is missing', $locale));
+
+        return $language->getId();
     }
 }

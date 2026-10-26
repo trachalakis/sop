@@ -12,10 +12,11 @@ final class MenuItemSerializer
     /** @param Language[] $languages active languages, in display order */
     public static function toArray(MenuItem $item, array $languages): array
     {
+        // Keyed by language id: two locales can share a two-letter code (pt_PT, pt_BR) and must not share a column.
         $translations = [];
         foreach ($languages as $language) {
-            $t = $item->getTranslation($language->getIsoCode());
-            $translations[$language->getIsoCode()] = ['name' => $t ? $t->getName() : '', 'description' => $t ? ($t->getDescription() ?? '') : ''];
+            $t = $item->getTranslationFor($language);
+            $translations[$language->getId()] = ['name' => $t ? $t->getName() : '', 'description' => $t ? ($t->getDescription() ?? '') : ''];
         }
         $printerIds = [];
         foreach ($item->getPrinters() as $printer) {

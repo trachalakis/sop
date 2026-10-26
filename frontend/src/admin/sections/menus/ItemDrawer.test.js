@@ -2,22 +2,22 @@ import { describe, it, expect, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import ItemDrawer from './ItemDrawer.vue'
 
-const languages = [{ id: 2, code: 'el', name: 'Ελληνικά' }, { id: 1, code: 'en', name: 'English' }]
+const languages = [{ id: 2, code: 'el_GR', name: 'Ελληνικά' }, { id: 1, code: 'en_EN', name: 'English' }]
 const printers = [{ id: 1, name: 'Κουζίνα' }, { id: 2, name: 'Μπαρ' }]
 const sections = [
-  { id: 10, position: 1, printerIds: [1], translations: { el: { name: 'Σαλάτες' }, en: { name: 'Salads' } } },
-  { id: 20, position: 2, printerIds: [], translations: { el: { name: 'Κυρίως' }, en: { name: '' } } },
+  { id: 10, position: 1, printerIds: [1], translations: { 2: { name: 'Σαλάτες' }, 1: { name: 'Salads' } } },
+  { id: 20, position: 2, printerIds: [], translations: { 2: { name: 'Κυρίως' }, 1: { name: '' } } },
 ]
 const existing = {
   id: 1, sectionId: 10, position: 1, price: 8.5, priceUnit: 'item', isActive: true, inStock: false, isArchived: false, printerIds: [2],
   optionGroups: [{ id: 7, title: 'Μέγεθος', isRequired: true, maxChoices: 1, position: 1, choices: [{ id: 70, name: 'Μεγάλο', price: 1.5, position: 1 }] }],
-  translations: { el: { name: 'Χωριάτικη', description: 'Με φέτα' }, en: { name: 'Greek salad', description: null } },
+  translations: { 2: { name: 'Χωριάτικη', description: 'Με φέτα' }, 1: { name: 'Greek salad', description: null } },
 }
 
 function mountDrawer(over = {}) {
   const handlers = { onSave: vi.fn().mockResolvedValue({}), onDelete: vi.fn().mockResolvedValue(undefined), onArchive: vi.fn().mockResolvedValue(true) }
   const w = mount(ItemDrawer, {
-    props: { open: true, item: null, sectionId: 20, menuName: 'À la carte', sections, languages, defaultLanguage: 'el', printers, busy: false, ...handlers, ...over },
+    props: { open: true, item: null, sectionId: 20, menuName: 'À la carte', sections, languages, defaultLanguageId: 2, printers, busy: false, ...handlers, ...over },
     attachTo: document.body,
   })
   return { w, ...handlers, ...over }
@@ -56,7 +56,7 @@ describe('ItemDrawer', () => {
     expect(id).toBeNull()
     expect(body).toEqual({
       sectionId: 20,
-      translations: { el: { name: 'Μπριζόλα', description: null }, en: { name: '', description: null } },
+      translations: { 2: { name: 'Μπριζόλα', description: null }, 1: { name: '', description: null } },
       price: 14.9,
       priceUnit: 'kg',
       isActive: true,

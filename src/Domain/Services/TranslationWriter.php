@@ -12,20 +12,20 @@ use Domain\Entities\MenuItemTranslation;
 use Domain\Entities\MenuSection;
 use Domain\Entities\MenuSectionTranslation;
 
-/** Applies parsed translations (code => {name, description}) to an item or a section. */
+/** Applies parsed translations (language id => {name, description}) to an item or a section. */
 final class TranslationWriter
 {
-    /** @param array<string, array{name:string, description:?string}> $translations @param Language[] $languages */
+    /** @param array<int, array{name:string, description:?string}> $translations @param Language[] $languages */
     public function applyToItem(MenuItem $item, array $translations, array $languages): void
     {
         $collection = self::asCollection($item->getTranslations());
         $item->setTranslations($collection);
-        foreach ($translations as $code => $t) {
-            $language = self::language($languages, (string) $code);
+        foreach ($translations as $languageId => $t) {
+            $language = self::language($languages, (int) $languageId);
             if ($language === null) {
                 continue;
             }
-            $existing = $item->getTranslation($language->getIsoCode());
+            $existing = $item->getTranslationFor($language);
             if ($t['name'] === '' && ($t['description'] ?? null) === null) {
                 if ($existing !== null) {
                     $collection->removeElement($existing);
@@ -43,17 +43,17 @@ final class TranslationWriter
         }
     }
 
-    /** @param array<string, array{name:string, description:?string}> $translations @param Language[] $languages */
+    /** @param array<int, array{name:string, description:?string}> $translations @param Language[] $languages */
     public function applyToSection(MenuSection $section, array $translations, array $languages): void
     {
         $collection = self::asCollection($section->getTranslations());
         $section->setTranslations($collection);
-        foreach ($translations as $code => $t) {
-            $language = self::language($languages, (string) $code);
+        foreach ($translations as $languageId => $t) {
+            $language = self::language($languages, (int) $languageId);
             if ($language === null) {
                 continue;
             }
-            $existing = $section->getTranslation($language->getIsoCode());
+            $existing = $section->getTranslationFor($language);
             if ($t['name'] === '') {
                 if ($existing !== null) {
                     $collection->removeElement($existing);
@@ -71,10 +71,10 @@ final class TranslationWriter
     }
 
     /** @param Language[] $languages */
-    private static function language(array $languages, string $code): ?Language
+    private static function language(array $languages, int $id): ?Language
     {
         foreach ($languages as $language) {
-            if ($language->getIsoCode() === $code) {
+            if ($language->getId() === $id) {
                 return $language;
             }
         }

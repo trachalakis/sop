@@ -8,16 +8,26 @@ let keySeq = 0
 /** Client-only key for v-for over draft groups/choices (the API has no ids for unsaved rows). */
 export function nextKey() { return `k${++keySeq}` }
 
-/** "en" → "EN". */
-export function langLabel(code) { return String(code).slice(0, 2).toUpperCase() }
+/**
+ * A language's short label: "en_EN" → "EN". When another language in the list shares those two letters
+ * — pt_PT beside pt_BR — the whole locale is shown instead ("PT-PT", "PT-BR"), because the point of keying
+ * on the row is that the two are not the same language.
+ */
+export function langLabel(code, languages = []) {
+  const locale = String(code || '')
+  const short = locale.slice(0, 2).toUpperCase()
+  const sharing = languages.filter((l) => String(l.code || '').slice(0, 2).toUpperCase() === short).length
+  return sharing > 1 ? locale.toUpperCase().replace('_', '-') : short
+}
 
-export function nameOf(record, lang) {
-  const tr = record && record.translations ? record.translations[lang] : null
+/** `languageId` keys `translations`: numbers index the payload's string keys without conversion. */
+export function nameOf(record, languageId) {
+  const tr = record && record.translations ? record.translations[languageId] : null
   return tr && tr.name ? tr.name : ''
 }
 
-export function descriptionOf(item, lang) {
-  const tr = item && item.translations ? item.translations[lang] : null
+export function descriptionOf(item, languageId) {
+  const tr = item && item.translations ? item.translations[languageId] : null
   return tr && tr.description ? tr.description : ''
 }
 
@@ -66,24 +76,24 @@ export function optionChips(item) {
   return chips.length > 0 ? chips : [{ tone: 'default', text: t('menus.list.none') }]
 }
 
-/** ctx: { languages, defaultLanguage, printers, sectionNames, searching }. Parts in the spec's order, joined by " · ". */
+/** ctx: { languages, defaultLanguageId, printers, sectionNames, searching }. Parts in the spec's order, joined by " · ". */
 export function itemSubline(item, ctx) {
   const parts = []
   if (!item.isActive) parts.push(t('menus.list.hidden'))
   if (item.isArchived) parts.push(t('menus.list.archived'))
   if (ctx.searching) parts.push(ctx.sectionNames[item.sectionId] || '')
-  const missing = ctx.languages.filter((l) => l.code !== ctx.defaultLanguage && !nameOf(item, l.code)).map((l) => langLabel(l.code))
+  const missing = ctx.languages.filter((l) => l.id !== ctx.defaultLanguageId && !nameOf(item, l.id)).map((l) => langLabel(l.code, ctx.languages))
   if (missing.length > 0) parts.push(t('menus.list.missingName', { lang: missing.join('/') }))
   if (item.printerIds && item.printerIds.length > 0) parts.push(t('menus.list.prints', { names: printerNames(item.printerIds, ctx.printers) }))
-  parts.push(descriptionOf(item, ctx.defaultLanguage) || t('menus.list.noDescription'))
+  parts.push(descriptionOf(item, ctx.defaultLanguageId) || t('menus.list.noDescription'))
   return parts.filter(Boolean).join(' · ')
 }
 
 /** "EN ✓ · DE λείπει" over the non-default languages. */
-export function languageSummary(translations, languages, defaultLanguage) {
+export function languageSummary(translations, languages, defaultLanguageId) {
   return languages
-    .filter((l) => l.code !== defaultLanguage)
-    .map((l) => `${langLabel(l.code)} ${translations[l.code] && translations[l.code].name ? t('menus.translations.ok') : t('menus.translations.missing')}`)
+    .filter((l) => l.id !== defaultLanguageId)
+    .map((l) => `${langLabel(l.code, languages)} ${translations[l.id] && translations[l.id].name ? t('menus.translations.ok') : t('menus.translations.missing')}`)
     .join(' · ')
 }
 
@@ -184,8 +194,8 @@ export function groupProblem(groups) {
 function translationsDraft(record, languages, withDescription) {
   const out = {}
   for (const l of languages) {
-    const tr = record && record.translations ? record.translations[l.code] || {} : {}
-    out[l.code] = withDescription ? { name: tr.name || '', description: tr.description || '' } : { name: tr.name || '' }
+    const tr = record && record.translations ? record.translations[l.id] || {} : {}
+    out[l.id] = withDescription ? { name: tr.name || '', description: tr.description || '' } : { name: tr.name || '' }
   }
   return out
 }
@@ -206,8 +216,8 @@ export function itemDraft(item, { sectionId, languages }) {
 }
 
 /** The first thing blocking a save: 'name' | 'price' | 'group' | null. */
-export function itemDraftProblem(draft, defaultLanguage) {
-  if (!draft.translations[defaultLanguage] || draft.translations[defaultLanguage].name.trim() === '') return 'name'
+export function itemDraftProblem(draft, defaultLanguageId) {
+  if (!draft.translations[defaultLanguageId] || draft.translations[defaultLanguageId].name.trim() === '') return 'name'
   if (parsePrice(draft.price) === null) return 'price'
   if (groupProblem(draft.optionGroups) !== null) return 'group'
   return null
@@ -215,9 +225,10 @@ export function itemDraftProblem(draft, defaultLanguage) {
 
 /** The full ItemInput body. Never includes the advanced fields (barcode, fiscal, drink, quantity). */
 export function itemInput(draft) {
+  // Object.entries gives the ids back as strings; the API parses a numeric key as the language id.
   const translations = {}
-  for (const [code, tr] of Object.entries(draft.translations)) {
-    translations[code] = { name: tr.name.trim(), description: tr.description && tr.description.trim() !== '' ? tr.description.trim() : null }
+  for (const [languageId, tr] of Object.entries(draft.translations)) {
+    translations[languageId] = { name: tr.name.trim(), description: tr.description && tr.description.trim() !== '' ? tr.description.trim() : null }
   }
   return {
     sectionId: draft.sectionId,
@@ -242,7 +253,7 @@ export function sectionDraft(section, languages) {
 
 export function sectionInput(draft) {
   const translations = {}
-  for (const [code, tr] of Object.entries(draft.translations)) translations[code] = { name: tr.name.trim() }
+  for (const [languageId, tr] of Object.entries(draft.translations)) translations[languageId] = { name: tr.name.trim() }
   return { translations, printerIds: [...draft.printerIds], optionGroups: groupsToInput(draft.optionGroups) }
 }
 

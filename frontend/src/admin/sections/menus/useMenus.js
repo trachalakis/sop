@@ -24,12 +24,12 @@ function restorePositions(current, positions, applies = () => true) {
   return current.map((x) => (positions.has(x.id) && applies(x) ? { ...x, position: positions.get(x.id) } : x))
 }
 
-/** State and API calls for the Menus page. props = { list: {menus, languages, printers, defaultLanguage}, menu: detail|null } */
+/** State and API calls for the Menus page. props = { list: {menus, languages, printers, defaultLanguageId}, menu: detail|null } */
 export function useMenus(props) {
   const menus = ref(sortMenus(props.list.menus))
   const languages = props.list.languages
   const printers = props.list.printers
-  const defaultLanguage = props.list.defaultLanguage
+  const defaultLanguageId = props.list.defaultLanguageId
   const menu = ref(props.menu ? clone(props.menu) : null)
   const url = useUrlState(['menu', 'cat', 'item', 'archived'])
   if (menu.value) url.menu.value = String(menu.value.id)
@@ -48,7 +48,7 @@ export function useMenus(props) {
 
   const sections = computed(() => (menu.value ? sortSections(menu.value.sections) : []))
   const items = computed(() => (menu.value ? itemsOf(menu.value) : []))
-  const sectionNames = computed(() => Object.fromEntries(sections.value.map((s) => [s.id, nameOf(s, defaultLanguage)])))
+  const sectionNames = computed(() => Object.fromEntries(sections.value.map((s) => [s.id, nameOf(s, defaultLanguageId)])))
   const currentSection = computed(() => sections.value.find((s) => s.id === catId.value) || null)
   const visible = computed(() => visibleItems(items.value, {
     catId: currentSection.value ? currentSection.value.id : null, q: q.value, showArchived: showArchived.value, sectionNames: sectionNames.value,
@@ -74,7 +74,7 @@ export function useMenus(props) {
     try { return await fn() } finally { inFlight.value-- }
   }
 
-  function itemName(item) { return nameOf(item, defaultLanguage) }
+  function itemName(item) { return nameOf(item, defaultLanguageId) }
 
   /** Updates the counts of `target`'s summary, whichever menu is open by now. */
   function syncCounts(target) {
@@ -232,11 +232,11 @@ export function useMenus(props) {
   async function createSection(name) {
     const target = menu.value
     try {
-      const { section } = await run(() => api.post(`${BASE}/menus/${target.id}/sections`, { translations: { [defaultLanguage]: { name } } }))
+      const { section } = await run(() => api.post(`${BASE}/menus/${target.id}/sections`, { translations: { [defaultLanguageId]: { name } } }))
       target.sections = [...target.sections, section]
       if (menu.value === target) selectCat(section.id)
       syncCounts(target)
-      show(t('menus.cats.added', { name: nameOf(section, defaultLanguage) }))
+      show(t('menus.cats.added', { name: nameOf(section, defaultLanguageId) }))
       return section
     } catch (e) {
       show(e.message)
@@ -268,7 +268,7 @@ export function useMenus(props) {
     const target = menu.value
     const { section } = await run(() => api.put(`${BASE}/sections/${id}`, input))
     target.sections = target.sections.map((s) => (s.id === section.id ? section : s))
-    show(t('menus.cat.toast.saved', { name: nameOf(section, defaultLanguage) }))
+    show(t('menus.cat.toast.saved', { name: nameOf(section, defaultLanguageId) }))
     return section
   }
 
@@ -280,7 +280,7 @@ export function useMenus(props) {
     target.sections = target.sections.filter((s) => s.id !== id)
     if (menu.value === target && catId.value === id) catId.value = null
     syncCounts(target)
-    show(t('menus.cat.toast.deleted', { name: victim ? nameOf(victim, defaultLanguage) : '' }))
+    show(t('menus.cat.toast.deleted', { name: victim ? nameOf(victim, defaultLanguageId) : '' }))
   }
 
   /** Throws. Reloads the menu because many items change. */
@@ -343,7 +343,7 @@ export function useMenus(props) {
   }
 
   return {
-    menus, languages, printers, defaultLanguage, menu, menuId, loading, busy, q, catId, itemId, showArchived, selectedIds,
+    menus, languages, printers, defaultLanguageId, menu, menuId, loading, busy, q, catId, itemId, showArchived, selectedIds,
     sections, items, sectionNames, currentSection, visible, canReorder, openItem, countBySection, liveCount, totalItems, allVisibleSelected,
     selectMenu, setSearch, selectCat, toggleArchived, toggleSelect, toggleSelectAll, clearSelection,
     setActive, setInStock, saveItem, deleteItem, archiveItems, setStock, moveItem,

@@ -5,24 +5,26 @@ import {
   itemDraft, itemDraftProblem, itemInput, sectionDraft, sectionInput, itemsMissingGroups, groupsFromApi,
 } from './menus.js'
 
-const languages = [{ id: 2, code: 'el', name: 'Ελληνικά' }, { id: 1, code: 'en', name: 'English' }]
+const languages = [{ id: 2, code: 'el_GR', name: 'Ελληνικά' }, { id: 1, code: 'en_EN', name: 'English' }]
 const printers = [{ id: 1, name: 'Κουζίνα' }, { id: 2, name: 'Μπαρ' }]
 const sections = [
-  { id: 10, position: 1, translations: { el: { name: 'Σαλάτες' }, en: { name: 'Salads' } } },
-  { id: 20, position: 2, translations: { el: { name: 'Κυρίως' }, en: { name: '' } } },
+  { id: 10, position: 1, translations: { 2: { name: 'Σαλάτες' }, 1: { name: 'Salads' } } },
+  { id: 20, position: 2, translations: { 2: { name: 'Κυρίως' }, 1: { name: '' } } },
 ]
 const sectionNames = { 10: 'Σαλάτες', 20: 'Κυρίως' }
 const item = (over) => ({
   id: 1, sectionId: 10, position: 1, price: 8.5, priceUnit: 'item', isActive: true, inStock: true, isArchived: false,
-  printerIds: [], optionGroups: [], translations: { el: { name: 'Χωριάτικη', description: 'Με φέτα' }, en: { name: 'Greek salad', description: null } },
+  printerIds: [], optionGroups: [], translations: { 2: { name: 'Χωριάτικη', description: 'Με φέτα' }, 1: { name: 'Greek salad', description: null } },
   ...over,
 })
 
 describe('text helpers', () => {
   it('langLabel, nameOf, normalize', () => {
-    expect(langLabel('en')).toBe('EN')
-    expect(nameOf(item(), 'el')).toBe('Χωριάτικη')
-    expect(nameOf(item(), 'de')).toBe('')
+    expect(langLabel('en_EN')).toBe('EN')
+    expect(langLabel('pt_BR', [{ id: 8, code: 'pt_PT' }, { id: 9, code: 'pt_BR' }])).toBe('PT-BR')
+    expect(langLabel('pt_BR', [{ id: 9, code: 'pt_BR' }])).toBe('PT')
+    expect(nameOf(item(), 2)).toBe('Χωριάτικη')
+    expect(nameOf(item(), 3)).toBe('')
     expect(normalize('  Σαλάτα ')).toBe('σαλατα')
     expect(normalize('Ελιές')).toBe(normalize('ελιεσ'))
   })
@@ -47,8 +49,8 @@ describe('text helpers', () => {
 describe('visibleItems', () => {
   const items = [
     item({ id: 1 }),
-    item({ id: 2, sectionId: 20, translations: { el: { name: 'Μπριζόλα', description: 'Σχάρας' }, en: { name: 'Steak', description: null } } }),
-    item({ id: 3, sectionId: 20, isArchived: true, translations: { el: { name: 'Παλιό πιάτο', description: null }, en: { name: '', description: null } } }),
+    item({ id: 2, sectionId: 20, translations: { 2: { name: 'Μπριζόλα', description: 'Σχάρας' }, 1: { name: 'Steak', description: null } } }),
+    item({ id: 3, sectionId: 20, isArchived: true, translations: { 2: { name: 'Παλιό πιάτο', description: null }, 1: { name: '', description: null } } }),
   ]
 
   it('hides archived items unless asked and filters by category', () => {
@@ -73,15 +75,15 @@ describe('row composition', () => {
   })
 
   it('itemSubline joins the parts in order', () => {
-    const ctx = { languages, defaultLanguage: 'el', printers, sectionNames, searching: true }
-    const it1 = item({ isActive: false, isArchived: true, printerIds: [2], translations: { el: { name: 'Χ', description: 'Με φέτα' }, en: { name: '', description: null } } })
+    const ctx = { languages, defaultLanguageId: 2, printers, sectionNames, searching: true }
+    const it1 = item({ isActive: false, isArchived: true, printerIds: [2], translations: { 2: { name: 'Χ', description: 'Με φέτα' }, 1: { name: '', description: null } } })
     expect(itemSubline(it1, ctx)).toBe('Κρυφό · Αρχειοθετημένο · Σαλάτες · Χωρίς όνομα EN · Εκτυπώνει: Μπαρ · Με φέτα')
-    expect(itemSubline(item({ translations: { el: { name: 'Χ', description: null }, en: { name: 'X', description: null } } }), { ...ctx, searching: false })).toBe('—')
+    expect(itemSubline(item({ translations: { 2: { name: 'Χ', description: null }, 1: { name: 'X', description: null } } }), { ...ctx, searching: false })).toBe('—')
   })
 
   it('languageSummary lists the other languages', () => {
-    expect(languageSummary(item().translations, languages, 'el')).toBe('EN ✓')
-    expect(languageSummary({ el: { name: 'Χ' }, en: { name: '' } }, [...languages, { id: 3, code: 'de', name: 'Deutsch' }], 'el')).toBe('EN λείπει · DE λείπει')
+    expect(languageSummary(item().translations, languages, 2)).toBe('EN ✓')
+    expect(languageSummary({ 2: { name: 'Χ' }, 1: { name: '' } }, [...languages, { id: 3, code: 'de_DE', name: 'Deutsch' }], 2)).toBe('EN λείπει · DE λείπει')
   })
 })
 
@@ -137,33 +139,33 @@ describe('drafts', () => {
   })
 
   it('itemDraft starts new items from the category and copies existing ones', () => {
-    const fresh = itemDraft(null, { sectionId: 20, languages, defaultLanguage: 'el' })
+    const fresh = itemDraft(null, { sectionId: 20, languages, defaultLanguageId: 2 })
     expect(fresh).toMatchObject({ id: null, sectionId: 20, price: '', priceUnit: 'item', isActive: true, inStock: true, sameAsCategory: true, printerIds: [], optionGroups: [] })
-    expect(fresh.translations).toEqual({ el: { name: '', description: '' }, en: { name: '', description: '' } })
-    const existing = itemDraft(item({ price: 11, printerIds: [2], optionGroups: [{ id: 7, title: 'Μέγεθος', isRequired: true, maxChoices: 1, position: 1, choices: [{ id: 70, name: 'Μεγάλο', price: 1.5, position: 1 }] }] }), { sectionId: 10, languages, defaultLanguage: 'el' })
+    expect(fresh.translations).toEqual({ 2: { name: '', description: '' }, 1: { name: '', description: '' } })
+    const existing = itemDraft(item({ price: 11, printerIds: [2], optionGroups: [{ id: 7, title: 'Μέγεθος', isRequired: true, maxChoices: 1, position: 1, choices: [{ id: 70, name: 'Μεγάλο', price: 1.5, position: 1 }] }] }), { sectionId: 10, languages, defaultLanguageId: 2 })
     expect(existing).toMatchObject({ id: 1, price: '11,00', sameAsCategory: false, printerIds: [2] })
-    expect(existing.translations.en).toEqual({ name: 'Greek salad', description: '' })
+    expect(existing.translations[1]).toEqual({ name: 'Greek salad', description: '' })
     expect(existing.optionGroups[0]).toMatchObject({ title: 'Μέγεθος', isRequired: true, maxChoices: 1 })
     expect(existing.optionGroups[0].choices[0]).toMatchObject({ name: 'Μεγάλο', price: '1,50' })
     expect(existing.optionGroups[0].key).toBeDefined()
   })
 
   it('itemDraftProblem and itemInput', () => {
-    const draft = itemDraft(null, { sectionId: 20, languages, defaultLanguage: 'el' })
-    expect(itemDraftProblem(draft, 'el')).toBe('name')
-    draft.translations.el.name = 'Νέο'
-    expect(itemDraftProblem(draft, 'el')).toBe('price')
+    const draft = itemDraft(null, { sectionId: 20, languages, defaultLanguageId: 2 })
+    expect(itemDraftProblem(draft, 2)).toBe('name')
+    draft.translations[2].name = 'Νέο'
+    expect(itemDraftProblem(draft, 2)).toBe('price')
     draft.price = '7,90'
-    expect(itemDraftProblem(draft, 'el')).toBeNull()
+    expect(itemDraftProblem(draft, 2)).toBeNull()
     draft.optionGroups = groupsFromApi([{ title: 'Σως', isRequired: false, maxChoices: 2, choices: [{ name: 'Τζατζίκι', price: 0 }] }])
     draft.optionGroups[0].choices[0].name = ''
-    expect(itemDraftProblem(draft, 'el')).toBe('group')
+    expect(itemDraftProblem(draft, 2)).toBe('group')
     draft.optionGroups[0].choices[0].name = 'Τζατζίκι'
     draft.sameAsCategory = false
     draft.printerIds = [1]
     expect(itemInput(draft)).toEqual({
       sectionId: 20,
-      translations: { el: { name: 'Νέο', description: null }, en: { name: '', description: null } },
+      translations: { 2: { name: 'Νέο', description: null }, 1: { name: '', description: null } },
       price: 7.9,
       priceUnit: 'item',
       isActive: true,
@@ -178,9 +180,9 @@ describe('drafts', () => {
 
   it('sectionDraft / sectionInput and itemsMissingGroups', () => {
     const draft = sectionDraft({ ...sections[0], printerIds: [1], optionGroups: [{ title: 'Μέγεθος', isRequired: true, maxChoices: 1, choices: [{ name: 'Μικρό', price: 0 }] }] }, languages)
-    expect(draft.translations).toEqual({ el: { name: 'Σαλάτες' }, en: { name: 'Salads' } })
+    expect(draft.translations).toEqual({ 2: { name: 'Σαλάτες' }, 1: { name: 'Salads' } })
     expect(sectionInput(draft)).toEqual({
-      translations: { el: { name: 'Σαλάτες' }, en: { name: 'Salads' } },
+      translations: { 2: { name: 'Σαλάτες' }, 1: { name: 'Salads' } },
       printerIds: [1],
       optionGroups: [{ title: 'Μέγεθος', isRequired: true, maxChoices: 1, choices: [{ name: 'Μικρό', price: 0 }] }],
     })

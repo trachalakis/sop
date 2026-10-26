@@ -13,23 +13,23 @@ import { api, ApiError } from '../../lib/api.js'
 import { useToast } from '../../lib/toast.js'
 import { useMenus } from './useMenus.js'
 
-const languages = [{ id: 2, code: 'el', name: 'Ελληνικά' }, { id: 1, code: 'en', name: 'English' }]
+const languages = [{ id: 2, code: 'el_GR', name: 'Ελληνικά' }, { id: 1, code: 'en_EN', name: 'English' }]
 const printers = [{ id: 1, name: 'Κουζίνα' }]
 const item = (over) => ({
   id: 1, sectionId: 10, position: 1, price: 8.5, priceUnit: 'item', isActive: true, inStock: true, isArchived: false,
-  printerIds: [], optionGroups: [], translations: { el: { name: 'Χωριάτικη', description: null }, en: { name: '', description: null } }, ...over,
+  printerIds: [], optionGroups: [], translations: { 2: { name: 'Χωριάτικη', description: null }, 1: { name: '', description: null } }, ...over,
 })
-const section = (over) => ({ id: 10, menuId: 1, position: 1, isActive: true, translations: { el: { name: 'Σαλάτες' }, en: { name: '' } }, printerIds: [1], optionGroups: [], itemCount: 2, ...over })
+const section = (over) => ({ id: 10, menuId: 1, position: 1, isActive: true, translations: { 2: { name: 'Σαλάτες' }, 1: { name: '' } }, printerIds: [1], optionGroups: [], itemCount: 2, ...over })
 
 function detail() {
   return {
     id: 1, name: 'À la carte', note: null, menuType: 'a_la_carte', isActive: true,
-    sections: [section(), section({ id: 20, position: 2, translations: { el: { name: 'Κυρίως' }, en: { name: '' } }, itemCount: 1 })],
+    sections: [section(), section({ id: 20, position: 2, translations: { 2: { name: 'Κυρίως' }, 1: { name: '' } }, itemCount: 1 })],
     items: [
       item({ id: 1, sectionId: 10, position: 1 }),
       item({ id: 2, sectionId: 10, position: 2, isArchived: true }),
       item({ id: 3, sectionId: 10, position: 3 }),
-      item({ id: 4, sectionId: 20, position: 1, translations: { el: { name: 'Μπριζόλα', description: null }, en: { name: 'Steak', description: null } } }),
+      item({ id: 4, sectionId: 20, position: 1, translations: { 2: { name: 'Μπριζόλα', description: null }, 1: { name: 'Steak', description: null } } }),
     ],
   }
 }
@@ -41,7 +41,7 @@ function props(over = {}) {
         { id: 1, name: 'À la carte', note: null, menuType: 'a_la_carte', isActive: true, sectionCount: 2, itemCount: 3, archivedCount: 1 },
         { id: 7, name: 'Stuff', note: null, menuType: 'stuff', isActive: true, sectionCount: 1, itemCount: 5, archivedCount: 0 },
       ],
-      languages, printers, defaultLanguage: 'el',
+      languages, printers, defaultLanguageId: 2,
     },
     menu: detail(),
     ...over,
@@ -157,7 +157,7 @@ describe('useMenus', () => {
     expect(api.put).toHaveBeenCalledWith('/admin/api/items/1', { price: 9, sectionId: 20 })
     expect(m.items.value.map((x) => x.id)).toEqual([2, 3, 4, 1])
     expect(useToast().message.value).toBe('Αποθηκεύτηκε · Χωριάτικη')
-    api.post.mockResolvedValueOnce({ item: item({ id: 5, sectionId: 10, position: 4, translations: { el: { name: 'Νέο' }, en: { name: '' } } }) })
+    api.post.mockResolvedValueOnce({ item: item({ id: 5, sectionId: 10, position: 4, translations: { 2: { name: 'Νέο' }, 1: { name: '' } } }) })
     await m.saveItem({ sectionId: 10 }, null)
     expect(api.post).toHaveBeenCalledWith('/admin/api/sections/10/items', { sectionId: 10 })
     expect(m.items.value.map((x) => x.id)).toEqual([2, 3, 5, 4, 1])
@@ -218,9 +218,9 @@ describe('useMenus', () => {
 
   it('createSection appends and selects; moveSection is optimistic with rollback; deleteSection clears the url', async () => {
     const m = useMenus(props())
-    api.post.mockResolvedValueOnce({ section: section({ id: 30, position: 3, translations: { el: { name: 'Γλυκά' }, en: { name: '' } }, itemCount: 0 }) })
+    api.post.mockResolvedValueOnce({ section: section({ id: 30, position: 3, translations: { 2: { name: 'Γλυκά' }, 1: { name: '' } }, itemCount: 0 }) })
     await m.createSection('Γλυκά')
-    expect(api.post).toHaveBeenCalledWith('/admin/api/menus/1/sections', { translations: { el: { name: 'Γλυκά' } } })
+    expect(api.post).toHaveBeenCalledWith('/admin/api/menus/1/sections', { translations: { 2: { name: 'Γλυκά' } } })
     expect(m.sections.value.map((s) => s.id)).toEqual([10, 20, 30])
     expect(m.catId.value).toBe(30)
     expect(m.menus.value[0].sectionCount).toBe(3)
@@ -270,13 +270,13 @@ describe('useMenus', () => {
   it('copy toasts the result and refreshes the list counts', async () => {
     const m = useMenus(props())
     api.post.mockResolvedValueOnce({ copied: 2, skipped: 1 })
-    api.get.mockResolvedValueOnce({ menus: [{ ...props().list.menus[0] }, { ...props().list.menus[1], itemCount: 7 }], languages, printers, defaultLanguage: 'el' })
+    api.get.mockResolvedValueOnce({ menus: [{ ...props().list.menus[0] }, { ...props().list.menus[1], itemCount: 7 }], languages, printers, defaultLanguageId: 2 })
     await m.copyItems([1, 3], [7], false)
     expect(api.post).toHaveBeenCalledWith('/admin/api/items/copy', { ids: [1, 3], targetMenuIds: [7], overwrite: false })
     expect(useToast().message.value).toBe('Αντιγράφηκαν 2, παραλείφθηκαν 1')
     expect(m.menus.value[1].itemCount).toBe(7)
     api.post.mockResolvedValueOnce({ copied: 3, skipped: 0 })
-    api.get.mockResolvedValueOnce({ menus: props().list.menus, languages, printers, defaultLanguage: 'el' })
+    api.get.mockResolvedValueOnce({ menus: props().list.menus, languages, printers, defaultLanguageId: 2 })
     await m.copySection(10, [7], true)
     expect(api.post).toHaveBeenCalledWith('/admin/api/sections/10/copy', { targetMenuIds: [7], overwrite: true })
   })
@@ -287,7 +287,7 @@ describe('useMenus', () => {
     await m.moveSection(20, -1)
     expect(m.sections.value.map((s) => s.id)).toEqual([20, 10])
     expect(m.items.value.map((x) => x.id)).toEqual([4, 1, 2, 3])
-    api.post.mockResolvedValueOnce({ item: item({ id: 5, sectionId: 20, position: 2, translations: { el: { name: 'Νέο' }, en: { name: '' } } }) })
+    api.post.mockResolvedValueOnce({ item: item({ id: 5, sectionId: 20, position: 2, translations: { 2: { name: 'Νέο' }, 1: { name: '' } } }) })
     await m.saveItem({ sectionId: 20 }, null)
     expect(m.items.value.map((x) => x.id)).toEqual([4, 5, 1, 2, 3])
     m.selectCat(10)
@@ -333,7 +333,7 @@ describe('useMenus', () => {
     let rejectOrder
     api.put.mockImplementationOnce(() => new Promise((resolve, reject) => { rejectOrder = reject }))
     const moving = m.moveSection(20, -1)
-    api.post.mockResolvedValueOnce({ section: section({ id: 30, position: 3, translations: { el: { name: 'Γλυκά' }, en: { name: '' } }, itemCount: 0 }) })
+    api.post.mockResolvedValueOnce({ section: section({ id: 30, position: 3, translations: { 2: { name: 'Γλυκά' }, 1: { name: '' } }, itemCount: 0 }) })
     await m.createSection('Γλυκά')
     rejectOrder(new ApiError(500, 'error', 'Σφάλμα'))
     await moving
@@ -342,7 +342,7 @@ describe('useMenus', () => {
   })
 
   it('starts without a menu when the list is empty', () => {
-    const m = useMenus(props({ list: { menus: [], languages, printers, defaultLanguage: 'el' }, menu: null }))
+    const m = useMenus(props({ list: { menus: [], languages, printers, defaultLanguageId: 2 }, menu: null }))
     expect(m.menu.value).toBeNull()
     expect(m.visible.value).toEqual([])
     expect(m.sections.value).toEqual([])

@@ -37,7 +37,7 @@ final class ItemsApiTest extends ApiTestCase
     {
         [, $section] = $this->sectionWithDefault();
         $create = $this->call(CreateItem::class, 'POST', '/admin/api/sections/' . $section->getId() . '/items', [
-            'translations' => ['el' => ['name' => 'Μπριζόλα', 'description' => 'Χοιρινή']],
+            'translations' => [$this->languageId('el_GR') => ['name' => 'Μπριζόλα', 'description' => 'Χοιρινή']],
             'price' => 12.5, 'priceUnit' => 'item',
         ], ['id' => (string) $section->getId()]);
         $this->assertSame(201, $create->getStatusCode(), (string) $create->getBody());
@@ -45,20 +45,20 @@ final class ItemsApiTest extends ApiTestCase
         $this->assertSame(1, $item['position']);
         $this->assertTrue($item['isActive']);
         $this->assertTrue($item['inStock']);
-        $this->assertSame('Χοιρινή', $item['translations']['el']['description']);
+        $this->assertSame('Χοιρινή', $item['translations'][$this->languageId('el_GR')]['description']);
         $this->assertSame(['Side'], array_column($item['optionGroups'], 'title'), 'section defaults copied');
         $this->assertTrue($item['optionGroups'][0]['isRequired']);
         $this->assertSame([], $item['printerIds']);
 
         $explicit = $this->call(CreateItem::class, 'POST', '/admin/api/sections/' . $section->getId() . '/items', [
-            'translations' => ['el' => ['name' => 'Ψάρι']], 'price' => 52, 'priceUnit' => 'kg', 'optionGroups' => [],
+            'translations' => [$this->languageId('el_GR') => ['name' => 'Ψάρι']], 'price' => 52, 'priceUnit' => 'kg', 'optionGroups' => [],
         ], ['id' => (string) $section->getId()]);
         $this->assertSame(201, $explicit->getStatusCode());
         $this->assertSame([], $this->json($explicit)['item']['optionGroups']);
         $this->assertSame('kg', $this->json($explicit)['item']['priceUnit']);
         $this->assertSame(2, $this->json($explicit)['item']['position']);
 
-        $bad = $this->call(CreateItem::class, 'POST', '/admin/api/sections/' . $section->getId() . '/items', ['translations' => ['en' => ['name' => 'x']], 'price' => -1], ['id' => (string) $section->getId()]);
+        $bad = $this->call(CreateItem::class, 'POST', '/admin/api/sections/' . $section->getId() . '/items', ['translations' => [$this->languageId('en_EN') => ['name' => 'x']], 'price' => -1], ['id' => (string) $section->getId()]);
         $this->assertSame(422, $bad->getStatusCode());
         $this->assertArrayHasKey('name', $this->json($bad)['error']['fields']);
         $this->assertArrayHasKey('price', $this->json($bad)['error']['fields']);
@@ -79,7 +79,7 @@ final class ItemsApiTest extends ApiTestCase
 
         $upd = $this->call(UpdateItem::class, 'PUT', '/admin/api/items/' . $id, [
             'inStock' => false, 'price' => '11.00',
-            'translations' => ['en' => ['name' => 'Burger EN', 'description' => 'Beef']],
+            'translations' => [$this->languageId('en_EN') => ['name' => 'Burger EN', 'description' => 'Beef']],
             'optionGroups' => [['title' => 'Cooked', 'isRequired' => true, 'maxChoices' => 1, 'choices' => [['name' => 'Medium', 'price' => 0], ['name' => 'Well', 'price' => 0]]]],
             'printerIds' => $printer ? [$printer->getId()] : [],
         ], ['id' => (string) $id]);
@@ -87,8 +87,8 @@ final class ItemsApiTest extends ApiTestCase
         $data = $this->json($upd)['item'];
         $this->assertFalse($data['inStock']);
         $this->assertEquals(11.0, $data['price']);
-        $this->assertSame('Burger el', $data['translations']['el']['name'], 'omitted language untouched');
-        $this->assertSame('Beef', $data['translations']['en']['description']);
+        $this->assertSame('Burger el', $data['translations'][$this->languageId('el_GR')]['name'], 'omitted language untouched');
+        $this->assertSame('Beef', $data['translations'][$this->languageId('en_EN')]['description']);
         $this->assertSame(['Cooked'], array_column($data['optionGroups'], 'title'));
         $this->assertSame($printer ? [$printer->getId()] : [], $data['printerIds']);
         $this->em->clear();
@@ -173,7 +173,7 @@ final class ItemsApiTest extends ApiTestCase
         $before = count($this->em->find(\Domain\Entities\MenuSection::class, $sectionId)->getMenuItems());
         $this->em->clear();
         $create = $this->call(CreateItem::class, 'POST', '/admin/api/sections/' . $sectionId . '/items', [
-            'translations' => ['el' => ['name' => 'X']], 'price' => 1, 'printerIds' => [999999],
+            'translations' => [$this->languageId('el_GR') => ['name' => 'X']], 'price' => 1, 'printerIds' => [999999],
         ], ['id' => (string) $sectionId]);
         $this->assertSame(422, $create->getStatusCode(), (string) $create->getBody());
         $this->assertArrayHasKey('printerIds', $this->json($create)['error']['fields']);
@@ -233,5 +233,41 @@ final class ItemsApiTest extends ApiTestCase
 
         $onlyArchived = $this->call(CopyItems::class, 'POST', '/admin/api/items/copy', ['ids' => [$archived->getId()], 'targetMenuIds' => [$targetId]]);
         $this->assertSame(['copied' => 0, 'skipped' => 1], $this->json($onlyArchived));
+    }
+
+    /**
+     * The reason this sub-project re-keyed the Menus payload: pt_PT and pt_BR are one two-letter code and two rows.
+     * Keyed by code, the second column overwrote the first; keyed by the language's id, each keeps its own name.
+     */
+    public function test_two_locales_sharing_an_iso_code_keep_separate_names(): void
+    {
+        [, $section] = $this->sectionWithDefault();
+        $suffix = bin2hex(random_bytes(3));
+        $pt = LanguageEntitiesTest::makeLanguage($this->em, 'pt_PT', 'Portugues PT ' . $suffix, true, 8);
+        $br = LanguageEntitiesTest::makeLanguage($this->em, 'pt_BR', 'Portugues BR ' . $suffix, true, 9);
+        $this->em->flush();
+        $this->assertSame($pt->getIsoCode(), $br->getIsoCode(), 'the premise: one two-letter code, two rows');
+
+        $create = $this->call(CreateItem::class, 'POST', '/admin/api/sections/' . $section->getId() . '/items', [
+            'translations' => [
+                $this->languageId('el_GR') => ['name' => 'Ψωμί'],
+                $pt->getId() => ['name' => 'Pao PT'],
+                $br->getId() => ['name' => 'Pao BR'],
+            ],
+            'price' => 1.5,
+        ], ['id' => (string) $section->getId()]);
+        $this->assertSame(201, $create->getStatusCode(), (string) $create->getBody());
+        $item = $this->json($create)['item'];
+        $this->assertSame('Pao PT', $item['translations'][$pt->getId()]['name']);
+        $this->assertSame('Pao BR', $item['translations'][$br->getId()]['name']);
+
+        $upd = $this->call(UpdateItem::class, 'PUT', '/admin/api/items/' . $item['id'], [
+            'translations' => [$br->getId() => ['name' => 'Paozinho']],
+        ], ['id' => (string) $item['id']]);
+        $this->assertSame(200, $upd->getStatusCode(), (string) $upd->getBody());
+        $data = $this->json($upd)['item'];
+        $this->assertSame('Paozinho', $data['translations'][$br->getId()]['name']);
+        $this->assertSame('Pao PT', $data['translations'][$pt->getId()]['name'], 'the sibling dialect is untouched');
+        $this->assertSame('Ψωμί', $data['translations'][$this->languageId('el_GR')]['name']);
     }
 }

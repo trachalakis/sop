@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Functional;
 
 use Domain\Entities\Extra;
+use Domain\Entities\Language;
 use Domain\Entities\Menu;
 use Domain\Entities\MenuItem;
 use Domain\Entities\OptionGroup;
@@ -145,4 +146,32 @@ final class MenuCopyServiceTest extends DatabaseTestCase
         $this->assertNotSame($burger->getId(), $ids[0]);
         $this->assertCount($sourceCount, $section->getMenuItems(), 'source section unchanged');
     }
+
+    /** The copy map is keyed by language id, so two locales sharing a two-letter code survive an overwrite. */
+    public function test_overwrite_copies_every_language_row_by_id(): void
+    {
+        $suffix = bin2hex(random_bytes(3));
+        $pt = LanguageEntitiesTest::makeLanguage($this->em, 'pt_PT', 'Portugues PT ' . $suffix, true, 8);
+        $br = LanguageEntitiesTest::makeLanguage($this->em, 'pt_BR', 'Portugues BR ' . $suffix, true, 9);
+        $this->em->flush();
+
+        // Both languages are active, so the factory already gave the item a row for each: name them apart.
+        [, , $burger] = $this->sourceMenu();
+        $burger->getTranslationFor($pt)->setName('Hamburguer PT');
+        $burger->getTranslationFor($br)->setName('Hamburguer BR');
+        $target = MenuEntitiesTest::makeMenu($this->em, 'tgt ' . $suffix);
+        $targetSection = MenuEntitiesTest::makeSection($this->em, $target, 'Grill');
+        $existing = MenuEntitiesTest::makeItem($this->em, $targetSection, 'Burger', 99.0, 1);
+        $this->em->flush();
+        $existingId = $existing->getId();
+
+        $this->assertSame(['copied' => 1, 'skipped' => 0], $this->copy->copyItems([$burger], [$target], true));
+        $this->em->flush();
+        $this->em->clear();
+
+        $overwritten = $this->em->find(MenuItem::class, $existingId);
+        $this->assertSame('Hamburguer PT', $overwritten->getTranslationFor($this->em->find(Language::class, $pt->getId()))->getName());
+        $this->assertSame('Hamburguer BR', $overwritten->getTranslationFor($this->em->find(Language::class, $br->getId()))->getName());
+    }
+
 }

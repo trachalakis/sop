@@ -3,12 +3,12 @@ import { mount } from '@vue/test-utils'
 import ItemsTable from './ItemsTable.vue'
 
 const ctx = {
-  languages: [{ id: 2, code: 'el', name: 'Ελληνικά' }, { id: 1, code: 'en', name: 'English' }],
-  defaultLanguage: 'el', printers: [{ id: 1, name: 'Κουζίνα' }], sectionNames: { 10: 'Σαλάτες' }, searching: false,
+  languages: [{ id: 2, code: 'el_GR', name: 'Ελληνικά' }, { id: 1, code: 'en_EN', name: 'English' }],
+  defaultLanguageId: 2, printers: [{ id: 1, name: 'Κουζίνα' }], sectionNames: { 10: 'Σαλάτες' }, searching: false,
 }
 const item = (over) => ({
   id: 1, sectionId: 10, position: 3, price: 12.5, priceUnit: 'item', isActive: true, inStock: true, isArchived: false, printerIds: [],
-  optionGroups: [{ isRequired: true }], translations: { el: { name: 'Χωριάτικη', description: 'Με φέτα' }, en: { name: 'Greek salad', description: null } }, ...over,
+  optionGroups: [{ isRequired: true }], translations: { 2: { name: 'Χωριάτικη', description: 'Με φέτα' }, 1: { name: 'Greek salad', description: null } }, ...over,
 })
 
 function mountTable(over = {}) {

@@ -23,9 +23,10 @@ final class MenusApiTest extends ApiTestCase
         $this->em->flush();
 
         $data = $this->json($this->call(ListMenus::class, 'GET', '/admin/api/menus'));
-        $this->assertSame(['menus', 'languages', 'printers', 'defaultLanguage'], array_keys($data));
-        $this->assertSame('el', $data['defaultLanguage']);
-        $this->assertContains('el', array_column($data['languages'], 'code'));
+        $this->assertSame(['menus', 'languages', 'printers', 'defaultLanguageId'], array_keys($data));
+        $this->assertSame($this->languageId('el_GR'), $data['defaultLanguageId'], 'the default is a row, named by its id');
+        $this->assertContains('el_GR', array_column($data['languages'], 'code'), 'code is the full locale');
+        $this->assertNotContains('el', array_column($data['languages'], 'code'));
         $mine = array_values(array_filter($data['menus'], fn($m) => $m['id'] === $menu->getId()))[0];
         $this->assertSame(['id' => $menu->getId(), 'name' => $menu->getName(), 'note' => null, 'menuType' => 'a_la_carte', 'isActive' => true, 'sectionCount' => 1, 'itemCount' => 1, 'archivedCount' => 0], $mine);
         foreach ($data['printers'] as $p) {
@@ -50,7 +51,7 @@ final class MenusApiTest extends ApiTestCase
         $this->assertSame('take_out', $menu['menuType']);
         $this->assertCount(1, $menu['sections']);
         $this->assertCount(1, $menu['items']);
-        $this->assertSame('Burger el', $menu['items'][0]['translations']['el']['name']);
+        $this->assertSame('Burger el', $menu['items'][0]['translations'][$this->languageId('el_GR')]['name']);
         $this->assertNotSame($source->getId(), $menu['id']);
     }
 
@@ -119,4 +120,24 @@ final class MenusApiTest extends ApiTestCase
         $mine = array_values(array_filter($list['menus'], fn($m) => $m['id'] === $menu['id']))[0];
         $this->assertArrayHasKey('note', $mine);
     }
+
+    /** The payload's language order is the default first, then languages.position — the order Task 6's screen sets. */
+    public function test_languages_are_ordered_by_the_default_then_position(): void
+    {
+        $suffix = bin2hex(random_bytes(3));
+        $late = LanguageEntitiesTest::makeLanguage($this->em, 'zz_ZA', 'Zz late ' . $suffix, true, 50);
+        $early = LanguageEntitiesTest::makeLanguage($this->em, 'zz_ZB', 'Zz early ' . $suffix, true, 20);
+        $hidden = LanguageEntitiesTest::makeLanguage($this->em, 'zz_ZC', 'Zz hidden ' . $suffix, false, 10);
+        $this->em->flush();
+
+        $data = $this->json($this->call(ListMenus::class, 'GET', '/admin/api/menus'));
+        $ids = array_column($data['languages'], 'id');
+        $this->assertSame(
+            [$this->languageId('el_GR'), $this->languageId('en_EN'), $early->getId(), $late->getId()],
+            $ids,
+            'default first, then by position'
+        );
+        $this->assertNotContains($hidden->getId(), $ids, 'inactive languages stay out');
+    }
+
 }

@@ -20,7 +20,7 @@ const props = defineProps({
 })
 
 const {
-  menus, languages, printers, defaultLanguage, menu, menuId, loading, busy, q, catId, itemId, showArchived, selectedIds,
+  menus, languages, printers, defaultLanguageId, menu, menuId, loading, busy, q, catId, itemId, showArchived, selectedIds,
   sections, items, sectionNames, currentSection, visible, canReorder, openItem, countBySection, liveCount, totalItems, allVisibleSelected,
   selectMenu, setSearch, selectCat, toggleArchived, toggleSelect, toggleSelectAll, clearSelection,
   setActive, setInStock, saveItem, deleteItem, archiveItems, setStock, moveItem,
@@ -37,14 +37,14 @@ const searching = computed(() => q.value.trim() !== '')
 const summary = computed(() => t('menus.summary', { menus: menus.value.length, items: totalItems.value }))
 const printHref = computed(() => (menuId.value === null ? null : props.printUrl.replace('{id}', String(menuId.value))))
 const menuName = computed(() => (menu.value ? menu.value.name : ''))
-const catName = computed(() => (currentSection.value ? nameOf(currentSection.value, defaultLanguage) : null))
+const catName = computed(() => (currentSection.value ? nameOf(currentSection.value, defaultLanguageId) : null))
 const listTitle = computed(() => catalogueText({ q: q.value.trim(), catName: catName.value, menuName: menuName.value, n: visible.value.length }))
 const emptyText = computed(() => {
   if (searching.value) return t('menus.list.emptySearch', { q: q.value.trim(), menu: menuName.value })
   if (currentSection.value) return t('menus.list.emptyCat', { menu: menuName.value })
   return t('menus.list.emptyMenu', { menu: menuName.value })
 })
-const ctx = computed(() => ({ languages, defaultLanguage, printers, sectionNames: sectionNames.value, searching: searching.value }))
+const ctx = computed(() => ({ languages, defaultLanguageId, printers, sectionNames: sectionNames.value, searching: searching.value }))
 const itemDrawerOpen = computed(() => newItem.value || openItem.value !== null)
 const drawerItem = computed(() => (newItem.value ? null : openItem.value))
 const drawerKey = computed(() => (newItem.value ? 'new' : openItem.value ? openItem.value.id : 'none'))
@@ -58,11 +58,11 @@ function archiveOne(id, isArchived) { return archiveItems([id], isArchived) }
 
 function openCopyForItems(ids) {
   const only = ids.length === 1 ? items.value.find((x) => x.id === ids[0]) : null
-  copy.value = { kind: 'items', ids: [...ids], what: only ? nameOf(only, defaultLanguage) : t('menus.copy.itemsWhat', { n: ids.length }) }
+  copy.value = { kind: 'items', ids: [...ids], what: only ? nameOf(only, defaultLanguageId) : t('menus.copy.itemsWhat', { n: ids.length }) }
 }
 function openCopyForSection() {
   const s = currentSection.value
-  copy.value = { kind: 'section', sectionId: s.id, what: t('menus.copy.catWhat', { cat: nameOf(s, defaultLanguage), n: countBySection.value[s.id] || 0 }) }
+  copy.value = { kind: 'section', sectionId: s.id, what: t('menus.copy.catWhat', { cat: nameOf(s, defaultLanguageId), n: countBySection.value[s.id] || 0 }) }
 }
 async function onCopy(targetIds, overwrite) {
   if (copy.value.kind === 'section') {
@@ -90,7 +90,7 @@ function onMenuSubmit(input) {
   <div class="bo-page">
     <BoEmpty v-if="!menu && !loading" dashed>{{ t('menus.noMenu') }}</BoEmpty>
     <div v-else class="bo-page--pane" :aria-busy="loading ? 'true' : 'false'">
-      <CategoryPane :sections="sections" :counts="countBySection" :total="liveCount" :selected-id="currentSection ? currentSection.id : null" :busy="busy" :default-language="defaultLanguage" @select="selectCat" @move="moveSection" @settings="catDrawerId = $event" @add="createSection" />
+      <CategoryPane :sections="sections" :counts="countBySection" :total="liveCount" :selected-id="currentSection ? currentSection.id : null" :busy="busy" :default-language-id="defaultLanguageId" @select="selectCat" @move="moveSection" @settings="catDrawerId = $event" @add="createSection" />
 
       <section class="bo-card">
         <div class="bo-toolbar">
@@ -119,7 +119,7 @@ function onMenuSubmit(input) {
     :menu-name="menuName"
     :sections="sections"
     :languages="languages"
-    :default-language="defaultLanguage"
+    :default-language-id="defaultLanguageId"
     :printers="printers"
     :busy="busy"
     :on-save="saveItem"
@@ -136,7 +136,7 @@ function onMenuSubmit(input) {
     :section="catDrawerSection"
     :menu="menu"
     :languages="languages"
-    :default-language="defaultLanguage"
+    :default-language-id="defaultLanguageId"
     :printers="printers"
     :busy="busy"
     :on-save="saveSection"

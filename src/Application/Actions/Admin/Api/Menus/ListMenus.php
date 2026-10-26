@@ -27,7 +27,7 @@ final class ListMenus
             'menus' => array_map(fn(Menu $m) => MenuSerializer::summary($m, $counts[$m->getId()] ?? null), $menus),
             'languages' => LanguageSerializer::collection($this->support->languages()),
             'printers' => PrinterRefSerializer::collection($this->support->activePrinters()),
-            'defaultLanguage' => $this->support->defaultCode(),
+            'defaultLanguageId' => $this->support->defaultId(),
         ]);
     }
 }
