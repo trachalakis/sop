@@ -73,6 +73,23 @@ describe('design system css', () => {
     for (const rule of [...css.matchAll(/\.bo-table--strings\s*\{([^}]*)\}/g)].map((m) => m[1])) {
       expect(rule, 'the string grid fixes its columns in CSS').not.toContain('--bo-cols')
     }
+    // The many-language end: a cell must keep an input's automatic minimum size, because that is what overflows the
+    // row and makes `.bo-table__scroll` scroll. `min-width: 0` instead squashes twelve languages to 55px each,
+    // and `.bo-table--strings`' own `min-width` never engages — the container is already wider than it.
+    const cell = [...css.matchAll(/\.bo-strings__cell\s*\{([^}]*)\}/g)].map((m) => m[1])
+    // The base rule, then the narrow one that gives the wrapped cells a smaller basis.
+    expect(cell.length).toBe(2)
+    for (const rule of cell) expect(rule, 'a string cell may shrink below an input').not.toContain('min-width')
+    expect(cell[0]).toMatch(/flex:\s*1 1 \d+px/)
+  })
+
+  it('lets a refused cell keep its red border while it is being saved again', () => {
+    const rules = [...read('components.css').matchAll(/\.bo-strings__cell\.is-pending([^{]*)\{([^}]*)\}/g)]
+    const bordered = rules.filter((m) => /border-color/.test(m[2]))
+    // One rule tints and one borders: the bordering one must stand aside for a cell that is showing a refusal,
+    // or `is-error`'s red — declared earlier in the file — loses to it and the message points at a green field.
+    expect(bordered.length).toBe(1)
+    expect(bordered[0][1]).toContain(':not(.is-error)')
   })
 
   it('mutes a retired string by its label alone, so the inputs beside it stay full strength', () => {

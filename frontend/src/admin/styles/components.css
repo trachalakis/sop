@@ -537,12 +537,16 @@
 .bo-strings__text { font-size: 14px; overflow-wrap: anywhere; }
 /* The label of a string no template uses any more is quiet; its inputs are not — they still hold real translations. */
 .bo-table__row.is-retired .bo-strings__label { color: var(--bo-ink-3); }
-.bo-strings__cell { display: flex; flex: 1 1 150px; min-width: 0; gap: 3px; }
-.bo-strings__head { flex-direction: row; align-items: center; gap: 6px; }
+/* No `min-width: 0`: the automatic minimum size of an input is what makes a row of eight languages overflow and
+   the shipped `.bo-table__scroll` wrapper scroll, instead of squashing every cell to 95px and then to 55px. */
+.bo-strings__cell { display: flex; flex: 1 1 150px; gap: 3px; }
+.bo-strings__head { align-items: center; gap: 6px; }
 .bo-strings__head-name { min-width: 0; font-size: 12px; text-transform: none; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bo-strings__input { font-size: 14px; }
-/* This cell's write is out. The input keeps its focus and its text — it is `aria-disabled`, not disabled — and says so. */
-.bo-strings__cell.is-pending .bo-input { border-color: var(--bo-accent); background: var(--bo-accent-bg); cursor: progress; }
+/* This cell's write is out. The input keeps its focus and its text — it is `readonly`, never disabled — and says so. */
+.bo-strings__cell.is-pending .bo-input { background: var(--bo-accent-bg); cursor: progress; }
+/* Not over a refusal: a refused cell being saved again still owes the owner its red border. */
+.bo-strings__cell.is-pending:not(.is-error) .bo-input { border-color: var(--bo-accent); }
 .bo-strings__pager { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .bo-strings__page { font-size: 12px; color: var(--bo-ink-3); }
 @media (max-width: 599.98px) {

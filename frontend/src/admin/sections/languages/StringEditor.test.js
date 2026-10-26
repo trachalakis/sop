@@ -130,6 +130,78 @@ describe('StringEditor', () => {
     await blur(w, 41, 12, '  Speichern  ')
     await blur(w, 8, 5, '   ')
     expect(w.emitted('translate')).toBeUndefined()
+    // And the field is left showing exactly what is stored, not the whitespace that was typed around it.
+    expect(input(w, 41, 12).element.value).toBe('Speichern')
+    expect(input(w, 8, 5).element.value).toBe('')
+  })
+
+  /*
+   * The lifecycle this tab is actually about: an answer landing while the owner is still typing. Vue force-patches
+   * the `value` DOM property on EVERY re-render of an input — `patchProp` is called when `next !== prev || key ===
+   * 'value'`, and `patchDOMProp` then assigns `el.value` — so a cell with no draft of its own is overwritten by
+   * any re-render at all: a `pending` change, an `errors` change, a row patched in next door.
+   */
+  it('keeps what is being typed when the cell next door gets its answer', async () => {
+    const w = mountEditor()
+    const field = input(w, 8, 12)
+    field.element.value = 'Tisch'
+    await field.trigger('input')
+
+    // The sibling's write goes out and lands: two re-renders, and a new `strings` array with one row replaced.
+    await w.setProps({ pending: ['41:5'] })
+    await w.setProps({ pending: [], strings: [{ ...save, translations: { ...save.translations, 5: 'Enregistrer' } }, table, retired] })
+
+    expect(input(w, 8, 12).element.value).toBe('Tisch')
+    await blur(w, 8, 12)
+    expect(w.emitted('translate')).toEqual([[{ stringId: 8, languageId: 12, text: 'Tisch' }]])
+  })
+
+  it('shows the text it sent for as long as the write is out, and keeps it when the write is refused', async () => {
+    const w = mountEditor()
+    await blur(w, 41, 12, 'Sichern')
+    expect(w.emitted('translate')).toEqual([[{ stringId: 41, languageId: 12, text: 'Sichern' }]])
+
+    // The write is out: the field must not flash back to the stored text for the duration of its own save.
+    await w.setProps({ pending: ['41:12'] })
+    expect(input(w, 41, 12).element.value).toBe('Sichern')
+
+    // Refused: the owner's text stays in front of them, which is the only thing the message beside it can be about.
+    await w.setProps({ pending: [], errors: { '41:12': 'Η μετάφραση είναι πολύ μεγάλη' } })
+    expect(input(w, 41, 12).element.value).toBe('Sichern')
+    expect(hook(w, 'cell-41-12').find('[data-test="error-41-12"]').exists()).toBe(true)
+  })
+
+  it('hands the cell back to the server once the write has landed', async () => {
+    const w = mountEditor()
+    await blur(w, 8, 12, 'Tisch')
+    const saved = { ...table, translations: { ...table.translations, 12: 'Tisch' } }
+    await w.setProps({ strings: [save, saved, retired] })
+    expect(input(w, 8, 12).element.value).toBe('Tisch')
+
+    // The typing is no longer owed to anyone, so a later answer — another tab, a re-read — is shown as it arrives.
+    await w.setProps({ strings: [save, { ...table, translations: { ...table.translations, 12: 'Tafel' } }, retired] })
+    expect(input(w, 8, 12).element.value).toBe('Tafel')
+  })
+
+  it('leaves unsaved typing behind with the page it was typed on', async () => {
+    const w = mountEditor()
+    const field = input(w, 8, 12)
+    field.element.value = 'Tisch'
+    await field.trigger('input')
+    // A page away and back: the row is a different row of the store now, and nothing was ever sent for it.
+    await w.setProps({ strings: [save] })
+    await w.setProps({ strings })
+    expect(input(w, 8, 12).element.value).toBe('')
+  })
+
+  it('refuses a pending cell at the keyboard rather than swallowing what is typed into it', () => {
+    const w = mountEditor({ pending: ['41:5'] })
+    const cell = input(w, 41, 5)
+    // readonly, never disabled: it keeps focus and stays in the tab order, and the refusal is visible as it is typed.
+    expect(cell.attributes('readonly')).toBeDefined()
+    expect(cell.element.readOnly).toBe(true)
+    expect(cell.element.disabled).toBe(false)
+    expect(input(w, 8, 5).element.readOnly).toBe(false)
   })
 
   it('shows a pending cell as working, aria-disabled but not disabled, and ignores what is typed into it', async () => {
@@ -158,9 +230,13 @@ describe('StringEditor', () => {
   it('renders a field error against that one cell, and nowhere else', () => {
     const message = 'Η μετάφραση είναι πολύ μεγάλη'
     const w = mountEditor({ errors: { '8:12': message } })
-    const error = hook(w, 'error-8-12')
+    const cell = hook(w, 'cell-8-12')
+    // Inside its own cell, not merely somewhere on the page: a refusal rendered away from its control is a refusal
+    // nobody reads, and every other assertion here holds just as well for a block above the table head.
+    const error = cell.find('[data-test="error-8-12"]')
+    expect(error.exists()).toBe(true)
     expect(error.text()).toBe(message)
-    expect(hook(w, 'cell-8-12').classes()).toContain('is-error')
+    expect(cell.classes()).toContain('is-error')
     expect(input(w, 8, 12).attributes('aria-invalid')).toBe('true')
     expect(input(w, 8, 12).attributes('aria-describedby')).toBe(error.attributes('id'))
     // Once on the screen, under the control that caused it — not under the table, and not on the row's other cells.
@@ -194,9 +270,10 @@ describe('StringEditor', () => {
 
     await buttons[1].trigger('click')
     await buttons[0].trigger('click')
-    // '' and 'all' are both the whole store; anything but these three is a 422.
+    // Ruling 5, pinned here: `''`, `all` and `untranslated` are the only values the API answers, and these are the
+    // two this component can emit. (A `toContain` over the legal set on top of this could never fail — any value
+    // that broke it broke the toEqual first.)
     expect(w.emitted('update:only')).toEqual([['untranslated'], ['all']])
-    for (const [value] of w.emitted('update:only')) expect(['', 'all', 'untranslated']).toContain(value)
 
     const filtered = mountEditor({ only: 'untranslated' })
     const marked = filtered.findAll('[data-test="filters"] button')
@@ -258,6 +335,9 @@ describe('StringEditor', () => {
     expect(hook(w, 'no-languages').text()).toBe('Δεν υπάρχει ενεργή γλώσσα για μετάφραση. Προσθέστε ή ενεργοποιήστε μία στις Γλώσσες.')
     expect(w.findAll('[data-test^="input-"]')).toHaveLength(0)
     expect(w.findAll('[data-test^="row-"]')).toHaveLength(0)
+    // And no toolbar over the top of it: a filter over nothing, a search that would answer nothing, and a count of
+    // 137 texts nobody on this screen can type into.
+    for (const name of ['count', 'search', 'filters', 'source-note', 'grid', 'page']) expect(hook(w, name).exists()).toBe(false)
   })
 
   it('says once that the labels are Greek and that a field saves when it is left', () => {
@@ -266,6 +346,14 @@ describe('StringEditor', () => {
       'Τα κείμενα είναι γραμμένα στα Ελληνικά και μεταφράζονται στις παρακάτω γλώσσες. Αποθηκεύονται μόλις φύγετε από το πεδίο.'
     )
     expect(occurrences(w, 'Αποθηκεύονται μόλις φύγετε από το πεδίο.')).toBe(1)
+  })
+
+  it('survives a null pending or errors prop, which a prop default does not cover', async () => {
+    const w = mountEditor({ pending: null, errors: null })
+    expect(w.findAll('[data-test^="input-"]')).toHaveLength(9)
+    expect(input(w, 41, 12).element.readOnly).toBe(false)
+    await blur(w, 8, 12, 'Tisch')
+    expect(w.emitted('translate')).toEqual([[{ stringId: 8, languageId: 12, text: 'Tisch' }]])
   })
 
   it('tells assistive technology when a write is out, and keeps every input live', () => {
