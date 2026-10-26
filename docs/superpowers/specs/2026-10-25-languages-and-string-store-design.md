@@ -168,7 +168,7 @@ catalogue does not list.
   instead, exactly as a person with history is deactivated rather than deleted on the Staff page.
 
 422 `validation`: an unknown or malformed `code`/`locale` (`^[a-z]{2}(_[A-Z]{2})?$`), a duplicate locale, a
-`name` outside 1–64 characters, a `translation` over 2000 characters, a `languageId` that is not an active
+`name` outside 1–32 characters, a `translation` over 2000 characters, a `languageId` that is not an active
 language, a `position` outside 0–999. A present key that does not validate is always 422 — never a
 silent fallback. `translation` may be `''`, which clears it (deleting the row rather than storing empty).
 
@@ -182,7 +182,9 @@ Three mechanics the builder check pinned down:
   fails with a 23505 whenever the new row happens to be written first. `LanguagesRepository::persist()`
   flushing on every call makes that ordering accidental rather than chosen.
 - **`name` is `varchar(32)`**, so the 422 bound is 1–32, not 1–64, and a duplicate name is also rejected in
-  the application: the entity declares `unique: true` on it but no such index exists in the database.
+  the application. (Written when the entity declared `unique: true` on it and no such index existed; Task 1's
+  migration added `languages_name_uniq`, so the database refuses a duplicate too. The application check stays:
+  only it can answer 422 naming the `name` field, where the constraint can only abort the transaction.)
 - **Every write ends with a `LanguageApiSupport::flush()` that clears APCu**, as all five shipped sections do.
   `/admin/graph-ql` caches for 12 hours and `AdminQueryType` exposes `languages`; today's `ToggleLanguage`
   clears the cache for exactly that reason, and this sub-project deletes it.
