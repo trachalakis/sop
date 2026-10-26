@@ -39,6 +39,25 @@ describe('design system css', () => {
     }
   })
 
+  it('tones the translation bar and the quiet chip from the tokens, and gives each tone a rule of its own', () => {
+    const css = read('components.css')
+    const classes = ['.bo-progress__bar--good', '.bo-progress__bar--warn', '.bo-progress__bar--bad', '.bo-chip--muted']
+    const bodies = {}
+    for (const cls of classes) {
+      // A tone the helpers return and the CSS never defines renders as no tone at all — which is what `muted` did.
+      const found = [...css.matchAll(new RegExp(`\\${cls}\\s*\\{([^}]*)\\}`, 'g'))].map((m) => m[1])
+      expect(found.length, `rules for ${cls}`).toBe(1)
+      expect(found[0], `${cls} spells a colour out`).not.toMatch(/#[0-9a-f]{3,8}/i)
+      expect(found[0], `${cls} uses no token`).toMatch(/var\(--bo-/)
+      bodies[cls] = found[0]
+    }
+    const background = (cls) => bodies[cls].match(/background:\s*([^;]+)/)[1].trim()
+    const bars = classes.slice(0, 3).map(background)
+    // Three tones, three tokens: a bar still accent-green at half translated is the thing this guards.
+    expect(new Set(bars).size).toBe(3)
+    expect(background('.bo-progress__bar--good')).toBe('var(--bo-accent)')
+  })
+
   it('the narrow staff table is name, roles and status in three tracks, with no minimum width to scroll against', () => {
     const rules = [...read('components.css').matchAll(/\.bo-table--people\s*\{([^}]*)\}/g)].map((m) => m[1])
     const narrow = rules[rules.length - 1]
