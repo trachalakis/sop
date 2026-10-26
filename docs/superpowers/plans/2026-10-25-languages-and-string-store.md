@@ -285,13 +285,13 @@
 
 ## Manual checklist (owner, at 1280px and 390px)
 
-- [ ] `/admin/languages` lists Ελληνικά and English with real progress figures; Ελληνικά shows 100% interface progress and no Greek column in Κείμενα.
+- [ ] `/admin/languages` lists Ελληνικά and English with real progress figures, and Κείμενα shows no Greek column. Ελληνικά's **interface** figure reads 69/69 — look at the row's parts text or its scope chip, not the bar: the bar is the combined figure over interface + items + sections, so Greek reads under 100% if any in-use item lacks a Greek name, which is §1.6 working correctly.
 - [ ] Click the default radio on English: it refuses, and says 30 menu items have no English name.
 - [ ] Add German from the catalogue; it appears with 0% progress and 69 interface strings to translate.
 - [ ] Translate three strings in Κείμενα, reload, and confirm they stuck; clear one and confirm it empties.
 - [ ] Open an admin page whose text came from one of those three strings and confirm it still renders Greek — the default is still Ελληνικά, so the translation is stored but not shown.
-- [ ] Add `pt_PT` and `pt_BR`, give one menu item a different name in each in Menus, and confirm both survive a save.
+- [ ] Add `pt_PT` and `pt_BR` — the second goes through the add dialog's free-code form — give one menu item a different name in each in Menus, and confirm both survive a save. Give them **different** native names: `languages.name` is unique, so reusing one refuses under Όνομα, which looks like a refusal of the variant and is not.
 - [ ] Reorder the languages, then open the waiter's receipt screen and confirm the picker's order and that it opens on Ελληνικά.
 - [ ] Deactivate German and confirm it disappears from that picker.
-- [ ] Try to delete a language with translations: refused, naming what holds it. Delete a freshly added one: allowed.
-- [ ] 390px: the language rows stack, the editor scrolls horizontally rather than hiding a language column.
+- [ ] A language that holds translations shows **no ×** at all — an em dash, with a hover note saying why (§0.2: delete is refused for anything holding a translation, so the screen never offers the button). There is no refusal to read here, which is the point. Then delete a freshly added one: allowed.
+- [ ] 390px: every language row shows its name, code, default radio, switch and progress without clipping, and the Κείμενα editor **wraps** each row — the label on its own line above the inputs — rather than hiding a language column. (Neither table stacks into cards; the Γλώσσες row stays a row.)
