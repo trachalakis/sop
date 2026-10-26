@@ -234,10 +234,10 @@ Menus editor and print the wrong one on a receipt:
 | `MenuItemSerializer:17-18`, `MenuSectionSerializer:17-18` | key the Menus payload `{el: …, en: …}` | key by language id |
 | `MenuApiSupport:36` (`codes()`), `:29` (ordering) | resolve and sort by code | resolve by id; order by the new `position` |
 | `Api/Menus/Input/TranslationsInput` | parses a body keyed by code | parse by language id |
-| `MenuItemTranslationType:27`, `MenuSectionTranslationType:26` | GraphQL exposes `language` as the ISO code | expose the id, and the locale alongside it |
+| `MenuItemTranslationType:27`, `MenuSectionTranslationType:26` | GraphQL exposes `language` as the ISO code | add `languageId` and `locale` **and keep `language`** |
+| `AcceptRequest:106` (take-out) | sends the ISO code | add `languageId` beside it; **`language` stays** |
 | `LanguageSerializer:13` | exposes `code` as the ISO code | expose the full `locale` as `code` |
 | `MenuCopyService:118` | keys a copy map by code | key by id |
-| `AcceptRequest:106` (take-out) | sends the ISO code | send the locale |
 
 **This is a real expansion of this sub-project, and it is worth being explicit about the cost:** the Menus
 payload's translation keys change shape, so `frontend/src/admin/sections/menus/` — a shipped section with
@@ -245,6 +245,17 @@ its own test suite — changes with it, and so does the receipt builder's
 `_.find(object.translations, t => t.language == isoCode)`. The alternative was to refuse a second language
 sharing a two-letter code, which the owner declined, and refusing it would have been the cheaper lie:
 the Menus editor would have silently shown one column for two languages.
+
+**Corrected during execution, after Task 5's review.** An earlier draft of this spec was read as requiring
+`language` to *become* the id on those three payloads. It must not, and §4's non-goal is why: roughly 35 call
+sites compare `translation.language` to a hard-coded `'el'`/`'en'` — eight ordering and take-out Twig screens,
+`public/assets/js/receipt-canvas.js:115-116`, and **the native iOS app** (`ios/Sources/OrdersApp/Domain/Models.swift:115,140`
+and four of its order services). Renaming the field would change what nine screens render and would blank item
+names in every already-installed iOS build until its users updated — a server-side rename cannot be coordinated
+with an app release. So the three payloads carry **both** identifiers: the receipt builder matches on
+`languageId` and falls back to `language` only when `languageId` is absent, so within one payload the two can
+never disagree. Retiring `language` belongs to a later sub-project, as **additive, then a release, then remove** —
+never a rename.
 
 `Language::getIsoCode()` survives only where a bare two-letter code is genuinely what is wanted — an HTML
 `lang` attribute, say — and never as an identity. Adding a catalogue language writes the catalogue's own
