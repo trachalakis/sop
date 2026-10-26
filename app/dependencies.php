@@ -73,6 +73,7 @@ use Application\Services\ScansReportService;
 use Application\Services\InvoiceParserService;
 use Application\Services\ApiTokenService;
 use Application\Services\TakeOutOrderFactory;
+use Application\Services\Translator;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\ORMSetup;
@@ -111,11 +112,11 @@ return function (ContainerBuilder $containerBuilder) {
 
             $twig = Twig::create($settings['paths'], $options);
 
-            $twig->getEnvironment()->addFilter(new \Twig\TwigFilter('_', function ($string) {
-   				return gettext(trim(preg_replace('/\s+/', ' ', $string)));
-
-   				//return $string;
-   			}));
+            // Resolved lazily, like vite_asset below: this factory runs for every Twig-rendering request, and only a
+            // page that actually renders a |_ should pay for the string store.
+            $twig->getEnvironment()->addFilter(new \Twig\TwigFilter('_', function ($string) use ($c) {
+                return $c->get(Translator::class)->translate((string) $string);
+            }));
 
             $twig->getEnvironment()->addFunction(new \Twig\TwigFunction('vite_asset', function (string $entry) use ($c) {
                 return $c->get(ViteManifest::class)->resolve($entry);
