@@ -27,7 +27,7 @@
                         type="button"
                         class="btn btn-lg me-2"
                         :class="selectedFamilies.length > 0 ? 'btn-primary' : 'btn-secondary'"
-                        :disabled="selectedFamilies.length == 0"
+                        :disabled="selectedFamilies.length == 0 || !activeLanguage.id"
                         @click="print(receiptPrinters[0]);"
                     >
                         <i class="bi bi-printer"></i>
@@ -42,7 +42,7 @@
                                 type="button"
                                 class="btn dropdown-toggle"
                                 :class="selectedFamilies.length > 0 ? 'btn-primary' : 'btn-secondary'"
-                                :disabled="selectedFamilies.length == 0"
+                                :disabled="selectedFamilies.length == 0 || !activeLanguage.id"
                                 data-bs-toggle="dropdown"
                                 aria-expanded="false"
                             >
@@ -139,7 +139,7 @@
                         type="button"
                         class="btn btn-lg me-2"
                         :class="selectedFamilies.length > 0 ? 'btn-primary' : 'btn-secondary'"
-                        :disabled="selectedFamilies.length == 0"
+                        :disabled="selectedFamilies.length == 0 || !activeLanguage.id"
                         @click="print(receiptPrinters[0]); showOptions = false"
                     >
                         <i class="bi bi-printer"></i>
@@ -154,7 +154,7 @@
                                 type="button"
                                 class="btn dropdown-toggle"
                                 :class="selectedFamilies.length > 0 ? 'btn-primary' : 'btn-secondary'"
-                                :disabled="selectedFamilies.length == 0"
+                                :disabled="selectedFamilies.length == 0 || !activeLanguage.id"
                                 data-bs-toggle="dropdown"
                                 aria-expanded="false"
                             >
@@ -216,7 +216,8 @@
 	<script src="/assets/js/lodash.min.js"></script>
 	<script src="/assets/js/epos-2.24.0.js"></script>
 	<script src="/assets/js/translations.js"></script>
-	<script src="/assets/js/receipt-builder.js"></script>
+	{# Bump ?v= whenever receipt-builder.js changes: a cached older copy would lack functions this page calls. #}
+	<script src="/assets/js/receipt-builder.js?v=2026-10-26"></script>
 	<script>
         const img = new Image();
         img.onload = () => {

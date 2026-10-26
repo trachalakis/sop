@@ -179,7 +179,8 @@
 	<script src="/assets/js/epos-2.24.0.js"></script>
 	<script src="/assets/js/jspdf.umd.min.js"></script>
 	<script src="/assets/js/translations.js"></script>
-	<script src="/assets/js/receipt-builder.js"></script>
+	{# Bump ?v= whenever receipt-builder.js changes: a cached older copy would lack functions this page calls. #}
+	<script src="/assets/js/receipt-builder.js?v=2026-10-26"></script>
 	<script>
 		const receiptLogo = new Image();
 		receiptLogo.src = '/assets/logo.webp';
