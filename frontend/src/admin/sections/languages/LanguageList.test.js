@@ -130,7 +130,36 @@ describe('LanguageList', () => {
       expect(radio.element.tagName).toBe('INPUT')
       expect(radio.attributes('type')).toBe('radio')
       expect(radio.attributes('name')).toBe('bo-default-language')
+      // Not one of them is disabled — least of all the checked one, which is the group's only tab stop. Disabling
+      // it is the one change that would quietly undo the keyboard fix.
+      expect(radio.attributes('disabled'), radio.attributes('aria-label')).toBeUndefined()
     }
+  })
+
+  it('keeps the radios live while a write is out, because setDefault does not decline one', () => {
+    const w = mountList({ busy: true })
+    for (const radio of w.findAll('[data-test="default"]')) expect(radio.attributes('disabled')).toBeUndefined()
+  })
+
+  it('puts the dot back where the props say it is when the click is refused', async () => {
+    const w = mountList()
+    const checked = () => w.findAll('[data-test="default"]').map((r) => r.element.checked)
+    const marked = () => w.findAll('.bo-lang__radio').map((l) => l.classes().includes('is-on'))
+    // el, en (the default), de, fr, it.
+    expect(checked()).toEqual([false, true, false, false, false])
+
+    await row(w, 12).find('[data-test="default"]').setValue()
+    expect(w.emitted('default')).toEqual([[12]])
+    await w.setProps({ refusals: { default: { id: 12, message: 'Λείπει το όνομα σε 4 προϊόντα' } } })
+    // The write was refused, so no language changed: the dot and the label must still agree, and both on English.
+    expect(checked()).toEqual([false, true, false, false, false])
+    expect(marked()).toEqual([false, true, false, false, false])
+    expect(row(w, 3).find('[data-test="default-cell"]').text()).toContain('Προεπιλογή')
+
+    // A payload that does move the default moves the dot with it.
+    await w.setProps({ languages: all.map((l) => ({ ...l, isDefault: l.id === 12 })), refusals: {} })
+    expect(checked()).toEqual([false, false, true, false, false])
+    expect(marked()).toEqual([false, false, true, false, false])
   })
 
   it('names each radio after its language, never after the action, so the checked one reads as a state', () => {

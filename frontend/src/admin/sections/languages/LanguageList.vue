@@ -55,7 +55,33 @@ function refusalFor(control, id) {
   return refusal && refusal.id === id && refusal.message ? refusal.message : ''
 }
 
+/** The table, so the radios can be put back where the props say they are. */
+const table = ref(null)
+/** The row the props call the default, as the radios' `value` spells it. */
+const defaultValue = computed(() => {
+  const found = rows.value.find((r) => r.language.isDefault)
+  return found ? String(found.language.id) : ''
+})
+
+/**
+ * Puts every radio back where the props say it is.
+ *
+ * A native radio checks itself the moment it is clicked — and unchecks its neighbours — while `:checked` is only
+ * re-patched when the bound value changes. After a refusal nothing about the languages has changed, so without
+ * this the dot would sit on the row the owner clicked while "Προεπιλογή" stayed on the row that is still the
+ * default, and reverting the clicked radio alone would leave the column with no dot at all. Only a payload moves
+ * the default, and when one lands Vue re-patches these same bindings.
+ */
+function syncRadios() {
+  const root = table.value
+  if (!root) return
+  for (const input of root.querySelectorAll('input[name="bo-default-language"]')) {
+    input.checked = input.value === defaultValue.value
+  }
+}
+
 function pickDefault(language) {
+  syncRadios()
   // Already the default: the radio is checked, and demoting it is a 409. The click is the no-op it looks like.
   if (language.isDefault) return
   emit('default', language.id)
@@ -68,7 +94,7 @@ function removeRow(id) {
 </script>
 
 <template>
-  <section class="bo-card bo-table bo-table--languages" :aria-label="t('languages.title')" :aria-busy="busy ? 'true' : 'false'">
+  <section ref="table" class="bo-card bo-table bo-table--languages" :aria-label="t('languages.title')" :aria-busy="busy ? 'true' : 'false'">
     <div class="bo-table__head">
       <span data-test="head">{{ t('languages.list.columns.order') }}</span>
       <span data-test="head">{{ t('languages.list.columns.language') }}</span>

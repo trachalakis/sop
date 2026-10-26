@@ -131,8 +131,9 @@ describe('AddLanguage', () => {
     expect(fields[0].classes()).toContain('is-error')
     expect(fields[0].find('.bo-field__hint').text()).toBe('Μη έγκυρος κωδικός γλώσσας')
     expect(fields[1].find('.bo-field__hint').text()).toBe('Το όνομα υπάρχει ήδη')
-    // The field messages say it: the generic one is not repeated beside the button.
+    // The field messages say it: the generic one is not repeated beside the button, nor at the top of the dialog.
     expect(w.find('[data-test="form-error"]').exists()).toBe(false)
+    expect(w.find('[data-test="dialog-error"]').exists()).toBe(false)
   })
 
   it('puts a refusal with no field beside the submit it came from', async () => {
@@ -143,6 +144,8 @@ describe('AddLanguage', () => {
     await w.setProps({ refusal: { fields: {}, message: 'Η γλώσσα υπάρχει ήδη' } })
     expect(w.find('[data-test="form-error"]').text()).toBe('Η γλώσσα υπάρχει ήδη')
     expect(w.find('.bo-field.is-error').exists()).toBe(false)
+    // Beside the submit, once: the top of the dialog is for a refusal that has nowhere else to go.
+    expect(w.find('[data-test="dialog-error"]').exists()).toBe(false)
   })
 
   it('puts a refused catalogue pick under the row that was clicked, not on the form', async () => {
@@ -164,10 +167,16 @@ describe('AddLanguage', () => {
     await type(w, 'search', 'deutsch')
     expect(w.findAll('[data-test^="pick-error-"]')).toHaveLength(0)
     expect(w.find('[data-test="dialog-error"]').text()).toBe('Η γλώσσα υπάρχει ήδη')
-    // And so is a refusal that arrives with nothing recorded about what sent it.
-    const fresh = mountDialog({ refusal: { fields: { locale: 'Μη έγκυρος κωδικός γλώσσας' }, message: '' } })
-    expect(fresh.find('[data-test="dialog-error"]').text()).toBe('Μη έγκυρος κωδικός γλώσσας')
+  })
+
+  it('answers nothing it was not asked: a refusal with no submission behind it is not shown', () => {
+    // The `refusal` prop outlives the attempt it describes, so an opening that has submitted nothing has nothing
+    // to answer — otherwise a reopened dialog greets the owner with the last refusal.
+    const fresh = mountDialog({ refusal: { fields: { locale: 'Μη έγκυρος κωδικός γλώσσας' }, message: 'Μη έγκυρα δεδομένα' } })
+    expect(fresh.find('[data-test="dialog-error"]').exists()).toBe(false)
+    expect(fresh.find('[data-test="form-error"]').exists()).toBe(false)
     expect(fresh.find('.bo-field.is-error').exists()).toBe(false)
+    expect(fresh.text()).not.toContain('Μη έγκυρα δεδομένα')
   })
 
   it('forgets the search, the typing and a refusal when it is opened again', async () => {
@@ -181,6 +190,10 @@ describe('AddLanguage', () => {
 
     await w.setProps({ open: false })
     await w.setProps({ open: true })
+    // Including the one at the top of the dialog: the refusal prop is still set, and it answers nothing now.
+    expect(w.find('[data-test="dialog-error"]').exists()).toBe(false)
+    expect(w.find('[data-test="form-error"]').exists()).toBe(false)
+    expect(w.text()).not.toContain('Μη έγκυρος κωδικός γλώσσας')
     expect(w.find('[data-test="search"]').element.value).toBe('')
     expect(w.find('[data-test="code"]').element.value).toBe('')
     expect(w.find('[data-test="name"]').element.value).toBe('')

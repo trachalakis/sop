@@ -51,6 +51,10 @@ describe('design system css', () => {
       expect(found[0], `${cls} uses no token`).toMatch(/var\(--bo-/)
       bodies[cls] = found[0]
     }
+    // The quiet chip keeps the chip background and only quietens the text; a background of its own lightens the
+    // receipt row's chips below every other chip on the screen.
+    expect(bodies['.bo-chip--muted']).not.toMatch(/background/)
+    expect(bodies['.bo-chip--muted']).toMatch(/color:\s*var\(--bo-ink-3\)/)
     const background = (cls) => bodies[cls].match(/background:\s*([^;]+)/)[1].trim()
     const bars = classes.slice(0, 3).map(background)
     // Three tones, three tokens: a bar still accent-green at half translated is the thing this guards.

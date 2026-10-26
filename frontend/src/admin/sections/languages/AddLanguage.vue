@@ -28,6 +28,8 @@ const name = ref('')
 /** What was submitted last — a catalogue code, or the free form — so a refusal lands where the click was. */
 const picked = ref('')
 const custom = ref(false)
+/** Whether anything has been submitted since this opening: a refusal belongs to a click, not to a prop. */
+const submitted = ref(false)
 
 // A reopened dialog starts clean: a search, half-typed free fields and a refusal from the last attempt are all
 // answers to a question the owner is no longer asking.
@@ -38,6 +40,7 @@ watch(() => props.open, (open) => {
   name.value = ''
   picked.value = ''
   custom.value = false
+  submitted.value = false
 })
 
 const matches = computed(() => filterCatalog(props.catalog, q.value))
@@ -57,11 +60,14 @@ const onRow = computed(() => !custom.value && picked.value !== '' && matches.val
 /** Under the row that was clicked: a catalogue pick has no field of its own to carry a refusal. */
 const pickError = (entry) => (onRow.value && picked.value === entry.code ? anyError.value : '')
 /**
- * The last resort, at the top of the dialog: a refusal whose row has been searched or added away, and one that
- * arrives with nothing recorded about what sent it. Without this the message would be computed and rendered
- * nowhere — which is the click that silently did nothing, again.
+ * The last resort, at the top of the dialog: a refusal whose row has been searched or added away, or one this
+ * opening's submission cannot otherwise place. Without it the message would be computed and rendered nowhere —
+ * the click that silently did nothing, again.
+ *
+ * Nothing submitted since the dialog opened means nothing to answer: the `refusal` prop outlives the attempt it
+ * describes, and a reopened dialog that still carried it would greet the owner with the last refusal.
  */
-const dialogError = computed(() => (custom.value || onRow.value ? '' : anyError.value))
+const dialogError = computed(() => (!submitted.value || custom.value || onRow.value ? '' : anyError.value))
 
 const canSubmit = computed(() => !props.busy && code.value.trim() !== '' && name.value.trim() !== '')
 
@@ -69,6 +75,7 @@ function pick(entry) {
   if (props.busy) return
   custom.value = false
   picked.value = entry.code
+  submitted.value = true
   emit('add', { code: entry.code })
 }
 
@@ -76,6 +83,7 @@ function submit() {
   if (!canSubmit.value) return
   custom.value = true
   picked.value = ''
+  submitted.value = true
   emit('add', { locale: code.value.trim(), name: name.value.trim() })
 }
 </script>
