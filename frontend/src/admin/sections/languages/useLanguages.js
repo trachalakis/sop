@@ -299,12 +299,18 @@ export function useLanguages(props) {
   // thing that changes which rows there are).
   watch([q, only, page], () => { quietly(loadStrings()) })
 
-  // Back to the Γλώσσες tab after typing: the progress bars and the summary are what that typing moved.
-  watch(tab, (next) => {
-    if (next !== 'languages' || !progressStale) return
+  /**
+   * Re-reads the payload the progress bars and the summary are drawn from, if a translation has moved them. Called on
+   * the way to the Γλώσσες tab and by setTranslation when its answer lands with that tab already on screen.
+   */
+  function refreshProgress() {
+    if (!progressStale) return
     progressStale = false
     quietly(loadLanguages())
-  })
+  }
+
+  // Back to the Γλώσσες tab after typing: the progress bars and the summary are what that typing moved.
+  watch(tab, (next) => { if (next === 'languages') refreshProgress() })
 
   // The page action renders the first page for the URL it was asked for, and ListStrings echoes WHICH page that was.
   // `q` and `only` are not echoed, so this is the one disagreement between the props and the URL that can be seen —
@@ -432,6 +438,10 @@ export function useLanguages(props) {
       if (cellSeq.get(key) !== seq) return { ok: true }
       strings.value = strings.value.map((s) => (s.id === answer.string.id ? answer.string : s))
       progressStale = true
+      // The ordinary way out of a cell is to click the other tab, which is what blurs the input: the switch — and the
+      // watcher with it — has already happened by the time this answer lands, so the bars in front of the owner would
+      // stay stale until the next trip to Κείμενα and back. Refresh them here instead.
+      if (tab.value === 'languages') refreshProgress()
       return { ok: true }
     } catch (e) {
       return failed(e, loadStrings)

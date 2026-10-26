@@ -222,6 +222,17 @@ describe('useLanguages', () => {
       expect(api.get).not.toHaveBeenCalled()
     })
 
+    it('asks for nothing when the props and the url agree on a page above the first', async () => {
+      // The comparison is against the page the URL asks for, not against 1: a page action that honoured `?page=3`
+      // has already rendered the right rows, and refetching them would be a wasted round trip on every load.
+      window.history.replaceState(null, '', '/admin/languages?tab=texts&page=3')
+      const m = useLanguages(props({ strings: stringsPayload({ total: 120, page: 3, pages: 3 }) }))
+      await flush()
+
+      expect(m.page.value).toBe(3)
+      expect(api.get).not.toHaveBeenCalled()
+    })
+
     it('fetches once when the rendered page is not the page the url asks for', async () => {
       // `ListStrings::payload()` echoes the page it answered, so this one disagreement between the props and the URL
       // IS detectable — and a pager pointing at a page nobody fetched is a lie that never corrects itself.
@@ -750,11 +761,58 @@ describe('useLanguages', () => {
       expect(api.get).toHaveBeenCalledWith('/admin/api/languages')
       expect(m.languages.value[1].progress.interface).toEqual({ done: 6, total: 10 })
 
-      // Nothing typed since: going back and forth does not ask again.
+      // Nothing typed since: going back and forth does not ask again. The two switches are a tick apart, because
+      // setting them in one tick leaves `tab` where it started and the watcher never runs at all.
       m.tab.value = 'texts'
+      await flush()
       m.tab.value = 'languages'
       await flush()
       expect(api.get).toHaveBeenCalledTimes(1)
+    })
+
+    it('re-reads when the answer lands after the owner has already switched tab — the blur-then-click path', async () => {
+      // Clicking the Γλώσσες tab is what blurs the input, so the switch happens first and the watcher sees nothing to
+      // do; the answer arrives on a tab that is already showing the bars this write moved.
+      window.history.replaceState(null, '', '/admin/languages?tab=texts')
+      const m = useLanguages(props())
+      const held = deferred()
+      api.put.mockReturnValueOnce(held.promise)
+
+      const saving = m.setTranslation(1, 3, 'Tisch')
+      m.tab.value = 'languages'
+      await flush()
+      expect(api.get).not.toHaveBeenCalled()
+
+      api.get.mockResolvedValue(payload({ languages: [greek(), english({ progress: { ...HALF, interface: { done: 6, total: 10 } } }), german()] }))
+      held.resolve({ string: str(1, 'Τραπέζι', { 2: 'Table', 3: 'Tisch' }) })
+      await saving
+      await flush()
+
+      expect(api.get).toHaveBeenCalledWith('/admin/api/languages')
+      expect(m.languages.value[1].progress.interface).toEqual({ done: 6, total: 10 })
+
+      // The flag was consumed, not left behind for a switch that has nothing to fetch (a tick apart, or `tab` never
+      // changes and the watcher never runs).
+      m.tab.value = 'texts'
+      await flush()
+      m.tab.value = 'languages'
+      await flush()
+      expect(api.get).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not re-read when a refused translation answers on the Γλώσσες tab', async () => {
+      window.history.replaceState(null, '', '/admin/languages?tab=texts')
+      const m = useLanguages(props())
+      const held = deferred()
+      api.put.mockReturnValueOnce(held.promise)
+
+      const saving = m.setTranslation(1, 3, 'x')
+      m.tab.value = 'languages'
+      held.reject(fail(422, 'validation', 'Μη έγκυρα στοιχεία', { translation: 'Πολύ μεγάλο' }))
+      await saving
+      await flush()
+
+      expect(api.get).not.toHaveBeenCalled()
     })
 
     it('does not let a re-read started on the tab switch undo a write made while it was out', async () => {
@@ -804,9 +862,12 @@ describe('useLanguages', () => {
 
       expect(result).toMatchObject({ ok: false, message: 'Η γλώσσα δεν βρέθηκε' })
       expect(toast()).toBe('Η γλώσσα δεν βρέθηκε')
-      expect(api.get).toHaveBeenCalledWith('/admin/api/languages')
       expect(ids(m)).toEqual([1, 2])
       expect(m.catalog.value.map((c) => c.code)).toEqual(['de', 'fr', 'it'])
+      // German is gone, so the Κείμενα columns moved with it and those rows are stale too: both lists are re-read.
+      await flush()
+      expect(api.get.mock.calls.map((c) => c[0])).toEqual(['/admin/api/languages', '/admin/api/strings'])
+      expect(m.columns.value.map((l) => l.id)).toEqual([2])
     })
 
     it('re-reads after a save, a default switch and a reorder too', async () => {
