@@ -150,7 +150,9 @@ Fields: `id`, `title` (string), `isRequired` (bool), `maxChoices` (int), `positi
   - `copyMenu(Menu $source, Menu $target)`: clones every section of the source (active or not),
     each with its non-archived items, into the new menu (used by create-with-copy).
 - `Domain\Services\DefaultLanguage` (new): `code(): string` reading `settings['defaultLanguage']`
-  (added to `app/settings.php` as `'defaultLanguage' => 'el'`). The API validates "name
+  (added to `app/settings.php` as `'defaultLanguage' => 'el'`). **Superseded 2026-10-26:** sub-project 6
+  moved the default onto `languages.is_default` and removed the setting; the service now exposes
+  `language(): ?Language` and the API resolves the default by row. The API validates "name
   required" against this language; 2b labels the first field with it.
 
 ---
@@ -226,7 +228,8 @@ position, then id. Only groups are serialized; ungrouped extras are not part of 
 ### Inputs and validation
 
 `SectionInput`:
-- `translations`: object keyed by language code; unknown or inactive codes → 422; the
+- `translations`: object keyed by **language id** (corrected 2026-10-26: sub-project 6 made a language's
+  identity its row, so variants like `pt_PT`/`pt_BR` are distinct); an unknown or inactive id → 422; the
   default-language `name` is required (trimmed, 1–128) → 422 `fields.name`; other languages
   optional, empty string deletes the row.
 - `printerIds`: array of ints; unknown or inactive printer → 422 `fields.printerIds`.
@@ -294,7 +297,7 @@ Deploy order: build → composer → run 1, 2, 3, 4 in this order (documented in
 
 Functional tests (`tests/Functional`, `DatabaseTestCase`, own rows, unique names):
 
-- `MenusApiTest`: list shape (menus with counts, languages, printers, defaultLanguage);
+- `MenusApiTest`: list shape (menus with counts, languages, printers, `defaultLanguageId`);
   create empty; create with copy (sections, items, groups, descriptions and printers copied;
   archived items skipped); duplicate name 409; update.
 - `SectionsApiTest`: create with translations, printers and default groups; update replaces
