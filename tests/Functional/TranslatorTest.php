@@ -294,6 +294,9 @@ final class TranslatorTest extends DatabaseTestCase
     {
         // The pair of the test above: proves that render goes through the store, so the Greek there is a miss.
         $default = $this->language('zz_ZZ', true);
+        // migrations/sync_po_strings.php has catalogued this very label; clear it inside the test's transaction so
+        // the fixture below does not collide with the unique index (rolled back in tearDown).
+        $this->em->getConnection()->executeStatement("DELETE FROM po_strings WHERE label = 'Προμήθειες'");
         LanguageEntitiesTest::makeTranslation($this->em, LanguageEntitiesTest::makeString($this->em, 'Προμήθειες'), $default, 'Supplies');
         $this->em->flush();
         $twig = $this->freshContainerWith($this->translator())->get(Twig::class);
