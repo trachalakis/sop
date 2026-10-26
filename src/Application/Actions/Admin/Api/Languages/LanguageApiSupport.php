@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Application\Actions\Admin\Api\Languages;
 
+use Application\Actions\Admin\Api\Languages\Input\LanguageInput;
 use Application\Serializers\LanguageRowSerializer;
+use Application\Services\LanguageCatalog;
 use Doctrine\ORM\EntityManager;
 use Domain\Entities\Language;
 use Domain\Repositories\LanguagesRepository;
@@ -61,9 +63,41 @@ final class LanguageApiSupport
     }
 
     /**
+     * Everything the languages page needs, and the body of every answer this section gives — the reads and the
+     * writes alike.
+     *
+     * A write answers the whole payload rather than `{languages}` alone because the other two keys move with it:
+     * a create spends a catalogue entry, a delete gives one back, and the default switch changes
+     * `summary.defaultCode`. Answering only the array would make every write cost the screen a second GET.
+     */
+    public function payload(): array
+    {
+        $languages = $this->rows();
+        $added = array_column($languages, 'locale');
+
+        // A language is its row: the catalogue entry is hidden once a row holds its locale, and not before (de_AT
+        // does not hide de_DE). The catalogue's own order is kept.
+        $catalog = array_values(array_filter(
+            LanguageCatalog::all(),
+            fn(array $entry) => !in_array($entry['locale'], $added, true)
+        ));
+
+        $default = array_values(array_filter($languages, fn(array $row) => $row['isDefault']))[0] ?? null;
+
+        return [
+            'languages' => $languages,
+            'catalog' => $catalog,
+            'summary' => [
+                'total' => count($languages),
+                'active' => count(array_filter($languages, fn(array $row) => $row['isActive'])),
+                'defaultCode' => $default['code'] ?? null,
+            ],
+        ];
+    }
+
+    /**
      * Every language as the page shows it, in the order the back office set (position, then id so the list never
      * reshuffles). Three queries in all: the languages, their progress, and which of them hold a translation.
-     * Task 7's write endpoints answer `{languages}` with this.
      *
      * @return array<int, array>
      */
@@ -178,6 +212,42 @@ final class LanguageApiSupport
     public static function isDeletable(Language $language, array $holders): bool
     {
         return !$language->getIsDefault() && !in_array($language->getId(), $holders, true);
+    }
+
+    /**
+     * How many translations of each kind the language holds, in one statement. Only the delete refusal asks, and
+     * only to say what is in the way: whether the delete is allowed at all is isDeletable()'s single rule.
+     *
+     * Every row counts, blank or archived or belonging to a retired string, because the `ON DELETE RESTRICT`
+     * foreign keys refuse the delete whatever the row says.
+     *
+     * @return array{interface: int, items: int, sections: int}
+     */
+    public function translationCounts(int $languageId): array
+    {
+        $row = $this->em->getConnection()->fetchAssociative(
+            'SELECT (SELECT COUNT(*) FROM po_string_translations WHERE language_id = :id) AS interface,
+                    (SELECT COUNT(*) FROM menu_item_translations WHERE language_id = :id) AS items,
+                    (SELECT COUNT(*) FROM menu_section_translations WHERE language_id = :id) AS sections',
+            ['id' => $languageId]
+        );
+
+        return [
+            'interface' => (int) $row['interface'],
+            'items' => (int) $row['items'],
+            'sections' => (int) $row['sections'],
+        ];
+    }
+
+    /**
+     * The position a newly added language takes: the end of the list, and never past the 999 the input accepts,
+     * so a create can only ever write a position an update could also have sent.
+     */
+    public function nextPosition(): int
+    {
+        $max = (int) $this->em->getConnection()->fetchOne('SELECT COALESCE(MAX(position), -1) FROM languages');
+
+        return min($max + 1, LanguageInput::MAX_POSITION);
     }
 
     /**

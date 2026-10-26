@@ -4,8 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use Application\Actions\Admin\Api\Languages\CreateLanguage;
+use Application\Actions\Admin\Api\Languages\DeleteLanguage;
+use Application\Actions\Admin\Api\Languages\Input\LanguageInput;
 use Application\Actions\Admin\Api\Languages\LanguageApiSupport;
+use Application\Actions\Admin\Api\Languages\LanguageGuards;
 use Application\Actions\Admin\Api\Languages\ListLanguages;
+use Application\Actions\Admin\Api\Languages\SetDefaultLanguage;
+use Application\Actions\Admin\Api\Languages\UpdateLanguage;
 use Application\Services\LanguageCatalog;
 use Domain\Entities\Language;
 use Domain\Entities\MenuItem;
@@ -584,5 +590,576 @@ final class LanguagesApiTest extends ApiTestCase
             }
         }
         $this->assertSame(ListLanguages::class, $callable, 'GET /admin/api/languages maps to ListLanguages');
+    }
+
+    // ---- write helpers ----------------------------------------------------------------------------------------
+
+    private function post(?array $body): \Psr\Http\Message\ResponseInterface
+    {
+        return $this->call(CreateLanguage::class, 'POST', '/admin/api/languages', $body);
+    }
+
+    private function put(int|string $id, ?array $body): \Psr\Http\Message\ResponseInterface
+    {
+        return $this->call(UpdateLanguage::class, 'PUT', '/admin/api/languages/' . $id, $body, ['id' => (string) $id]);
+    }
+
+    private function makeDefault(int|string $id): \Psr\Http\Message\ResponseInterface
+    {
+        return $this->call(SetDefaultLanguage::class, 'PUT', '/admin/api/languages/' . $id . '/default', null, ['id' => (string) $id]);
+    }
+
+    private function delete(int|string $id): \Psr\Http\Message\ResponseInterface
+    {
+        return $this->call(DeleteLanguage::class, 'DELETE', '/admin/api/languages/' . $id, null, ['id' => (string) $id]);
+    }
+
+    /** @return array|null the language row with this locale */
+    private function rowByLocale(array $payload, string $locale): ?array
+    {
+        foreach ($payload['languages'] as $row) {
+            if ($row['locale'] === $locale) {
+                return $row;
+            }
+        }
+        return null;
+    }
+
+    private function fields(\Psr\Http\Message\ResponseInterface $response): array
+    {
+        return $this->json($response)['error']['fields'] ?? [];
+    }
+
+    private function message(\Psr\Http\Message\ResponseInterface $response): string
+    {
+        return $this->json($response)['error']['message'] ?? '';
+    }
+
+    private function languageCount(): int
+    {
+        return $this->one('SELECT count(*) FROM languages');
+    }
+
+    /**
+     * Gives the language a name on every in-use item and active section, so it can pass the make-default guard.
+     * One statement per table: the live install has 687 in-use items, and 687 round trips would make every test
+     * that needs a promotable language too slow to keep.
+     */
+    private function completeNames(Language $language): void
+    {
+        $conn = $this->em->getConnection();
+        $id = $language->getId();
+        $conn->executeStatement(
+            "INSERT INTO menu_item_translations (menu_item_id, language_id, name)
+             SELECT i.id, ?, 'zz' FROM menu_items i WHERE NOT COALESCE(i.is_archived, false)
+               AND NOT EXISTS (SELECT 1 FROM menu_item_translations t WHERE t.menu_item_id = i.id AND t.language_id = ?)",
+            [$id, $id]
+        );
+        $conn->executeStatement("UPDATE menu_item_translations SET name = 'zz' WHERE language_id = ? AND TRIM(name) = ''", [$id]);
+        $conn->executeStatement(
+            "INSERT INTO menu_section_translations (menu_section_id, language_id, name)
+             SELECT s.id, ?, 'zz' FROM menu_sections s WHERE s.is_active
+               AND NOT EXISTS (SELECT 1 FROM menu_section_translations t WHERE t.menu_section_id = s.id AND t.language_id = ?)",
+            [$id, $id]
+        );
+        $conn->executeStatement("UPDATE menu_section_translations SET name = 'zz' WHERE language_id = ? AND TRIM(name) = ''", [$id]);
+        $this->em->clear();
+    }
+
+    /**
+     * Records every row `languages` is updated in, in the order PostgreSQL writes them, into a temporary table.
+     *
+     * A row-level AFTER trigger is the only observer that sees the order of two statements inside somebody else's
+     * transaction: the endpoint runs on the test's own connection, so nothing outside it can look in while it
+     * works. The temp table, the function and the trigger all live in the test's transaction and go with its
+     * rollback. Deliberately unconditional — a trigger that fired only on a real change could not tell a
+     * statement that was never issued from one that rewrote the same value.
+     */
+    private function auditDefaultChanges(): void
+    {
+        $this->em->getConnection()->executeStatement(
+            "CREATE TEMP TABLE zz_default_audit (seq serial PRIMARY KEY, language_id int, was_default bool, now_default bool);
+             CREATE FUNCTION pg_temp.zz_audit_default() RETURNS trigger AS \$fn\$
+             BEGIN
+                INSERT INTO zz_default_audit (language_id, was_default, now_default) VALUES (NEW.id, OLD.is_default, NEW.is_default);
+                RETURN NULL;
+             END;
+             \$fn\$ LANGUAGE plpgsql;
+             CREATE TRIGGER zz_audit_default_trg AFTER UPDATE ON languages FOR EACH ROW
+                EXECUTE FUNCTION pg_temp.zz_audit_default();"
+        );
+    }
+
+    /** @return array<int, array{0: int, 1: bool, 2: bool}> [language id, before, after], in the order they happened */
+    private function defaultChanges(): array
+    {
+        return array_map(
+            fn(array $row) => [(int) $row['language_id'], (bool) $row['was_default'], (bool) $row['now_default']],
+            $this->em->getConnection()->fetchAllAssociative('SELECT language_id, was_default, now_default FROM zz_default_audit ORDER BY seq')
+        );
+    }
+
+    // ---- create -----------------------------------------------------------------------------------------------
+
+    public function test_create_from_a_catalogue_code_writes_that_catalogues_locale_and_name(): void
+    {
+        $before = $this->payload();
+
+        $response = $this->post(['code' => 'de']);
+
+        $this->assertSame(201, $response->getStatusCode(), (string) $response->getBody());
+        $payload = $this->json($response);
+        $row = $this->rowByLocale($payload, 'de_DE');
+        $this->assertNotNull($row, 'the new language is in the answer');
+        $this->assertSame(['de', 'de_DE', 'Deutsch', 'German'], [$row['code'], $row['locale'], $row['nativeName'], $row['englishName']]);
+        $this->assertSame('de_DE', $this->em->getConnection()->fetchOne('SELECT locale FROM languages WHERE id = ?', [$row['id']]));
+        $this->assertSame(count($before['languages']) + 1, $payload['summary']['total'], 'the summary is recounted');
+        $this->assertNotContains('de_DE', array_column($payload['catalog'], 'locale'), 'the catalogue entry is spent');
+    }
+
+    public function test_a_created_language_is_active_and_is_not_the_default(): void
+    {
+        // Active, because the Κείμενα tab renders one input per ACTIVE language: a language added inactive could
+        // not be translated at all, which is the only reason the owner adds one.
+        $row = $this->rowByLocale($this->json($this->post(['code' => 'fr'])), 'fr_FR');
+
+        $this->assertTrue($row['isActive']);
+        $this->assertFalse($row['isDefault']);
+        $this->assertSame($this->languageId('el_GR'), $this->one('SELECT id FROM languages WHERE is_default'), 'the default is untouched');
+    }
+
+    public function test_create_accepts_a_free_locale_with_its_own_name(): void
+    {
+        $name = $this->unique('Zed');
+
+        $response = $this->post(['locale' => 'zz_ZZ', 'name' => $name]);
+
+        $this->assertSame(201, $response->getStatusCode(), (string) $response->getBody());
+        $row = $this->rowByLocale($this->json($response), 'zz_ZZ');
+        $this->assertSame($name, $row['nativeName']);
+        $this->assertSame($name, $row['englishName'], 'the catalogue does not list it');
+    }
+
+    public function test_create_accepts_a_bare_two_letter_locale(): void
+    {
+        $response = $this->post(['locale' => 'zz', 'name' => $this->unique('Zed')]);
+
+        $this->assertSame(201, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertNotNull($this->rowByLocale($this->json($response), 'zz'), '^[a-z]{2}(_[A-Z]{2})?$ makes the region optional');
+    }
+
+    public function test_a_variant_is_accepted_beside_a_language_that_shares_its_two_letter_code(): void
+    {
+        $this->assertSame(201, $this->post(['locale' => 'pt_PT', 'name' => $this->unique('Portugues')])->getStatusCode());
+
+        $response = $this->post(['locale' => 'pt_BR', 'name' => $this->unique('Brasileiro')]);
+
+        $this->assertSame(201, $response->getStatusCode(), 'a language is its row: pt_BR may stand beside pt_PT');
+        $payload = $this->json($response);
+        $this->assertNotNull($this->rowByLocale($payload, 'pt_PT'));
+        $this->assertNotNull($this->rowByLocale($payload, 'pt_BR'));
+    }
+
+    public function test_create_refuses_an_unknown_or_malformed_catalogue_code(): void
+    {
+        $before = $this->languageCount();
+
+        foreach (['xx', 'DE', 'de_DE', '', 7] as $code) {
+            $response = $this->post(['code' => $code]);
+            $this->assertSame(422, $response->getStatusCode(), var_export($code, true));
+            $this->assertSame(LanguageInput::CODE_UNKNOWN, $this->fields($response)['code'] ?? null, var_export($code, true));
+        }
+        $this->assertSame($before, $this->languageCount(), 'nothing was written');
+    }
+
+    public function test_create_refuses_a_malformed_locale(): void
+    {
+        foreach (['ZZ', 'zzz', 'zz_zz', 'zz_ZZZ', 'zz-ZZ', 'z', '', 'zz_ZZ ex', 42, null] as $locale) {
+            $response = $this->post(['locale' => $locale, 'name' => $this->unique('Zed')]);
+            $this->assertSame(422, $response->getStatusCode(), var_export($locale, true));
+            $this->assertSame(LanguageInput::LOCALE_INVALID, $this->fields($response)['locale'] ?? null, var_export($locale, true));
+        }
+    }
+
+    public function test_create_needs_a_code_or_a_locale(): void
+    {
+        $response = $this->post([]);
+
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertSame(['locale', 'name'], array_keys($this->fields($response)));
+    }
+
+    public function test_create_refuses_a_duplicate_locale_and_a_duplicate_name(): void
+    {
+        $duplicateLocale = $this->post(['locale' => 'el_GR', 'name' => $this->unique('Zed')]);
+        $duplicateName = $this->post(['locale' => 'zz_ZZ', 'name' => 'Ελληνικά']);
+
+        $this->assertSame(422, $duplicateLocale->getStatusCode());
+        $this->assertSame(LanguageGuards::LOCALE_TAKEN, $this->fields($duplicateLocale)['locale'] ?? null);
+        $this->assertSame(422, $duplicateName->getStatusCode());
+        $this->assertSame(LanguageGuards::NAME_TAKEN, $this->fields($duplicateName)['name'] ?? null);
+        $this->assertSame(1, $this->one("SELECT count(*) FROM languages WHERE locale IN ('el_GR', 'zz_ZZ')"), 'only el_GR is there: neither body was written');
+    }
+
+    public function test_a_name_outside_one_to_thirty_two_characters_is_refused(): void
+    {
+        $this->assertSame(422, $this->post(['locale' => 'zz_ZZ', 'name' => ''])->getStatusCode());
+        $this->assertSame(422, $this->post(['locale' => 'zz_ZZ', 'name' => '   '])->getStatusCode(), 'whitespace is not a name');
+        $tooLong = $this->post(['locale' => 'zz_ZZ', 'name' => str_repeat('ά', 33)]);
+        $this->assertSame(422, $tooLong->getStatusCode(), 'languages.name is varchar(32), counted in characters');
+        $this->assertSame(LanguageInput::NAME_INVALID, $this->fields($tooLong)['name'] ?? null);
+
+        $this->assertSame(201, $this->post(['locale' => 'zz_ZZ', 'name' => str_repeat('ά', 32)])->getStatusCode(), '32 fits');
+    }
+
+    public function test_a_position_outside_zero_to_nine_hundred_ninety_nine_is_refused(): void
+    {
+        foreach ([-1, 1000, 1.5, '5', true, null] as $position) {
+            $response = $this->post(['locale' => 'zz_ZZ', 'name' => $this->unique('Zed'), 'position' => $position]);
+            $this->assertSame(422, $response->getStatusCode(), var_export($position, true));
+            $this->assertSame(LanguageInput::POSITION_INVALID, $this->fields($response)['position'] ?? null, var_export($position, true));
+        }
+
+        foreach ([0, 999] as $position) {
+            $response = $this->post(['locale' => 'zz_ZZ', 'name' => $this->unique('Zed'), 'position' => $position]);
+            $this->assertSame(201, $response->getStatusCode(), (string) $response->getBody());
+            $this->assertSame($position, $this->rowByLocale($this->json($response), 'zz_ZZ')['position']);
+            $this->em->getConnection()->executeStatement("DELETE FROM languages WHERE locale = 'zz_ZZ'");
+            $this->em->clear();
+        }
+    }
+
+    public function test_a_position_left_out_appends_and_never_passes_nine_hundred_ninety_nine(): void
+    {
+        $max = $this->one('SELECT COALESCE(MAX(position), -1) FROM languages');
+
+        $appended = $this->post(['locale' => 'zz_ZZ', 'name' => $this->unique('Zed')]);
+
+        $this->assertSame($max + 1, $this->rowByLocale($this->json($appended), 'zz_ZZ')['position']);
+        $this->zz('zy_ZY', true, 999);
+        $capped = $this->post(['locale' => 'zx_ZX', 'name' => $this->unique('Zed')]);
+        $this->assertSame(999, $this->rowByLocale($this->json($capped), 'zx_ZX')['position'], 'min(max + 1, 999)');
+    }
+
+    public function test_present_but_wrong_keys_are_reported_one_by_one_and_nothing_is_written(): void
+    {
+        $before = $this->languageCount();
+
+        $response = $this->post(['locale' => 'ZZ', 'name' => '', 'position' => 1000, 'isActive' => 'yes']);
+
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertSame('validation', $this->json($response)['error']['code']);
+        $this->assertSame(['locale', 'name', 'position', 'isActive'], array_keys($this->fields($response)));
+        $this->assertSame($before, $this->languageCount());
+    }
+
+    public function test_create_refuses_a_body_that_is_not_an_object(): void
+    {
+        $response = $this->post(null);
+
+        $this->assertSame(400, $response->getStatusCode());
+        $this->assertSame('bad_request', $this->json($response)['error']['code']);
+    }
+
+    // ---- update -----------------------------------------------------------------------------------------------
+
+    public function test_update_writes_only_the_keys_that_are_there(): void
+    {
+        $language = $this->zz('zz_ZZ', true, 4);
+        $name = $this->unique('Renamed');
+
+        $response = $this->put($language->getId(), ['name' => $name, 'position' => 7]);
+
+        $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        $row = $this->row($this->json($response), $language->getId());
+        $this->assertSame([$name, 7, true, 'zz_ZZ'], [$row['nativeName'], $row['position'], $row['isActive'], $row['locale']]);
+        $this->assertSame($name, $this->em->getConnection()->fetchOne('SELECT name FROM languages WHERE id = ?', [$language->getId()]));
+
+        $this->put($language->getId(), ['isActive' => false]);
+        $kept = $this->row($this->payload(), $language->getId());
+        $this->assertSame([$name, 7, false], [$kept['nativeName'], $kept['position'], $kept['isActive']], 'the keys left out are untouched');
+    }
+
+    public function test_update_refuses_present_but_wrong_keys_and_writes_nothing(): void
+    {
+        $language = $this->zz('zz_ZZ', true, 4);
+        $name = $language->getName();
+
+        $response = $this->put($language->getId(), ['name' => str_repeat('a', 33), 'position' => -1, 'isActive' => 1]);
+
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertSame(['name', 'position', 'isActive'], array_keys($this->fields($response)));
+        $this->assertSame([$name, 4], [
+            $this->em->getConnection()->fetchOne('SELECT name FROM languages WHERE id = ?', [$language->getId()]),
+            $this->one('SELECT position FROM languages WHERE id = ?', [$language->getId()]),
+        ]);
+    }
+
+    public function test_update_refuses_a_name_another_language_already_holds_but_accepts_the_languages_own(): void
+    {
+        $language = $this->zz();
+
+        $taken = $this->put($language->getId(), ['name' => 'Ελληνικά']);
+        $itsOwn = $this->put($language->getId(), ['name' => $language->getName()]);
+
+        $this->assertSame(422, $taken->getStatusCode());
+        $this->assertSame(LanguageGuards::NAME_TAKEN, $this->fields($taken)['name'] ?? null);
+        $this->assertSame(200, $itsOwn->getStatusCode(), 'resending the stored name is not a duplicate');
+    }
+
+    public function test_the_locale_of_a_language_cannot_be_changed(): void
+    {
+        $language = $this->zz();
+
+        $response = $this->put($language->getId(), ['locale' => 'zy_ZY', 'code' => 'de']);
+
+        $this->assertSame(422, $response->getStatusCode(), 'a key that cannot be honoured is refused, never ignored');
+        $this->assertSame(['locale' => LanguageInput::LOCALE_FIXED, 'code' => LanguageInput::LOCALE_FIXED], $this->fields($response));
+        $this->assertSame('zz_ZZ', $this->em->getConnection()->fetchOne('SELECT locale FROM languages WHERE id = ?', [$language->getId()]));
+    }
+
+    public function test_deactivating_the_default_language_is_refused(): void
+    {
+        $el = $this->languageId('el_GR');
+
+        $response = $this->put($el, ['isActive' => false]);
+
+        $this->assertSame(409, $response->getStatusCode());
+        $this->assertSame('conflict', $this->json($response)['error']['code']);
+        $this->assertSame(LanguageGuards::DEFAULT_DEACTIVATE, $this->message($response));
+        $this->assertTrue((bool) $this->em->getConnection()->fetchOne('SELECT is_active FROM languages WHERE id = ?', [$el]));
+    }
+
+    public function test_the_default_cannot_be_demoted_or_promoted_through_a_plain_update(): void
+    {
+        $el = $this->languageId('el_GR');
+        $other = $this->zz();
+
+        $demote = $this->put($el, ['isDefault' => false]);
+        $promote = $this->put($other->getId(), ['isDefault' => true]);
+        $noop = $this->put($other->getId(), ['isDefault' => false]);
+
+        $this->assertSame(409, $demote->getStatusCode());
+        $this->assertSame(LanguageGuards::DEFAULT_DEMOTE, $this->message($demote));
+        $this->assertSame(409, $promote->getStatusCode());
+        $this->assertSame(LanguageGuards::DEFAULT_ELSEWHERE, $this->message($promote));
+        $this->assertSame(200, $noop->getStatusCode(), 'resending the stored state changes nothing');
+        $this->assertSame($el, $this->one('SELECT id FROM languages WHERE is_default'));
+    }
+
+    public function test_an_update_answers_the_whole_payload(): void
+    {
+        $language = $this->zz();
+
+        $payload = $this->json($this->put($language->getId(), ['isActive' => false]));
+
+        $this->assertSame(['languages', 'catalog', 'summary'], array_keys($payload));
+        $this->assertSame($this->one('SELECT count(*) FROM languages WHERE is_active'), $payload['summary']['active'], 'the summary is recounted');
+    }
+
+    // ---- the default switch -----------------------------------------------------------------------------------
+
+    public function test_making_a_language_the_default_clears_the_old_one_first_in_one_transaction(): void
+    {
+        $el = $this->languageId('el_GR');
+        $language = $this->zz('zz_ZZ', true, 5);
+        $this->completeNames($language);
+        $id = $language->getId();
+        $this->auditDefaultChanges();
+
+        $response = $this->makeDefault($id);
+
+        $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertSame(
+            [[$el, true, false], [$id, false, true]],
+            $this->defaultChanges(),
+            'the old default is cleared BEFORE the new one is set: the partial unique index cannot be deferred, so the other order is a 23505'
+        );
+        $this->assertSame(1, $this->one('SELECT count(*) FROM languages WHERE is_default'));
+        $this->assertSame($id, $this->one('SELECT id FROM languages WHERE is_default'));
+        $payload = $this->json($response);
+        $this->assertTrue($this->row($payload, $id)['isDefault'], 'the answer shows the new default, not the identity map it was read from');
+        $this->assertFalse($this->row($payload, $el)['isDefault']);
+        $this->assertSame('zz', $payload['summary']['defaultCode']);
+    }
+
+    public function test_the_partial_unique_index_is_there_and_cannot_be_deferred(): void
+    {
+        // What makes the order above load-bearing rather than a style choice.
+        $index = $this->em->getConnection()->fetchAssociative(
+            "SELECT indisunique, indimmediate, pg_get_expr(indpred, indrelid) AS predicate
+             FROM pg_index WHERE indexrelid = 'languages_single_default_uniq'::regclass"
+        );
+
+        $this->assertTrue((bool) $index['indisunique']);
+        $this->assertTrue((bool) $index['indimmediate'], 'it is checked per statement, so two defaults never coexist, not even briefly');
+        $this->assertSame('is_default', $index['predicate']);
+    }
+
+    public function test_promoting_the_language_that_is_already_the_default_changes_nothing(): void
+    {
+        $el = $this->languageId('el_GR');
+        $this->auditDefaultChanges();
+
+        $response = $this->makeDefault($el);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame([], $this->defaultChanges(), 'resending the stored state writes nothing at all — not even an UPDATE of the same value');
+        $this->assertSame($el, $this->one('SELECT id FROM languages WHERE is_default'));
+    }
+
+    public function test_an_inactive_language_cannot_become_the_default(): void
+    {
+        $language = $this->zz('zz_ZZ', false);
+        $this->completeNames($language);
+
+        $response = $this->makeDefault($language->getId());
+
+        $this->assertSame(409, $response->getStatusCode());
+        $this->assertSame(LanguageGuards::DEFAULT_INACTIVE, $this->message($response));
+        $this->assertSame($this->languageId('el_GR'), $this->one('SELECT id FROM languages WHERE is_default'));
+    }
+
+    public function test_a_language_missing_menu_names_cannot_become_the_default_and_the_refusal_carries_the_count(): void
+    {
+        $en = $this->languageId('en_EN');
+        $missing = $this->row($this->payload(), $en)['missingDefaultNames'];
+        $this->assertGreaterThan(0, $missing, 'English is missing names on the live install (30 today)');
+
+        $response = $this->makeDefault($en);
+
+        $this->assertSame(409, $response->getStatusCode());
+        $this->assertSame(LanguageGuards::missingNamesRefusal($missing), $this->message($response));
+        $this->assertStringContainsString((string) $missing, $this->message($response), 'the screen can say how many before the click');
+        $this->assertSame($this->languageId('el_GR'), $this->one('SELECT id FROM languages WHERE is_default'));
+    }
+
+    public function test_the_missing_names_refusal_counts_in_singular_and_plural(): void
+    {
+        $this->assertStringContainsString('1 είδος ή κατηγορία', LanguageGuards::missingNamesRefusal(1));
+        $this->assertStringContainsString('30 είδη ή κατηγορίες', LanguageGuards::missingNamesRefusal(30));
+    }
+
+    // ---- delete -----------------------------------------------------------------------------------------------
+
+    public function test_deleting_a_language_that_holds_nothing_removes_it_and_gives_its_catalogue_entry_back(): void
+    {
+        $this->assertSame(201, $this->post(['code' => 'de'])->getStatusCode());
+        $id = $this->one("SELECT id FROM languages WHERE locale = 'de_DE'");
+
+        $response = $this->delete($id);
+
+        $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        $payload = $this->json($response);
+        $this->assertSame(['languages', 'catalog', 'summary'], array_keys($payload));
+        $this->assertNull($this->row($payload, $id));
+        $this->assertSame(0, $this->one('SELECT count(*) FROM languages WHERE id = ?', [$id]));
+        $this->assertContains('de_DE', array_column($payload['catalog'], 'locale'), 'the catalogue offers it again');
+    }
+
+    public function test_deleting_the_default_language_is_refused(): void
+    {
+        $el = $this->languageId('el_GR');
+
+        $response = $this->delete($el);
+
+        $this->assertSame(409, $response->getStatusCode());
+        $this->assertSame(LanguageGuards::DEFAULT_DELETE, $this->message($response));
+        $this->assertSame(1, $this->one('SELECT count(*) FROM languages WHERE id = ?', [$el]));
+    }
+
+    public function test_deleting_a_language_that_holds_translations_is_refused_naming_each_kind(): void
+    {
+        $interface = $this->zz('zz_ZZ');
+        LanguageEntitiesTest::makeTranslation($this->em, LanguageEntitiesTest::makeString($this->em, 'zz.del.' . $this->suffix()), $interface, 'x');
+        $this->em->flush();
+        $menuOnly = $this->zz('zy_ZY');
+        $this->inUseItem('Held ' . $this->suffix()); // seeds a name in every active language, so in both of them
+
+        $both = $this->delete($interface->getId());
+        $menu = $this->delete($menuOnly->getId());
+
+        $this->assertSame(409, $both->getStatusCode());
+        $this->assertSame(LanguageGuards::heldBy(['interface' => 1, 'items' => 1, 'sections' => 1]), $this->message($both));
+        $this->assertSame(409, $menu->getStatusCode());
+        $this->assertSame(LanguageGuards::heldBy(['interface' => 0, 'items' => 1, 'sections' => 1]), $this->message($menu), 'no interface clause when there is none');
+        $this->assertSame(2, $this->one('SELECT count(*) FROM languages WHERE id IN (?, ?)', [$interface->getId(), $menuOnly->getId()]));
+    }
+
+    public function test_the_delete_refusal_names_what_the_language_holds(): void
+    {
+        $this->assertNull(LanguageGuards::heldBy(['interface' => 0, 'items' => 0, 'sections' => 0]));
+        $this->assertSame('Η γλώσσα έχει 1 μετάφραση κειμένου — απενεργοποιήστε την αντί να διαγραφεί', LanguageGuards::heldBy(['interface' => 1, 'items' => 0, 'sections' => 0]));
+        $this->assertSame('Η γλώσσα έχει 2 ονόματα ειδών — απενεργοποιήστε την αντί να διαγραφεί', LanguageGuards::heldBy(['interface' => 0, 'items' => 2, 'sections' => 0]));
+        $this->assertSame('Η γλώσσα έχει 3 μεταφράσεις κειμένων και 1 όνομα κατηγορίας — απενεργοποιήστε την αντί να διαγραφεί', LanguageGuards::heldBy(['interface' => 3, 'items' => 0, 'sections' => 1]));
+        $this->assertSame('Η γλώσσα έχει 1 μετάφραση κειμένου, 2 ονόματα ειδών και 3 ονόματα κατηγοριών — απενεργοποιήστε την αντί να διαγραφεί', LanguageGuards::heldBy(['interface' => 1, 'items' => 2, 'sections' => 3]));
+    }
+
+    public function test_the_support_counts_what_a_language_holds_per_kind(): void
+    {
+        $language = $this->zz();
+        LanguageEntitiesTest::makeTranslation($this->em, LanguageEntitiesTest::makeString($this->em, 'zz.c.' . $this->suffix()), $language, 'x');
+        $this->em->flush();
+        $this->inUseItem('Counted ' . $this->suffix());
+
+        $this->assertSame(['interface' => 1, 'items' => 1, 'sections' => 1], $this->support()->translationCounts($language->getId()));
+        $this->assertSame(['interface' => 0, 'items' => 0, 'sections' => 0], $this->support()->translationCounts(2147483646), 'a language that is not there holds nothing');
+    }
+
+    // ---- ids --------------------------------------------------------------------------------------------------
+
+    public function test_every_endpoint_that_takes_an_id_answers_404_for_one_that_cannot_exist(): void
+    {
+        // 3000000000 is past int4: bound against an id column it makes PostgreSQL raise 22003, which used to be a
+        // 500. RouteId caps it, so it is a plain "not found" like any other stale link.
+        foreach (['999999', '3000000000'] as $id) {
+            foreach ([$this->put($id, ['name' => 'X']), $this->makeDefault($id), $this->delete($id)] as $response) {
+                $this->assertSame(404, $response->getStatusCode(), $id);
+                $this->assertSame('not_found', $this->json($response)['error']['code'], $id);
+            }
+        }
+    }
+
+    // ---- the routes -------------------------------------------------------------------------------------------
+
+    private function routes(): array
+    {
+        $container = $GLOBALS['test_container'];
+        AppFactory::setContainer($container);
+        $app = AppFactory::create();
+        (require __DIR__ . '/../../app/routes.php')($app, $container);
+
+        $routes = [];
+        foreach ($app->getRouteCollector()->getRoutes() as $route) {
+            foreach ($route->getMethods() as $method) {
+                $routes[] = [$method . ' ' . $route->getPattern(), $route->getCallable()];
+            }
+        }
+        return $routes;
+    }
+
+    public function test_the_write_routes_are_registered_in_the_admin_group(): void
+    {
+        $routes = $this->routes();
+        $byPattern = [];
+        foreach ($routes as [$key, $callable]) {
+            $byPattern[$key] = $callable;
+        }
+
+        $this->assertSame(CreateLanguage::class, $byPattern['POST /admin/api/languages'] ?? null);
+        $this->assertSame(UpdateLanguage::class, $byPattern['PUT /admin/api/languages/{id:[0-9]+}'] ?? null);
+        $this->assertSame(SetDefaultLanguage::class, $byPattern['PUT /admin/api/languages/{id:[0-9]+}/default'] ?? null);
+        $this->assertSame(DeleteLanguage::class, $byPattern['DELETE /admin/api/languages/{id:[0-9]+}'] ?? null);
+    }
+
+    public function test_the_default_route_is_declared_before_the_id_route(): void
+    {
+        $patterns = array_column($this->routes(), 0);
+
+        $this->assertLessThan(
+            array_search('PUT /admin/api/languages/{id:[0-9]+}', $patterns, true),
+            array_search('PUT /admin/api/languages/{id:[0-9]+}/default', $patterns, true),
+            'fixed sub-paths go first, as every other section in this file does'
+        );
     }
 }
