@@ -47,7 +47,12 @@ final class SetDefaultLanguage
             $connection->executeStatement('UPDATE languages SET is_default = true WHERE id = ?', [$language->getId()]);
             $connection->commit();
         } catch (\Throwable $e) {
-            $connection->rollBack();
+            // Only if there is still something to roll back: a commit() that throws has already ended the
+            // transaction, and rolling back without one raises a NoActiveTransaction that would bury the real
+            // error on its way out.
+            if ($connection->isTransactionActive()) {
+                $connection->rollBack();
+            }
             throw $e;
         }
 

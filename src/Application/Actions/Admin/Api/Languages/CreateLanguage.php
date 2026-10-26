@@ -23,8 +23,10 @@ final class CreateLanguage
             return JsonResponse::error($response, 400, 'bad_request', 'Αναμενόταν JSON σώμα');
         }
         ['data' => $data, 'errors' => $errors] = LanguageInput::parse($body, true);
-        // Look up only what parsed cleanly, then report every field problem in one answer. parse() keeps a key
-        // out of `data` when it errored, so a lookup error never collides with a parse error.
+        // Look up what parsed, then report every field problem in one answer; `+=` keeps the parse error for a
+        // key the lookup also has something to say about. A valid `code` beside a bad `locale` or `name` leaves
+        // the catalogue's own value in `data`, so the lookup can spend a query on a value the caller never sent —
+        // the parse error wins, the answer is 422 either way, and nothing is written.
         $errors += LanguageGuards::lookupErrors($data, null, $this->support);
         if ($errors !== []) {
             return JsonResponse::error($response, 422, 'validation', 'Μη έγκυρα στοιχεία', $errors);
@@ -35,12 +37,20 @@ final class CreateLanguage
         try {
             $this->support->flush();
         } catch (UniqueConstraintViolationException $e) {
-            // A language added on another screen between the lookup above and this insert. Which column the
-            // index belongs to is all the aborted transaction leaves us to go on; both are 422, as the spec's
-            // list has them, so the field is the only thing at stake.
-            $field = str_contains($e->getMessage(), 'languages_name_uniq') ? 'name' : 'locale';
-            $message = $field === 'name' ? LanguageGuards::NAME_TAKEN : LanguageGuards::LOCALE_TAKEN;
-            return JsonResponse::error($response, 422, 'validation', 'Μη έγκυρα στοιχεία', [$field => $message]);
+            // A language added on another screen between the lookup above and this insert. The index named in
+            // the message is all the aborted transaction leaves us to go on, and only these two mean a taken
+            // value: `languages` also carries its primary key and the single-default index, and reporting a
+            // desynced `languages_id_seq` as "that code is taken" would send the owner after the wrong thing.
+            $taken = [
+                'languages_locale_uniq' => ['locale', LanguageGuards::LOCALE_TAKEN],
+                'languages_name_uniq' => ['name', LanguageGuards::NAME_TAKEN],
+            ];
+            foreach ($taken as $index => [$field, $message]) {
+                if (str_contains($e->getMessage(), $index)) {
+                    return JsonResponse::error($response, 422, 'validation', 'Μη έγκυρα στοιχεία', [$field => $message]);
+                }
+            }
+            throw $e;
         }
 
         return JsonResponse::ok($response, $this->support->payload(), 201);

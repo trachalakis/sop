@@ -25,6 +25,7 @@ final class LanguageInput
     public const POSITION_INVALID = 'Η σειρά πρέπει να είναι ακέραιος από 0 έως 999';
     public const ACTIVE_INVALID = 'Η κατάσταση πρέπει να είναι ναι ή όχι';
     public const DEFAULT_INVALID = 'Η προεπιλογή πρέπει να είναι ναι ή όχι';
+    public const DEFAULT_ON_CREATE = 'Η προεπιλογή ορίζεται από τη λίστα των γλωσσών, όχι κατά την προσθήκη';
 
     /**
      * On create the body is either a catalogue `code` or a free `locale` plus a `name`; on update only the keys
@@ -38,9 +39,10 @@ final class LanguageInput
      * translation tables point at the row through it — so changing it would silently re-label every translation
      * already typed. The key is reported rather than dropped, so a front end that sends it learns that it does.
      *
-     * `isDefault` is read but never written: apply() ignores it. It is here only so refuseOnSave() can refuse a
-     * demotion or a promotion with the 409 the screen shows, instead of a plain update changing the default
-     * behind the back of the transaction that `PUT /{id}/default` needs.
+     * `isDefault` is read but never written: apply() ignores it. On update it is here only so refuseOnSave() can
+     * refuse a demotion or a promotion with the 409 the screen shows, instead of a plain update changing the
+     * default behind the back of the transaction that `PUT /{id}/default` needs. On create it is a 422 whatever
+     * its value — there is no state for it to conflict with yet, and the list is where the default is set.
      *
      * `data` keys: locale, name, position (int), isActive (bool), isDefault (bool, never written).
      *
@@ -96,14 +98,24 @@ final class LanguageInput
             }
         }
 
-        foreach (['isActive' => self::ACTIVE_INVALID, 'isDefault' => self::DEFAULT_INVALID] as $key => $invalid) {
-            if (!array_key_exists($key, $body)) {
-                continue;
-            }
-            if (!is_bool($body[$key])) {
-                $errors[$key] = $invalid;
+        if (array_key_exists('isActive', $body)) {
+            if (!is_bool($body['isActive'])) {
+                $errors['isActive'] = self::ACTIVE_INVALID;
             } else {
-                $data[$key] = $body[$key];
+                $data['isActive'] = $body['isActive'];
+            }
+        }
+
+        if (array_key_exists('isDefault', $body)) {
+            if ($create) {
+                // Whatever its value: a language being added has no state to conflict with, and `false` is the
+                // only value a create could honour anyway, so accepting one and refusing the other would be two
+                // behaviours for one key. Dropping it silently is what this rule exists to prevent.
+                $errors['isDefault'] = self::DEFAULT_ON_CREATE;
+            } elseif (!is_bool($body['isDefault'])) {
+                $errors['isDefault'] = self::DEFAULT_INVALID;
+            } else {
+                $data['isDefault'] = $body['isDefault'];
             }
         }
 

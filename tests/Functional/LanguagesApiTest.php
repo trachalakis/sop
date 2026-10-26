@@ -614,6 +614,29 @@ final class LanguagesApiTest extends ApiTestCase
         return $this->call(DeleteLanguage::class, 'DELETE', '/admin/api/languages/' . $id, null, ['id' => (string) $id]);
     }
 
+    /**
+     * A catalogue entry the install has not spent yet, as the add picker offers it.
+     *
+     * Never a named code: the owner adding German through this very endpoint would make a test that posts
+     * `code: 'de'` answer 422 duplicate locale, and the first catalogue entry left is always addable.
+     */
+    private function unspentCatalogEntry(): array
+    {
+        $catalog = $this->payload()['catalog'];
+        $this->assertNotEmpty($catalog, 'the catalogue has an entry left to add');
+
+        return $catalog[0];
+    }
+
+    /** The id of the language that is the default right now. The screen's headline action moves it. */
+    private function defaultId(): int
+    {
+        $id = $this->one('SELECT id FROM languages WHERE is_default');
+        $this->assertGreaterThan(0, $id, 'one language is the default');
+
+        return $id;
+    }
+
     /** @return array|null the language row with this locale */
     private function rowByLocale(array $payload, string $locale): ?array
     {
@@ -704,28 +727,36 @@ final class LanguagesApiTest extends ApiTestCase
     public function test_create_from_a_catalogue_code_writes_that_catalogues_locale_and_name(): void
     {
         $before = $this->payload();
+        $entry = $this->unspentCatalogEntry();
 
-        $response = $this->post(['code' => 'de']);
+        $response = $this->post(['code' => $entry['code']]);
 
         $this->assertSame(201, $response->getStatusCode(), (string) $response->getBody());
         $payload = $this->json($response);
-        $row = $this->rowByLocale($payload, 'de_DE');
+        $row = $this->rowByLocale($payload, $entry['locale']);
         $this->assertNotNull($row, 'the new language is in the answer');
-        $this->assertSame(['de', 'de_DE', 'Deutsch', 'German'], [$row['code'], $row['locale'], $row['nativeName'], $row['englishName']]);
-        $this->assertSame('de_DE', $this->em->getConnection()->fetchOne('SELECT locale FROM languages WHERE id = ?', [$row['id']]));
+        $this->assertSame(
+            [$entry['code'], $entry['locale'], $entry['native'], $entry['english']],
+            [$row['code'], $row['locale'], $row['nativeName'], $row['englishName']],
+            'the catalogue entry, written as the catalogue has it'
+        );
+        $this->assertSame($entry['locale'], $this->em->getConnection()->fetchOne('SELECT locale FROM languages WHERE id = ?', [$row['id']]));
         $this->assertSame(count($before['languages']) + 1, $payload['summary']['total'], 'the summary is recounted');
-        $this->assertNotContains('de_DE', array_column($payload['catalog'], 'locale'), 'the catalogue entry is spent');
+        $this->assertNotContains($entry['locale'], array_column($payload['catalog'], 'locale'), 'the catalogue entry is spent');
     }
 
     public function test_a_created_language_is_active_and_is_not_the_default(): void
     {
         // Active, because the Κείμενα tab renders one input per ACTIVE language: a language added inactive could
         // not be translated at all, which is the only reason the owner adds one.
-        $row = $this->rowByLocale($this->json($this->post(['code' => 'fr'])), 'fr_FR');
+        $entry = $this->unspentCatalogEntry();
+        $default = $this->defaultId();
+
+        $row = $this->rowByLocale($this->json($this->post(['code' => $entry['code']])), $entry['locale']);
 
         $this->assertTrue($row['isActive']);
         $this->assertFalse($row['isDefault']);
-        $this->assertSame($this->languageId('el_GR'), $this->one('SELECT id FROM languages WHERE is_default'), 'the default is untouched');
+        $this->assertSame($default, $this->defaultId(), 'the default is untouched');
     }
 
     public function test_create_accepts_a_free_locale_with_its_own_name(): void
@@ -853,6 +884,20 @@ final class LanguagesApiTest extends ApiTestCase
         $this->assertSame($before, $this->languageCount());
     }
 
+    public function test_create_refuses_a_present_is_default_whatever_its_value(): void
+    {
+        // Not 409: a language being added has no state to conflict with. Not honoured either way — the list is
+        // where the default is set, and a silently dropped key is what the 422 rule exists to prevent.
+        $before = $this->languageCount();
+
+        foreach ([true, false, 'yes', null] as $value) {
+            $response = $this->post(['locale' => 'zz_ZZ', 'name' => $this->unique('Zed'), 'isDefault' => $value]);
+            $this->assertSame(422, $response->getStatusCode(), var_export($value, true));
+            $this->assertSame(LanguageInput::DEFAULT_ON_CREATE, $this->fields($response)['isDefault'] ?? null, var_export($value, true));
+        }
+        $this->assertSame($before, $this->languageCount(), 'nothing was written');
+    }
+
     public function test_create_refuses_a_body_that_is_not_an_object(): void
     {
         $response = $this->post(null);
@@ -920,22 +965,41 @@ final class LanguagesApiTest extends ApiTestCase
 
     public function test_deactivating_the_default_language_is_refused(): void
     {
-        $el = $this->languageId('el_GR');
+        $default = $this->defaultId();
 
-        $response = $this->put($el, ['isActive' => false]);
+        $response = $this->put($default, ['isActive' => false]);
 
         $this->assertSame(409, $response->getStatusCode());
         $this->assertSame('conflict', $this->json($response)['error']['code']);
         $this->assertSame(LanguageGuards::DEFAULT_DEACTIVATE, $this->message($response));
-        $this->assertTrue((bool) $this->em->getConnection()->fetchOne('SELECT is_active FROM languages WHERE id = ?', [$el]));
+        $this->assertTrue((bool) $this->em->getConnection()->fetchOne('SELECT is_active FROM languages WHERE id = ?', [$default]));
+    }
+
+    public function test_an_already_inactive_default_may_be_sent_is_active_false_again(): void
+    {
+        // The deactivate refusal is about the transition, not the submitted value, exactly as the Staff page's
+        // is: a default that is somehow already inactive is a state to be repaired, and refusing every save of
+        // it would be the screen refusing to help. `DefaultLanguage` falls back to the first active language,
+        // so the install still works while that is true.
+        $conn = $this->em->getConnection();
+        $language = $this->zz('zz_ZZ', false);
+        $conn->executeStatement('UPDATE languages SET is_default = false');
+        $conn->executeStatement('UPDATE languages SET is_default = true WHERE id = ?', [$language->getId()]);
+        $this->em->clear();
+
+        $response = $this->put($language->getId(), ['isActive' => false]);
+
+        $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertFalse((bool) $conn->fetchOne('SELECT is_active FROM languages WHERE id = ?', [$language->getId()]));
+        $this->assertSame($language->getId(), $this->defaultId(), 'it is still the default, and still inactive');
     }
 
     public function test_the_default_cannot_be_demoted_or_promoted_through_a_plain_update(): void
     {
-        $el = $this->languageId('el_GR');
+        $default = $this->defaultId();
         $other = $this->zz();
 
-        $demote = $this->put($el, ['isDefault' => false]);
+        $demote = $this->put($default, ['isDefault' => false]);
         $promote = $this->put($other->getId(), ['isDefault' => true]);
         $noop = $this->put($other->getId(), ['isDefault' => false]);
 
@@ -944,7 +1008,7 @@ final class LanguagesApiTest extends ApiTestCase
         $this->assertSame(409, $promote->getStatusCode());
         $this->assertSame(LanguageGuards::DEFAULT_ELSEWHERE, $this->message($promote));
         $this->assertSame(200, $noop->getStatusCode(), 'resending the stored state changes nothing');
-        $this->assertSame($el, $this->one('SELECT id FROM languages WHERE is_default'));
+        $this->assertSame($default, $this->defaultId());
     }
 
     public function test_an_update_answers_the_whole_payload(): void
@@ -961,7 +1025,7 @@ final class LanguagesApiTest extends ApiTestCase
 
     public function test_making_a_language_the_default_clears_the_old_one_first_in_one_transaction(): void
     {
-        $el = $this->languageId('el_GR');
+        $previous = $this->defaultId();
         $language = $this->zz('zz_ZZ', true, 5);
         $this->completeNames($language);
         $id = $language->getId();
@@ -971,15 +1035,15 @@ final class LanguagesApiTest extends ApiTestCase
 
         $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
         $this->assertSame(
-            [[$el, true, false], [$id, false, true]],
+            [[$previous, true, false], [$id, false, true]],
             $this->defaultChanges(),
             'the old default is cleared BEFORE the new one is set: the partial unique index cannot be deferred, so the other order is a 23505'
         );
         $this->assertSame(1, $this->one('SELECT count(*) FROM languages WHERE is_default'));
-        $this->assertSame($id, $this->one('SELECT id FROM languages WHERE is_default'));
+        $this->assertSame($id, $this->defaultId());
         $payload = $this->json($response);
         $this->assertTrue($this->row($payload, $id)['isDefault'], 'the answer shows the new default, not the identity map it was read from');
-        $this->assertFalse($this->row($payload, $el)['isDefault']);
+        $this->assertFalse($this->row($payload, $previous)['isDefault']);
         $this->assertSame('zz', $payload['summary']['defaultCode']);
     }
 
@@ -998,18 +1062,19 @@ final class LanguagesApiTest extends ApiTestCase
 
     public function test_promoting_the_language_that_is_already_the_default_changes_nothing(): void
     {
-        $el = $this->languageId('el_GR');
+        $default = $this->defaultId();
         $this->auditDefaultChanges();
 
-        $response = $this->makeDefault($el);
+        $response = $this->makeDefault($default);
 
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame([], $this->defaultChanges(), 'resending the stored state writes nothing at all — not even an UPDATE of the same value');
-        $this->assertSame($el, $this->one('SELECT id FROM languages WHERE is_default'));
+        $this->assertSame($default, $this->defaultId());
     }
 
     public function test_an_inactive_language_cannot_become_the_default(): void
     {
+        $default = $this->defaultId();
         $language = $this->zz('zz_ZZ', false);
         $this->completeNames($language);
 
@@ -1017,21 +1082,24 @@ final class LanguagesApiTest extends ApiTestCase
 
         $this->assertSame(409, $response->getStatusCode());
         $this->assertSame(LanguageGuards::DEFAULT_INACTIVE, $this->message($response));
-        $this->assertSame($this->languageId('el_GR'), $this->one('SELECT id FROM languages WHERE is_default'));
+        $this->assertSame($default, $this->defaultId(), 'the default did not move');
     }
 
     public function test_a_language_missing_menu_names_cannot_become_the_default_and_the_refusal_carries_the_count(): void
     {
-        $en = $this->languageId('en_EN');
-        $missing = $this->row($this->payload(), $en)['missingDefaultNames'];
-        $this->assertGreaterThan(0, $missing, 'English is missing names on the live install (30 today)');
+        // A language of this test's own, never a live one: what the owner is missing names in is exactly what
+        // this screen is for, and a language added a moment ago is missing every name there is.
+        $default = $this->defaultId();
+        $language = $this->zz();
+        $missing = $this->row($this->payload(), $language->getId())['missingDefaultNames'];
+        $this->assertGreaterThan(0, $missing, 'a language added a moment ago has no menu names at all');
 
-        $response = $this->makeDefault($en);
+        $response = $this->makeDefault($language->getId());
 
         $this->assertSame(409, $response->getStatusCode());
         $this->assertSame(LanguageGuards::missingNamesRefusal($missing), $this->message($response));
         $this->assertStringContainsString((string) $missing, $this->message($response), 'the screen can say how many before the click');
-        $this->assertSame($this->languageId('el_GR'), $this->one('SELECT id FROM languages WHERE is_default'));
+        $this->assertSame($default, $this->defaultId(), 'the default did not move');
     }
 
     public function test_the_missing_names_refusal_counts_in_singular_and_plural(): void
@@ -1044,8 +1112,9 @@ final class LanguagesApiTest extends ApiTestCase
 
     public function test_deleting_a_language_that_holds_nothing_removes_it_and_gives_its_catalogue_entry_back(): void
     {
-        $this->assertSame(201, $this->post(['code' => 'de'])->getStatusCode());
-        $id = $this->one("SELECT id FROM languages WHERE locale = 'de_DE'");
+        $entry = $this->unspentCatalogEntry();
+        $this->assertSame(201, $this->post(['code' => $entry['code']])->getStatusCode());
+        $id = $this->one('SELECT id FROM languages WHERE locale = ?', [$entry['locale']]);
 
         $response = $this->delete($id);
 
@@ -1054,18 +1123,18 @@ final class LanguagesApiTest extends ApiTestCase
         $this->assertSame(['languages', 'catalog', 'summary'], array_keys($payload));
         $this->assertNull($this->row($payload, $id));
         $this->assertSame(0, $this->one('SELECT count(*) FROM languages WHERE id = ?', [$id]));
-        $this->assertContains('de_DE', array_column($payload['catalog'], 'locale'), 'the catalogue offers it again');
+        $this->assertContains($entry['locale'], array_column($payload['catalog'], 'locale'), 'the catalogue offers it again');
     }
 
     public function test_deleting_the_default_language_is_refused(): void
     {
-        $el = $this->languageId('el_GR');
+        $default = $this->defaultId();
 
-        $response = $this->delete($el);
+        $response = $this->delete($default);
 
         $this->assertSame(409, $response->getStatusCode());
-        $this->assertSame(LanguageGuards::DEFAULT_DELETE, $this->message($response));
-        $this->assertSame(1, $this->one('SELECT count(*) FROM languages WHERE id = ?', [$el]));
+        $this->assertSame(LanguageGuards::DEFAULT_DELETE, $this->message($response), 'the default clause answers before anything it holds');
+        $this->assertSame(1, $this->one('SELECT count(*) FROM languages WHERE id = ?', [$default]));
     }
 
     public function test_deleting_a_language_that_holds_translations_is_refused_naming_each_kind(): void

@@ -40,9 +40,13 @@ final class UpdateLanguage
         LanguageInput::apply($language, $data);
         try {
             $this->support->flush();
-        } catch (UniqueConstraintViolationException) {
-            // A rename that collided with one made on another screen since the lookup above; only `name` is
-            // writable here, so there is nothing to tell apart.
+        } catch (UniqueConstraintViolationException $e) {
+            // A rename that collided with one made on another screen since the lookup above. `name` is the only
+            // unique column this endpoint can write, so any other index in the message is a different fault and
+            // must not be dressed up as a taken name (see CreateLanguage).
+            if (!str_contains($e->getMessage(), 'languages_name_uniq')) {
+                throw $e;
+            }
             return JsonResponse::error($response, 422, 'validation', 'Μη έγκυρα στοιχεία', ['name' => LanguageGuards::NAME_TAKEN]);
         }
 
