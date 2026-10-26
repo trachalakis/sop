@@ -72,14 +72,14 @@ final class LanguageApiSupport
         /** @var Language[] $languages */
         $languages = $this->languages->findBy([], ['position' => 'asc', 'id' => 'asc']);
         $progress = $this->progress();
-        $holders = array_flip($this->translationHolders());
+        $holders = $this->translationHolders();
 
         return array_map(
             fn(Language $l) => LanguageRowSerializer::toArray(
                 $l,
                 $progress[$l->getId()],
                 self::missingNames($progress[$l->getId()]),
-                !$l->getIsDefault() && !isset($holders[$l->getId()])
+                self::isDeletable($l, $holders)
             ),
             $languages
         );
@@ -120,7 +120,7 @@ final class LanguageApiSupport
         $out = [];
         foreach ($rows as $row) {
             $interfaceTotal = (int) $row['interface_total'];
-            $isSource = substr((string) $row['locale'], 0, 2) === self::SOURCE_CODE;
+            $isSource = Language::isoCodeOf((string) $row['locale']) === self::SOURCE_CODE;
             $out[(int) $row['id']] = [
                 'interface' => [
                     'done' => $isSource ? $interfaceTotal : (int) $row['interface_done'],
@@ -151,8 +151,12 @@ final class LanguageApiSupport
     public function missingDefaultNames(Language $language): int
     {
         $progress = $this->progress($language->getId())[$language->getId()] ?? null;
+        if ($progress === null) {
+            // A guard must not read "nothing missing" off a language that is not there.
+            throw new \InvalidArgumentException(sprintf('No language with id %d to measure.', $language->getId()));
+        }
 
-        return $progress === null ? 0 : self::missingNames($progress);
+        return self::missingNames($progress);
     }
 
     /**
@@ -162,7 +166,18 @@ final class LanguageApiSupport
      */
     public function deletable(Language $language): bool
     {
-        return !$language->getIsDefault() && $this->translationHolders($language->getId()) === [];
+        return self::isDeletable($language, $this->translationHolders($language->getId()));
+    }
+
+    /**
+     * THE delete rule, in one place: a language may be deleted only when it is not the default and holds no
+     * translation. rows() (the button) and deletable() (the guard) both call it, so there is nothing to drift.
+     *
+     * @param int[] $holders ids of the languages holding a translation, from translationHolders()
+     */
+    public static function isDeletable(Language $language, array $holders): bool
+    {
+        return !$language->getIsDefault() && !in_array($language->getId(), $holders, true);
     }
 
     /**

@@ -53,7 +53,13 @@ class Language
 
     public function getIsoCode(): string
     {
-    	return substr($this->locale, 0, 2);
+    	return self::isoCodeOf($this->locale);
+    }
+
+    /** The two-letter code of a locale string, for callers holding a bare locale rather than a row. */
+    public static function isoCodeOf(string $locale): string
+    {
+    	return substr($locale, 0, 2);
     }
 
     public function getLocale(): string

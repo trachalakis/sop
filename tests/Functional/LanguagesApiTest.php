@@ -10,7 +10,6 @@ use Application\Services\LanguageCatalog;
 use Domain\Entities\Language;
 use Domain\Entities\MenuItem;
 use Domain\Entities\PoString;
-use Slim\App;
 use Slim\Factory\AppFactory;
 use Tests\Support\ApiTestCase;
 use Tests\Support\QueryLog;
@@ -21,6 +20,8 @@ use Tests\Support\QueryLog;
  * test, or an independent SQL formulation of the same rule). A language the test creates uses a throwaway `zz_*`
  * locale, so it can never collide with a language the owner adds.
  */
+require_once __DIR__ . '/../Support/apcu_clear_cache_spy.php';
+
 final class LanguagesApiTest extends ApiTestCase
 {
     private function suffix(): string
@@ -301,6 +302,15 @@ final class LanguagesApiTest extends ApiTestCase
         $this->assertGreaterThan(0, $this->row($payload, $language->getId())['missingDefaultNames']);
     }
 
+    public function test_missing_default_names_refuses_a_language_that_is_not_there(): void
+    {
+        $ghost = new Language();
+        (new \ReflectionProperty(Language::class, 'id'))->setValue($ghost, 2147483646);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->support()->missingDefaultNames($ghost);
+    }
+
     // ---- deletable --------------------------------------------------------------------------------------------
 
     public function test_a_language_holding_nothing_is_deletable_and_the_default_never_is(): void
@@ -326,6 +336,40 @@ final class LanguagesApiTest extends ApiTestCase
         $language->setIsDefault(false);
         $this->em->flush();
         $this->assertTrue($this->row($this->payload(), $language->getId())['deletable'], 'the same language, no longer the default');
+    }
+
+    public function test_the_single_language_deletable_answer_refuses_the_default_even_when_it_holds_nothing(): void
+    {
+        // The delete guard calls this method, not the payload, and the live default holds translations anyway,
+        // so only a default that holds nothing can tell whether the default clause is really in this path.
+        $this->em->getConnection()->executeStatement('UPDATE languages SET is_default = false');
+        $this->em->clear();
+        $language = $this->zz();
+        $language->setIsDefault(true);
+        $this->em->flush();
+        $this->assertSame(0, count($this->support()->translationHolders($language->getId())));
+
+        $this->assertFalse($this->support()->deletable($language));
+        $language->setIsDefault(false);
+        $this->assertTrue($this->support()->deletable($language));
+    }
+
+    public function test_the_delete_rule_is_one_pure_predicate(): void
+    {
+        $plain = new Language();
+        $plain->setLocale('zz_ZZ');
+        $default = new Language();
+        $default->setLocale('zy_ZY');
+        $default->setIsDefault(true);
+        $ref = new \ReflectionProperty(Language::class, 'id');
+        $ref->setValue($plain, 7);
+        $ref->setValue($default, 8);
+
+        $this->assertTrue(LanguageApiSupport::isDeletable($plain, []));
+        $this->assertTrue(LanguageApiSupport::isDeletable($plain, [8, 9]), 'someone else holding translations is irrelevant');
+        $this->assertFalse(LanguageApiSupport::isDeletable($plain, [7]), 'it holds one');
+        $this->assertFalse(LanguageApiSupport::isDeletable($default, []), 'the default holds nothing and is still refused');
+        $this->assertFalse(LanguageApiSupport::isDeletable($default, [8]));
     }
 
     public function test_an_interface_translation_makes_a_language_undeletable(): void
@@ -356,6 +400,7 @@ final class LanguagesApiTest extends ApiTestCase
         $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill ' . $this->suffix());
         $section->setIsActive(false);
         $this->em->flush();
+        $this->assertSame(1, $this->one('SELECT count(*) FROM menu_section_translations WHERE language_id = ?', [$language->getId()]), 'the fixture really seeded the section translation');
 
         $this->assertFalse($this->row($this->payload(), $language->getId())['deletable']);
     }
@@ -500,14 +545,14 @@ final class LanguagesApiTest extends ApiTestCase
 
     public function test_flush_clears_the_shared_cache(): void
     {
-        if (!function_exists('apcu_enabled') || !apcu_enabled()) {
-            $this->markTestSkipped('APCu is off in the CLI (apc.enable_cli=0); run with php -d apc.enable_cli=1');
-        }
-        apcu_store('languages-api-test', 'stale');
+        // apc.enable_cli is PHP_INI_SYSTEM, so the CLI cannot turn APCu on from phpunit.xml. The support class
+        // calls apcu_clear_cache() unqualified, which PHP resolves in ITS namespace first, so a spy declared there
+        // by tests/Support/apcu_clear_cache_spy.php sees the call with no change to production code.
+        $before = \Tests\Support\ApcuSpy::$clears;
 
         $this->support()->flush();
 
-        $this->assertFalse(apcu_exists('languages-api-test'), '/admin/graph-ql caches `languages` for 12 hours');
+        $this->assertSame($before + 1, \Tests\Support\ApcuSpy::$clears, '/admin/graph-ql caches `languages` for 12 hours');
     }
 
     public function test_the_support_exposes_its_repositories_and_entity_manager(): void
@@ -528,13 +573,12 @@ final class LanguagesApiTest extends ApiTestCase
         $app = AppFactory::create();
         (require __DIR__ . '/../../app/routes.php')($app, $container);
 
-        $routes = [];
+        $callable = null;
         foreach ($app->getRouteCollector()->getRoutes() as $route) {
-            foreach ($route->getMethods() as $method) {
-                $routes[] = $method . ' ' . $route->getPattern();
+            if ($route->getPattern() === '/admin/api/languages' && in_array('GET', $route->getMethods(), true)) {
+                $callable = $route->getCallable();
             }
         }
-        $this->assertContains('GET /admin/api/languages', $routes);
-        $this->assertInstanceOf(App::class, $app);
+        $this->assertSame(ListLanguages::class, $callable, 'GET /admin/api/languages maps to ListLanguages');
     }
 }
