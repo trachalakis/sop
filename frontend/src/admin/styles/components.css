@@ -524,3 +524,31 @@
   /* The bar goes, as the items table drops its own wide columns; the two controls and the × stay. */
   .bo-table--languages { --bo-cols: 36px minmax(0, 1fr) 104px 104px 44px; }
 }
+
+/* ===== Κείμενα: the string editor ===== */
+/* Not a grid: the column count is the number of active languages, which no `--bo-cols` can know. The label takes a
+   share and every cell takes an equal one, so a fourth language narrows the row rather than needing an inline style. */
+.bo-strings__row { display: flex; align-items: flex-start; gap: 10px; }
+.bo-table--strings { min-width: 560px; }
+.bo-strings__tools { padding: 0; border-bottom: none; }
+.bo-strings__count { margin-left: auto; font-size: 12px; color: var(--bo-ink-3); }
+.bo-strings__note { margin: 0; font-size: 12px; color: var(--bo-ink-3); }
+.bo-strings__label { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bo-strings__text { font-size: 14px; overflow-wrap: anywhere; }
+/* The label of a string no template uses any more is quiet; its inputs are not — they still hold real translations. */
+.bo-table__row.is-retired .bo-strings__label { color: var(--bo-ink-3); }
+.bo-strings__cell { display: flex; flex: 1 1 150px; min-width: 0; gap: 3px; }
+.bo-strings__head { flex-direction: row; align-items: center; gap: 6px; }
+.bo-strings__head-name { min-width: 0; font-size: 12px; text-transform: none; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bo-strings__input { font-size: 14px; }
+/* This cell's write is out. The input keeps its focus and its text — it is `aria-disabled`, not disabled — and says so. */
+.bo-strings__cell.is-pending .bo-input { border-color: var(--bo-accent); background: var(--bo-accent-bg); cursor: progress; }
+.bo-strings__pager { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.bo-strings__page { font-size: 12px; color: var(--bo-ink-3); }
+@media (max-width: 599.98px) {
+  /* Too narrow for a row of inputs beside its label: the label goes above them, and nothing scrolls sideways. */
+  .bo-table--strings { min-width: 0; }
+  .bo-strings__row { flex-wrap: wrap; }
+  .bo-strings__label { flex: 1 1 100%; }
+  .bo-strings__cell { flex: 1 1 120px; }
+}

@@ -62,6 +62,29 @@ describe('design system css', () => {
     expect(background('.bo-progress__bar--good')).toBe('var(--bo-accent)')
   })
 
+  it('lays the string editor out in flex tracks, because the column count is the number of active languages', () => {
+    const css = read('components.css')
+    const row = [...css.matchAll(/\.bo-strings__row\s*\{([^}]*)\}/g)].map((m) => m[1])
+    // The base rule, then the narrow one that lets it wrap.
+    expect(row.length).toBe(2)
+    // A grid would need a `--bo-cols` naming every column, and no stylesheet can know how many languages there are.
+    expect(row[0]).toMatch(/display:\s*flex/)
+    expect(row[1]).toMatch(/flex-wrap:\s*wrap/)
+    for (const rule of [...css.matchAll(/\.bo-table--strings\s*\{([^}]*)\}/g)].map((m) => m[1])) {
+      expect(rule, 'the string grid fixes its columns in CSS').not.toContain('--bo-cols')
+    }
+  })
+
+  it('mutes a retired string by its label alone, so the inputs beside it stay full strength', () => {
+    const rules = [...read('components.css').matchAll(/\.bo-table__row\.is-retired([^{]*)\{([^}]*)\}/g)]
+    expect(rules.length).toBe(1)
+    // Not `> :not(.bo-table__controls) { opacity }`, which is how `is-faded` works: that would dim the inputs a
+    // retired string still holds real translations in, and they are editable on purpose.
+    expect(rules[0][1].trim()).toBe('.bo-strings__label')
+    expect(rules[0][2]).toMatch(/color:\s*var\(--bo-ink-3\)/)
+    expect(rules[0][2]).not.toMatch(/opacity/)
+  })
+
   it('the narrow staff table is name, roles and status in three tracks, with no minimum width to scroll against', () => {
     const rules = [...read('components.css').matchAll(/\.bo-table--people\s*\{([^}]*)\}/g)].map((m) => m[1])
     const narrow = rules[rules.length - 1]
