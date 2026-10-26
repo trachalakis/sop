@@ -38,6 +38,12 @@ abstract class DatabaseTestCase extends TestCase
             $connection->rollBack();
         }
         $this->em->clear();
+
+        // Rebind again on the way out: a test that extends plain TestCase (AdminShellRenderTest renders every |_ in
+        // bo_shell) never rebinds, so it would inherit this test's Translator, whose catalogue may be a snapshot of
+        // rows taken inside the transaction rolled back above. A clean instance keeps the suite order-independent.
+        $this->container->set(Translator::class, $this->container->make(Translator::class));
+
         $_SESSION = [];
     }
 }
