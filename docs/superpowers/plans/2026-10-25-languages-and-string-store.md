@@ -271,6 +271,14 @@
 
 ## Deploy order (after merge)
 
+0. **Note added after Task 2's review:** once the sync populates the store, the `po_strings` and
+   `po_string_translations` tables become a hard dependency of all eight admin templates — including
+   `bo_shell.twig`, which every back-office page includes. A `|_` render now lets a DBAL failure escape
+   into template rendering, which is deliberate: catching it and returning an empty catalogue would turn a
+   misconfigured deploy into silently untranslated pages. Every one of those sites already sits behind
+   database-dependent admin auth, and `print_order_receipt.twig` contains no `|_`, so the practical
+   exposure is nil — but a deploy that migrates the app before the database is reachable now fails louder
+   than it used to.
 1. Pull, then run the three migrations in order: `add_language_default_position_and_translation_keys.php` (the `Language` entity maps the new columns, so every page that loads a language fails until it has run), `sync_po_strings.php`, `add_api_permissions_for_languages.php`.
 2. `cd frontend && npm ci && npm run build`; `composer install`.
 3. Check the waiter's bill picker: it should now list only active languages, in the back office's order, opening on the default.
