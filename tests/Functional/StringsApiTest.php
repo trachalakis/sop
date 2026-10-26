@@ -392,11 +392,18 @@ final class StringsApiTest extends ApiTestCase
 
         $filtered = array_column($this->payload('?q=' . $suffix . '&only=untranslated')['strings'], 'id');
         $this->assertSame([$live->getId()], $filtered);
-        $all = array_column($this->payload('?q=' . $suffix)['strings'], 'id');
-        sort($all);
+
+        // The spec keeps a retired row in the full list with its translations intact, so the one it carries has to
+        // come back: deactivation is bookkeeping, not a kill switch, and the owner may still need to read it.
+        $this->translate($retired, $language, 'Παλιό κείμενο');
+        $rows = $this->payload('?q=' . $suffix)['strings'];
+        usort($rows, fn(array $a, array $b) => $a['id'] <=> $b['id']);
         $expected = [$live->getId(), $retired->getId()];
         sort($expected);
-        $this->assertSame($expected, $all, 'the retired row is still listed, muted, with its translations intact');
+        $this->assertSame($expected, array_column($rows, 'id'), 'the retired row is still listed');
+        $kept = array_values(array_filter($rows, fn(array $row) => $row['id'] === $retired->getId()))[0];
+        $this->assertFalse($kept['isActive'], 'listed as retired, which is what renders it muted');
+        $this->assertSame('Παλιό κείμενο', $kept['translations'][$language->getId()] ?? null);
     }
 
     public function test_with_no_language_to_translate_into_there_is_nothing_to_edit(): void
