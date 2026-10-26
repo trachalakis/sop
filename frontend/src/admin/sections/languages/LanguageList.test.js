@@ -54,7 +54,7 @@ const row = (w, id) => w.find(`[data-test="row-${id}"]`)
 
 describe('LanguageList', () => {
   it('heads the five columns of the Γλώσσες tab, in the spec order', () => {
-    expect(mountList().findAll('.bo-table__head > span').map((s) => s.text()))
+    expect(mountList().findAll('.bo-table__head [data-test="head"]').map((s) => s.text()))
       .toEqual(['Σειρά', 'Γλώσσα', 'Προεπιλογή', 'Κατάσταση', 'Μεταφράσεις', ''])
   })
 
@@ -116,18 +116,40 @@ describe('LanguageList', () => {
 
   it('checks the default row\'s radio and no other', () => {
     const w = mountList()
-    expect(row(w, 3).find('[data-test="default"]').attributes('aria-checked')).toBe('true')
+    expect(row(w, 3).find('[data-test="default"]').element.checked).toBe(true)
     for (const id of [7, 12, 5, 20]) {
-      expect(row(w, id).find('[data-test="default"]').attributes('aria-checked'), `row ${id}`).toBe('false')
+      expect(row(w, id).find('[data-test="default"]').element.checked, `row ${id}`).toBe(false)
     }
-    expect(row(w, 12).find('[data-test="default"]').attributes('aria-label')).toBe('Ορισμός της Deutsch ως προεπιλογής')
   })
 
-  it('emits the default once with the id of the row clicked, and nothing for the row already default', async () => {
+  it('is one radio group: every row\'s radio is a real one and they share a name, so the keyboard walks them', () => {
     const w = mountList()
-    await row(w, 12).find('[data-test="default"]').trigger('click')
+    const radios = w.findAll('[data-test="default"]')
+    expect(radios).toHaveLength(5)
+    for (const radio of radios) {
+      expect(radio.element.tagName).toBe('INPUT')
+      expect(radio.attributes('type')).toBe('radio')
+      expect(radio.attributes('name')).toBe('bo-default-language')
+    }
+  })
+
+  it('names each radio after its language, never after the action, so the checked one reads as a state', () => {
+    const w = mountList()
+    expect(row(w, 12).find('[data-test="default"]').attributes('aria-label')).toBe('Deutsch')
+    expect(row(w, 3).find('[data-test="default"]').attributes('aria-label')).toBe('English')
+    // The imperative was what the checked row used to announce: "set English as default, checked". It survives as
+    // a hover hint where it is still an action, and nowhere on the row that is already the default.
+    expect(w.text()).not.toContain('Ορισμός της')
+    expect(row(w, 12).find('.bo-lang__radio').attributes('title')).toBe('Ορισμός της Deutsch ως προεπιλογής')
+    expect(row(w, 3).find('.bo-lang__radio').attributes('title')).toBeUndefined()
+    expect(row(w, 3).find('[data-test="default-cell"]').text()).toContain('Προεπιλογή')
+  })
+
+  it('emits the default once with the id of the row chosen, and nothing for the row already default', async () => {
+    const w = mountList()
+    await row(w, 12).find('[data-test="default"]').setValue()
     expect(w.emitted('default')).toEqual([[12]])
-    await row(w, 3).find('[data-test="default"]').trigger('click')
+    await row(w, 3).find('[data-test="default"]').trigger('change')
     expect(w.emitted('default')).toEqual([[12]])
   })
 
@@ -236,10 +258,13 @@ describe('LanguageList', () => {
     expect(none.findAll('[data-test="source"]')).toHaveLength(0)
   })
 
-  it('shows no translation gap for the source language', () => {
-    const w = mountList()
-    expect(row(w, 7).find('[data-test="percent"]').text()).toBe('100%')
-    expect(row(w, 7).find('.bo-progress__bar').classes()).toContain('bo-progress__bar--good')
+  it('marks the source language from its code alone, and invents no progress for it', () => {
+    // The source language's 100% interface progress is the API's doing (LanguageApiSupport forces done = total for
+    // it), not this component's: given a payload that says 0%, the row says 0% and is still marked as the source.
+    const w = mountList({ languages: [{ ...el, progress: progress(0, 0, 0) }], sourceCode: 'el' })
+    expect(row(w, 7).find('[data-test="source"]').exists()).toBe(true)
+    expect(row(w, 7).find('[data-test="percent"]').text()).toBe('0%')
+    expect(row(w, 7).find('.bo-progress__bar').classes()).toContain('bo-progress__bar--bad')
   })
 
   it('disables the up arrow of the first row and the down arrow of the last, by position', () => {
@@ -292,14 +317,33 @@ describe('LanguageList', () => {
     expect(w.text()).not.toContain('Κάτι πήγε στραβά')
   })
 
-  it('says beside the checked radio that changing the default translates nothing', () => {
+  it('says once, over the radios, that changing the default translates nothing', () => {
     const note = 'Η αλλαγή της προεπιλογής δεν μεταφράζει τίποτα: αν η διεπαφή της γλώσσας δεν είναι ολοκληρωμένη, το back office συνεχίζει να εμφανίζεται στα Ελληνικά.'
     const w = mountList()
-    expect(row(w, 3).find('[data-test="default-cell"]').text()).toContain(note)
-    expect(w.findAll('[data-test="default-note"]')).toHaveLength(1)
-    // Nothing is the default yet: the note is still on the screen, under the table.
+    expect(w.find('.bo-table__head [data-test="default-note"]').text()).toBe(note)
+    // Once, however the hook is spelled, and once in the text: a second copy of a 140-character sentence is a
+    // defect the suite has to see.
+    expect(w.findAll('[data-test^="default-note"]')).toHaveLength(1)
+    expect(w.text().split(note)).toHaveLength(2)
+    // It does not depend on a row being the default, and no row renders it.
     const noDefault = mountList({ languages: all.map((l) => ({ ...l, isDefault: false })) })
-    expect(noDefault.find('[data-test="default-note-footer"]').text()).toBe(note)
+    expect(noDefault.find('.bo-table__head [data-test="default-note"]').text()).toBe(note)
+    expect(noDefault.text().split(note)).toHaveLength(2)
+    for (const id of [7, 3, 12, 5, 20]) expect(row(w, id).text(), `row ${id}`).not.toContain(note)
+  })
+
+  it('never dims a control, or a refusal, on an inactive row', () => {
+    const w = mountList({ refusals: { active: { id: 20, message: 'Η γλώσσα δεν άλλαξε' } } })
+    const inactive = row(w, 20)
+    expect(inactive.classes()).toContain('is-faded')
+    // The fade rule is `.bo-table__row.is-faded > :not(.bo-table__controls)` — a direct-child selector, so the
+    // class has to be on the cell. The switch that reactivates a language must not be the dimmed thing on the row.
+    for (const hook of ['default-cell', 'active-cell']) {
+      expect(inactive.find(`[data-test="${hook}"]`).classes(), hook).toContain('bo-table__controls')
+    }
+    const faded = inactive.findAll(':scope > *').filter((cell) => !cell.classes().includes('bo-table__controls'))
+    expect(faded.map((cell) => cell.classes()[0])).toEqual(['bo-lang__who', 'bo-lang__progress'])
+    expect(inactive.find('[data-test="active-refusal"]').text()).toBe('Η γλώσσα δεν άλλαξε')
   })
 
   it('explains what the order is for', () => {

@@ -49,9 +49,6 @@ watch(rows, (list) => {
   if (confirming.value !== null && !list.some((r) => r.language.id === confirming.value)) confirming.value = null
 })
 
-/** The default is where the caveat about changing it belongs; without one it goes under the table instead. */
-const hasDefault = computed(() => rows.value.some((r) => r.language.isDefault))
-
 /** The message for this control on this row, or '' — a refusal naming another row is not this row's to show. */
 function refusalFor(control, id) {
   const refusal = props.refusals[control]
@@ -73,12 +70,20 @@ function removeRow(id) {
 <template>
   <section class="bo-card bo-table bo-table--languages" :aria-label="t('languages.title')" :aria-busy="busy ? 'true' : 'false'">
     <div class="bo-table__head">
-      <span>{{ t('languages.list.columns.order') }}</span>
-      <span>{{ t('languages.list.columns.language') }}</span>
-      <span>{{ t('languages.list.columns.default') }}</span>
-      <span>{{ t('languages.list.columns.active') }}</span>
-      <span class="bo-col-hide-narrow">{{ t('languages.list.columns.progress') }}</span>
-      <span></span>
+      <span data-test="head">{{ t('languages.list.columns.order') }}</span>
+      <span data-test="head">{{ t('languages.list.columns.language') }}</span>
+      <!--
+        The caveat lives in the column header: one site, always on screen, and above every radio rather than beside
+        the one radio that is already checked. There is nowhere else it is rendered, so it cannot come to be
+        rendered twice.
+      -->
+      <span class="bo-lang__head-default">
+        <span id="bo-default-head" data-test="head">{{ t('languages.list.columns.default') }}</span>
+        <span class="bo-lang__head-note" data-test="default-note">{{ t('languages.list.defaultNote') }}</span>
+      </span>
+      <span data-test="head">{{ t('languages.list.columns.active') }}</span>
+      <span class="bo-col-hide-narrow" data-test="head">{{ t('languages.list.columns.progress') }}</span>
+      <span data-test="head"></span>
     </div>
 
     <BoEmpty v-if="rows.length === 0">{{ t('languages.list.empty') }}</BoEmpty>
@@ -105,32 +110,49 @@ function removeRow(id) {
           <BoChip v-if="row.isSource" tone="info" data-test="source">{{ t('languages.list.source') }}</BoChip>
         </span>
 
-        <span class="bo-lang__cell" data-test="default-cell">
-          <button
-            type="button"
-            role="radio"
+        <!--
+          `bo-table__controls` on the cell, not on the control inside it: the fade rule for an inactive row is a
+          direct-child selector, so a class on the switch itself does nothing and the one control that reactivates
+          a language — and any refusal under it — would be shown at half opacity.
+        -->
+        <span class="bo-lang__cell bo-table__controls" data-test="default-cell">
+          <!--
+            A real radio: the group is the shared `name`, not a common ancestor, so arrow keys walk the column
+            although every option is in a different grid row. Its accessible name is the language, never the
+            imperative — the checked one would otherwise announce "set English as default, checked".
+          -->
+          <!--
+            The action stays as a hover hint on the rows where it is still an action — a bare dot says nothing to a
+            mouse — while the radio's own name is the language, which is what the group is choosing between.
+          -->
+          <label
             class="bo-lang__radio"
             :class="{ 'is-on': row.language.isDefault }"
-            :aria-checked="row.language.isDefault ? 'true' : 'false'"
-            :aria-label="t('languages.list.makeDefault', { name: row.name })"
-            data-test="default"
-            @click="pickDefault(row.language)"
+            :title="row.language.isDefault ? undefined : t('languages.list.makeDefault', { name: row.name })"
           >
-            <span class="bo-lang__radio-dot" aria-hidden="true" />
+            <input
+              type="radio"
+              class="bo-lang__radio-input"
+              name="bo-default-language"
+              data-test="default"
+              :value="row.language.id"
+              :checked="row.language.isDefault"
+              :aria-label="row.name"
+              aria-describedby="bo-default-head"
+              @change="pickDefault(row.language)"
+            />
             <span v-if="row.language.isDefault">{{ t('languages.list.columns.default') }}</span>
-          </button>
+          </label>
           <!-- The count the API carries per row, so the owner reads why the radio will be refused before clicking it. -->
           <span v-if="!row.language.isDefault && row.language.missingDefaultNames > 0" class="bo-lang__warn" data-test="missing-names">
             {{ plural('languages.list.missingNames', row.language.missingDefaultNames) }}
           </span>
-          <span v-if="row.language.isDefault" class="bo-lang__note" data-test="default-note">{{ t('languages.list.defaultNote') }}</span>
           <span v-if="refusalFor('default', row.language.id)" class="bo-error bo-lang__refusal" data-test="default-refusal">{{ refusalFor('default', row.language.id) }}</span>
         </span>
 
-        <span class="bo-lang__cell" data-test="active-cell">
+        <span class="bo-lang__cell bo-table__controls" data-test="active-cell">
           <BoSwitch
             v-if="!row.language.isDefault"
-            class="bo-table__controls"
             data-test="active"
             :model-value="row.language.isActive"
             :label="t('languages.list.activeLabel', { name: row.name })"
@@ -194,7 +216,6 @@ function removeRow(id) {
 
     <div class="bo-lang__notes">
       <span data-test="order-note">{{ t('languages.list.orderNote') }}</span>
-      <span v-if="!hasDefault" data-test="default-note-footer">{{ t('languages.list.defaultNote') }}</span>
     </div>
   </section>
 </template>

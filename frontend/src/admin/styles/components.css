@@ -468,7 +468,7 @@
 .bo-role-form__hint { flex: 1; min-width: 0; font-size: 12px; color: var(--bo-ink-3); }
 
 /* ===== Languages ===== */
-.bo-table--languages { --bo-cols: 36px minmax(180px, 1.5fr) minmax(150px, 1fr) 140px minmax(170px, 1.4fr) 44px; }
+.bo-table--languages { --bo-cols: 36px minmax(180px, 1.5fr) minmax(160px, 1.1fr) 140px minmax(170px, 1.4fr) 44px; }
 .bo-lang__who { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .bo-lang__code { flex: none; width: 38px; height: 28px; border-radius: 6px; background: var(--bo-chip); color: var(--bo-ink); font-size: 12px; font-weight: 700; text-transform: uppercase; display: flex; align-items: center; justify-content: center; }
 .bo-lang__names { display: flex; flex-direction: column; min-width: 0; }
@@ -476,10 +476,15 @@
 .bo-lang__names > .bo-table__sub--wrap { white-space: normal; }
 .bo-lang__native { font-weight: 700; }
 .bo-lang__cell { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.bo-lang__radio { display: flex; align-items: center; gap: 8px; min-height: 22px; padding: 0; border: none; background: transparent; color: var(--bo-ink); font-size: 13px; text-align: left; cursor: pointer; }
-.bo-lang__radio-dot { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--bo-input-border); box-sizing: border-box; }
+.bo-lang__radio { display: flex; align-items: center; gap: 8px; min-height: 22px; color: var(--bo-ink); font-size: 13px; cursor: pointer; }
 .bo-lang__radio.is-on { font-weight: 700; }
-.bo-lang__radio.is-on .bo-lang__radio-dot { border: 5px solid var(--bo-accent); }
+/* A native radio, styled as the design's dot: the group is the shared `name`, so the keyboard works across rows. */
+.bo-lang__radio-input { appearance: none; -webkit-appearance: none; flex: none; width: 18px; height: 18px; margin: 0; box-sizing: border-box; border: 2px solid var(--bo-input-border); border-radius: 50%; background: var(--bo-surface); cursor: pointer; }
+.bo-lang__radio-input:checked { border: 5px solid var(--bo-accent); }
+.bo-lang__radio-input:focus-visible { outline: 2px solid var(--bo-accent); outline-offset: 2px; }
+.bo-lang__head-default { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+/* The caveat under the column label: the header's own type is small and upper case, and a sentence is neither. */
+.bo-lang__head-note { font-size: 11px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--bo-ink-3); white-space: normal; }
 .bo-lang__note { font-size: 11px; color: var(--bo-ink-3); }
 .bo-lang__warn { font-size: 11px; font-weight: 700; color: var(--bo-red-text); }
 .bo-lang__refusal { font-size: 12px; }
@@ -498,7 +503,7 @@
 .bo-progress__bar--warn { background: var(--bo-amber-text); }
 .bo-progress__bar--bad { background: var(--bo-red); }
 /* Nothing to count yet, as the receipt row's chips read: quieter than a default chip, and not a tone that means a number. */
-.bo-chip--muted { background: var(--bo-bg); color: var(--bo-ink-3); }
+.bo-chip--muted { color: var(--bo-ink-3); }
 .bo-scope { display: flex; flex-direction: column; }
 .bo-scope__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--bo-divider); }
 .bo-scope__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -512,7 +517,8 @@
 .bo-add__actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 .bo-add__error { flex: 1; min-width: 0; }
 @media (max-width: 899.98px) {
-  .bo-table--languages { --bo-cols: 36px minmax(0, 1.4fr) 120px 110px minmax(130px, 1fr) 44px; }
+  .bo-table--languages { --bo-cols: 36px minmax(0, 1.4fr) 130px 110px minmax(130px, 1fr) 44px; }
+  .bo-lang__radio { min-height: var(--bo-tap); }
 }
 @media (max-width: 599.98px) {
   /* The bar goes, as the items table drops its own wide columns; the two controls and the × stay. */

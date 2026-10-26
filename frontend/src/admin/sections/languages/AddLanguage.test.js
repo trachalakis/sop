@@ -154,6 +154,22 @@ describe('AddLanguage', () => {
     expect(w.find('[data-test="form-error"]').exists()).toBe(false)
   })
 
+  it('renders a refusal it cannot pin to a row at the top of the dialog instead of nowhere', async () => {
+    const w = mountDialog()
+    await w.find('[data-test="pick-nl"]').trigger('click')
+    await w.setProps({ refusal: { fields: {}, message: 'Η γλώσσα υπάρχει ήδη' } })
+    expect(w.find('[data-test="pick-error-nl"]').exists()).toBe(true)
+    expect(w.find('[data-test="dialog-error"]').exists()).toBe(false)
+    // The owner types on: the row that was clicked is no longer on screen to carry the message.
+    await type(w, 'search', 'deutsch')
+    expect(w.findAll('[data-test^="pick-error-"]')).toHaveLength(0)
+    expect(w.find('[data-test="dialog-error"]').text()).toBe('Η γλώσσα υπάρχει ήδη')
+    // And so is a refusal that arrives with nothing recorded about what sent it.
+    const fresh = mountDialog({ refusal: { fields: { locale: 'Μη έγκυρος κωδικός γλώσσας' }, message: '' } })
+    expect(fresh.find('[data-test="dialog-error"]').text()).toBe('Μη έγκυρος κωδικός γλώσσας')
+    expect(fresh.find('.bo-field.is-error').exists()).toBe(false)
+  })
+
   it('forgets the search, the typing and a refusal when it is opened again', async () => {
     const w = mountDialog()
     await type(w, 'search', 'deutsch')

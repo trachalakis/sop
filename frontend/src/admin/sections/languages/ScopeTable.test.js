@@ -82,7 +82,10 @@ describe('ScopeTable', () => {
     expect(rowOf(w, 'receipt').text()).not.toContain('0/')
   })
 
-  it('names the language behind each chip for a hover and for assistive technology', () => {
+  it('names the language behind each chip for a hover', () => {
+    // `title` on a plain span is a hover affordance, not a reliable accessible name: what assistive technology
+    // reads is the chip's own text, the code and the count, which is why both are rendered rather than the code
+    // alone with the rest in the tooltip.
     const w = mountTable()
     expect(chipsOf(w, 'interface').map((c) => c.attributes('title'))).toEqual(['Greek: 500/500', 'English: 250/500'])
     expect(chipsOf(w, 'receipt')[0].attributes('title')).toBe('Greek: δεν μεταφράζεται ακόμη')

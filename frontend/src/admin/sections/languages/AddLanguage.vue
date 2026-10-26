@@ -50,9 +50,18 @@ const codeError = computed(() => (custom.value ? fields.value.locale || fields.v
 const nameError = computed(() => (custom.value ? fields.value.name || '' : ''))
 /** Beside the submit: what the fields cannot say, which is every refusal that names no field. */
 const formError = computed(() => (custom.value && !codeError.value && !nameError.value ? message.value : ''))
+/** Everything the refusal carries, in the order the dialog would rather say it. */
+const anyError = computed(() => message.value || fields.value.locale || fields.value.code || fields.value.name || '')
+/** Whether the row that was clicked is still on screen to carry the message. */
+const onRow = computed(() => !custom.value && picked.value !== '' && matches.value.some((e) => e.code === picked.value))
 /** Under the row that was clicked: a catalogue pick has no field of its own to carry a refusal. */
-const pickError = (entry) =>
-  !custom.value && picked.value === entry.code ? message.value || fields.value.code || fields.value.locale || '' : ''
+const pickError = (entry) => (onRow.value && picked.value === entry.code ? anyError.value : '')
+/**
+ * The last resort, at the top of the dialog: a refusal whose row has been searched or added away, and one that
+ * arrives with nothing recorded about what sent it. Without this the message would be computed and rendered
+ * nowhere — which is the click that silently did nothing, again.
+ */
+const dialogError = computed(() => (custom.value || onRow.value ? '' : anyError.value))
 
 const canSubmit = computed(() => !props.busy && code.value.trim() !== '' && name.value.trim() !== '')
 
@@ -74,6 +83,7 @@ function submit() {
 <template>
   <BoModal :open="open" :title="t('languages.add')" @close="emit('close')">
     <div class="bo-stack">
+      <span v-if="dialogError" class="bo-error" data-test="dialog-error">{{ dialogError }}</span>
       <label class="bo-search">
         <BoIcon name="search" :size="16" />
         <input v-model="q" type="search" data-test="search" :placeholder="t('languages.addDialog.search')" :aria-label="t('languages.addDialog.search')" />
