@@ -209,6 +209,47 @@ final class LanguagesPageTest extends DatabaseTestCase
         $this->assertSame(1, $filtered['strings']['total']);
     }
 
+    /**
+     * The sanitisers, read directly, because none of them is observable through the payload.
+     *
+     * `ListStrings::payload()` compares `$only` against its own constant, so an unsanitised `'σκουπίδια'` behaves
+     * exactly like `null` and the behavioural test below would pass with the filter removed altogether. That is
+     * also the risk this pins: the day `payload()` starts treating "not null" as "filter", an unsanitised value
+     * would silently filter everything away, and only this test would notice. `payload()` itself is Task 8's and
+     * its contract is closed, so the guarantee is asserted on this side of the call.
+     *
+     * @param array<string, mixed> $query
+     */
+    private function sanitised(string $method, array $query): mixed
+    {
+        $reflected = new \ReflectionMethod(Languages::class, $method);
+
+        return $reflected->invoke(null, $query);
+    }
+
+    public function test_the_filter_handed_to_the_endpoint_is_sanitised(): void
+    {
+        $this->assertSame(ListStrings::ONLY_UNTRANSLATED, $this->sanitised('filter', ['only' => 'untranslated']));
+        $this->assertNull($this->sanitised('filter', ['only' => 'σκουπίδια']));
+        $this->assertNull($this->sanitised('filter', ['only' => 'all']));
+        $this->assertNull($this->sanitised('filter', ['only' => '']));
+        $this->assertNull($this->sanitised('filter', ['only' => ['untranslated']]));
+        $this->assertNull($this->sanitised('filter', []));
+    }
+
+    public function test_the_search_and_page_handed_to_the_endpoint_are_sanitised(): void
+    {
+        $this->assertSame('σαλάτα', $this->sanitised('search', ['q' => 'σαλάτα']));
+        $this->assertSame('', $this->sanitised('search', ['q' => ['σαλάτα']]));
+        $this->assertSame('', $this->sanitised('search', []));
+
+        $this->assertSame(7, $this->sanitised('page', ['page' => '7']));
+        $this->assertSame(1, $this->sanitised('page', ['page' => '0']));
+        $this->assertSame(1, $this->sanitised('page', ['page' => '3000000000']));
+        $this->assertSame(1, $this->sanitised('page', ['page' => 'abc']));
+        $this->assertSame(1, $this->sanitised('page', []));
+    }
+
     /** A value `only` does not understand is the whole store, never a 500 and never an empty tab. */
     public function test_an_unknown_filter_value_is_the_whole_store(): void
     {

@@ -538,6 +538,9 @@ export default {
       previous: 'Προηγούμενη',
       next: 'Επόμενη',
       empty: 'Δεν υπάρχουν κείμενα ακόμη.',
+      // A page past the end: the store may be full and the filter may match plenty, one page back. Reachable from a
+      // hand-edited ?page=, which the page action serves as asked for rather than clamping.
+      emptyPage: 'Αυτή η σελίδα δεν υπάρχει πια. Γυρίστε στην προηγούμενη.',
       emptySearch: 'Δεν βρέθηκε τίποτα για «{q}».',
       emptyUntranslated: 'Όλα τα κείμενα έχουν μετάφραση.',
       noLanguages: 'Δεν υπάρχει ενεργή γλώσσα για μετάφραση. Προσθέστε ή ενεργοποιήστε μία στις Γλώσσες.',

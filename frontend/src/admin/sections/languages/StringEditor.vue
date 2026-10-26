@@ -26,7 +26,12 @@ const props = defineProps({
   q: { type: String, default: '' },
   /** `''`, `all` or `untranslated` — the only three values the API takes (anything else is a 422). */
   only: { type: String, default: '' },
-  /** A write is out somewhere on the page: said to assistive technology, and to nothing else. */
+  /**
+   * A write or a read is out somewhere on the page: said to assistive technology, and to nothing else.
+   *
+   * The page passes `busy || loading`, because the two things worth announcing here are a cell being saved and the
+   * grid being re-read under a new filter, and only the first of those is a write.
+   */
   busy: { type: Boolean, default: false },
   /** The cells whose write is out, as `"<stringId>:<languageId>"` — the shape sub-project 5's matrix settled on. */
   pending: { type: Array, default: () => [] },
@@ -147,8 +152,16 @@ watch(
   }
 )
 
-/** Nothing matched, and why: the search names what was typed, which is the narrower answer and the later edit. */
+/**
+ * Nothing matched, and why: the search names what was typed, which is the narrower answer and the later edit.
+ *
+ * The gone page answers first, because it is the one true thing about such a result: the store may be full and the
+ * filter may match plenty, one page back. `page` is echoed back as asked for rather than clamped (`ListStrings`,
+ * and the page action with it), so a hand-edited `?page=40` over two pages reaches this — and "there are no texts
+ * yet" under a pager reading "page 40 of 2" would be a lie about a store holding 69 of them.
+ */
 const emptyText = computed(() => {
+  if (props.page > props.pages) return t('languages.strings.emptyPage')
   if (props.q !== '') return t('languages.strings.emptySearch', { q: props.q })
   return t(filter.value === UNTRANSLATED ? 'languages.strings.emptyUntranslated' : 'languages.strings.empty')
 })

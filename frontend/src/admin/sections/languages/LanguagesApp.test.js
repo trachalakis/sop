@@ -524,6 +524,23 @@ describe('LanguagesApp', () => {
       expect(toast()).toBe('')
     })
 
+    /**
+     * Both fields at once, which is what `SetTranslation` sends when the language is stale AND the text too long.
+     * `errorMessage()` would pick `languageId` (PHP inserts it first); the cell shows the field it actually holds.
+     */
+    it('prefers the translation field over languageId when the server sends both', async () => {
+      const w = mountApp()
+      await open(w)
+      api.put.mockRejectedValueOnce(fail(422, 'validation', 'Μη έγκυρα στοιχεία', {
+        languageId: 'Διαλέξτε μια ενεργή γλώσσα',
+        translation: 'Έως 2000 χαρακτήρες',
+      }))
+
+      await type(w, 11, 4, 'Cancel')
+
+      expect(cellError(w, 11, 4).text()).toBe('Έως 2000 χαρακτήρες')
+    })
+
     it('collapses the languageId refusal onto the cell too, since that field has no box of its own', async () => {
       const w = mountApp()
       await open(w)
@@ -613,6 +630,35 @@ describe('LanguagesApp', () => {
       expect(grid(w).exists()).toBe(false)
     })
 
+    it('tells assistive technology while the store is being re-read, not only while a write is out', async () => {
+      const w = mountApp()
+      await clickTab(w, 1)
+      expect(grid(w).attributes('aria-busy')).toBe('false')
+
+      const reading = deferred()
+      api.get.mockReturnValueOnce(reading.promise)
+      await w.findAll('[data-test="filters"] .bo-segmented__btn')[1].trigger('click')
+      await flushPromises()
+
+      // `busy` counts writes only — `loadStrings` does not go through the composable's `run()` — so a filter change
+      // on the tab whose whole job is filtering would otherwise announce nothing and show stale rows in silence.
+      expect(grid(w).attributes('aria-busy')).toBe('true')
+
+      reading.resolve({ strings: [cancel()], total: 1, page: 1, pages: 1 })
+      await flushPromises()
+      expect(grid(w).attributes('aria-busy')).toBe('false')
+    })
+
+    it('says the page is gone rather than that the store is empty', () => {
+      window.history.replaceState(null, '', '/admin/languages?tab=texts&page=40')
+      const w = mountApp(props({ strings: { strings: [], total: 69, page: 40, pages: 2 } }))
+
+      // The honest half of serving an out-of-range page as asked for: "there are no texts yet" under a pager
+      // reading "page 40 of 2" is a lie about a store that holds 69 of them.
+      expect(hook(w, 'empty').text()).toBe('Αυτή η σελίδα δεν υπάρχει πια. Γυρίστε στην προηγούμενη.')
+      expect(hook(w, 'page').text()).toBe('Σελίδα 40 από 2')
+    })
+
     it('carries the page the URL asked for into the pager', async () => {
       window.history.replaceState(null, '', '/admin/languages?tab=texts&page=3')
       const w = mountApp(props({ strings: firstPage({ page: 3, pages: 4 }) }))
@@ -628,6 +674,85 @@ describe('LanguagesApp', () => {
 
       expect(api.get).toHaveBeenCalledWith('/admin/api/strings?page=4')
       expect(params()).toEqual({ tab: 'texts', page: '4' })
+    })
+  })
+
+  /**
+   * A tab change unmounts the tab it leaves, and with it every bit of state that tab owned — `StringEditor`'s
+   * drafts above all. The two refusal maps live up here and would otherwise outlive the controls and the values
+   * they describe.
+   */
+  describe('leaving a tab', () => {
+    it('toasts a translation refusal whose cell is gone: the tab click IS the blur that sent the write', async () => {
+      const w = mountApp()
+      await clickTab(w, 1)
+      const answer = deferred()
+      api.put.mockReturnValueOnce(answer.promise)
+      const input = cellInput(w, 11, 4)
+      await input.setValue('Cancel')
+      input.trigger('blur') // leaving the field is what saves it...
+      await clickTab(w, 0) // ...and this is the click that did it
+      expect(grid(w).exists()).toBe(false)
+
+      answer.reject(fail(422, 'validation', 'Μη έγκυρα στοιχεία', { translation: 'Έως 2000 χαρακτήρες' }))
+      await flushPromises()
+
+      // No control is mounted to carry it, which is the one case a refusal may toast (as for the reorder arrows).
+      expect(toast()).toBe('Έως 2000 χαρακτήρες')
+      // And nothing is left behind to render against a value the owner never typed.
+      await clickTab(w, 1)
+      expect(cellError(w, 11, 4).exists()).toBe(false)
+      expect(cellInput(w, 11, 4).element.value).toBe('')
+    })
+
+    /** The round trip, which a bare `tab !== TEXTS` check at answer time would wave through. */
+    it('toasts it after a round trip too: the tab is back, but the grid that typed it is not', async () => {
+      const w = mountApp()
+      await clickTab(w, 1)
+      const answer = deferred()
+      api.put.mockReturnValueOnce(answer.promise)
+      const input = cellInput(w, 11, 4)
+      await input.setValue('Cancel')
+      input.trigger('blur')
+      await clickTab(w, 0)
+      await clickTab(w, 1) // back on the tab, with the write still out and a fresh, empty grid
+
+      answer.reject(fail(422, 'validation', 'Μη έγκυρα στοιχεία', { translation: 'Έως 2000 χαρακτήρες' }))
+      await flushPromises()
+
+      expect(toast()).toBe('Έως 2000 χαρακτήρες')
+      expect(cellError(w, 11, 4).exists()).toBe(false)
+      expect(cellInput(w, 11, 4).element.value).toBe('')
+    })
+
+    it('drops a translation refusal the owner did see, because its text went with the grid', async () => {
+      const w = mountApp()
+      await clickTab(w, 1)
+      api.put.mockRejectedValueOnce(fail(422, 'validation', 'Μη έγκυρα στοιχεία', { translation: 'Έως 2000 χαρακτήρες' }))
+      await type(w, 11, 4, 'Cancel')
+      expect(cellError(w, 11, 4).text()).toBe('Έως 2000 χαρακτήρες')
+      expect(cellInput(w, 11, 4).element.value).toBe('Cancel')
+
+      await clickTab(w, 0)
+      await clickTab(w, 1)
+
+      // The draft died with the grid, so the cell is the server's again — and a red sentence over the server's
+      // value would be pointing at something that was never refused.
+      expect(cellInput(w, 11, 4).element.value).toBe('')
+      expect(cellError(w, 11, 4).exists()).toBe(false)
+    })
+
+    it('does not greet the owner with a language refusal after a trip to Κείμενα', async () => {
+      const w = mountApp()
+      api.put.mockRejectedValueOnce(fail(409, 'conflict', 'Λείπει το όνομα σε 5 προϊόντα'))
+      await inRow(w, 2, 'default').trigger('change')
+      await flushPromises()
+      expect(inRow(w, 2, 'default-refusal').exists()).toBe(true)
+
+      await clickTab(w, 1)
+      await clickTab(w, 0)
+
+      expect(row(w, 2).find('[data-test="default-refusal"]').exists()).toBe(false)
     })
   })
 })

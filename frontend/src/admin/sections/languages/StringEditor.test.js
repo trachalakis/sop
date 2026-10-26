@@ -399,6 +399,20 @@ describe('StringEditor', () => {
     expect(mountEditor({ strings: [], total: 0 }).findAll('[data-test^="row-"]')).toHaveLength(0)
   })
 
+  /**
+   * A page past the end is empty although the store is not, and the page action serves one as asked for rather
+   * than clamping it, so this is reachable from a hand-edited `?page=`. It answers before the search and before
+   * the filter because it is the one true thing about the result: there may well be matches, one page back.
+   */
+  it('says the page is gone, not that there is nothing to translate', () => {
+    const empty = (over) => hook(mountEditor({ strings: [], total: 69, page: 40, pages: 2, ...over }), 'empty').text()
+    expect(empty()).toBe('Αυτή η σελίδα δεν υπάρχει πια. Γυρίστε στην προηγούμενη.')
+    expect(empty({ q: 'ωωω' })).toBe('Αυτή η σελίδα δεν υπάρχει πια. Γυρίστε στην προηγούμενη.')
+    expect(empty({ only: 'untranslated' })).toBe('Αυτή η σελίδα δεν υπάρχει πια. Γυρίστε στην προηγούμενη.')
+    // The last page itself is not gone, however empty a filter has left it.
+    expect(hook(mountEditor({ strings: [], total: 0, page: 2, pages: 2 }), 'empty').text()).toBe('Δεν υπάρχουν κείμενα ακόμη.')
+  })
+
   it('asks for a language instead of a grid when nothing is active to translate into', () => {
     const w = mountEditor({ languages: [el, italian] })
     expect(hook(w, 'no-languages').text()).toBe('Δεν υπάρχει ενεργή γλώσσα για μετάφραση. Προσθέστε ή ενεργοποιήστε μία στις Γλώσσες.')

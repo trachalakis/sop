@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { BoHeader, BoTabs, BoToast } from '../../components/index.js'
 import { t } from '../../lib/i18n.js'
 import { useToast } from '../../lib/toast.js'
@@ -38,7 +38,7 @@ const {
   languages, catalog, summaryLine, sourceCode,
   // Renamed: `strings` is also the name of a prop here (the first page the page action embedded), and a template
   // binding that resolves to the setup scope rather than to the prop by rule, not by choice, is a trap to leave in.
-  strings: stringRows, total, pages, pending, busy,
+  strings: stringRows, total, pages, pending, busy, loading,
   addLanguage, saveLanguage, setDefault, removeLanguage, moveLanguage, setTranslation,
 } = useLanguages(props)
 
@@ -190,8 +190,29 @@ function cellMessage(result) {
   return fields.translation || fields.languageId || result.message || t('common.error.generic')
 }
 
+/* ---- what a tab change takes with it ---- */
+
+/**
+ * Which mounting of the tab bodies is on screen, bumped by every tab change.
+ *
+ * A tab change unmounts the tab it leaves, and takes that tab's own state with it — `StringEditor`'s `drafts` map
+ * above all, which is the only place the owner's un-stored text lives. Both refusal maps live up here and would
+ * otherwise outlive the control that asked and the value that was refused, so a switch clears them: a message
+ * whose text has gone points at a value that was never refused, which is worse than no message at all.
+ *
+ * The counter is what tells a write's answer whether the grid it came from is still mounted. `tab.value !== TEXTS`
+ * alone would miss the round trip — away and back while one write is out — which drops the drafts just the same.
+ */
+let generation = 0
+watch(tab, () => {
+  generation++
+  refusals.value = {}
+  stringErrors.value = {}
+})
+
 async function onTranslate({ stringId, languageId, text }) {
   const key = cellKey(stringId, languageId)
+  const sentOn = generation
   if (clearCell(key)) await nextTick()
   const result = await setTranslation(stringId, languageId, text)
   if (result.ok) {
@@ -201,6 +222,13 @@ async function onTranslate({ stringId, languageId, text }) {
     // and a mutation test therefore cannot kill it. It is kept because the rule must not depend on a guard that
     // lives in another component.
     clearCell(key)
+    return
+  }
+  // The grid that asked is gone — and this is the ordinary way out of a cell, not a race: clicking the other tab
+  // IS what blurs the input and sends the write. Nothing is mounted to carry the message and the text it refused
+  // died with the drafts, so it toasts, exactly as a refused reorder does.
+  if (sentOn !== generation) {
+    show(cellMessage(result))
     return
   }
   stringErrors.value = { ...stringErrors.value, [key]: cellMessage(result) }
@@ -217,8 +245,14 @@ async function onTranslate({ stringId, languageId, text }) {
     </template>
   </BoHeader>
 
-  <!-- Each tab is mounted only while it is the one on screen; the store's rows come from the props, so arriving at
-       Κείμενα costs nothing. -->
+  <!--
+    Each tab is mounted only while it is the one on screen; the store's rows come from the props, so arriving at
+    Κείμενα costs nothing.
+
+    `:busy` is the writes AND the reads: `busy` counts only what goes through the composable's `run()`, and
+    `loadStrings` does not — so a filter change, a page change or a column-driven re-read would otherwise leave
+    stale rows on screen and announce nothing, on the one tab whose whole job is filtering.
+  -->
   <div class="bo-page bo-stack">
     <StringEditor
       v-if="tab === TEXTS"
@@ -230,7 +264,7 @@ async function onTranslate({ stringId, languageId, text }) {
       :source-code="sourceCode"
       :total="total"
       :pages="pages"
-      :busy="busy"
+      :busy="busy || loading"
       :pending="pending"
       :errors="stringErrors"
       @translate="onTranslate"
