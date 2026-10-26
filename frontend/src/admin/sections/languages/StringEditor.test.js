@@ -171,6 +171,75 @@ describe('StringEditor', () => {
     expect(hook(w, 'cell-41-12').find('[data-test="error-41-12"]').exists()).toBe(true)
   })
 
+  /*
+   * Ruling 4's own scenario, now from the draft's side. A cell can read blank because the rows were fetched for the
+   * column set that was active then; the owner types into that blank and clears it; the reload Task 10 starts lands
+   * with the real translation. A draft that only died when the stored text MATCHED it would hide that arrival and
+   * then delete it on the next blur — so a draft must also die when the stored text MOVES away from where the
+   * draft started.
+   */
+  it('hands the cell back when the stored text moves under an empty draft', async () => {
+    const w = mountEditor()
+    const field = input(w, 8, 5)
+    expect(field.element.value).toBe('')
+    field.element.value = 'Tab'
+    await field.trigger('input')
+    field.element.value = ''
+    await field.trigger('input')
+
+    await w.setProps({ strings: [save, { ...table, translations: { ...table.translations, 5: 'Table' } }, retired] })
+    expect(input(w, 8, 5).element.value).toBe('Table')
+    // And the blank is gone, so the blur that follows cannot send '' over it.
+    await blur(w, 8, 5)
+    expect(w.emitted('translate')).toBeUndefined()
+  })
+
+  it('hands the cell back when a newly activated column brings the reload that fills it', async () => {
+    // French inactive to begin with: two columns, and this page of rows was fetched for those two.
+    const w = mountEditor({ languages: [en, italian, de, el, { ...fr, isActive: false }] })
+    expect(w.findAll('[data-test^="head-code"]').map((c) => c.text())).toEqual(['de', 'en'])
+    const field = input(w, 8, 12)
+    field.element.value = 'Tisc'
+    await field.trigger('input')
+    field.element.value = ''
+    await field.trigger('input')
+
+    // French is activated; the composable re-reads the page because the column set changed.
+    await w.setProps({
+      languages,
+      strings: [save, { ...table, translations: { ...table.translations, 12: 'Tisch' } }, retired],
+    })
+    expect(input(w, 8, 12).element.value).toBe('Tisch')
+    await blur(w, 8, 12)
+    expect(w.emitted('translate')).toBeUndefined()
+  })
+
+  it('keeps a refused text over a reload that changed nothing, so its message still has something to point at', async () => {
+    const w = mountEditor()
+    await blur(w, 41, 12, 'Sichern')
+    await w.setProps({ errors: { '41:12': 'Η μετάφραση είναι πολύ μεγάλη' } })
+    // A new array, the same stored values: the server has not moved, so the owner's text is still theirs.
+    await w.setProps({ strings: [{ ...save }, { ...table }, { ...retired }] })
+    expect(input(w, 41, 12).element.value).toBe('Sichern')
+  })
+
+  it('does not send a refused text a second time on a bare blur, and still sends the next edit', async () => {
+    const w = mountEditor()
+    await blur(w, 41, 12, 'Sichern')
+    await w.setProps({ errors: { '41:12': 'Η μετάφραση είναι πολύ μεγάλη' } })
+
+    // Focus and leave, nothing typed: the server has already answered this text, and the stored value may have
+    // moved since — re-sending it would overwrite that on a tab-through.
+    await blur(w, 41, 12)
+    await blur(w, 41, 12)
+    expect(w.emitted('translate')).toHaveLength(1)
+
+    // A further edit is a new thing to say, and it is sent.
+    await blur(w, 41, 12, 'Sichern!')
+    expect(w.emitted('translate')).toHaveLength(2)
+    expect(w.emitted('translate')[1]).toEqual([{ stringId: 41, languageId: 12, text: 'Sichern!' }])
+  })
+
   it('hands the cell back to the server once the write has landed', async () => {
     const w = mountEditor()
     await blur(w, 8, 12, 'Tisch')

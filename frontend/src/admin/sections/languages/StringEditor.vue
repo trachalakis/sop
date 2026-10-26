@@ -76,28 +76,57 @@ const errorId = (row, language) => `bo-string-error-${row.id}-${language.id}`
 
 /**
  * The text in a field that the stored value does not account for yet — typed and not blurred, or sent and not
- * answered — keyed by cell. Nothing else in the file holds state.
+ * answered — keyed by cell, as `{text, base, sent}`. Nothing else in the file holds state.
  *
- * It is not an optimisation and the grid cannot work without it: Vue **force-patches** the `value` DOM property
- * on every re-render of an input (`patchProp` runs when `next !== prev || key === 'value'`, and `patchDOMProp`
- * then assigns `el.value`), comparing against the live field rather than the previous render. So without a draft,
- * any re-render at all — a `pending` change, an `errors` change, the row next door being patched in — wipes
- * whatever the owner has typed, and the blur that follows finds the stored value and emits nothing. This is
+ * A draft is not an optimisation and the grid cannot work without one: Vue **force-patches** the `value` DOM
+ * property on every re-render of an input (`patchProp` runs when `next !== prev || key === 'value'`, and
+ * `patchDOMProp` then assigns `el.value`), comparing against the live field rather than the previous render. So
+ * with no draft, any re-render at all — a `pending` change, an `errors` change, the row next door being patched in
+ * — wipes whatever the owner has typed, and the blur that follows finds the stored value and emits nothing. This is
  * `IngredientRow`'s local value and dirty flag, as one map across the grid rather than a component per cell.
+ *
+ * Three fields, because one text cannot answer the three questions this cell is asked:
+ *
+ * - **`text`** — what the field shows, and what a blur would send.
+ * - **`base`** — the stored text when the owner's first keystroke landed. It is what makes "the server has moved"
+ *   distinguishable from "the server has not answered yet", and that distinction is ruling 4 again: a cell can read
+ *   blank because the rows were fetched for the column set that was active then, and if an emptied draft outlived
+ *   the reload that brings the real translation, the field would hide it and the next blur would delete it. A draft
+ *   therefore dies when the stored text **moves away from `base`**, not only when it matches `text`.
+ * - **`sent`** — the text this cell last emitted. A refused write keeps its draft on purpose, but a focus-and-leave
+ *   with nothing typed must not send it again: that second write would land over a stored value that may have moved
+ *   since, which is the refused text overwriting a good one on a tab-through.
+ *
+ * **Coupling worth naming:** the watcher below is woken by `strings` being **replaced**, not mutated.
+ * `useLanguages.setTranslation` does `strings.value = strings.value.map(...)` and `loadStrings` assigns a fresh
+ * array, so the shipped path is sound; a future caller that patched a row in place would leave the draft standing.
  */
 const drafts = reactive(new Map())
 
 /** What the field shows: the owner's own text while there is any, and the stored text once there is not. */
 const valueOf = (row, language) => {
   const key = keyOf(row.id, language.id)
-  return drafts.has(key) ? drafts.get(key) : textOf(row, language)
+  const draft = drafts.get(key)
+  return draft ? draft.text : textOf(row, language)
 }
 
 /**
- * The server has spoken, or the page has moved. A draft is dropped when the stored text has **caught up with it**
- * (its write landed) and when its cell is no longer on screen (paged or filtered away, or its column deactivated —
- * unsaved typing belongs to the page it was typed on). It is kept over every other answer, because a refused write
- * must leave the owner's text in front of them: that text is the only thing the message beside it is about.
+ * The server has spoken, or the page has moved. A draft is dropped when
+ *
+ * - its cell is no longer on screen — paged or filtered away, or its column deactivated: unsaved typing belongs to
+ *   the page it was typed on;
+ * - the stored text has **caught up with** `text`: the write landed, and the cell is the server's again;
+ * - the stored text has **moved away from** `base`: something else wrote this cell, or the page was re-read for a
+ *   new column set, and whatever arrived is newer than a draft that was begun against the old value.
+ *
+ * It survives only the answer that changed nothing, which is exactly the case a refusal leaves behind — so the
+ * owner's text stays in front of them, and the message beside it still has something to point at.
+ *
+ * The two conditions overlap: a landed write satisfies both (its text arrived, so the stored value also moved off
+ * `base`), and they part only where `stored === text === base` — a draft that says what the store already says,
+ * which renders identically whether it is dropped or kept, and which the next blur deletes anyway. Both are kept
+ * because they are the two independent reasons a cell goes back to the server, and the `text` one does not depend
+ * on `base` being right.
  */
 watch(
   () => [props.strings, columns.value],
@@ -107,8 +136,13 @@ watch(
     for (const row of props.strings) {
       for (const language of columns.value) live.set(keyOf(row.id, language.id), textOf(row, language))
     }
-    for (const key of [...drafts.keys()]) {
-      if (!live.has(key) || live.get(key) === drafts.get(key)) drafts.delete(key)
+    for (const [key, draft] of [...drafts.entries()]) {
+      if (!live.has(key)) {
+        drafts.delete(key)
+        continue
+      }
+      const stored = live.get(key)
+      if (stored === draft.text || stored !== draft.base) drafts.delete(key)
     }
   }
 )
@@ -133,9 +167,19 @@ function go(to) {
   emit('update:page', to)
 }
 
-/** Every keystroke, straight into the draft: from here on the field shows the owner's text and not the server's. */
+/**
+ * Every keystroke, straight into the draft: from here on the field shows the owner's text and not the server's.
+ * `base` is taken at the first keystroke only, so a draft remembers the stored value it was begun against however
+ * many more keys are pressed.
+ */
 function onInput(event, row, language) {
-  drafts.set(keyOf(row.id, language.id), event.target.value)
+  const key = keyOf(row.id, language.id)
+  const held = drafts.get(key)
+  drafts.set(key, {
+    text: event.target.value,
+    base: held ? held.base : textOf(row, language),
+    sent: held ? held.sent : null,
+  })
 }
 
 /**
@@ -150,17 +194,22 @@ function onInput(event, row, language) {
  */
 function save(event, row, language) {
   const key = keyOf(row.id, language.id)
+  const held = drafts.get(key)
+  const stored = textOf(row, language)
   const text = event.target.value.trim()
   // A write for this cell is already out. The field is `readonly` for as long as it is, so nothing can have been
   // typed since; this guard covers the blur that follows the one that sent it, which must not send it twice.
   if (isPending(row, language)) return
-  if (text === textOf(row, language)) {
+  if (text === stored) {
     // Nothing to save, and nothing to show that the stored text does not already say — including the whitespace
     // the owner typed around a value that was already there.
     drafts.delete(key)
     return
   }
-  drafts.set(key, text)
+  // Already sent, and answered: a bare focus-and-leave after a refusal is not a second thing to say. The draft
+  // stays, because its message is still on screen beside it.
+  if (held && text === held.sent) return
+  drafts.set(key, { text, base: held ? held.base : stored, sent: text })
   emit('translate', { stringId: row.id, languageId: language.id, text })
 }
 </script>
