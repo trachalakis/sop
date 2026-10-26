@@ -146,10 +146,10 @@ catalogue does not list.
 | Method & path | Body | Answer |
 |---|---|---|
 | `GET /admin/api/languages` | — | `{languages, catalog, summary}` |
-| `POST /admin/api/languages` | `code` (from the catalogue, or a free `locale` + `name`) | **201** `{languages}` |
-| `PUT /admin/api/languages/{id}` | any of `isActive`, `name`, `position` | `{languages}` |
-| `PUT /admin/api/languages/{id}/default` | — | `{languages}` |
-| `DELETE /admin/api/languages/{id}` | — | `{languages}` |
+| `POST /admin/api/languages` | `code` (from the catalogue, or a free `locale` + `name`) | **201** `{languages, catalog, summary}` |
+| `PUT /admin/api/languages/{id}` | any of `isActive`, `name`, `position` | `{languages, catalog, summary}` |
+| `PUT /admin/api/languages/{id}/default` | — | `{languages, catalog, summary}` |
+| `DELETE /admin/api/languages/{id}` | — | `{languages, catalog, summary}` |
 | `GET /admin/api/strings` | query `q`, `only=untranslated`, `page` | `{strings, total, page}` |
 | `PUT /admin/api/strings/{id}` | `{languageId, translation}` | `{string}` |
 
