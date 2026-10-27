@@ -454,11 +454,138 @@ final class ReportPeriodTest extends TestCase
         }
     }
 
-    public function test_an_unknown_period_is_refused_by_for_and_defaulted_by_sanitise(): void
+    public function test_for_refuses_an_unknown_period(): void
     {
         $this->expectException(InvalidArgumentException::class);
 
         ReportPeriod::for('rubbish', null, null, self::at('2026-10-20 14:00'));
+    }
+
+    // ------------------------------------------------------------ timezone
+
+    public static function everyPeriodWithAnAthensNow(): array
+    {
+        return [
+            'today' => ['today', null, null],
+            'yesterday' => ['yesterday', null, null],
+            'week' => ['week', null, null],
+            'month' => ['month', null, null],
+            'custom' => ['custom', '2026-10-20', '2026-10-22'],
+        ];
+    }
+
+    #[DataProvider('everyPeriodWithAnAthensNow')]
+    public function test_every_window_is_built_in_the_timezone_of_now(string $period, ?string $from, ?string $to): void
+    {
+        $p = ReportPeriod::for($period, $from, $to, self::at('2026-10-27 14:00'));
+
+        foreach (['start', 'end', 'comparisonStart', 'comparisonEnd'] as $field) {
+            if ($p->$field === null) {
+                $this->assertSame('custom', $period, $field);
+                continue;
+            }
+            $this->assertSame('Europe/Athens', $p->$field->getTimezone()->getName(), "{$period} {$field}");
+        }
+    }
+
+    public function test_a_custom_range_is_athens_wall_clock_time_and_not_utc(): void
+    {
+        $p = ReportPeriod::for('custom', '2026-10-20', '2026-10-22', self::at('2026-10-27 14:00'));
+
+        // 05:00 and 02:00 in Athens (EEST, UTC+3) are 02:00 and 23:00 UTC.
+        $this->assertSame(strtotime('2026-10-20 02:00:00 UTC'), $p->start->getTimestamp());
+        $this->assertSame(strtotime('2026-10-22 23:00:00 UTC'), $p->end->getTimestamp());
+        $this->assertSame('Europe/Athens', $p->start->getTimezone()->getName());
+        $this->assertSame('Europe/Athens', $p->end->getTimezone()->getName());
+    }
+
+    public function test_a_custom_range_in_winter_time_is_two_hours_from_utc(): void
+    {
+        $p = ReportPeriod::for('custom', '2026-12-01', '2026-12-01', self::at('2026-12-10 14:00'));
+
+        $this->assertSame(strtotime('2026-12-01 03:00:00 UTC'), $p->start->getTimestamp());
+        $this->assertSame(strtotime('2026-12-02 00:00:00 UTC'), $p->end->getTimestamp());
+    }
+
+    // ------------------------------------------- the Greek copy, entry by entry
+
+    public static function everyMonthAbbreviation(): array
+    {
+        $names = ['Ιαν', 'Φεβ', 'Μαρ', 'Απρ', 'Μαΐ', 'Ιουν', 'Ιουλ', 'Αυγ', 'Σεπ', 'Οκτ', 'Νοε', 'Δεκ'];
+        $rows = [];
+        foreach ($names as $i => $name) {
+            $rows[$name] = [sprintf('2026-%02d-15', $i + 1), '15 ' . $name . ' 2026'];
+        }
+
+        return $rows;
+    }
+
+    #[DataProvider('everyMonthAbbreviation')]
+    public function test_every_month_abbreviation_in_a_label(string $day, string $label): void
+    {
+        $this->assertSame($label, ReportPeriod::for('custom', $day, $day, self::at('2026-12-31 12:00'))->label);
+    }
+
+    public static function everyMonthTheComparisonCanNameInTheGenitive(): array
+    {
+        // "Now" in month N compares with month N-1.
+        $names = ['Ιανουαρίου', 'Φεβρουαρίου', 'Μαρτίου', 'Απριλίου', 'Μαΐου', 'Ιουνίου',
+            'Ιουλίου', 'Αυγούστου', 'Σεπτεμβρίου', 'Οκτωβρίου', 'Νοεμβρίου', 'Δεκεμβρίου'];
+        $rows = [];
+        foreach ($names as $i => $name) {
+            $now = $i === 11 ? '2027-01-15 14:00' : sprintf('2026-%02d-15 14:00', $i + 2);
+            $rows[$name] = [$now, 'έναντι των ίδιων ημερών του ' . $name];
+        }
+
+        return $rows;
+    }
+
+    #[DataProvider('everyMonthTheComparisonCanNameInTheGenitive')]
+    public function test_every_month_genitive_in_the_month_comparison_label(string $now, string $label): void
+    {
+        $this->assertSame($label, ReportPeriod::for('month', null, null, self::at($now))->comparisonLabel);
+    }
+
+    public static function yesterdayOnEveryWeekday(): array
+    {
+        // "Now" is 14:00 the day after the weekday under test.
+        return [
+            'Monday' => ['2026-10-20 14:00', 'Δευτέρα 19 Οκτ 2026', 'έναντι της Δευτέρας της προηγούμενης εβδομάδας'],
+            'Tuesday' => ['2026-10-21 14:00', 'Τρίτη 20 Οκτ 2026', 'έναντι της Τρίτης της προηγούμενης εβδομάδας'],
+            'Wednesday' => ['2026-10-22 14:00', 'Τετάρτη 21 Οκτ 2026', 'έναντι της Τετάρτης της προηγούμενης εβδομάδας'],
+            'Thursday' => ['2026-10-23 14:00', 'Πέμπτη 22 Οκτ 2026', 'έναντι της Πέμπτης της προηγούμενης εβδομάδας'],
+            'Friday' => ['2026-10-24 14:00', 'Παρασκευή 23 Οκτ 2026', 'έναντι της Παρασκευής της προηγούμενης εβδομάδας'],
+            'Saturday' => ['2026-10-25 14:00', 'Σάββατο 24 Οκτ 2026', 'έναντι του Σαββάτου της προηγούμενης εβδομάδας'],
+            'Sunday' => ['2026-10-26 14:00', 'Κυριακή 25 Οκτ 2026', 'έναντι της Κυριακής της προηγούμενης εβδομάδας'],
+        ];
+    }
+
+    #[DataProvider('yesterdayOnEveryWeekday')]
+    public function test_yesterday_names_every_weekday_and_its_comparison_weekday(string $now, string $label, string $vs): void
+    {
+        $p = ReportPeriod::for('yesterday', null, null, self::at($now));
+
+        $this->assertSame($label, $p->label);
+        $this->assertSame($vs, $p->comparisonLabel);
+    }
+
+    public static function weekEndingOnEveryWeekday(): array
+    {
+        return [
+            'Monday' => ['2026-10-19 14:00', 'Δευ 19 Οκτ 2026'],
+            'Tuesday' => ['2026-10-20 14:00', 'Δευ 19 – Τρί 20 Οκτ 2026'],
+            'Wednesday' => ['2026-10-21 14:00', 'Δευ 19 – Τετ 21 Οκτ 2026'],
+            'Thursday' => ['2026-10-22 14:00', 'Δευ 19 – Πέμ 22 Οκτ 2026'],
+            'Friday' => ['2026-10-23 14:00', 'Δευ 19 – Παρ 23 Οκτ 2026'],
+            'Saturday' => ['2026-10-24 14:00', 'Δευ 19 – Σάβ 24 Οκτ 2026'],
+            'Sunday' => ['2026-10-25 14:00', 'Δευ 19 – Κυρ 25 Οκτ 2026'],
+        ];
+    }
+
+    #[DataProvider('weekEndingOnEveryWeekday')]
+    public function test_week_label_abbreviates_every_weekday(string $now, string $label): void
+    {
+        $this->assertSame($label, ReportPeriod::for('week', null, null, self::at($now))->label);
     }
 
     // ------------------------------------------------- the trading day, DST
@@ -546,7 +673,7 @@ final class ReportPeriodTest extends TestCase
 
         $this->assertTrue($p->reportable);
         $this->assertNull($p->truncatedAt);
-        $this->assertSame('2024-08-01 05:00', self::f($p->start));
+        $this->assertSame(['2024-08-01 05:00', '2024-09-01 02:00'], [self::f($p->start), self::f($p->end)]);
     }
 
     public function test_a_range_ending_before_the_cutoff_is_not_reportable(): void

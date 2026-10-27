@@ -247,11 +247,12 @@ final class ReportPeriod
     {
         $naive = self::asUtc($d)->modify("+{$seconds} seconds");
 
-        return new DateTimeImmutable($naive->format('Y-m-d H:i:s.u'), $d->getTimezone());
+        // Whole seconds only: `$d` is always a 05:00:00 trading-day start, and wallSeconds() is whole seconds.
+        return new DateTimeImmutable($naive->format('Y-m-d H:i:s'), $d->getTimezone());
     }
 
     private static function asUtc(DateTimeImmutable $d): DateTimeImmutable
     {
-        return new DateTimeImmutable($d->format('Y-m-d H:i:s.u'), new DateTimeZone('UTC'));
+        return new DateTimeImmutable($d->format('Y-m-d H:i:s'), new DateTimeZone('UTC'));
     }
 }
