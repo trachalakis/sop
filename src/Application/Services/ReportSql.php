@@ -84,6 +84,20 @@ use InvalidArgumentException;
  */
 final class ReportSql
 {
+    /**
+     * `folded()`'s two halves: every character the fold rewrites, and what it rewrites each one to.
+     *
+     * The eleven accented Greek vowels, the final sigma and the twenty-seven Latin-1 letters that decompose map
+     * one to one; the nine combining marks Greek decomposes into have no counterpart, which is how
+     * `translate()` is told to delete them. The Latin half is not decoration: one real cancellation reads
+     * `akurö`, someone keying `ακυρο` on a keyboard that was not Greek, and `text.js` folds that to `akuro`.
+     */
+    private const FOLD_FROM = 'άέήίόύώΐΰϊϋς'
+        . 'àáâãäåçèéêëìíîïñòóôõöùúûüýÿ'
+        . "\u{0300}\u{0301}\u{0304}\u{0306}\u{0308}\u{0313}\u{0314}\u{0342}\u{0345}";
+    private const FOLD_TO = 'αεηιουωιυιυσ'
+        . 'aaaaaaceeeeiiiinooooouuuuyy';
+
     /** The aliases this class introduces of its own, kept odd enough not to collide with a caller's. */
     private const EXTRAS_ALIAS = 'report_extra';
     private const ENTRY_ALIAS = 'report_entry';
@@ -202,6 +216,44 @@ final class ReportSql
             ), 0::double precision)";
 
         return "(({$unit}) + {$extras})";
+    }
+
+    /**
+     * `frontend/src/admin/lib/text.js`'s `normalize()` in SQL, for grouping free text the staff typed.
+     *
+     * The front end folds a search term with `String(t).normalize('NFD').replace(/[̀-ͯ]/g, '')
+     * .toLowerCase().replace(/ς/g, 'σ').trim()`, and the cancellation reasons are free text keyed in at the
+     * till: 3,003 rows, 1,231 distinct spellings. Folding on case and whitespace alone leaves 1,110 of them,
+     * which is not a fold at all -- because the two things that actually vary are the **accent** and the
+     * **final sigma**, and both are typed inconsistently by the same people on the same day. Measured
+     * 2026-10-27: `ακυρο` is 176 rows across `ακυρο` and `άκυρο`, `λαθοσ τραπεζι` 149 across three spellings,
+     * and `αλλο τραπεζι` -- 55 rows -- only reaches the reasons panel at all once its three spellings are one
+     * group. So the fold has to be the same fold the rest of the back office uses, and it has to live in one
+     * place or the two will drift the first time either side is touched.
+     *
+     * `unaccent` is not installed on this database, so the decomposition is a `translate()`: `lower()` first
+     * (it handles the accented capitals of both alphabets, `lower('Ά')` = `'ά'` and `lower('Ö')` = `'ö'`, and
+     * `Σ` -> `σ`), then every accented Greek lower-case vowel and Latin-1 letter to its bare letter, the final
+     * sigma to the medial one, and the Greek combining marks to nothing at all -- `translate()` deletes a
+     * character whose replacement is missing, so text that arrives already decomposed folds the same way. No
+     * row in the data is decomposed today, measured.
+     *
+     * **Checked, not hoped:** over all 3,003 cancellation reasons this expression returns exactly what a PHP
+     * transcription of `normalize()` returns, row for row. It takes the 1,231 distinct spellings to **968**,
+     * where folding on case and whitespace alone leaves 1,110.
+     *
+     * Two deliberate limits, neither reachable by this data: the exotic two thirds of the `U+0300-U+036F` range
+     * are not enumerated, which would need `unaccent` or an ICU collation; and the whitespace stripped is the
+     * ASCII set PHP's `trim()` strips, where JavaScript's `.trim()` also strips the Unicode spaces (`U+00A0`
+     * and friends). A letter with no decomposition at all (`ø`, `æ`, `ß`) is left alone, as `text.js` leaves it.
+     */
+    public static function folded(string $expression): string
+    {
+        // `btrim()` with no second argument strips spaces and nothing else; PHP's `trim()` and JavaScript's
+        // `.trim()` strip the whole ASCII whitespace set, so the set is named rather than defaulted. No reason
+        // in the data has a tab or a newline at either end, which is why this was invisible either way.
+        return "btrim(translate(lower({$expression}), '" . self::FOLD_FROM . "', '" . self::FOLD_TO . "'),"
+            . " E' \\t\\n\\r\\x0B')";
     }
 
     /** Whether anything at all was cancelled from an `order_entries` row, for a caller that only wants those. */

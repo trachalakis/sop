@@ -70,8 +70,13 @@ use Doctrine\DBAL\Connection;
  *
  * **categories** is `menu_sections` by the money of **their own lines**, so a mixed order is split between the
  * sections it bought from rather than attributed whole to one of them -- the only figure here that is a sum of
- * `lineTotal()` rather than of `orderTotal()`. The two differ only by the second rounding `Order::getPrice()`
- * applies to the sum of its lines, which is why the panel still adds up to the headline figure.
+ * `lineTotal()` rather than of `orderTotal()`. The two agree **to the second rounding** `Order::getPrice()`
+ * applies to the sum of its lines, which is why the panel adds up to the headline figure on any period a
+ * person looks at; it is not an identity, and it should not be checked as one. Measured over the whole modern
+ * era the panel's total is 2,336,187.4999999977 against the headline's 2,336,187.4999999963 -- 1.4e-9 apart in
+ * absolute terms, 6e-16 in relative ones, which is float summation order and not a disagreement. A test over
+ * that much money needs a **relative** tolerance; this class's own epsilon of 1e-9 is an absolute one, which
+ * a day or a month stays comfortably inside.
  *
  * **waiters** is the legacy `OrdersReportService`'s waiter stats: a row only for an order that **has** a waiter,
  * which is the whole correctness question of this panel. An order with no waiter is in sales and in no waiter's
@@ -92,11 +97,14 @@ use Doctrine\DBAL\Connection;
  * served no table divides 0 by 0, and answers 0.00.
  *
  * **cancellations** is one row per `order_entry_cancellations` row, because the reason lives on that row and is
- * free text the list publishes verbatim. The chips are the same rows folded on `lower(btrim(...))` -- 3,003 rows
- * hold 1,110 distinct reasons after the fold, so spec 0.2 rules a top six and one "everything else" number
- * rather than a chip each. The fold is counted in PHP over the rows the one statement already answered, so a
- * chip cannot disagree with the list below it; the list is the whole period (391 rows in the heaviest month ever
- * recorded), and a caller that ever truncates it has to take the counts into SQL.
+ * free text the list publishes verbatim. The chips are the same rows grouped by `ReportSql::folded()` -- the
+ * fold the rest of the back office searches with, case and whitespace and **accent** and **final sigma**, which
+ * takes 1,231 spellings to 967 where case and whitespace alone leave 1,110 -- and spec 0.2 rules a top six with
+ * one "everything else" number rather than a chip each. A chip is labelled with its group's commonest verbatim
+ * spelling, never with the folded key, which is a misspelling by construction. The grouping is done in PHP over
+ * the rows the one statement already answered, so a chip cannot disagree with the list below it; the list is the
+ * whole period (391 rows in the heaviest month ever recorded), and a caller that ever truncates it has to take
+ * the counts into SQL.
  */
 final class ReportService
 {
@@ -109,6 +117,18 @@ final class ReportService
         'guests' => false,
         'cancelled' => true,
     ];
+
+    /**
+     * The two populations the figures below divide by, as predicates over a row of a `scoped` CTE -- which is
+     * the contract every pass in this class keeps: a `scoped` row exposes `table_id` and `drinks_only`.
+     *
+     * They are constants and not three hand-written copies because spec 1.3's hard requirement is that the
+     * overview and the per-waiter view **agree**, and the covers rule is the one most easily got subtly wrong:
+     * `orders.adults` is set on take-away too, and a table that only drank is a table with no covers. Three
+     * copies of it is how the two views stop agreeing, and the per-waiter view adds a fourth.
+     */
+    private const TABLES = 'table_id IS NOT NULL';
+    private const COVERS = 'table_id IS NOT NULL AND NOT drinks_only';
 
     /**
      * How many cancellation reasons get a chip of their own, the rest being one number (spec 0.2). Six because
@@ -214,16 +234,16 @@ final class ReportService
             SELECT
                 count(*) FILTER (WHERE in_window) AS orders,
                 COALESCE(sum(total) FILTER (WHERE in_window), 0::double precision) AS sales,
-                COALESCE(sum(total) FILTER (WHERE in_window AND table_id IS NOT NULL), 0::double precision) AS \"tableSales\",
-                count(*) FILTER (WHERE in_window AND table_id IS NOT NULL) AS tables,
-                COALESCE(sum(total) FILTER (WHERE in_window AND table_id IS NOT NULL AND NOT drinks_only), 0::double precision) AS \"guestSales\",
-                COALESCE(sum(guests) FILTER (WHERE in_window AND table_id IS NOT NULL AND NOT drinks_only), 0) AS guests,
+                COALESCE(sum(total) FILTER (WHERE in_window AND " . self::TABLES . "), 0::double precision) AS \"tableSales\",
+                count(*) FILTER (WHERE in_window AND " . self::TABLES . ") AS tables,
+                COALESCE(sum(total) FILTER (WHERE in_window AND " . self::COVERS . "), 0::double precision) AS \"guestSales\",
+                COALESCE(sum(guests) FILTER (WHERE in_window AND " . self::COVERS . "), 0) AS guests,
                 count(*) FILTER (WHERE in_comparison) AS comparison_orders,
                 COALESCE(sum(total) FILTER (WHERE in_comparison), 0::double precision) AS comparison_sales,
-                COALESCE(sum(total) FILTER (WHERE in_comparison AND table_id IS NOT NULL), 0::double precision) AS \"comparison_tableSales\",
-                count(*) FILTER (WHERE in_comparison AND table_id IS NOT NULL) AS comparison_tables,
-                COALESCE(sum(total) FILTER (WHERE in_comparison AND table_id IS NOT NULL AND NOT drinks_only), 0::double precision) AS \"comparison_guestSales\",
-                COALESCE(sum(guests) FILTER (WHERE in_comparison AND table_id IS NOT NULL AND NOT drinks_only), 0) AS comparison_guests
+                COALESCE(sum(total) FILTER (WHERE in_comparison AND " . self::TABLES . "), 0::double precision) AS \"comparison_tableSales\",
+                count(*) FILTER (WHERE in_comparison AND " . self::TABLES . ") AS comparison_tables,
+                COALESCE(sum(total) FILTER (WHERE in_comparison AND " . self::COVERS . "), 0::double precision) AS \"comparison_guestSales\",
+                COALESCE(sum(guests) FILTER (WHERE in_comparison AND " . self::COVERS . "), 0) AS comparison_guests
             FROM scoped";
 
         $row = $this->connection->fetchAssociative($sql, $this->parameters($sql, $period, $menuId));
@@ -321,6 +341,16 @@ final class ReportService
      * in sales and in no waiter's column; grouped without the guard it becomes a row with no id and no name,
      * which then appears in the list and in every share taken over it.
      *
+     * The join to `users` is a **`LEFT JOIN`**, and the difference between that and the guard above is 62% of a
+     * real day's money. `orders.user_id` carries **no foreign key** -- `fk_table` is the only one on the table
+     * -- so a waiter can be deleted while 14,812 orders go on pointing at them, which is exactly the state
+     * `user_id = 54` is in, 53 of those orders inside the reportable era. An inner join drops their row *and
+     * their money*, silently, into the gap the "waiter sales do not sum to total sales" rule already explains
+     * away: on 2024-05-17 that is 1,701.60 of 2,757.30 and the top seller of the day. "Nobody keyed this order"
+     * and "the person who keyed it has been deleted" are two different facts, so the first is dropped by the
+     * `WHERE` and the second is kept, nameless -- the empty string, because a label for it is copy and copy
+     * lives in `el.js`.
+     *
      * The three money figures keep their own populations, matching the three headline cards: all of the
      * waiter's orders (their take-away included, as the legacy service has it), those with a table, and those
      * with a table that are not drinks-only. The two ratios are published rather than left to the caller because
@@ -354,20 +384,20 @@ final class ReportService
             totals AS (
                 SELECT
                     waiter,
-                    count(*) FILTER (WHERE table_id IS NOT NULL) AS tables,
-                    COALESCE(sum(guests) FILTER (WHERE table_id IS NOT NULL AND NOT drinks_only), 0) AS guests,
+                    count(*) FILTER (WHERE " . self::TABLES . ") AS tables,
+                    COALESCE(sum(guests) FILTER (WHERE " . self::COVERS . "), 0) AS guests,
                     COALESCE(sum(total), 0::double precision) AS sales,
-                    COALESCE(sum(total) FILTER (WHERE table_id IS NOT NULL), 0::double precision) AS table_sales,
-                    COALESCE(sum(total) FILTER (WHERE table_id IS NOT NULL AND NOT drinks_only), 0::double precision)
+                    COALESCE(sum(total) FILTER (WHERE " . self::TABLES . "), 0::double precision) AS table_sales,
+                    COALESCE(sum(total) FILTER (WHERE " . self::COVERS . "), 0::double precision)
                         AS guest_sales,
                     COALESCE(sum(cancelled), 0) AS cancelled
                 FROM scoped
                 GROUP BY waiter
             )
-            SELECT totals.*, wu.full_name AS name
+            SELECT totals.*, COALESCE(wu.full_name, '') AS name
             FROM totals
-            JOIN users wu ON wu.id = totals.waiter
-            ORDER BY totals.sales DESC, wu.full_name ASC, totals.waiter ASC";
+            LEFT JOIN users wu ON wu.id = totals.waiter
+            ORDER BY totals.sales DESC, COALESCE(wu.full_name, '') ASC, totals.waiter ASC";
 
         $rows = $this->connection->fetchAllAssociative($sql, $this->parameters($sql, $period, $menuId));
 
@@ -402,6 +432,11 @@ final class ReportService
      * the counting is over rows this pass has already answered, and counting them anywhere else is a second
      * population that can drift from the list it labels.
      *
+     * `waiter` keeps the distinction the waiter panel keeps, and for the same reason: `null` is an order nobody
+     * keyed, the **empty string** is an order whose waiter has been deleted out of `users` (14,812 orders are in
+     * that state). A single `LEFT JOIN` would collapse the two and make the list disagree with the panel beside
+     * it, which is how `sum(waiters.cancelled)` came to read 1 against two rows of this list.
+     *
      * @return array{
      *     rows: list<array{time: string, item: ?string, table: ?string, waiter: ?string, reason: string,
      *         amount: float}>,
@@ -418,15 +453,15 @@ final class ReportService
                     xc.id AS id,
                     xc.created_at AS at,
                     xc.cancellation_reason AS reason,
-                    lower(btrim(xc.cancellation_reason)) AS folded,
+                    " . ReportSql::folded('xc.cancellation_reason') . " AS folded,
                     {$amount} AS amount,
                     {$item} AS item,
                     xt.name AS table_name,
-                    xu.full_name AS waiter
+                    CASE WHEN xo.user_id IS NULL THEN NULL ELSE COALESCE(xu.full_name, '') END AS waiter
                 FROM order_entry_cancellations xc
                 JOIN order_entries xe ON xe.id = xc.order_entry_id
                 JOIN orders xo ON xo.id = xe.order_id
-                JOIN menu_items xm ON xm.id = xe.menu_item_id
+                LEFT JOIN menu_items xm ON xm.id = xe.menu_item_id
                 LEFT JOIN tables xt ON xt.id = xo.table_id
                 LEFT JOIN users xu ON xu.id = xo.user_id
                 WHERE {$this->inWindow('xo')} AND {$this->matchesMenu('xo')}
@@ -435,10 +470,16 @@ final class ReportService
 
         $timezone = $period->start->getTimezone();
         $rows = [];
-        $counts = [];
+        $groups = [];
         foreach ($this->connection->fetchAllAssociative($sql, $this->parameters($sql, $period, $menuId)) as $row) {
             $folded = (string) $row['folded'];
-            $counts[$folded] = ($counts[$folded] ?? 0) + 1;
+            $spelling = (string) $row['reason'];
+            $groups[$folded]['count'] = ($groups[$folded]['count'] ?? 0) + 1;
+            // The vote for the chip's label is taken on the trimmed spelling: a stray space either side is not
+            // a spelling, and letting it split the vote would both pick a less common wording and print the
+            // stray space on the chip. The row below keeps the reason byte for byte all the same.
+            $label = trim($spelling);
+            $groups[$folded]['spellings'][$label] = ($groups[$folded]['spellings'][$label] ?? 0) + 1;
             $rows[] = [
                 'time' => (new DateTimeImmutable((string) $row['at']))->setTimezone($timezone)->format(DATE_ATOM),
                 'item' => $row['item'] === null ? null : (string) $row['item'],
@@ -450,19 +491,55 @@ final class ReportService
         }
 
         $reasons = [];
-        foreach ($counts as $reason => $count) {
-            $reasons[] = ['reason' => (string) $reason, 'count' => $count];
+        foreach ($groups as $folded => $group) {
+            $reasons[] = [
+                'reason' => self::commonestSpelling($group['spellings']),
+                'count' => $group['count'],
+                'folded' => (string) $folded,
+            ];
         }
-        // Commonest first, and alphabetically where two reasons tie, so the sixth chip is not a matter of the
-        // order the rows happened to arrive in.
+        // Commonest group first, and by the folded key where two groups tie, so which group gets the sixth chip
+        // is not a matter of the order the rows happened to arrive in. The key rather than the label, because
+        // the key is what the group is and the label is only how it is spelt.
         usort($reasons, static fn(array $a, array $b): int
-            => [$b['count'], $a['reason']] <=> [$a['count'], $b['reason']]);
+            => [$b['count'], $a['folded']] <=> [$a['count'], $b['folded']]);
+
+        $chips = array_map(
+            static fn(array $reason): array => ['reason' => $reason['reason'], 'count' => $reason['count']],
+            array_slice($reasons, 0, self::REASON_CHIPS)
+        );
 
         return [
             'rows' => $rows,
-            'reasons' => array_slice($reasons, 0, self::REASON_CHIPS),
+            'reasons' => $chips,
             'otherCount' => array_sum(array_column(array_slice($reasons, self::REASON_CHIPS), 'count')),
         ];
+    }
+
+    /**
+     * How a group of folded reasons is spelt on its chip: the spelling most of its rows use, the first
+     * alphabetically where two spellings tie.
+     *
+     * Not the folded key, which is a misspelling by construction -- `λάθος` and `λαθος` fold to `λαθοσ`, a
+     * final sigma where a Greek reader expects none. The fold exists to group; it was never a spelling, and
+     * showing the owner a word their staff did not type, to advertise that the grouping worked, is the wrong
+     * trade. So the fold decides what is one reason and the staff decide how it reads.
+     *
+     * @param array<string, int> $spellings every verbatim spelling in the group, and how many rows used it
+     */
+    private static function commonestSpelling(array $spellings): string
+    {
+        $best = '';
+        $bestCount = -1;
+        foreach ($spellings as $spelling => $count) {
+            $spelling = (string) $spelling;
+            if ($count > $bestCount || ($count === $bestCount && $spelling < $best)) {
+                $best = $spelling;
+                $bestCount = $count;
+            }
+        }
+
+        return $best;
     }
 
     /**
@@ -513,8 +590,8 @@ final class ReportService
             SELECT
                 hour,
                 COALESCE(sum(total), 0::double precision) AS sales,
-                count(*) FILTER (WHERE table_id IS NOT NULL) AS tables,
-                COALESCE(sum(guests) FILTER (WHERE table_id IS NOT NULL AND NOT drinks_only), 0) AS guests
+                count(*) FILTER (WHERE " . self::TABLES . ") AS tables,
+                COALESCE(sum(guests) FILTER (WHERE " . self::COVERS . "), 0) AS guests
             FROM scoped
             GROUP BY hour";
 

@@ -601,6 +601,91 @@ final class ReportServiceTest extends DatabaseTestCase
     }
 
     /**
+     * `orders.user_id` has **no foreign key** -- `fk_table` is the only one on the table -- so a waiter can be
+     * deleted while their orders keep pointing at them. That is not a hypothetical: **14,812 orders carry
+     * `user_id = 54` and there is no `users` row 54**, 53 of them in the reportable era, and on the real trading
+     * day 2024-05-17 that waiter is the biggest seller of the day.
+     *
+     * Reached by an inner join, those orders lose their row **and their money** from the panel while staying in
+     * `kpis.sales`, which is indistinguishable from the legitimate "waiter sales do not sum to total sales"
+     * rule and is spec 0's first anti-goal: a figure that disagrees with `/admin/report` on a reportable day.
+     * A deleted waiter is nameless; they are not nobody.
+     */
+    public function test_a_waiter_whose_user_row_was_deleted_keeps_their_row_and_their_money(): void
+    {
+        $maria = $this->waiter('Maria');
+        $ghost = $this->waiter('Ghost');
+        $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 2, 'waiter' => $maria,
+            'lines' => [['unit' => 10.0, 'cancellations' => 1, 'reason' => 'λαθος']]]);
+        $this->seed(['at' => '2026-02-17 13:00', 'table' => true, 'adults' => 4, 'waiter' => $ghost,
+            'lines' => [['unit' => 1701.6, 'cancellations' => 1, 'reason' => 'ακυρο']]]);
+        $ghostId = $ghost->getId();
+        $this->forgetUser($ghost);
+
+        $overview = $this->overview('today');
+
+        // Their row, their money, their table and their cancellation -- with no name to put on it.
+        $this->assertSame([$ghostId, $maria->getId()], array_column($overview['waiters'], 'id'));
+        $this->assertSame(['', $maria->getFullName()], array_column($overview['waiters'], 'name'));
+        $this->assertEqualsWithDelta(1701.6, $overview['waiters'][0]['sales'], self::EPSILON);
+        $this->assertSame(1, $overview['waiters'][0]['tables']);
+        $this->assertSame(4, $overview['waiters'][0]['guests']);
+        $this->assertSame(1, $overview['waiters'][0]['cancelled']);
+        // Every order here has a waiter, so the panel accounts for all of the day's money.
+        $this->assertEqualsWithDelta(
+            $overview['kpis']['sales']['value'],
+            array_sum(array_column($overview['waiters'], 'sales')),
+            self::EPSILON
+        );
+
+        // And the list says the same thing from the other side: this order **has** a waiter, nameless, which is
+        // not what `null` means there -- `null` is the order nobody keyed.
+        $rows = $overview['cancellations']['rows'];
+        $this->assertSame(['', $maria->getFullName()], array_column($rows, 'waiter'));
+        $this->assertSame(
+            count($rows),
+            array_sum(array_column($overview['waiters'], 'cancelled')),
+            'a cancellation in the list and in no waiter\'s count'
+        );
+    }
+
+    /**
+     * All three panels measure the period and **not** the comparison window beside it.
+     *
+     * This is the leak direction, and it is the one the first round of these tests could not see: every window
+     * test placed its out-of-period order outside *both* windows, so a pass that read
+     * `inWindow OR inComparison` shipped green. The order below sits **inside the comparison window**, where it
+     * is doing real work -- it is what `kpis.sales.comparison` measures -- so a panel that counted it would be
+     * counting last Tuesday's lunch in today's chips.
+     */
+    public function test_the_three_panels_measure_the_period_and_not_the_comparison_window(): void
+    {
+        $grill = $this->sectionItem('Grill');
+        $maria = $this->waiter('Maria');
+        $nikos = $this->waiter('Nikos');
+
+        $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 2, 'waiter' => $maria,
+            'lines' => [['unit' => 10.0, 'cancellations' => 1, 'reason' => 'λαθος']]]);
+        // Last Tuesday, 12:00: inside the comparison window (2026-02-10 05:00 -> 14:30).
+        $this->seed(['at' => '2026-02-10 12:00', 'table' => true, 'adults' => 5, 'waiter' => $nikos, 'lines' => [
+            ['unit' => 400.0, 'item' => $grill, 'cancellations' => 2, 'reason' => 'ακυρο'],
+        ]]);
+
+        $overview = $this->overview('today');
+
+        // The comparison is measured, so the window really is in play.
+        $this->assertEqualsWithDelta(400.0, $overview['kpis']['sales']['comparison'], self::EPSILON);
+        $this->assertEqualsWithDelta(800.0, $overview['kpis']['cancelled']['comparison'], self::EPSILON);
+
+        $this->assertSame([$this->sectionName($this->food())], array_column($overview['categories'], 'name'));
+        $this->assertEqualsWithDelta([10.0], array_column($overview['categories'], 'sales'), self::EPSILON);
+        $this->assertSame([$maria->getId()], array_column($overview['waiters'], 'id'));
+        $this->assertCount(1, $overview['cancellations']['rows']);
+        $this->assertSame([['reason' => 'λαθος', 'count' => 1]], $overview['cancellations']['reasons']);
+        $this->assertSame(0, $overview['cancellations']['otherCount']);
+    }
+
+    /**
      * Each of a waiter's three figures counts its own population, the same three the headline cards count: all
      * their orders for sales, the ones with a table for `perTable`, the ones with a table that are not
      * drinks-only for `perGuest`. Dividing their whole sales by their tables -- which the design's fixture does,
@@ -664,6 +749,83 @@ final class ReportServiceTest extends DatabaseTestCase
         $this->assertSame(0, $rows[$nikos->getId()]['guests']);
         // The unattributed order is in sales and in neither row (spec 1.3).
         $this->assertEqualsWithDelta(130.0, $this->overview('today')['kpis']['sales']['value'], self::EPSILON);
+    }
+
+    /**
+     * The panel accounts for every order that has a waiter, and for no other -- the invariant the hours grid
+     * has and this panel did not. With every order keyed to somebody the rows' tables and guests **are** the
+     * headline figures; the unattributed table added at the end makes them fall short by exactly its own
+     * guests and its own table, which is the rule stated in the only direction that can be checked.
+     */
+    public function test_the_waiter_rows_account_for_every_order_that_has_a_waiter(): void
+    {
+        $maria = $this->waiter('Maria');
+        $nikos = $this->waiter('Nikos');
+
+        $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 3, 'minors' => 1,
+            'waiter' => $maria, 'lines' => [['unit' => 20.0]]]);
+        $this->seed(['at' => '2026-02-17 12:30', 'table' => true, 'adults' => 4, 'waiter' => $nikos,
+            'lines' => [['unit' => 6.0, 'drink' => true]]]);
+        $this->seed(['at' => '2026-02-17 13:00', 'table' => false, 'adults' => 9, 'waiter' => $nikos,
+            'lines' => [['unit' => 7.0]]]);
+
+        $attributed = $this->overview('today');
+
+        $this->assertSame($attributed['kpis']['tables']['value'], array_sum(array_column($attributed['waiters'], 'tables')));
+        $this->assertSame($attributed['kpis']['guests']['value'], array_sum(array_column($attributed['waiters'], 'guests')));
+        $this->assertEqualsWithDelta(
+            $attributed['kpis']['sales']['value'],
+            array_sum(array_column($attributed['waiters'], 'sales')),
+            self::EPSILON
+        );
+        $this->assertSame(4, $attributed['kpis']['guests']['value'], 'the covers rule drops the table that only drank');
+        $this->assertSame(2, $attributed['kpis']['tables']['value']);
+
+        // A table nobody keyed: in the headline figures, in no waiter's row, and the difference is exactly it.
+        $this->seed(['at' => '2026-02-17 13:30', 'table' => true, 'adults' => 6, 'minors' => 2,
+            'lines' => [['unit' => 30.0]]]);
+        $overview = $this->overview('today');
+
+        $this->assertSame(8, $overview['kpis']['guests']['value'] - array_sum(array_column($overview['waiters'], 'guests')));
+        $this->assertSame(1, $overview['kpis']['tables']['value'] - array_sum(array_column($overview['waiters'], 'tables')));
+        $this->assertEqualsWithDelta(
+            30.0,
+            $overview['kpis']['sales']['value'] - array_sum(array_column($overview['waiters'], 'sales')),
+            self::EPSILON
+        );
+    }
+
+    /**
+     * Two sections or two waiters that sold exactly the same amount come out in the same order every time: the
+     * categories by id, the waiters by name. Decision 11 of the first round claimed a deterministic tie-break
+     * and only the chips' one was pinned -- reversing either of these left the suite green.
+     */
+    public function test_equal_sales_are_broken_by_a_fixed_tie_break(): void
+    {
+        $first = $this->sectionItem('Alpha');
+        $second = $this->sectionItem('Beta');
+        $zoe = $this->waiter('ZZZ');
+        $anna = $this->waiter('AAA');
+
+        $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 2, 'waiter' => $zoe,
+            'lines' => [['unit' => 9.0, 'item' => $first]]]);
+        $this->seed(['at' => '2026-02-17 12:30', 'table' => true, 'adults' => 2, 'waiter' => $anna,
+            'lines' => [['unit' => 9.0, 'item' => $second]]]);
+
+        $overview = $this->overview('today');
+
+        $this->assertEqualsWithDelta([9.0, 9.0], array_column($overview['categories'], 'sales'), self::EPSILON);
+        $this->assertSame(
+            [$first->getMenuSection()->getId(), $second->getMenuSection()->getId()],
+            array_column($overview['categories'], 'id'),
+            'two sections level on sales come out by id'
+        );
+        $this->assertEqualsWithDelta([9.0, 9.0], array_column($overview['waiters'], 'sales'), self::EPSILON);
+        $this->assertSame(
+            [$anna->getId(), $zoe->getId()],
+            array_column($overview['waiters'], 'id'),
+            'two waiters level on sales come out by name'
+        );
     }
 
     /**
@@ -778,26 +940,46 @@ final class ReportServiceTest extends DatabaseTestCase
     }
 
     /**
-     * The chips fold on `lower(btrim(...))` and keep the top six; everything else is one number (spec 0.2 --
-     * 1,110 distinct reasons survive the fold over 3,003 rows, so a chip per reason is a thousand chips).
+     * The chips keep the top six groups and sum the rest into one number (spec 0.2 -- 1,231 distinct spellings
+     * over 3,003 rows, so a chip per spelling is a thousand chips).
      *
-     * Eight folded reasons go in with counts 9, 8, 7, 6, 5, 4, 3, 2. Four of the nine in the largest group are
-     * spelt ` Λαθος ` -- a different case and a different length -- so the chip can only read 9 if the fold
-     * happened, while the rows below keep both spellings apart. The two outside the top six hold **five rows
-     * between them**, so `otherCount` summing them cannot be mistaken for `otherCount` counting them.
+     * The grouping is `ReportSql::folded()`, the fold the rest of the back office searches with: case,
+     * whitespace, **accent** and **final sigma**. The last two are the half that matters and the half a
+     * `lower(btrim(...))` fold misses. The staff type all four of `ακυρο`, `άκυρο`, `ακυροσ` and ` ΆΚΥΡΟ `, and
+     * on the real data folding the first two together is what takes `ακυρο` to 176 rows and lifts
+     * `αλλο τραπεζι` into the panel at all.
+     *
+     * The label is the group's **commonest verbatim spelling**, not the folded key: the key for these rows is
+     * `ακυρο`, and `λαθοσ`, which is a misspelling to a Greek reader. Showing the owner a misspelling to
+     * advertise our normalisation is the wrong trade, so the fold decides the grouping and the staff decide the
+     * spelling.
+     *
+     * Nine groups go in at 9, 8, 7, 6, 5, 4, 3, 2 and 2 -- no tie across the sixth chip, where it would matter.
+     * The three outside the top six hold **seven rows between them**, so `otherCount` summing them cannot be
+     * mistaken for `otherCount` counting them.
      */
-    public function test_the_reason_chips_fold_on_trim_and_case_and_keep_the_top_six(): void
+    public function test_the_reason_chips_fold_case_accents_and_the_final_sigma(): void
     {
         $reasons = array_merge(
-            array_fill(0, 5, 'λαθος'),
-            array_fill(0, 4, ' Λαθος '),
-            array_fill(0, 8, 'ακυρο'),
+            // Nine rows, four spellings. `Λάθος` is the commonest at five -- but only once the two that differ
+            // by a stray space are counted as the one wording they are; split by it, the three `λαθος` rows
+            // would take the label, and the chip would print the space.
+            array_fill(0, 3, 'Λάθος '),
+            array_fill(0, 2, 'Λάθος'),
+            array_fill(0, 3, 'λαθος'),
+            array_fill(0, 1, ' ΛΑΘΟΣ '),
+            // Eight rows, two spellings level at four, so the label falls to the first alphabetically.
+            array_fill(0, 4, 'άκυρο'),
+            array_fill(0, 4, 'ακυρο'),
             array_fill(0, 7, 'λαθος τραπεζι'),
-            array_fill(0, 6, 'κερασμα'),
+            array_fill(0, 6, 'κέρασμα'),
             array_fill(0, 5, 'δεν το ηθελε'),
             array_fill(0, 4, 'αργησε'),
             array_fill(0, 3, 'τελειωσε'),
-            array_fill(0, 2, 'διπλο')
+            array_fill(0, 2, 'διπλο'),
+            // A Greek word keyed on a keyboard that was not Greek: one real reason in this database reads
+            // `akurö`, and `text.js` folds the umlaut away.
+            ['akuro', 'akurö']
         );
         $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 2, 'lines' => [
             ['unit' => 1.0, 'reasons' => $reasons],
@@ -806,20 +988,47 @@ final class ReportServiceTest extends DatabaseTestCase
         $cancellations = $this->overview('today')['cancellations'];
 
         $this->assertSame([
-            ['reason' => 'λαθος', 'count' => 9],
-            ['reason' => 'ακυρο', 'count' => 8],
+            ['reason' => 'Λάθος', 'count' => 9],
+            ['reason' => 'άκυρο', 'count' => 8],
             ['reason' => 'λαθος τραπεζι', 'count' => 7],
-            ['reason' => 'κερασμα', 'count' => 6],
+            ['reason' => 'κέρασμα', 'count' => 6],
             ['reason' => 'δεν το ηθελε', 'count' => 5],
             ['reason' => 'αργησε', 'count' => 4],
         ], $cancellations['reasons']);
-        $this->assertSame(5, $cancellations['otherCount'], 'three τελειωσε and two διπλο, summed and not counted');
+        $this->assertSame(7, $cancellations['otherCount'], 'three τελειωσε, two διπλο and two akuro, summed');
 
         // The rows keep every spelling verbatim, which is what the fold above is folding.
         $verbatim = array_count_values(array_column($cancellations['rows'], 'reason'));
-        $this->assertSame(5, $verbatim['λαθος']);
-        $this->assertSame(4, $verbatim[' Λαθος ']);
-        $this->assertCount(44, $cancellations['rows']);
+        $this->assertSame(3, $verbatim['Λάθος '], 'the stray space survives in the row');
+        $this->assertSame(2, $verbatim['Λάθος']);
+        $this->assertSame(3, $verbatim['λαθος']);
+        $this->assertSame(1, $verbatim[' ΛΑΘΟΣ ']);
+        $this->assertSame(1, $verbatim['akurö']);
+        $this->assertCount(46, $cancellations['rows']);
+    }
+
+    /**
+     * Two of the 3,003 cancellations in this database carry a reason that is nothing but whitespace. They are a
+     * group like any other -- counted, chipped, and labelled with the empty string, which is the one honest
+     * label for "nobody typed a reason". The copy for that chip belongs to `el.js` and not to a service, so
+     * what this publishes is the absence itself rather than a Greek word for it.
+     */
+    public function test_a_reason_that_is_blank_is_a_group_like_any_other(): void
+    {
+        $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 2, 'lines' => [
+            ['unit' => 2.0, 'reasons' => ['   ', '', 'λαθος']],
+        ]]);
+
+        $cancellations = $this->overview('today')['cancellations'];
+
+        $this->assertSame(
+            [['reason' => '', 'count' => 2], ['reason' => 'λαθος', 'count' => 1]],
+            $cancellations['reasons']
+        );
+        $this->assertSame(0, $cancellations['otherCount']);
+        // Verbatim in the list, whitespace and all, and in the money.
+        $this->assertSame(['λαθος', '', '   '], array_column($cancellations['rows'], 'reason'));
+        $this->assertEqualsWithDelta(6.0, $this->overview('today')['kpis']['cancelled']['value'], self::EPSILON);
     }
 
     /**
@@ -1377,6 +1586,19 @@ final class ReportServiceTest extends DatabaseTestCase
         $suffix = $this->suffix();
 
         return StaffEntitiesTest::makeUser($this->em, $name . ' ' . $suffix, 'report-' . $suffix . '@example.test');
+    }
+
+    /**
+     * Delete a waiter's `users` row and leave their orders pointing at it, which is the state 14,812 orders in
+     * this database are actually in: `orders.user_id` carries no foreign key, so nothing stopped it.
+     *
+     * By hand, because this is not something the application can do: the Staff page has no delete, so the rows
+     * were removed by whoever removed them, and Doctrine would refuse to orphan a reference it believes in.
+     */
+    private function forgetUser(User $user): void
+    {
+        $this->em->getConnection()->executeStatement('DELETE FROM users WHERE id = :id', ['id' => $user->getId()]);
+        $this->em->detach($user);
     }
 
     private function table(): Table
