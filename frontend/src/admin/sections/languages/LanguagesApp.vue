@@ -36,7 +36,7 @@ const props = defineProps({
 
 const {
   tab, q, only, page,
-  languages, catalog, summaryLine, sourceCode,
+  languages, catalog, summaryLine, sourceCode, columns,
   // Renamed: `strings` is also the name of a prop here (the first page the page action embedded), and a template
   // binding that resolves to the setup scope rather than to the prop by rule, not by choice, is a trap to leave in.
   strings: stringRows, total, pages, pending, busy, loading,
@@ -193,30 +193,46 @@ function cellMessage(result) {
  *
  * **The one choke point**, the way `columnKey()` is the one choke point for the column reload. Every one of these
  * four is reached by *leaving a cell*, which is what sends the write: clicking the other tab, clicking "Επόμενη",
- * clicking a filter chip, typing in the search box. The tab unmounts `StringEditor` outright and the other three
- * refetch the page under the answer, and all four take `drafts` with them — the only place the owner's un-stored
- * text lives — so a refusal that lands afterwards has neither the control that asked nor the value that was
- * refused. A watcher per control would be three more places to forget; one derived value cannot be.
- *
- * The page's two refusal maps live up here and would otherwise outlive both, so a view change clears them: a
- * message whose text has gone points at a value that was never refused, which is worse than no message at all.
- *
- * The counter is what tells a write's answer whether the grid it came from is still on screen. `tab.value !== TEXTS`
- * alone would miss the round trip — away and back while one write is out — which drops the drafts just the same,
- * and it misses the pager and the filters entirely.
+ * clicking a filter chip, typing in the search box. All four can take the value a refusal is about with them, so a
+ * view change clears both refusal maps — a message whose text has gone points at a value that was never refused,
+ * which is worse than no message at all. A watcher per control would be three more places to forget; one derived
+ * value cannot be.
  */
 const viewKey = computed(() => [tab.value, q.value, only.value, page.value].join('\u0000'))
 
-let generation = 0
 watch(viewKey, () => {
-  generation++
   refusals.value = {}
   stringErrors.value = {}
 })
 
+/**
+ * Which mounting of the Κείμενα tab is on screen, bumped by every tab change.
+ *
+ * Not the same question as the view above, and this is the distinction that decides where a refusal is rendered.
+ * A **tab** change unmounts `StringEditor` and takes its `drafts` map with it — the only place the owner's
+ * un-stored text lives — and it is gone for good: the round trip, away and back while one write is out, comes back
+ * to a fresh and empty grid, which is why this is a counter and not `tab.value !== TEXTS`. A page, filter or
+ * search change leaves the grid mounted, and its reconcile keeps every draft whose cell is still on screen.
+ */
+let mounting = 0
+watch(tab, () => { mounting++ })
+
+/**
+ * Whether the cell that asked is still there to carry its own message — the row on screen AND its column still
+ * active, which is exactly the pair `StringEditor`'s reconcile keeps a draft for (`!live.has(key)` drops the rest).
+ * So a cell this returns true for is a cell still showing the text that was refused.
+ *
+ * The column half cannot be reached from this screen alone today — no control here deactivates a language while
+ * the Κείμενα tab is up — but it is half of what "the cell is on screen" means, and a payload read elsewhere can
+ * land one. It is also exercised in the true direction by every refusal that renders in place.
+ */
+function cellOnScreen(stringId, languageId) {
+  return stringRows.value.some((s) => s.id === stringId) && columns.value.some((l) => l.id === languageId)
+}
+
 async function onTranslate({ stringId, languageId, text }) {
   const key = cellKey(stringId, languageId)
-  const sentOn = generation
+  const sentOn = mounting
   if (clearCell(key)) await nextTick()
   const result = await setTranslation(stringId, languageId, text)
   if (result.ok) {
@@ -228,11 +244,14 @@ async function onTranslate({ stringId, languageId, text }) {
     clearCell(key)
     return
   }
-  // The grid that asked is gone — and this is the ordinary way out of a cell, not a race: the click on the other
-  // tab, on "Επόμενη" or on a filter chip IS what blurs the input and sends the write. Nothing is mounted to carry
-  // the message, or the rows under it have been replaced and the text it refused died with the drafts, so it
-  // toasts, exactly as a refused reorder does.
-  if (sentOn !== generation) {
+  // The cell that asked is gone — and this is the ordinary way out of a cell, not a race: the click on the other
+  // tab, on "Επόμενη" or on a filter chip IS what blurs the input and sends the write. Either the grid that typed
+  // it has been unmounted and its drafts died with it, or the new result does not hold that cell at all; nothing
+  // is on screen to carry the message, so it toasts, exactly as a refused reorder does.
+  //
+  // A cell the new result DOES still hold keeps its draft, so it keeps its refusal too: the message belongs under
+  // the input the owner is looking at, and a toast that fades is not where this screen puts a 422.
+  if (sentOn !== mounting || !cellOnScreen(stringId, languageId)) {
     show(cellMessage(result))
     return
   }

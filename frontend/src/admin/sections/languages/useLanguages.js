@@ -213,27 +213,38 @@ export function useLanguages(props) {
   let payloadSeq = 0
   let listSeq = 0
   /**
-   * The language writes' own generation: bumped as each one is SENT, so an answer can be asked whether a newer
-   * write has gone out behind it.
+   * The language writes' own two counters: a token per write as it is SENT, and the token of the newest write whose
+   * payload has actually LANDED.
    *
    * Nothing else here orders these four writes against each other. `payloadSeq` and `listSeq` order the two reads
    * and `cellSeq` orders one cell's translations; two language writes in flight were applied in the order their
    * answers happened to arrive. The default radio is a native radio group on purpose (arrow keys walk the column,
    * and every stop fires `change`), so two `/default` PUTs in flight is the ordinary keyboard path, not a race —
-   * and the loser used to be the screen, which could name a default the server does not hold, with no symptom
-   * until a reload. §1.8 is the whole point of this screen.
+   * and the loser was the screen, which could name a default the server does not hold, with no symptom until a
+   * reload. §1.8 is the whole point of this screen.
    *
-   * **Coupling worth naming:** send order is taken as the server's order. It is, because `public/index.php` calls
-   * `session_start()` and never closes the session early, so PHP holds the session file's lock for the whole
-   * request and same-browser writes are serialised in the order they arrive. A session handler without that lock
-   * would make two concurrent writes genuinely unordered, and then only a re-read after the last answer could make
-   * the screen agree with the server.
+   * **Landed, not merely sent, and the distinction is the whole correctness of it.** Dropping an answer because a
+   * newer write had been *sent* throws away a payload the server accepted whenever that newer write is **refused**
+   * — and a refusal moves nothing, so there is nothing to show in its place and no 404 to make `failed()` re-read.
+   * On this install that is the ordinary path, not a race: the rows the radio is clicked on are exactly the rows
+   * whose `missingDefaultNames` warning says the write will be a 409. An older answer is therefore dropped only
+   * once a newer payload is actually on screen, which it can only be behind.
+   *
+   * **Coupling worth naming:** where two writes BOTH succeed, the screen ends on the newest-sent write's payload,
+   * which is the server's state as long as the server took the writes in the order they were sent. It does,
+   * near enough: `public/index.php` calls `session_start()` and never closes the session early, so PHP holds the
+   * session file's lock for the whole request and the two writes cannot interleave. The lock guarantees
+   * serialisation rather than the order it is acquired in, so two PUTs sent a moment apart could still be taken
+   * the other way round — and then the screen is one write behind until a reload. Closing that would take a
+   * re-read once nothing is in flight, which is a GET on every arrow-key walk down the column; it is a follow-up
+   * rather than a silent assumption.
    */
   let writeSeq = 0
+  let appliedWrite = 0
   /** A token for a write about to be sent. Taken immediately before the call, never before a write may be declined. */
   const nextWrite = () => ++writeSeq
-  /** Whether this write is still the newest one sent — i.e. whether it is the one that owns the screen. */
-  const isNewest = (token) => token === writeSeq
+  /** Whether this write's payload is the one on screen: `apply()` landed it, and nothing newer has landed since. */
+  const onScreen = (token) => token === appliedWrite
   // A saved translation moved `progress.interface` and the summary, and only the payload knows the new numbers. The
   // bars are on the other tab, so the re-read waits for the owner to go and look at them (the tab watcher below).
   let progressStale = false
@@ -252,15 +263,17 @@ export function useLanguages(props) {
    * Returns false for an answer that is not the payload, so the caller reports it rather than blanking the screen.
    * The rows are sorted here too, so `languages` is in display order whatever order they arrived in.
    *
-   * `token` is the write's own generation (`nextWrite()`), and an answer that is no longer the newest write's is
-   * **dropped here** rather than applied: this is the one place a payload lands, so no caller can forget to ask.
-   * A dropped answer is still a true answer — the write happened — so it returns true and the caller reports
-   * nothing; what the screen will show is the newest write's own payload. A read passes no token: it has
-   * `payloadSeq` for the same job.
+   * `token` is the write's own generation (`nextWrite()`), and an answer older than the payload already on screen
+   * is **dropped here** rather than applied: this is the one place a payload lands, so no caller can forget to
+   * ask. A dropped answer is still a true answer — the write happened, and a newer one has since overwritten what
+   * it did — so it returns true and the caller reports nothing. An answer that is merely *overtaken in flight* is
+   * NOT dropped: until a newer payload has landed, this is the only account of the server anyone has. A read
+   * passes no token: it has `payloadSeq` for the same job, and it must not claim a write's place here.
    */
   function apply(answer, token = null) {
     if (!answer || !Array.isArray(answer.languages) || !Array.isArray(answer.catalog) || !answer.summary) return false
-    if (token !== null && !isNewest(token)) return true
+    if (token !== null && token < appliedWrite) return true
+    if (token !== null) appliedWrite = token
     // Whatever lands here is newer than any payload read still out, so those are invalidated: a re-read started on a
     // tab switch must not come back a moment later and undo the write the owner made while waiting for it.
     payloadSeq++
@@ -370,9 +383,9 @@ export function useLanguages(props) {
       return failed(e, loadLanguages)
     }
     if (!apply(answer, token)) return refusal(null)
-    // A newer write is out: it owns the screen, and it will say what it did. Reading the list for the row this
-    // write added would name a row from a payload that is no longer on screen.
-    if (!isNewest(token)) return { ok: true }
+    // A newer payload has landed over this one: it owns the screen, and its own write said what it did. Reading
+    // the list for the row this write added would name a row from a payload that is not on screen.
+    if (!onScreen(token)) return { ok: true }
     // The answer is the whole list, so the row that was added is the one whose id is new. An answer that names no new
     // row (a list the client already had) leaves the toast nameless, so what was submitted stands in for it.
     const created = languages.value.find((l) => !held.has(l.id))
@@ -393,8 +406,8 @@ export function useLanguages(props) {
       return failed(e, loadLanguages)
     }
     if (!apply(answer, token)) return refusal(null)
-    // A newer write is out: it owns the screen, and its own toast is the one that names what the owner last asked for.
-    if (!isNewest(token)) return { ok: true }
+    // A newer payload has landed over this one: its own toast is the one that names what the screen now shows.
+    if (!onScreen(token)) return { ok: true }
     show(t('languages.toast.saved', { name: nameOf(byId(row.id) || before) }))
     return { ok: true }
   }
@@ -410,9 +423,9 @@ export function useLanguages(props) {
       return failed(e, loadLanguages)
     }
     if (!apply(answer, token)) return refusal(null)
-    // A newer radio click is out — which is one arrow key away — so this payload was dropped, and naming this row
-    // as the default would be the screen and the toast disagreeing about which language the bill prints in.
-    if (!isNewest(token)) return { ok: true }
+    // A newer radio click has already landed — which is one arrow key away — so this payload was dropped, and
+    // naming this row would be the toast and the screen disagreeing about which language the bill prints in.
+    if (!onScreen(token)) return { ok: true }
     show(t('languages.toast.defaultSet', { name: nameOf(byId(id) || before) }))
     return { ok: true }
   }
@@ -429,8 +442,8 @@ export function useLanguages(props) {
       return failed(e, loadLanguages)
     }
     if (!apply(answer, token)) return refusal(null)
-    // A newer write is out: it owns the screen, and it will say what it did.
-    if (!isNewest(token)) return { ok: true }
+    // A newer payload has landed over this one: it owns the screen, and its own write said what it did.
+    if (!onScreen(token)) return { ok: true }
     show(t('languages.toast.removed', { name: nameOf(victim) }))
     return { ok: true }
   }

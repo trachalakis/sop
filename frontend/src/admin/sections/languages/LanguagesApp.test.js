@@ -833,5 +833,35 @@ describe('LanguagesApp', () => {
       expect(toast()).toBe('Έως 2000 χαρακτήρες')
       expect(w.findAll('[data-test^="error-"]')).toHaveLength(0)
     })
+
+    /**
+     * The other half of the same rule, and the reason the check is per cell rather than per view: a search that
+     * still matches the row keeps it on screen, and `StringEditor`'s reconcile keeps the draft of a cell nothing
+     * changed — which is exactly what a refusal leaves behind. The message belongs under that input, not in a
+     * toast that fades while the owner is looking at the field it is about.
+     */
+    it('renders the refusal in place when the new result still holds the cell that asked', async () => {
+      const w = mountApp(paged())
+      await clickTab(w, 1)
+      const answer = deferred()
+      api.put.mockReturnValueOnce(answer.promise)
+      // One row back, and it is the row that was typed into.
+      api.get.mockResolvedValueOnce({ strings: [cancel()], total: 1, page: 1, pages: 1 })
+      const input = cellInput(w, 11, 4)
+      await input.setValue('Cancel')
+      input.trigger('blur')
+      await hook(w, 'search').setValue('Ακύ') // the click into the search box is what blurred the cell
+      await flushPromises()
+      expect(hook(w, 'count').text()).toBe('1 κείμενο')
+      // The draft survived the refetch, so the owner's own text is still in the field.
+      expect(cellInput(w, 11, 4).element.value).toBe('Cancel')
+
+      answer.reject(fail(422, 'validation', 'Μη έγκυρα στοιχεία', { translation: 'Έως 2000 χαρακτήρες' }))
+      await flushPromises()
+
+      expect(cellError(w, 11, 4).text()).toBe('Έως 2000 χαρακτήρες')
+      expect(cellInput(w, 11, 4).element.value).toBe('Cancel')
+      expect(toast()).toBe('')
+    })
   })
 })

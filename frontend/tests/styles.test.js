@@ -139,6 +139,17 @@ describe('design system css', () => {
     const gaps = (tracks.length - 1) * 10
     // 534 at 600px. The fixed tracks, the gaps and every minmax floor must leave a name column behind.
     expect(fixed + floors + gaps).toBeLessThanOrEqual(534 - 96)
+
+    // The floors are only half the question: `minmax(0, 0.1fr)` on the name would satisfy the line above and
+    // starve it just as thoroughly, because what is left over is shared out by fr weight. So the name's own share
+    // is the thing to check, and the second track is the name (the first is the 36px arrows).
+    const weights = tracks.map((track) => parseFloat((track.match(/([\d.]+)fr/) || [0, 0])[1]))
+    const free = 534 - fixed - gaps
+    const share = (index) => (free * weights[index]) / weights.reduce((a, b) => a + b, 0)
+    // The 38px code chip, the 10px beside it and a readable stub of the name itself.
+    expect(share(1)).toBeGreaterThanOrEqual(88)
+    // And the name takes the larger share of what there is: a bar can shrink, a name cannot.
+    expect(weights[1]).toBeGreaterThan(Math.max(...weights.filter((_, index) => index !== 1)))
   })
 
   it('fits the narrow language row inside a 390px screen, with a line for every cell', () => {

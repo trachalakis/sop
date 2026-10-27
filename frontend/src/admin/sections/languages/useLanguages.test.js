@@ -424,6 +424,37 @@ describe('useLanguages', () => {
       // And the overtaken write says nothing: its toast would name Deutsch over a screen that reads English.
       expect(toast()).toBe('Προεπιλογή · English')
     })
+
+    /**
+     * The mirror case, and the one the first token broke: the newer write is **refused**.
+     *
+     * A 409 moves nothing, so there is nothing to show in the older answer's place — and no 404, so `failed()`
+     * does not re-read either. Dropping on "a newer write was SENT" therefore threw away the only account anyone
+     * had of a write the server accepted, and left the screen naming the OLD default with no symptom until a
+     * reload: the §1.8 defect the token exists to prevent, in the mirror. It is the ordinary path, because the
+     * rows the radio is clicked on are the very rows whose `missingDefaultNames` warning says the write is a 409.
+     */
+    it('lands an accepted write whose newer neighbour was refused, because a refusal moved nothing', async () => {
+      const m = useLanguages(props())
+      const accepted = deferred()
+      const refused = deferred()
+      api.put.mockReturnValueOnce(accepted.promise).mockReturnValueOnce(refused.promise)
+
+      const german_ = m.setDefault(3) // sent first, and the server takes it
+      const english_ = m.setDefault(2) // sent second: 30 menu items have no English name, so it is a 409
+
+      refused.reject(fail(409, 'conflict', 'Λείπει το όνομα σε 30 προϊόντα ή κατηγορίες'))
+      expect(await english_).toEqual({ ok: false, fields: {}, message: 'Λείπει το όνομα σε 30 προϊόντα ή κατηγορίες' })
+      accepted.resolve(payload({ languages: [greek({ isDefault: false, deletable: true }), english(), german({ isDefault: true })] }))
+      expect(await german_).toEqual({ ok: true })
+
+      expect(m.languages.value.filter((l) => l.isDefault).map((l) => l.id)).toEqual([3])
+      expect(m.summary.value.defaultCode).toBe('de')
+      expect(m.summaryLine.value).toBe('3 γλώσσες · German είναι η προεπιλογή · 3 ενεργές')
+      expect(toast()).toBe('Προεπιλογή · Deutsch')
+      // Nothing had to be re-read to get there: the answer the server sent was on the screen's own doorstep.
+      expect(api.get).not.toHaveBeenCalled()
+    })
   })
 
   /* ---- removing ---- */
