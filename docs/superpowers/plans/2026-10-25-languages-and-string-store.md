@@ -295,3 +295,49 @@
 - [ ] Deactivate German and confirm it disappears from that picker.
 - [ ] A language that holds translations shows **no ×** at all — an em dash, with a hover note saying why (§0.2: delete is refused for anything holding a translation, so the screen never offers the button). There is no refusal to read here, which is the point. Then delete a freshly added one: allowed.
 - [ ] 390px: every language row shows its name, code, default radio, switch and progress without clipping, and the Κείμενα editor **wraps** each row — the label on its own line above the inputs — rather than hiding a language column. (Neither table stacks into cards; the Γλώσσες row stays a row.)
+
+---
+
+## Follow-ups left out of this branch
+
+Each of these was found during execution or in the final reviews, judged against the branch's scope, and
+deliberately not taken. None blocks the merge.
+
+1. **Two successful language writes can still leave the screen on the newest *sent* payload rather than the one
+   the server took last.** The write token drops an answer only once a newer one has landed, which fixes the case
+   where the newer write is refused. Where both succeed, the screen is right only because `public/index.php` calls
+   `session_start()` and never closes it, so PHP's file-based session lock serialises same-browser writes — and the
+   lock guarantees serialisation, not that the server acquires it in the browser's send order. Closing it properly
+   means re-reading once nothing is in flight, which costs a GET on every arrow-key walk of the default column and
+   makes the two mechanisms mutually untestable through the end state. Reachable only by two concurrent writes over
+   one connection being picked up by two FPM workers out of order.
+2. **`summary.defaultCode` is named for a code and holds a locale.** It had to become the locale, because `pt_PT`
+   and `pt_BR` share a two-letter code and §1.7 makes the row the identity. Renaming it to `defaultLocale` is three
+   call sites plus tests; left alone rather than taking a cross-cutting rename at the end of a branch.
+3. **The entity translation accessors key on the two-letter code while request bodies key on the row id.**
+   `getTranslation('el')`-style calls alias two rows that share an ISO code, so `pt_PT` beside `pt_BR` would read
+   one another's names through that path. Every call site in the app passes a literal today, and the API, the
+   serializers, `TranslationsInput`, `MenuCopyService` and the receipt builder all key on the id — so this is a
+   pre-existing limitation of those accessors rather than something this branch introduced, and it is wider than
+   this branch.
+4. **A newly added language is active immediately and therefore pickable at the till before it has any item
+   names.** Ruled deliberately (§Κείμενα only renders inputs for active languages, so a language added inactive
+   could not be translated at all). `receipt-builder.js` alerts rather than crashing, and the manual checklist
+   covers deactivating — but nothing on the screen warns that a half-translated language can be picked for a bill.
+   Belongs with the guest-facing sub-project, which owns the fallback rule.
+5. **`nextPosition()` saturates at 999**, so once any row sits there every later create lands on 999 too. Harmless:
+   `sortLanguages` tie-breaks on id and the reorder swap opens a gap on a collision. Needs 1000 languages or a
+   hand-edited row.
+6. **`migrations/add_api_permissions_for_languages.php`'s insert branch has no automated test**, consistent with
+   all five shipped sections. Exercised by hand against a temporary `/admin/languages` row, inserts and rollback
+   confirmed.
+7. **`Menus.php`'s `PRINT_URL` carries a dead `lang=el`.** `PrintMenu` passes a `lang` template variable that no
+   `print_*.twig` reads — the only `lang` in them is a hard-coded `<html lang="en">` — so it selects nothing. Worth
+   deleting whenever that legacy print page is next touched, so it stops looking load-bearing.
+8. **`useStaff.js` keeps 403 in its silent set.** This branch took 403 out of the Languages composable's, because a
+   forbidden action is not a field error and its likeliest cause is an unrun permissions migration. Staff has the
+   same silent 403; not widened into this branch.
+9. **A refusal that arrives for a cell whose row survived but whose text did not** is rendered beside the cell
+   rather than toasted, which is correct — but `StringEditor`'s draft reconcile is what decides whether the text
+   survived, and the page asks it indirectly through `stringRows` and `columns`. If that reconcile ever changes,
+   the page's `cellOnScreen` check has to change with it.
