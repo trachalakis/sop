@@ -248,13 +248,20 @@ final class TranslatorTest extends DatabaseTestCase
     {
         $default = $this->language('zz_ZZ', true);
         $suffix = $this->suffix();
-        LanguageEntitiesTest::makeTranslation(
-            $this->em,
-            LanguageEntitiesTest::makeString($this->em, "Νέα   παραγγελία\n$suffix "),
-            $default,
-            'New order'
+        $raw = "Νέα   παραγγελία\n$suffix ";
+
+        // Straight through the connection, the way PoStringSyncTest seeds a stray-whitespace row: PoString's
+        // setter normalises on the way in, so no row written through the entity can be un-normalised any more.
+        // This is the state only a pre-branch install - or a future direct writer - can produce, and the
+        // normalise() call on the catalogue's key is the only thing that keeps such a row reachable.
+        $db = $this->em->getConnection();
+        $db->executeStatement('INSERT INTO po_strings (label, is_active) VALUES (?, true)', [$raw]);
+        $id = (int) $db->fetchOne('SELECT id FROM po_strings WHERE label = ?', [$raw]);
+        $this->assertSame($raw, (string) $db->fetchOne('SELECT label FROM po_strings WHERE id = ?', [$id]), 'premise: the stored label is NOT normalised');
+        $db->executeStatement(
+            'INSERT INTO po_string_translations (po_string_id, language_id, translation) VALUES (?, ?, ?)',
+            [$id, $default->getId(), 'New order']
         );
-        $this->em->flush();
 
         $this->assertSame('New order', $this->translator()->translate("Νέα παραγγελία $suffix"));
     }
