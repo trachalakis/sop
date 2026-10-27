@@ -18,6 +18,7 @@ use Domain\Entities\OrderEntryCancellation;
 use Domain\Entities\OrderEntryExtra;
 use Domain\Entities\Table;
 use Domain\Entities\User;
+use Domain\Repositories\OrdersRepository;
 use InvalidArgumentException;
 use Ramsey\Uuid\Uuid;
 use Tests\Support\DatabaseTestCase;
@@ -1203,6 +1204,342 @@ final class ReportServiceTest extends DatabaseTestCase
         $this->assertNull($overview['kpis']['sales']['comparison']);
     }
 
+    // ---------------------------------------------------------------- the open tables
+
+    /**
+     * "Open" is `OrdersRepository::findActiveTableOrders()`'s definition, the one `Admin\Homepage` uses: status
+     * `OPEN` and a table. Take-away that is open is not a table, and a table that has been paid is not open.
+     *
+     * Every figure is checked against that repository -- count, guests and money -- over orders the test seeded
+     * itself, with the install's own open orders set aside (see `quietLiveOpenOrders()`), so the agreement is
+     * with the definition and not with whatever happens to be open on the day this runs. The money is the
+     * entity's `getPrice()`, and the lines carry a weight, a discount and an extra on purpose: a total that
+     * summed `unit * quantity` would agree on a plain order and nothing else.
+     */
+    public function test_open_means_open_with_a_table_and_agrees_with_the_dashboards_definition(): void
+    {
+        $this->quietLiveOpenOrders();
+        $a = $this->newTable('A');
+        $b = $this->newTable('B');
+        $dressed = ['unit' => 12.5, 'weight' => 650, 'discount' => 0.3, 'extras' => [1.2]];
+        $this->seed(['at' => '2026-02-17 12:00', 'status' => 'OPEN', 'table' => $a, 'adults' => 2, 'minors' => 1,
+            'lines' => [$dressed, ['unit' => 3.3, 'quantity' => 3]]]);
+        $this->seed(['at' => '2026-02-17 12:30', 'status' => 'OPEN', 'table' => $b, 'adults' => 4,
+            'lines' => [['unit' => 8.0]]]);
+        // Not tables: an open take-away, a paid table and a closed one.
+        $this->seed(['at' => '2026-02-17 12:40', 'status' => 'OPEN', 'table' => false, 'adults' => 9,
+            'lines' => [['unit' => 100.0]]]);
+        $this->seed(['at' => '2026-02-17 12:50', 'status' => 'PAID', 'table' => $a, 'adults' => 7,
+            'lines' => [['unit' => 200.0]]]);
+        $this->seed(['at' => '2026-02-17 13:00', 'status' => 'CLOSED', 'table' => $b, 'adults' => 6,
+            'lines' => [['unit' => 400.0]]]);
+
+        $panel = $this->openTables();
+
+        $this->assertCount(2, $panel['rows']);
+        $this->assertStringStartsWith('A-', $panel['rows'][0]['table']);
+        $this->assertStringStartsWith('B-', $panel['rows'][1]['table']);
+        $this->assertSame(2, $panel['count']);
+        $this->assertSame(7, $panel['guests']);
+
+        $dashboard = $this->container->get(OrdersRepository::class)->findActiveTableOrders();
+        $this->assertCount($panel['count'], $dashboard);
+        $this->assertSame(
+            $panel['guests'],
+            array_sum(array_map(static fn(Order $o): int => $o->getAdults() + $o->getMinors(), $dashboard))
+        );
+        $this->assertEqualsWithDelta(
+            array_sum(array_map(static fn(Order $o): float => $o->getPrice(), $dashboard)),
+            $panel['total'],
+            self::EPSILON
+        );
+        // And the headline is the rows: the one statement answers both.
+        $this->assertEqualsWithDelta($panel['total'], array_sum(array_column($panel['rows'], 'total')), self::EPSILON);
+        $this->assertSame($panel['guests'], array_sum(array_column($panel['rows'], 'guests')));
+    }
+
+    /**
+     * Live means live: the panel reports the present and not the period.
+     *
+     * The seeded open orders sit **outside today's window** (one a year ago, one in the comparison window --
+     * which is the one a `window OR comparison` filter would keep, so it has to be here too) and one inside it.
+     * The same call's `kpis` are asserted to count only the inside one, which is what proves the period was live
+     * on this payload and would have dropped the other two.
+     */
+    public function test_the_open_tables_ignore_the_period_entirely(): void
+    {
+        $this->quietLiveOpenOrders();
+        $this->seed(['at' => '2025-06-01 20:00', 'status' => 'OPEN', 'table' => $this->newTable('Old'),
+            'adults' => 2, 'lines' => [['unit' => 10.0]]]);
+        $this->seed(['at' => '2026-02-10 11:00', 'status' => 'OPEN', 'table' => $this->newTable('Prev'),
+            'adults' => 3, 'lines' => [['unit' => 20.0]]]);
+        $this->seed(['at' => '2026-02-17 12:00', 'status' => 'OPEN', 'table' => $this->newTable('Now'),
+            'adults' => 4, 'lines' => [['unit' => 40.0]]]);
+
+        $overview = $this->overview('today');
+
+        // The period did its job...
+        $this->assertEqualsWithDelta(40.0, $overview['kpis']['sales']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(20.0, $overview['kpis']['sales']['comparison'], self::EPSILON);
+        // ...and the panel did not look at it.
+        $this->assertSame(3, $overview['openTables']['count']);
+        $this->assertSame(9, $overview['openTables']['guests']);
+        $this->assertEqualsWithDelta(70.0, $overview['openTables']['total'], self::EPSILON);
+        $this->assertCount(3, $overview['openTables']['rows']);
+        // A different period, a different window: the same panel.
+        $this->assertSame(3, $this->overview('yesterday')['openTables']['count']);
+        $this->assertSame(3, $this->overview('week')['openTables']['count']);
+    }
+
+    /**
+     * The menu filter does not reach the panel either. The open order below has one entry, in a menu the filter
+     * is not asking for; the same payload's `kpis` show the filter is live and has dropped it from the sales.
+     */
+    public function test_the_open_tables_ignore_the_menu_filter(): void
+    {
+        $this->quietLiveOpenOrders();
+        $this->food();
+        $menuId = $this->section()->getMenu()->getId();
+        $this->seed(['at' => '2026-02-17 12:00', 'status' => 'OPEN', 'table' => true, 'adults' => 2,
+            'lines' => [['unit' => 15.0, 'item' => $this->otherMenuItem()]]]);
+
+        $overview = $this->overview('today', $menuId);
+
+        $this->assertEqualsWithDelta(0.0, $overview['kpis']['sales']['value'], self::EPSILON);
+        $this->assertSame(1, $overview['openTables']['count']);
+        $this->assertEqualsWithDelta(15.0, $overview['openTables']['total'], self::EPSILON);
+    }
+
+    /** The waiter is the one filter the panel honours, and it filters the headline as well as the rows. */
+    public function test_a_waiter_id_filters_the_rows_and_the_headline(): void
+    {
+        $this->quietLiveOpenOrders();
+        $maria = $this->waiter('Maria');
+        $nikos = $this->waiter('Nikos');
+        $idle = $this->waiter('Idle');
+        // One of Maria's is far outside the period: the waiter filter must not bring a period filter with it.
+        $this->seed(['at' => '2025-01-05 19:00', 'status' => 'OPEN', 'table' => true, 'adults' => 2,
+            'waiter' => $maria, 'lines' => [['unit' => 10.0]]]);
+        $this->seed(['at' => '2026-02-17 12:00', 'status' => 'OPEN', 'table' => true, 'adults' => 3, 'minors' => 1,
+            'waiter' => $maria, 'lines' => [['unit' => 20.0]]]);
+        $this->seed(['at' => '2026-02-17 12:30', 'status' => 'OPEN', 'table' => true, 'adults' => 5,
+            'waiter' => $nikos, 'lines' => [['unit' => 40.0]]]);
+
+        $marias = $this->openTables($maria->getId());
+
+        $this->assertSame(2, $marias['count']);
+        $this->assertSame(6, $marias['guests']);
+        $this->assertEqualsWithDelta(30.0, $marias['total'], self::EPSILON);
+        $this->assertSame([$maria->getFullName()], array_values(array_unique(array_column($marias['rows'], 'waiter'))));
+
+        $nikoss = $this->openTables($nikos->getId());
+        $this->assertSame(1, $nikoss['count']);
+        $this->assertEqualsWithDelta(40.0, $nikoss['total'], self::EPSILON);
+
+        // The unfiltered panel is everybody's, so the filter above was doing work.
+        $this->assertSame(3, $this->openTables()['count']);
+        $this->assertEqualsWithDelta(70.0, $this->openTables()['total'], self::EPSILON);
+
+        // A waiter with nothing open answers an empty panel of zeroes -- not an error, not somebody else's tables.
+        $this->assertSame(
+            ['count' => 0, 'total' => 0.0, 'guests' => 0, 'rows' => []],
+            $this->openTables($idle->getId())
+        );
+    }
+
+    /**
+     * The waiter's three states, as the waiter panel keeps them: named, **deleted** (the empty string -- 14,812
+     * orders point at a `users` row that is gone) and nobody (`null`). An inner join to `users` would lose the
+     * deleted waiter's table from the panel, and from their own filtered view, silently.
+     */
+    public function test_a_deleted_waiters_open_table_is_listed_nameless_and_nobodys_is_null(): void
+    {
+        $this->quietLiveOpenOrders();
+        $maria = $this->waiter('Maria');
+        $ghost = $this->waiter('Ghost');
+        $this->seed(['at' => '2026-02-17 12:00', 'status' => 'OPEN', 'table' => true, 'adults' => 2,
+            'waiter' => $maria, 'lines' => [['unit' => 10.0]]]);
+        $this->seed(['at' => '2026-02-17 12:10', 'status' => 'OPEN', 'table' => true, 'adults' => 3,
+            'waiter' => $ghost, 'lines' => [['unit' => 20.0]]]);
+        $this->seed(['at' => '2026-02-17 12:20', 'status' => 'OPEN', 'table' => true, 'adults' => 4,
+            'waiter' => null, 'lines' => [['unit' => 40.0]]]);
+        $ghostId = $ghost->getId();
+        $this->forgetUser($ghost);
+
+        $panel = $this->openTables();
+
+        $this->assertSame(3, $panel['count']);
+        $this->assertSame([$maria->getFullName(), '', null], array_column($panel['rows'], 'waiter'));
+        $this->assertEqualsWithDelta(70.0, $panel['total'], self::EPSILON);
+
+        $theirs = $this->openTables($ghostId);
+        $this->assertSame(1, $theirs['count']);
+        $this->assertSame([''], array_column($theirs['rows'], 'waiter'));
+        $this->assertEqualsWithDelta(20.0, $theirs['total'], self::EPSILON);
+    }
+
+    /**
+     * Elapsed time is `created_at` to now, in whole minutes, **rounded down**: 70 minutes 59 seconds is "1h 10m",
+     * and a rounding clock would say 71. A table created in the future, which a skewed till clock can produce,
+     * is 0 and not a negative duration.
+     */
+    public function test_minutes_run_from_created_at_to_now_rounded_down(): void
+    {
+        $this->quietLiveOpenOrders();
+        foreach (['2026-02-17 12:00:00', '2026-02-17 12:59:30', '2026-02-17 13:10:00', '2026-02-17 14:00:00'] as $at) {
+            $this->seed(['at' => $at, 'status' => 'OPEN', 'table' => true, 'adults' => 1, 'lines' => [['unit' => 1.0]]]);
+        }
+
+        $panel = $this->openTables(null, '2026-02-17 13:10:59');
+
+        // 70m59s, 11m29s (not 11m30s: 12:59:30 -> 13:10:59), 0m59s, and 49 minutes into the future.
+        $this->assertSame([70, 11, 0, 0], array_column($panel['rows'], 'minutes'));
+    }
+
+    /** Elapsed time is real time: the night the clocks go forward an hour, 02:30 to 04:30 on the wall is 60 minutes. */
+    public function test_minutes_are_real_elapsed_time_across_a_clock_change(): void
+    {
+        $this->quietLiveOpenOrders();
+        // Athens 2026-03-29: 03:00 EET becomes 04:00 EEST.
+        $this->seed(['at' => '2026-03-29 02:30:00', 'status' => 'OPEN', 'table' => true, 'adults' => 1,
+            'lines' => [['unit' => 1.0]]]);
+
+        $panel = $this->openTables(null, '2026-03-29 04:30:00');
+
+        $this->assertSame([60], array_column($panel['rows'], 'minutes'));
+    }
+
+    /**
+     * With no `now` given the database's own clock is used, and it is the **wall** clock -- not the transaction's
+     * start, which `now()` freezes at and which in this suite is the moment the test began.
+     *
+     * The test waits two seconds **before** seeding, so the transaction started at least two seconds before the
+     * order's `created_at` was taken from the clock: a panel measuring to `now()` sees an order created ninety
+     * minutes ago as younger than ninety minutes and says 89, every time, where without the wait it would only do
+     * so on the runs where a second boundary happened to fall in between. `created_at` is stored to the second,
+     * so with the wall clock the answer is 90, never less.
+     */
+    public function test_with_no_now_the_panel_measures_to_the_clock(): void
+    {
+        $this->quietLiveOpenOrders();
+        sleep(2);
+        $at = (new DateTimeImmutable('-90 minutes', new DateTimeZone('Europe/Athens')))->format('Y-m-d H:i:s');
+        $this->seed(['at' => $at, 'status' => 'OPEN', 'table' => true, 'adults' => 1, 'lines' => [['unit' => 1.0]]]);
+
+        $minutes = $this->openTables()['rows'][0]['minutes'];
+
+        $this->assertGreaterThanOrEqual(90, $minutes);
+        $this->assertLessThanOrEqual(91, $minutes);
+    }
+
+    /**
+     * Guests are the head count -- `adults + minors` -- and not the covers rule. A table that only drank is
+     * people at a table; the rule that keeps it out of the denominator of sales per guest was never a claim that
+     * they have left. A null `adults` (the column allows it) counts as nobody rather than turning the whole
+     * row's head count into null.
+     */
+    public function test_guests_are_the_head_count_even_for_a_table_that_only_drank(): void
+    {
+        $this->quietLiveOpenOrders();
+        $this->seed(['at' => '2026-02-17 12:00', 'status' => 'OPEN', 'table' => true, 'adults' => 4,
+            'lines' => [['unit' => 3.0, 'drink' => true]]]);
+        $this->seed(['at' => '2026-02-17 12:10', 'status' => 'OPEN', 'table' => true, 'adults' => 2, 'minors' => 1,
+            'lines' => [['unit' => 9.0]]]);
+        $this->seed(['at' => '2026-02-17 12:20', 'status' => 'OPEN', 'table' => true, 'adults' => 5, 'minors' => 2,
+            'lines' => []]);
+        $nulled = $this->seed(['at' => '2026-02-17 12:30', 'status' => 'OPEN', 'table' => true, 'adults' => 5,
+            'minors' => 2, 'lines' => [['unit' => 1.0]]]);
+        $this->em->getConnection()->executeStatement(
+            'UPDATE orders SET adults = NULL WHERE id = :id',
+            ['id' => $nulled->getId()]
+        );
+
+        $panel = $this->openTables();
+
+        $this->assertSame([4, 3, 7, 2], array_column($panel['rows'], 'guests'));
+        $this->assertSame(16, $panel['guests']);
+    }
+
+    /**
+     * An open order whose table row is gone must not break the panel or lose its money. `orders.table_id` has a
+     * foreign key today, so the state is unreachable here and the test has to **drop the constraint** (inside
+     * the rolled-back transaction -- DDL is transactional in PostgreSQL) to build it. It pins the `LEFT JOIN`:
+     * `tables` carries no data this panel could not do without, and an inner join would delete the row.
+     */
+    public function test_an_open_order_whose_table_row_is_missing_is_listed_without_a_table(): void
+    {
+        $this->quietLiveOpenOrders();
+        $gone = $this->newTable('Gone');
+        $this->seed(['at' => '2026-02-17 12:00', 'status' => 'OPEN', 'table' => $gone, 'adults' => 3,
+            'lines' => [['unit' => 25.0]]]);
+        $this->seed(['at' => '2026-02-17 12:10', 'status' => 'OPEN', 'table' => $this->newTable('Kept'),
+            'adults' => 2, 'lines' => [['unit' => 5.0]]]);
+        $connection = $this->em->getConnection();
+        $connection->executeStatement('ALTER TABLE orders DROP CONSTRAINT fk_table');
+        $connection->executeStatement('DELETE FROM tables WHERE id = :id', ['id' => $gone->getId()]);
+
+        $panel = $this->openTables();
+
+        $this->assertSame(2, $panel['count']);
+        $this->assertSame(5, $panel['guests']);
+        $this->assertEqualsWithDelta(30.0, $panel['total'], self::EPSILON);
+        $this->assertNull($panel['rows'][0]['table']);
+        $this->assertStringStartsWith('Kept', (string) $panel['rows'][1]['table']);
+    }
+
+    /** A row is the five things the design shows and nothing else, and the oldest order leads. */
+    public function test_a_row_carries_table_waiter_guests_minutes_and_total_oldest_first(): void
+    {
+        $this->quietLiveOpenOrders();
+        $maria = $this->waiter('Maria');
+        $this->seed(['at' => '2026-02-17 13:00', 'status' => 'OPEN', 'table' => $this->newTable('Late'),
+            'adults' => 1, 'lines' => [['unit' => 2.0]]]);
+        $this->seed(['at' => '2026-02-17 12:00', 'status' => 'OPEN', 'table' => $this->newTable('Early'),
+            'adults' => 2, 'minors' => 1, 'waiter' => $maria, 'lines' => [['unit' => 6.0, 'quantity' => 2]]]);
+
+        $rows = $this->openTables(null, '2026-02-17 13:30:00')['rows'];
+
+        $this->assertSame(['table', 'waiter', 'guests', 'minutes', 'total'], array_keys($rows[0]));
+        $this->assertStringStartsWith('Early', $rows[0]['table']);
+        $this->assertSame($maria->getFullName(), $rows[0]['waiter']);
+        $this->assertSame(3, $rows[0]['guests']);
+        $this->assertSame(90, $rows[0]['minutes']);
+        $this->assertEqualsWithDelta(12.0, $rows[0]['total'], self::EPSILON);
+        $this->assertStringStartsWith('Late', $rows[1]['table']);
+        $this->assertNull($rows[1]['waiter']);
+    }
+
+    /**
+     * One statement however many tables are open -- 1 and then 41 -- and the overview's seventh. Counted over
+     * `$log->sql`: the panel reads through a CTE, which `QueryLog::selects()` cannot see.
+     */
+    public function test_the_panel_costs_one_statement_whatever_is_open(): void
+    {
+        $this->quietLiveOpenOrders();
+        $waiters = [$this->waiter('Maria'), $this->waiter('Nikos'), $this->waiter('Eleni')];
+        $this->seed(['at' => '2026-02-17 12:00', 'status' => 'OPEN', 'table' => $this->newTable('First'),
+            'adults' => 2, 'waiter' => $waiters[0], 'lines' => [['unit' => 10.0]]]);
+
+        $small = new QueryLog($this->em);
+        $smallPanel = (new ReportService($small->em()->getConnection()))->openTables(null);
+
+        for ($i = 0; $i < 40; $i++) {
+            $this->seed(['at' => '2026-02-17 ' . (10 + intdiv($i, 4)) . ':' . (10 + $i % 4) . ':00',
+                'status' => 'OPEN', 'table' => $this->newTable('T' . $i), 'adults' => 2,
+                'waiter' => $waiters[$i % 3], 'lines' => [['unit' => 3.5, 'quantity' => 2]]]);
+        }
+
+        $large = new QueryLog($this->em);
+        $largePanel = (new ReportService($large->em()->getConnection()))->openTables(null);
+
+        $this->assertSame(1, $smallPanel['count']);
+        $this->assertSame(41, $largePanel['count']);
+        $this->assertCount(41, $largePanel['rows']);
+        $this->assertCount(1, $small->sql, $small->dump());
+        $this->assertCount(1, $large->sql, $large->dump());
+    }
+
+
     // ---------------------------------------------------------------- the format cutoff
 
     /**
@@ -1210,9 +1547,14 @@ final class ReportServiceTest extends DatabaseTestCase
      * before the cutoff answers zeroes and empty lists -- and answers them without asking the database, because
      * there is no question to ask.
      */
-    public function test_a_period_before_the_price_format_cutoff_answers_zeroes_without_querying(): void
+    public function test_a_period_before_the_price_format_cutoff_answers_zeroes_and_asks_only_the_live_question(): void
     {
         $this->seed(['at' => '2023-08-15 12:00', 'table' => true, 'adults' => 4, 'lines' => [['unit' => 10.0]]]);
+        // The one question there is to ask: the open tables are live, so an unreportable period does not
+        // silence them.
+        $this->quietLiveOpenOrders();
+        $this->seed(['at' => '2026-02-17 12:00', 'status' => 'OPEN', 'table' => true, 'adults' => 3,
+            'lines' => [['unit' => 10.0]]]);
 
         $log = new QueryLog($this->em);
         $service = new ReportService($log->em()->getConnection());
@@ -1231,7 +1573,11 @@ final class ReportServiceTest extends DatabaseTestCase
             $this->assertSame(0, $figure['value'] <=> 0, sprintf('%s should be zero', $name));
             $this->assertNull($figure['comparison'], sprintf('%s should have nothing to compare with', $name));
         }
-        $this->assertSame([], $log->sql, 'the unreportable era was queried anyway: ' . $log->dump());
+        // Exactly one statement, and it is the live panel: nothing that measures the period was asked.
+        $this->assertCount(1, $log->sql, 'the unreportable era was queried anyway: ' . $log->dump());
+        $this->assertSame(1, $overview['openTables']['count']);
+        $this->assertSame(3, $overview['openTables']['guests']);
+        $this->assertStringContainsString("status = 'OPEN'", $log->sql[0]);
 
         // The same seeded order, in a reportable custom range, proves the zeroes above are the gate and not
         // an empty database.
@@ -1255,8 +1601,8 @@ final class ReportServiceTest extends DatabaseTestCase
     // ---------------------------------------------------------------- cost
 
     /**
-     * Six aggregating passes -- the figures, the hours, the cancelled total, the categories, the waiters and the
-     * cancellation list -- however many orders the period holds. `ReportSql::orderTotal()` nests a correlated
+     * Seven statements -- the figures, the hours, the cancelled total, the categories, the waiters, the
+     * cancellation list and the live open tables -- however many orders the period holds. `ReportSql::orderTotal()` nests a correlated
      * subquery inside a correlated subquery, so a figure computed per order, or a panel that asks one question
      * per waiter or per section, is the failure mode spec 0 names as an anti-goal ("a month view that takes ten
      * seconds").
@@ -1264,7 +1610,7 @@ final class ReportServiceTest extends DatabaseTestCase
      * The second measurement runs over forty-one orders, three waiters and two sections: a per-row query would
      * show up as the count moving between the two.
      */
-    public function test_the_overview_costs_six_queries_whatever_the_period_holds(): void
+    public function test_the_overview_costs_seven_queries_whatever_the_period_holds(): void
     {
         $waiters = [$this->waiter('Maria'), $this->waiter('Nikos'), $this->waiter('Eleni')];
         $second = $this->sectionItem('Grill');
@@ -1290,10 +1636,10 @@ final class ReportServiceTest extends DatabaseTestCase
         $this->assertCount(3, $largeOverview['waiters']);
         $this->assertCount(2, $largeOverview['categories']);
         $this->assertCount(41, $largeOverview['cancellations']['rows']);
-        // Counted over every statement, not `QueryLog::selects()`: these six read through a CTE, so they
+        // Counted over every statement, not `QueryLog::selects()`: these seven read through a CTE, so they
         // begin with WITH and that helper's `SELECT` prefix test does not see them.
-        $this->assertCount(6, $small->sql, $small->dump());
-        $this->assertCount(6, $large->sql, $large->dump());
+        $this->assertCount(7, $small->sql, $small->dump());
+        $this->assertCount(7, $large->sql, $large->dump());
         $this->assertSame(
             [],
             array_values(array_filter($large->sql, static fn(string $sql): bool => !str_starts_with(ltrim($sql), 'WITH'))),
@@ -1411,7 +1757,7 @@ final class ReportServiceTest extends DatabaseTestCase
     /**
      * One seeded order, flushed inside the test's transaction.
      *
-     * @param array{at: string, status?: string, table?: bool, adults?: int, minors?: int, waiter?: ?User,
+     * @param array{at: string, status?: string, table?: bool|Table, adults?: int, minors?: int, waiter?: ?User,
      *     employee?: ?User,
      *     lines: array<array{unit?: float, quantity?: int, weight?: ?int, discount?: float, extras?: float[],
      *     drink?: bool, item?: ?MenuItem, cancellations?: int, reason?: string, reasons?: string[],
@@ -1429,7 +1775,8 @@ final class ReportServiceTest extends DatabaseTestCase
         $order->setAdults($spec['adults'] ?? 0);
         $order->setMinors($spec['minors'] ?? 0);
         $order->setNotes('');
-        $order->setTable(($spec['table'] ?? false) ? $this->table() : null);
+        $table = $spec['table'] ?? false;
+        $order->setTable($table instanceof Table ? $table : ($table ? $this->table() : null));
         $order->setWaiter($spec['waiter'] ?? null);
         // The self-meal: an employee and no waiter, which is how 2,666 orders in this database are shaped.
         $order->setEmployee($spec['employee'] ?? null);
@@ -1616,6 +1963,41 @@ final class ReportServiceTest extends DatabaseTestCase
         return $this->table;
     }
 
+
+    /** @return array<string, mixed> the live panel, with `$now` as `Y-m-d H:i:s` Athens time or the clock if null */
+    private function openTables(?int $waiterId = null, ?string $now = null): array
+    {
+        return (new ReportService($this->em->getConnection()))->openTables(
+            $waiterId,
+            $now === null ? null : new DateTimeImmutable($now, new DateTimeZone('Europe/Athens'))
+        );
+    }
+
+    /**
+     * Set the install's own open orders aside for the rest of this test (inside the rolled-back transaction).
+     *
+     * The live panel is the one figure on this screen that has no window to keep a test's own orders apart from
+     * the real ones -- this install holds seven open table orders, the oldest from May -- so an assertion on its
+     * unfiltered count or total would be about the day the suite happens to run. They are marked paid rather
+     * than deleted because `order_entries` points at them.
+     */
+    private function quietLiveOpenOrders(): void
+    {
+        $this->em->getConnection()->executeStatement("UPDATE orders SET status = 'PAID' WHERE status = 'OPEN'");
+    }
+
+    /** A table of its own, named so a row can be told from another's. */
+    private function newTable(string $name): Table
+    {
+        $table = new Table();
+        $table->setName($name . '-' . $this->suffix());
+        $table->setPosition(1);
+        $table->setIsActive(true);
+        $this->em->persist($table);
+        $this->em->flush();
+
+        return $table;
+    }
 
     private function suffix(): string
     {

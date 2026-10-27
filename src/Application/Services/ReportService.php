@@ -18,8 +18,8 @@ use Doctrine\DBAL\Connection;
  * An expression repeated per output column multiplies that cost by the number of columns, so each figure group
  * computes the totals **once per order** in a materialised CTE and aggregates the result.
  *
- * `overview()` currently answers `kpis`, `hours`, `categories`, `waiters` and `cancellations`; `openTables`
- * arrives with the task that builds it.
+ * `overview()` answers `kpis`, `hours`, `categories`, `waiters`, `cancellations` and `openTables`. The first five
+ * report the period; the last reports **the present** -- see "The open tables" below.
  *
  * ## The populations, which are the whole correctness question
  *
@@ -105,6 +105,30 @@ use Doctrine\DBAL\Connection;
  * the rows the one statement already answered, so a chip cannot disagree with the list below it; the list is the
  * whole period (391 rows in the heaviest month ever recorded), and a caller that ever truncates it has to take
  * the counts into SQL.
+ *
+ * ## The open tables, which are live
+ *
+ * Every other panel here measures a period. **`openTables()` measures now**, and ignores the period, the
+ * comparison window and the menu filter entirely -- the design labels it "live" and that is meant literally: an
+ * open order from last Thursday is a table somebody is still owed money by today, however the screen's period
+ * is set. The one filter it honours is the waiter, because the per-waiter view asks "which of *their* tables
+ * are open".
+ *
+ * "Open" is `OrdersRepository::findActiveTableOrders()`'s definition -- `status = 'OPEN'` and a table -- which
+ * `Admin\Homepage` already uses, so the Reports page and the dashboard cannot disagree about how many tables
+ * are open. Nothing finer exists: no bill request and no partial payment is recorded (spec 0.2), and no seating
+ * time (so a table with no order is not open as far as this database is concerned), which is why a row carries
+ * a table, a waiter, guests, minutes and a total and no status.
+ *
+ * **guests** here is the head count, `adults + minors`, and **not** the covers rule the sales ratios use. That
+ * rule exists to keep a drinks-only table out of the denominator of *sales per guest*; it was never a claim
+ * that those people are not in the room. This panel is a count of the people at tables right now, and four
+ * people nursing four coffees are four people.
+ *
+ * The waiter keeps the distinction the waiter panel keeps: `null` is an order nobody keyed, the empty string is
+ * an order whose waiter has been deleted from `users` (`orders.user_id` has no foreign key). The `tables` join
+ * is a `LEFT JOIN` for the same defensive reason, although `orders.table_id` does have one today: a row whose
+ * table has gone is listed with a `null` table rather than dropping its money from the panel.
  */
 final class ReportService
 {
@@ -158,7 +182,9 @@ final class ReportService
      *             amount: float}>,
      *         reasons: list<array{reason: string, count: int}>,
      *         otherCount: int
-     *     }
+     *     },
+     *     openTables: array{count: int, total: float, guests: int, rows: list<array{table: ?string,
+     *         waiter: ?string, guests: int, minutes: int, total: float}>}
      * }
      */
     public function overview(ReportPeriod $period, ?int $menuId = null): array
@@ -172,6 +198,8 @@ final class ReportService
                 'categories' => [],
                 'waiters' => [],
                 'cancellations' => ['rows' => [], 'reasons' => [], 'otherCount' => 0],
+                // Live, so there is a question to ask even when the period has none.
+                'openTables' => $this->openTables(null),
             ];
         }
 
@@ -185,6 +213,77 @@ final class ReportService
             'categories' => $this->categories($period, $menuId),
             'waiters' => $this->waiterRows($period, $menuId),
             'cancellations' => $this->cancellations($period, $menuId),
+            'openTables' => $this->openTables(null),
+        ];
+    }
+
+    /**
+     * The tables with an order open right now: how many, what is owed on them, who is sitting at them, and a row
+     * for each. Live -- it knows nothing of a period or a menu (see the class docblock).
+     *
+     * One statement, whatever the number of tables. The totals are window functions over the very rows
+     * returned, so the headline cannot disagree with the list under it.
+     *
+     * @param ?int $waiterId only this waiter's tables -- including a waiter whose `users` row has been deleted,
+     *                       because the filter is on `orders.user_id`, which needs no such row
+     * @param ?DateTimeImmutable $now what "elapsed" is measured to; the database clock when omitted. A seam for
+     *                       tests: a clock that cannot be held still cannot be asserted against a literal.
+     * @return array{
+     *     count: int,
+     *     total: float,
+     *     guests: int,
+     *     rows: list<array{table: ?string, waiter: ?string, guests: int, minutes: int, total: float}>
+     * }
+     */
+    public function openTables(?int $waiterId, ?DateTimeImmutable $now = null): array
+    {
+        // `ot` and not the `o` the other passes use, so the alias parameter is exercised rather than threaded.
+        $total = ReportSql::orderTotal('ot');
+        // `TABLES` is a predicate over a row exposing `table_id`; an `orders` row does. The joins below bring no
+        // `table_id` of their own, so it cannot be ambiguous.
+        $sql = "WITH scoped AS MATERIALIZED (
+                SELECT
+                    ot.id,
+                    ot.created_at,
+                    tt.name AS table_name,
+                    CASE WHEN ot.user_id IS NULL THEN NULL ELSE COALESCE(tu.full_name, '') END AS waiter,
+                    COALESCE(ot.adults, 0) + COALESCE(ot.minors, 0) AS guests,
+                    GREATEST(0, floor(EXTRACT(EPOCH FROM (
+                        COALESCE(CAST(:now AS timestamptz), clock_timestamp()) - ot.created_at
+                    )) / 60))::int AS minutes,
+                    {$total} AS total
+                FROM orders ot
+                LEFT JOIN tables tt ON tt.id = ot.table_id
+                LEFT JOIN users tu ON tu.id = ot.user_id
+                WHERE ot.status = 'OPEN'
+                  AND " . self::TABLES . "
+                  AND (CAST(:waiter AS int) IS NULL OR ot.user_id = CAST(:waiter AS int))
+            )
+            SELECT
+                scoped.*,
+                count(*) OVER () AS open_count,
+                sum(total) OVER () AS open_total,
+                sum(guests) OVER () AS open_guests
+            FROM scoped
+            ORDER BY created_at ASC, id ASC";
+
+        $rows = $this->connection->fetchAllAssociative($sql, [
+            'waiter' => $waiterId === null ? null : (string) $waiterId,
+            'now' => $this->bound($now),
+        ]);
+
+        return [
+            'count' => (int) ($rows[0]['open_count'] ?? 0),
+            'total' => (float) ($rows[0]['open_total'] ?? 0),
+            'guests' => (int) ($rows[0]['open_guests'] ?? 0),
+            // Longest-waiting first: the table somebody should look at is the one at the top.
+            'rows' => array_map(static fn(array $row): array => [
+                'table' => $row['table_name'] === null ? null : (string) $row['table_name'],
+                'waiter' => $row['waiter'] === null ? null : (string) $row['waiter'],
+                'guests' => (int) $row['guests'],
+                'minutes' => (int) $row['minutes'],
+                'total' => (float) $row['total'],
+            ], $rows),
         ];
     }
 
