@@ -1551,6 +1551,678 @@ final class ReportServiceTest extends DatabaseTestCase
     }
 
 
+    // ---------------------------------------------------------------- the per-waiter view
+
+    /**
+     * Spec 1.3's hard requirement: **the overview and the per-waiter view must agree.** The team figure a waiter
+     * is measured against is the same number the overview's KPI shows for the same period and the same filters.
+     *
+     * The two sides are reached independently -- the overview's cards come from `headlineFigures()` and
+     * `cancelledFigures()`, two passes over `orders`, while the team comes from the waiter pass's own rows summed
+     * -- so this compares two implementations and not one expression with itself. Every order below is keyed to
+     * somebody, which is the condition under which the two populations are the same set; the test below this one
+     * is the other half, where they are not.
+     *
+     * The literals are here too, so it cannot pass by two wrong implementations agreeing.
+     */
+    public function test_the_team_figures_are_the_overviews_own_kpis(): void
+    {
+        $maria = $this->waiter('Maria');
+        $nikos = $this->waiter('Nikos');
+
+        $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 2, 'minors' => 1, 'waiter' => $maria,
+            'lines' => [['unit' => 100.0, 'cancellations' => 1]]]);
+        // A table of hers that only drank: her table, and nobody's covers.
+        $this->seed(['at' => '2026-02-17 12:30', 'table' => true, 'adults' => 4, 'waiter' => $maria,
+            'lines' => [['unit' => 20.0, 'drink' => true]]]);
+        // A take-away of hers: her sales, and neither her table nor her covers.
+        $this->seed(['at' => '2026-02-17 13:00', 'table' => false, 'adults' => 5, 'waiter' => $maria,
+            'lines' => [['unit' => 30.0]]]);
+        $this->seed(['at' => '2026-02-17 13:30', 'table' => true, 'adults' => 2, 'waiter' => $nikos,
+            'lines' => [['unit' => 10.0, 'cancellations' => 1]]]);
+
+        $kpis = $this->overview('today')['kpis'];
+        $team = $this->waitersView('today')['selected']['kpis'];
+
+        $this->assertEqualsWithDelta($kpis['sales']['value'], $team['sales']['team'], self::EPSILON);
+        $this->assertSame($kpis['tables']['value'], $team['tables']['team']);
+        $this->assertSame($kpis['guests']['value'], $team['guests']['team']);
+        $this->assertEqualsWithDelta(
+            $kpis['tableSales']['value'] / $kpis['tables']['value'],
+            $team['perTable']['team'],
+            self::EPSILON
+        );
+        $this->assertEqualsWithDelta(
+            $kpis['guestSales']['value'] / $kpis['guests']['value'],
+            $team['perGuest']['team'],
+            self::EPSILON
+        );
+        $this->assertEqualsWithDelta($kpis['cancelled']['value'], $team['cancelled']['team'], self::EPSILON);
+
+        // And the numbers themselves: 160.00 over three tables and five covers, 130.00 of it at tables and
+        // 110.00 of it at tables that ate.
+        $this->assertEqualsWithDelta(160.0, $team['sales']['team'], self::EPSILON);
+        $this->assertSame(3, $team['tables']['team']);
+        $this->assertSame(5, $team['guests']['team']);
+        $this->assertEqualsWithDelta(130.0 / 3, $team['perTable']['team'], self::EPSILON);
+        $this->assertEqualsWithDelta(22.0, $team['perGuest']['team'], self::EPSILON);
+        $this->assertEqualsWithDelta(110.0, $team['cancelled']['team'], self::EPSILON);
+    }
+
+    /**
+     * The six cards of the design's per-waiter row, each as the waiter's own value, the team's, and whether the
+     * comparison is a share of the team or a comparison with the team's average (spec 1.3).
+     */
+    public function test_the_selected_waiters_kpis_carry_their_value_the_teams_and_which_comparison_it_is(): void
+    {
+        $maria = $this->waiter('Maria');
+        $nikos = $this->waiter('Nikos');
+
+        $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 2, 'minors' => 1, 'waiter' => $maria,
+            'lines' => [['unit' => 100.0, 'cancellations' => 1]]]);
+        $this->seed(['at' => '2026-02-17 12:30', 'table' => true, 'adults' => 4, 'waiter' => $maria,
+            'lines' => [['unit' => 20.0, 'drink' => true]]]);
+        $this->seed(['at' => '2026-02-17 13:00', 'table' => false, 'adults' => 5, 'waiter' => $maria,
+            'lines' => [['unit' => 30.0]]]);
+        $this->seed(['at' => '2026-02-17 13:30', 'table' => true, 'adults' => 2, 'waiter' => $nikos,
+            'lines' => [['unit' => 10.0, 'cancellations' => 1]]]);
+
+        $selected = $this->waitersView('today', $maria->getId())['selected'];
+        $kpis = $selected['kpis'];
+
+        $this->assertSame($maria->getId(), $selected['id']);
+        $this->assertSame($maria->getFullName(), $selected['name']);
+        $this->assertSame(
+            ['sales', 'tables', 'guests', 'perTable', 'perGuest', 'cancelled'],
+            array_keys($kpis)
+        );
+        $this->assertSame(
+            ['share', 'share', 'share', 'average', 'average', 'share'],
+            array_column($kpis, 'kind'),
+            'the first three cards read "% of team" and the two ratios read "vs team avg"'
+        );
+        // Maria: 150.00 over two tables and three covers -- 120.00 of it at tables, 100.00 at tables that ate.
+        $this->assertEqualsWithDelta(150.0, $kpis['sales']['value'], self::EPSILON);
+        $this->assertSame(2, $kpis['tables']['value']);
+        $this->assertSame(3, $kpis['guests']['value']);
+        $this->assertEqualsWithDelta(60.0, $kpis['perTable']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(100.0 / 3, $kpis['perGuest']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(100.0, $kpis['cancelled']['value'], self::EPSILON);
+        // And Nikos is the other side of every one of them.
+        $nikosKpis = $this->waitersView('today', $nikos->getId())['selected']['kpis'];
+        $this->assertEqualsWithDelta(10.0, $nikosKpis['sales']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(10.0, $nikosKpis['perTable']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(5.0, $nikosKpis['perGuest']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(10.0, $nikosKpis['cancelled']['value'], self::EPSILON);
+        // The team is the same team whoever is selected -- it is the figure, not the waiter's view of it.
+        $this->assertEqualsWithDelta($kpis['sales']['team'], $nikosKpis['sales']['team'], self::EPSILON);
+    }
+
+    /**
+     * The team's ratio is the **pooled** one -- team sales over team tables -- and not the mean of the waiters'
+     * own ratios. Spec 1.3 says so because the pooled ratio is what makes the agreement above hold: the mean of
+     * two waiters' averages is not any figure the overview shows.
+     *
+     * The fixture is two waiters with **different table counts**, which is the only shape that tells the two
+     * apart: 210.00 over three tables is 70.00, where the mean of 100.00 and 10.00 is 55.00.
+     */
+    public function test_the_teams_ratio_is_pooled_and_not_the_mean_of_the_waiters_own_ratios(): void
+    {
+        $maria = $this->waiter('Maria');
+        $nikos = $this->waiter('Nikos');
+
+        $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 2, 'waiter' => $maria,
+            'lines' => [['unit' => 100.0]]]);
+        $this->seed(['at' => '2026-02-17 12:30', 'table' => true, 'adults' => 3, 'waiter' => $maria,
+            'lines' => [['unit' => 100.0]]]);
+        $this->seed(['at' => '2026-02-17 13:00', 'table' => true, 'adults' => 2, 'waiter' => $nikos,
+            'lines' => [['unit' => 10.0]]]);
+
+        $kpis = $this->waitersView('today', $nikos->getId())['selected']['kpis'];
+
+        $this->assertEqualsWithDelta(100.0, $this->waitersView('today', $maria->getId())['selected']['kpis']['perTable']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(10.0, $kpis['perTable']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(70.0, $kpis['perTable']['team'], self::EPSILON, 'the mean of their ratios is 55.00');
+        // Covers too, and the covers differ between the two waiters as well as the tables: 210.00 over seven
+        // covers is 30.00, where the mean of 40.00 and 5.00 is 22.50.
+        $this->assertEqualsWithDelta(210.0 / 7, $kpis['perGuest']['team'], self::EPSILON);
+        $this->assertEqualsWithDelta(5.0, $kpis['perGuest']['value'], self::EPSILON);
+    }
+
+    /**
+     * A share is a share of **waiter-attributed** sales, never of `kpis.sales` (spec 1.3). Self-meals and
+     * take-away without a waiter are in the total and in no waiter's column, so a "% of team" taken over the
+     * total could never reach 100% -- and a percentage that cannot reach 100% is the kind of number that
+     * destroys trust in a report.
+     *
+     * The self-meal below is half the day's money, so the two denominators are 100.00 and 200.00 and the
+     * difference is not a rounding: Maria is 90% of the team and 45% of the till.
+     */
+    public function test_a_share_is_of_waiter_attributed_sales_and_not_of_the_overviews_total(): void
+    {
+        $maria = $this->waiter('Maria');
+        $nikos = $this->waiter('Nikos');
+        $cook = $this->waiter('Cook');
+
+        $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 2, 'waiter' => $maria,
+            'lines' => [['unit' => 90.0]]]);
+        $this->seed(['at' => '2026-02-17 12:30', 'table' => true, 'adults' => 2, 'waiter' => $nikos,
+            'lines' => [['unit' => 10.0]]]);
+        // The one shape that has no waiter at all: an employee's meal nobody keyed.
+        $this->seed(['at' => '2026-02-17 13:00', 'employee' => $cook, 'lines' => [['unit' => 100.0]]]);
+
+        $view = $this->waitersView('today');
+        $overview = $this->overview('today');
+
+        $this->assertEqualsWithDelta(200.0, $overview['kpis']['sales']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(100.0, $view['team']['sales'], self::EPSILON);
+        $this->assertLessThan(
+            $overview['kpis']['sales']['value'],
+            $view['team']['sales'],
+            'the denominator is the waiter-attributed total, which this fixture makes smaller'
+        );
+        // 90 of 100, not 90 of 200.
+        $this->assertEqualsWithDelta([0.9, 0.1], array_column($view['list'], 'share'), self::EPSILON);
+        $this->assertEqualsWithDelta(1.0, array_sum(array_column($view['list'], 'share')), self::EPSILON);
+        // The same number, said twice from one variable: the list's denominator and the selected waiter's team.
+        $this->assertSame($view['team']['sales'], $view['selected']['kpis']['sales']['team']);
+        $this->assertEqualsWithDelta(100.0, $view['selected']['kpis']['sales']['team'], self::EPSILON);
+    }
+
+    /** The list is who sold, biggest first, with what each of them sold and their share of the team. */
+    public function test_the_list_carries_each_waiters_sales_tables_guests_and_share(): void
+    {
+        $maria = $this->waiter('Maria');
+        $nikos = $this->waiter('Nikos');
+
+        $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 2, 'minors' => 1, 'waiter' => $maria,
+            'lines' => [['unit' => 30.0]]]);
+        $this->seed(['at' => '2026-02-17 12:30', 'table' => false, 'adults' => 9, 'waiter' => $maria,
+            'lines' => [['unit' => 45.0]]]);
+        $this->seed(['at' => '2026-02-17 13:00', 'table' => true, 'adults' => 4, 'waiter' => $nikos,
+            'lines' => [['unit' => 25.0]]]);
+
+        $list = $this->waitersView('today')['list'];
+
+        $this->assertSame(['id', 'name', 'sales', 'tables', 'guests', 'share'], array_keys($list[0]));
+        $this->assertSame([$maria->getId(), $nikos->getId()], array_column($list, 'id'));
+        $this->assertSame([$maria->getFullName(), $nikos->getFullName()], array_column($list, 'name'));
+        $this->assertEqualsWithDelta([75.0, 25.0], array_column($list, 'sales'), self::EPSILON);
+        $this->assertSame([1, 1], array_column($list, 'tables'));
+        $this->assertSame([3, 4], array_column($list, 'guests'), 'the take-away\'s nine are nobody\'s covers');
+        $this->assertEqualsWithDelta([0.75, 0.25], array_column($list, 'share'), self::EPSILON);
+    }
+
+    /** With no waiter asked for, the screen opens on the biggest seller (spec 1.4) -- not on the first id. */
+    public function test_waiter_id_null_selects_the_top_waiter_by_sales(): void
+    {
+        $maria = $this->waiter('Maria');
+        $nikos = $this->waiter('Nikos');
+
+        // Maria is keyed first and sells less, so an implementation that took the first row would pick her.
+        $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 2, 'waiter' => $maria,
+            'lines' => [['unit' => 10.0]]]);
+        $this->seed(['at' => '2026-02-17 12:30', 'table' => true, 'adults' => 2, 'waiter' => $nikos,
+            'lines' => [['unit' => 90.0]]]);
+
+        $view = $this->waitersView('today');
+
+        $this->assertSame($nikos->getId(), $view['selected']['id']);
+        $this->assertSame($nikos->getFullName(), $view['selected']['name']);
+        $this->assertEqualsWithDelta(90.0, $view['selected']['kpis']['sales']['value'], self::EPSILON);
+        // And asking for Maria by name gets Maria, so the default above is a choice and not the only answer.
+        $this->assertSame($maria->getId(), $this->waitersView('today', $maria->getId())['selected']['id']);
+    }
+
+    /**
+     * Review Focus 3. A waiter with no sales in the period divides by zero four times over -- their own tables,
+     * their own covers, the team's sales for their share, and the pace's three ratios -- and every one of them
+     * answers a zero rather than `INF`, `NAN` or a fatal.
+     *
+     * They are selected by id and they are **not in the list**, which is the state the screen is in when the
+     * owner clicks yesterday's top seller and then switches the period to today. The period holds somebody
+     * else's orders, so the team is not zero and the zeroes below are the waiter's own.
+     */
+    public function test_a_waiter_with_no_sales_in_the_period_is_zeroes_and_a_zero_share(): void
+    {
+        $maria = $this->waiter('Maria');
+        $idle = $this->waiter('Idle');
+        $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 2, 'waiter' => $maria,
+            'lines' => [['unit' => 50.0]]]);
+        // The idle waiter did work -- last Tuesday, which is the comparison window and not the period, so a
+        // pass that read `in_window OR in_comparison` would answer their 500.00 here.
+        $this->seed(['at' => '2026-02-10 12:00', 'paidAt' => '2026-02-10 14:00', 'table' => true, 'adults' => 2,
+            'waiter' => $idle, 'lines' => [['unit' => 500.0, 'cancellations' => 1]]]);
+
+        $view = $this->waitersView('today', $idle->getId());
+        $selected = $view['selected'];
+
+        $this->assertSame([$maria->getId()], array_column($view['list'], 'id'), 'the idle waiter sold nothing today');
+        $this->assertSame($idle->getId(), $selected['id']);
+        $this->assertSame($idle->getFullName(), $selected['name'], 'a waiter with no sales still has a name');
+        foreach (['sales', 'perTable', 'perGuest', 'cancelled'] as $figure) {
+            $this->assertSame(0.0, $selected['kpis'][$figure]['value'], $figure . ' should be a zero, not a NaN');
+        }
+        $this->assertSame(0, $selected['kpis']['tables']['value']);
+        $this->assertSame(0, $selected['kpis']['guests']['value']);
+        // The team is measured all the same, so the zeroes above are the waiter and not an empty period.
+        $this->assertEqualsWithDelta(50.0, $selected['kpis']['sales']['team'], self::EPSILON);
+        $this->assertSame(0.0, $selected['pace']['tableMinutes']['value']);
+        $this->assertSame(0, $selected['pace']['tableMinutes']['sampleSize']);
+        $this->assertSame(0.0, $selected['pace']['itemsPerGuest']['value']);
+        $this->assertSame(0.0, $selected['pace']['drinksShare']['value']);
+        $this->assertSame([], $selected['categories']);
+        $this->assertSame([], $selected['cancellations']['rows']);
+        // Their hours are the period's hours, every one of them a zero bar -- the design's "Not on shift".
+        $this->assertSame([5, 6, 7, 8, 9, 10, 11, 12, 13, 14], array_column($selected['hours'], 'hour'));
+        $this->assertSame([0.0], array_values(array_unique(array_column($selected['hours'], 'sales'))));
+    }
+
+    /**
+     * And the other zero: a team that sold nothing at all. Every line of the period is complimentary -- 14,867
+     * modern entries carry `menu_item_price = 0` and spec 0.1.1 says they are genuinely free -- so the share's
+     * denominator is 0.00 and so is the drinks share's.
+     */
+    public function test_a_team_that_sold_nothing_divides_no_share_by_zero(): void
+    {
+        $maria = $this->waiter('Maria');
+        $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 2, 'waiter' => $maria,
+            'lines' => [['unit' => 0.0, 'quantity' => 3]]]);
+
+        $view = $this->waitersView('today');
+
+        $this->assertSame(0.0, $view['team']['sales']);
+        $this->assertSame([0.0], array_column($view['list'], 'share'));
+        $this->assertSame(0.0, $view['selected']['kpis']['perTable']['value']);
+        $this->assertSame(0.0, $view['selected']['kpis']['perTable']['team']);
+        $this->assertSame(0.0, $view['selected']['pace']['drinksShare']['value']);
+        $this->assertSame(0.0, $view['selected']['pace']['drinksShare']['team']);
+        // The orders are real, though: three free items for two guests.
+        $this->assertSame(1, $view['selected']['kpis']['tables']['value']);
+        $this->assertEqualsWithDelta(1.5, $view['selected']['pace']['itemsPerGuest']['value'], self::EPSILON);
+    }
+
+    /**
+     * The three pace figures spec 0.2 keeps: average table time, items per guest and drinks share of sales.
+     * ("First order after seating", the fourth, is cut -- nothing records a seating time and an order is the
+     * first thing that happens to a table.)
+     *
+     * **Average table time is a sample** (spec 1.3): 1,884 orders have no `paid_at`, so the figure covers only
+     * the tables it could measure and carries how many that was. Maria has four tables here and three of them
+     * are in it -- the fourth was never paid -- and her take-away is in neither, because a take-away is not a
+     * table.
+     *
+     * The team figures are pooled like the KPI ratios: 75 minutes over four measured tables, where the mean of
+     * the two waiters' own averages is 90.
+     */
+    public function test_the_pace_is_table_time_items_per_guest_and_the_drinks_share_each_against_the_team(): void
+    {
+        $maria = $this->waiter('Maria');
+        $nikos = $this->waiter('Nikos');
+
+        // 90 minutes, four items (three food and a drink) for four covers.
+        $this->seed(['at' => '2026-02-17 12:00', 'paidAt' => '2026-02-17 13:30', 'table' => true, 'adults' => 2,
+            'minors' => 2, 'waiter' => $maria,
+            'lines' => [['unit' => 10.0, 'quantity' => 3], ['unit' => 10.0, 'drink' => true]]]);
+        // 30 minutes, two items for one cover.
+        $this->seed(['at' => '2026-02-17 13:00', 'paidAt' => '2026-02-17 13:30', 'table' => true, 'adults' => 1,
+            'waiter' => $maria, 'lines' => [['unit' => 5.0, 'quantity' => 2]]]);
+        // A table of hers that was never paid: in her tables, in her items, and in no average time.
+        $this->seed(['at' => '2026-02-17 14:00', 'paidAt' => null, 'table' => true, 'adults' => 3,
+            'waiter' => $maria, 'lines' => [['unit' => 25.0]]]);
+        // A take-away of hers, paid in ten minutes: not a table, so not a table time -- and its drink is
+        // nonetheless a drink she sold.
+        $this->seed(['at' => '2026-02-17 12:00', 'paidAt' => '2026-02-17 12:10', 'table' => false,
+            'waiter' => $maria, 'lines' => [['unit' => 15.0, 'drink' => true]]]);
+        // An hour at a table of hers that only drank: her table and her table time, and nobody's covers -- so
+        // its two items are in neither half of her items per guest, where a numerator counted over the tables
+        // rather than over the covers would hold them against a denominator that does not.
+        $this->seed(['at' => '2026-02-17 11:00', 'paidAt' => '2026-02-17 12:00', 'table' => true, 'adults' => 5,
+            'waiter' => $maria, 'lines' => [['unit' => 5.0, 'quantity' => 2, 'drink' => true]]]);
+        // Nikos: one table, two hours, two items for two covers, one of them a drink -- so the team's drinks
+        // are not the selected waiter's drinks.
+        $this->seed(['at' => '2026-02-17 10:00', 'paidAt' => '2026-02-17 12:00', 'table' => true, 'adults' => 2,
+            'waiter' => $nikos, 'lines' => [['unit' => 20.0], ['unit' => 5.0, 'drink' => true]]]);
+
+        $pace = $this->waitersView('today', $maria->getId())['selected']['pace'];
+
+        $this->assertSame(
+            ['tableMinutes', 'itemsPerGuest', 'drinksShare'],
+            array_keys($pace),
+            'the fourth pace metric, "first order after seating", is cut (spec 0.2)'
+        );
+        // 90, 30 and 60 minutes averaged, over the three tables of four it could be measured over.
+        $this->assertEqualsWithDelta(60.0, $pace['tableMinutes']['value'], self::EPSILON);
+        $this->assertSame(3, $pace['tableMinutes']['sampleSize']);
+        $this->assertSame(4, $this->waitersView('today', $maria->getId())['selected']['kpis']['tables']['value']);
+        $this->assertEqualsWithDelta(75.0, $pace['tableMinutes']['team'], self::EPSILON, 'pooled: the mean is 90');
+        $this->assertSame(4, $pace['tableMinutes']['teamSampleSize']);
+        // Seven items over eight covers: the covers rule's own population, so the drinks-only table's two
+        // items and the take-away's one are in neither half of the ratio.
+        $this->assertEqualsWithDelta(0.875, $pace['itemsPerGuest']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(0.9, $pace['itemsPerGuest']['team'], self::EPSILON);
+        // 35.00 of drink in 100.00 of her own lines; 40.00 in 125.00 of the team's.
+        $this->assertEqualsWithDelta(0.35, $pace['drinksShare']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(0.32, $pace['drinksShare']['team'], self::EPSILON);
+        // Nikos is the other side of all three.
+        $nikosPace = $this->waitersView('today', $nikos->getId())['selected']['pace'];
+        $this->assertEqualsWithDelta(120.0, $nikosPace['tableMinutes']['value'], self::EPSILON);
+        $this->assertSame(1, $nikosPace['tableMinutes']['sampleSize']);
+        $this->assertEqualsWithDelta(1.0, $nikosPace['itemsPerGuest']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(0.2, $nikosPace['drinksShare']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(75.0, $nikosPace['tableMinutes']['team'], self::EPSILON);
+        $this->assertEqualsWithDelta(0.32, $nikosPace['drinksShare']['team'], self::EPSILON, 'one team, either way');
+    }
+
+    /**
+     * The selected waiter's panels are **theirs**: the hours they sold in, the sections they sold from, the
+     * cancellations off their orders and the tables of theirs that are open right now.
+     *
+     * The other waiter's orders are seeded **inside the period**, so a pass that forgot the waiter filter would
+     * show them here rather than being invisible either way.
+     */
+    public function test_the_selected_waiters_panels_hold_their_own_orders_and_nobody_elses(): void
+    {
+        $this->quietLiveOpenOrders();
+        $grill = $this->sectionItem('Grill');
+        $cellar = $this->sectionItem('Cellar');
+        $maria = $this->waiter('Maria');
+        $nikos = $this->waiter('Nikos');
+
+        $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 2, 'waiter' => $maria, 'lines' => [
+            ['unit' => 10.0, 'item' => $grill, 'cancellations' => 1, 'reason' => 'λαθος'],
+        ]]);
+        $this->seed(['at' => '2026-02-17 13:00', 'table' => true, 'adults' => 5, 'waiter' => $nikos, 'lines' => [
+            ['unit' => 400.0, 'item' => $cellar, 'cancellations' => 2, 'reason' => 'ακυρο'],
+        ]]);
+        $this->seed(['at' => '2026-02-17 13:30', 'status' => 'OPEN', 'table' => $this->newTable('Hers'),
+            'adults' => 3, 'waiter' => $maria, 'lines' => [['unit' => 20.0, 'item' => $grill]]]);
+        $this->seed(['at' => '2026-02-17 13:40', 'status' => 'OPEN', 'table' => $this->newTable('His'),
+            'adults' => 4, 'waiter' => $nikos, 'lines' => [['unit' => 50.0, 'item' => $cellar]]]);
+
+        $selected = $this->waitersView('today', $maria->getId())['selected'];
+        $hours = [];
+        foreach ($selected['hours'] as $bucket) {
+            $hours[$bucket['hour']] = $bucket;
+        }
+
+        $this->assertEqualsWithDelta(10.0, $hours[12]['sales'], self::EPSILON);
+        $this->assertEqualsWithDelta(20.0, $hours[13]['sales'], self::EPSILON, 'her open table is her money too');
+        $this->assertSame(1, $hours[13]['tables']);
+        $this->assertSame([$this->sectionName($grill)], array_column($selected['categories'], 'name'));
+        $this->assertEqualsWithDelta([30.0], array_column($selected['categories'], 'sales'), self::EPSILON);
+        $this->assertEqualsWithDelta([1.0], array_column($selected['categories'], 'share'), self::EPSILON);
+        $this->assertSame([['reason' => 'λαθος', 'count' => 1]], $selected['cancellations']['reasons']);
+        $this->assertEqualsWithDelta([10.0], array_column($selected['cancellations']['rows'], 'amount'), self::EPSILON);
+        $this->assertSame(1, $selected['openTables']['count']);
+        $this->assertStringStartsWith('Hers', $selected['openTables']['rows'][0]['table']);
+        $this->assertEqualsWithDelta(20.0, $selected['openTables']['total'], self::EPSILON);
+
+        // The overview sees both, which is what makes every assertion above a filter.
+        $overview = $this->overview('today');
+        $this->assertCount(2, $overview['categories']);
+        $this->assertCount(3, $overview['cancellations']['rows']);
+        $this->assertSame(2, $overview['openTables']['count']);
+        $this->assertEqualsWithDelta(480.0, $overview['kpis']['sales']['value'], self::EPSILON);
+    }
+
+    /**
+     * Every pass of this view measures the period and **not** the comparison window beside it -- the leak
+     * direction, which the first round of these tests could not see because every window test placed its
+     * out-of-period order outside *both* windows.
+     *
+     * The order below is in the comparison window, where it is doing real work (it is what the overview's delta
+     * is measured against), and it is the selected waiter's own, in a different hour, a different section, with
+     * its own cancellation reason and a paid-at two hours later. Every figure it would move is asserted.
+     */
+    public function test_the_per_waiter_view_measures_the_period_and_not_the_comparison_window(): void
+    {
+        $grill = $this->sectionItem('Grill');
+        $maria = $this->waiter('Maria');
+
+        $this->seed(['at' => '2026-02-17 12:00', 'paidAt' => '2026-02-17 12:30', 'table' => true, 'adults' => 2,
+            'waiter' => $maria, 'lines' => [['unit' => 10.0, 'cancellations' => 1, 'reason' => 'λαθος']]]);
+        // Last Tuesday at 10:00, inside the comparison window (2026-02-10 05:00 -> 14:30).
+        $this->seed(['at' => '2026-02-10 10:00', 'paidAt' => '2026-02-10 12:00', 'table' => true, 'adults' => 8,
+            'waiter' => $maria, 'lines' => [
+                ['unit' => 400.0, 'item' => $grill, 'quantity' => 7, 'cancellations' => 2, 'reason' => 'ακυρο'],
+                ['unit' => 90.0, 'drink' => true],
+            ]]);
+
+        $view = $this->waitersView('today', $maria->getId());
+        $selected = $view['selected'];
+        $hours = [];
+        foreach ($selected['hours'] as $bucket) {
+            $hours[$bucket['hour']] = $bucket;
+        }
+
+        // The comparison window really holds it, measured by the overview.
+        $this->assertEqualsWithDelta(2890.0, $this->overview('today')['kpis']['sales']['comparison'], self::EPSILON);
+
+        $this->assertEqualsWithDelta(10.0, $view['team']['sales'], self::EPSILON);
+        $this->assertEqualsWithDelta([10.0], array_column($view['list'], 'sales'), self::EPSILON);
+        $this->assertSame([1], array_column($view['list'], 'tables'));
+        $this->assertEqualsWithDelta(10.0, $selected['kpis']['sales']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(10.0, $selected['kpis']['cancelled']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(30.0, $selected['pace']['tableMinutes']['value'], self::EPSILON);
+        $this->assertSame(1, $selected['pace']['tableMinutes']['sampleSize']);
+        $this->assertEqualsWithDelta(0.5, $selected['pace']['itemsPerGuest']['value'], self::EPSILON);
+        $this->assertSame(0.0, $selected['pace']['drinksShare']['value']);
+        $this->assertSame([$this->sectionName($this->food())], array_column($selected['categories'], 'name'));
+        $this->assertCount(1, $selected['cancellations']['rows']);
+        $this->assertSame([['reason' => 'λαθος', 'count' => 1]], $selected['cancellations']['reasons']);
+        $this->assertEqualsWithDelta(0.0, $hours[10]['sales'], self::EPSILON, 'last Tuesday\'s ten o\'clock');
+    }
+
+    /**
+     * The menu chip reaches every pass of this view too, or the per-waiter screen reports a different restaurant
+     * from the overview beside it. The order the chip must drop is the selected waiter's own and sits **inside
+     * the period**, so no assertion here is true either way.
+     */
+    public function test_the_per_waiter_view_obeys_the_menu_filter(): void
+    {
+        $this->quietLiveOpenOrders();
+        $other = $this->otherMenuItem();
+        $maria = $this->waiter('Maria');
+        $nikos = $this->waiter('Nikos');
+
+        $this->seed(['at' => '2026-02-17 12:00', 'paidAt' => '2026-02-17 12:30', 'table' => true, 'adults' => 2,
+            'waiter' => $maria, 'lines' => [['unit' => 10.0, 'cancellations' => 1, 'reason' => 'λαθος']]]);
+        // Hers, today, in the other menu, and two hours at the table: her sample size moves if the filter leaks.
+        $this->seed(['at' => '2026-02-17 13:00', 'paidAt' => '2026-02-17 15:00', 'table' => true, 'adults' => 4,
+            'waiter' => $maria, 'lines' => [
+                ['unit' => 400.0, 'item' => $other, 'cancellations' => 1, 'reason' => 'ακυρο'],
+            ]]);
+        $this->seed(['at' => '2026-02-17 13:30', 'table' => true, 'adults' => 3, 'waiter' => $nikos,
+            'lines' => [['unit' => 50.0, 'item' => $other]]]);
+
+        $menuId = $this->food()->getMenuSection()->getMenu()->getId();
+        $view = $this->waitersFor($this->period('today'), $maria->getId(), $menuId);
+        $all = $this->waitersView('today', $maria->getId());
+
+        $this->assertEqualsWithDelta(10.0, $view['team']['sales'], self::EPSILON);
+        $this->assertSame([$maria->getId()], array_column($view['list'], 'id'), 'Nikos sold in the other menu only');
+        $this->assertEqualsWithDelta([1.0], array_column($view['list'], 'share'), self::EPSILON);
+        $this->assertEqualsWithDelta(10.0, $view['selected']['kpis']['sales']['value'], self::EPSILON);
+        $this->assertSame(1, $view['selected']['kpis']['tables']['value']);
+        $this->assertEqualsWithDelta(10.0, $view['selected']['kpis']['cancelled']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(30.0, $view['selected']['pace']['tableMinutes']['value'], self::EPSILON);
+        $this->assertSame(1, $view['selected']['pace']['tableMinutes']['sampleSize']);
+        $this->assertSame([$this->sectionName($this->food())], array_column($view['selected']['categories'], 'name'));
+        $this->assertCount(1, $view['selected']['cancellations']['rows']);
+
+        // Unfiltered, all of it is hers -- which is what the assertions above are a filter on.
+        $this->assertEqualsWithDelta(460.0, $all['team']['sales'], self::EPSILON);
+        $this->assertEqualsWithDelta(410.0, $all['selected']['kpis']['sales']['value'], self::EPSILON);
+        $this->assertSame(2, $all['selected']['pace']['tableMinutes']['sampleSize']);
+        $this->assertCount(2, $all['selected']['cancellations']['rows']);
+        $this->assertCount(2, $all['selected']['categories']);
+    }
+
+    /**
+     * A waiter whose `users` row has been deleted is a waiter all the same: `orders.user_id` carries no foreign
+     * key and 14,812 orders point at a row that is gone (spec 0.1, and Task 4's own Critical fix). They keep
+     * their place in the list, their money, and their own view when selected -- nameless, because the empty
+     * string is what "the person who keyed this has been deleted" looks like and a label for it is copy.
+     */
+    public function test_a_deleted_waiter_is_listed_and_can_be_selected(): void
+    {
+        $maria = $this->waiter('Maria');
+        $ghost = $this->waiter('Ghost');
+        $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 2, 'waiter' => $maria,
+            'lines' => [['unit' => 10.0]]]);
+        $this->seed(['at' => '2026-02-17 13:00', 'paidAt' => '2026-02-17 14:00', 'table' => true, 'adults' => 4,
+            'waiter' => $ghost, 'lines' => [['unit' => 1701.6, 'cancellations' => 1]]]);
+        $ghostId = $ghost->getId();
+        $this->forgetUser($ghost);
+
+        $view = $this->waitersView('today', $ghostId);
+
+        $this->assertSame([$ghostId, $maria->getId()], array_column($view['list'], 'id'));
+        $this->assertSame(['', $maria->getFullName()], array_column($view['list'], 'name'));
+        $this->assertEqualsWithDelta([1701.6, 10.0], array_column($view['list'], 'sales'), self::EPSILON);
+        $this->assertSame($ghostId, $view['selected']['id']);
+        $this->assertSame('', $view['selected']['name']);
+        $this->assertEqualsWithDelta(1701.6, $view['selected']['kpis']['sales']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(1701.6, $view['selected']['kpis']['cancelled']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(60.0, $view['selected']['pace']['tableMinutes']['value'], self::EPSILON);
+        $this->assertSame(1, $view['selected']['kpis']['tables']['value']);
+        $this->assertEqualsWithDelta(1701.6 / 1711.6, $view['selected']['kpis']['sales']['value'] / $view['team']['sales'], self::EPSILON);
+
+        // Selected by default they would be too, being the top seller -- and the deleted row is why that works
+        // at all: an inner join to `users` would drop them, their money and the day's biggest number.
+        $this->assertSame($ghostId, $this->waitersView('today')['selected']['id']);
+        $this->assertEqualsWithDelta(1711.6, $this->waitersView('today')['team']['sales'], self::EPSILON);
+    }
+
+    /**
+     * A waiter asked for by an id nothing in this database has ever used -- a stale bookmark -- is the same
+     * answer as a waiter with no sales: zeroes, no name, and the team measured beside them. Task 7 validates the
+     * id's shape; what it cannot do is tell a deleted waiter from one who never existed, because
+     * `orders.user_id` has no foreign key and neither can.
+     */
+    public function test_a_waiter_id_nothing_has_ever_used_answers_zeroes_rather_than_nothing(): void
+    {
+        $maria = $this->waiter('Maria');
+        $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 2, 'waiter' => $maria,
+            'lines' => [['unit' => 40.0]]]);
+        $unused = (int) $this->em->getConnection()->fetchOne('SELECT max(id) + 1000 FROM users');
+
+        $selected = $this->waitersView('today', $unused)['selected'];
+
+        $this->assertSame($unused, $selected['id']);
+        $this->assertSame('', $selected['name']);
+        $this->assertSame(0.0, $selected['kpis']['sales']['value']);
+        $this->assertEqualsWithDelta(40.0, $selected['kpis']['sales']['team'], self::EPSILON);
+        $this->assertSame(0, $selected['pace']['tableMinutes']['sampleSize']);
+        $this->assertSame(1, $selected['pace']['tableMinutes']['teamSampleSize']);
+    }
+
+    /** A period nobody sold in has an empty list and nothing selected -- the common case on this install. */
+    public function test_a_period_with_no_waiters_has_an_empty_list_and_nothing_selected(): void
+    {
+        // Sales in the period, and not one of them keyed to anybody.
+        $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 2, 'lines' => [['unit' => 10.0]]]);
+        // And a waiter's order yesterday, so the emptiness is the window rather than an empty database.
+        $this->seed(['at' => '2026-02-16 12:00', 'table' => true, 'adults' => 2, 'waiter' => $this->waiter('Maria'),
+            'lines' => [['unit' => 70.0]]]);
+
+        $log = new QueryLog($this->em);
+        $view = (new ReportService($log->em()->getConnection()))->waiters($this->period('today'), null, null);
+
+        $this->assertSame([], $view['list']);
+        $this->assertNull($view['selected']);
+        $this->assertSame(['sales' => 0.0, 'tables' => 0, 'guests' => 0, 'cancelled' => 0.0], $view['team']);
+        // One statement: there is nobody to ask a second question about.
+        $this->assertCount(1, $log->sql, $log->dump());
+        $this->assertCount(1, $this->waitersView('yesterday')['list']);
+    }
+
+    /**
+     * Orders before 2024 are in a price format `getPrice()` cannot read (spec 0.1.1), so an unreportable period
+     * answers zeroes without asking -- and the one panel that is **live** answers anyway, filtered to the waiter
+     * the screen is on, because an open table is owed money today whatever period the control is set to.
+     */
+    public function test_an_unreportable_period_answers_zeroes_and_only_the_live_question(): void
+    {
+        $this->quietLiveOpenOrders();
+        $maria = $this->waiter('Maria');
+        $this->seed(['at' => '2023-08-15 12:00', 'table' => true, 'adults' => 4, 'waiter' => $maria,
+            'lines' => [['unit' => 10.0]]]);
+        $this->seed(['at' => '2026-02-17 12:00', 'status' => 'OPEN', 'table' => $this->newTable('Hers'),
+            'adults' => 3, 'waiter' => $maria, 'lines' => [['unit' => 25.0]]]);
+        // Somebody else's open table, so the live panel below is hers and not the house's.
+        $this->seed(['at' => '2026-02-17 12:10', 'status' => 'OPEN', 'table' => $this->newTable('His'),
+            'adults' => 2, 'waiter' => $this->waiter('Nikos'), 'lines' => [['unit' => 70.0]]]);
+        $period = ReportPeriod::for('custom', '2023-08-01', '2023-08-31', $this->now());
+
+        $log = new QueryLog($this->em);
+        $view = (new ReportService($log->em()->getConnection()))->waiters($period, null, $maria->getId());
+
+        $this->assertFalse($period->reportable);
+        $this->assertSame([], $view['list']);
+        $this->assertSame(['sales' => 0.0, 'tables' => 0, 'guests' => 0, 'cancelled' => 0.0], $view['team']);
+        $this->assertSame($maria->getFullName(), $view['selected']['name']);
+        $this->assertSame(0.0, $view['selected']['kpis']['sales']['value']);
+        $this->assertSame(0.0, $view['selected']['kpis']['sales']['team']);
+        $this->assertSame([], $view['selected']['hours']);
+        $this->assertSame([], $view['selected']['categories']);
+        $this->assertSame(0, $view['selected']['pace']['tableMinutes']['sampleSize']);
+        // The live panel, and nothing else: the waiter's name and their open tables are the two questions.
+        $this->assertSame(1, $view['selected']['openTables']['count']);
+        $this->assertStringStartsWith('Hers', $view['selected']['openTables']['rows'][0]['table']);
+        $this->assertEqualsWithDelta(25.0, $view['selected']['openTables']['total'], self::EPSILON);
+        $this->assertCount(2, $log->sql, 'the unreportable era was queried anyway: ' . $log->dump());
+
+        // With nobody selected there is not even a name to ask for.
+        $quiet = new QueryLog($this->em);
+        $none = (new ReportService($quiet->em()->getConnection()))->waiters($period, null, null);
+        $this->assertNull($none['selected']);
+        $this->assertCount(0, $quiet->sql, $quiet->dump());
+    }
+
+    /**
+     * Six statements -- the waiter totals, the pace, the hours, the categories, the cancellation list and the
+     * live open tables -- whatever the period holds. `ReportSql::orderTotal()` nests a correlated subquery
+     * inside a correlated subquery, so a figure computed per waiter or per hour is spec 0's "month view that
+     * takes ten seconds".
+     *
+     * Measured over one order and then over forty-one, three waiters and two sections: a per-row query would
+     * show up as the count moving between the two.
+     */
+    public function test_the_per_waiter_view_costs_six_queries_whatever_the_period_holds(): void
+    {
+        $waiters = [$this->waiter('Maria'), $this->waiter('Nikos'), $this->waiter('Eleni')];
+        $second = $this->sectionItem('Grill');
+        $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 2, 'waiter' => $waiters[0],
+            'lines' => [['unit' => 10.0, 'cancellations' => 1]]]);
+
+        $small = new QueryLog($this->em);
+        $smallView = (new ReportService($small->em()->getConnection()))->waiters($this->period('week'), null, null);
+
+        for ($i = 0; $i < 40; $i++) {
+            $this->seed(['at' => '2026-02-16 ' . (10 + intdiv($i, 4)) . ':' . (10 + $i % 4) . ':00',
+                'table' => true, 'adults' => 2, 'waiter' => $waiters[$i % 3],
+                'lines' => [['unit' => 3.5, 'quantity' => 2, 'cancellations' => 1,
+                    'item' => $i % 2 === 0 ? $second : null, 'reason' => 'reason ' . $i]]]);
+        }
+
+        $large = new QueryLog($this->em);
+        $largeView = (new ReportService($large->em()->getConnection()))->waiters($this->period('week'), null, null);
+
+        $this->assertCount(1, $smallView['list']);
+        $this->assertCount(3, $largeView['list']);
+        $this->assertEqualsWithDelta(290.0, $largeView['team']['sales'], self::EPSILON);
+        $this->assertCount(2, $largeView['selected']['categories']);
+        $this->assertCount(6, $small->sql, $small->dump());
+        $this->assertCount(6, $large->sql, $large->dump());
+        $this->assertSame(
+            [],
+            array_values(array_filter($large->sql, static fn(string $sql): bool => !str_starts_with(ltrim($sql), 'WITH'))),
+            'a report only reads: ' . $large->dump()
+        );
+    }
+
     // ---------------------------------------------------------------- the format cutoff
 
     /**
@@ -1680,7 +2352,7 @@ final class ReportServiceTest extends DatabaseTestCase
 
         // And the service's own predicates refuse one, rather than passing it through to the SQL. Reached by
         // reflection: no call site offers a bad alias today, so nothing else can show the guard is live.
-        foreach (['inWindow', 'inComparison', 'drinksOnly', 'matchesMenu'] as $predicate) {
+        foreach (['inWindow', 'inComparison', 'drinksOnly', 'matchesMenu', 'matchesWaiter'] as $predicate) {
             $method = new \ReflectionMethod(ReportService::class, $predicate);
             $service = new ReportService($this->em->getConnection());
             $this->assertStringContainsString('co.', $method->invoke($service, 'co'));
@@ -1748,6 +2420,17 @@ final class ReportServiceTest extends DatabaseTestCase
         return (new ReportService($this->em->getConnection()))->overview($period, $menuId);
     }
 
+    /** @return array<string, mixed> the whole per-waiter payload */
+    private function waitersView(string $period, ?int $waiterId = null, ?int $menuId = null): array
+    {
+        return $this->waitersFor($this->period($period), $waiterId, $menuId);
+    }
+
+    private function waitersFor(ReportPeriod $period, ?int $waiterId = null, ?int $menuId = null): array
+    {
+        return (new ReportService($this->em->getConnection()))->waiters($period, $menuId, $waiterId);
+    }
+
     /** An instant as the payload spells it: ISO 8601 in the period's own timezone. */
     private function atom(string $at): string
     {
@@ -1768,7 +2451,7 @@ final class ReportServiceTest extends DatabaseTestCase
     /**
      * One seeded order, flushed inside the test's transaction.
      *
-     * @param array{at: string, status?: string, table?: bool|Table, adults?: int, minors?: int, waiter?: ?User,
+     * @param array{at: string, paidAt?: ?string, status?: string, table?: bool|Table, adults?: int, minors?: int, waiter?: ?User,
      *     employee?: ?User,
      *     lines: array<array{unit?: float, quantity?: int, weight?: ?int, discount?: float, extras?: float[],
      *     drink?: bool, item?: ?MenuItem, cancellations?: int, reason?: string, reasons?: string[],
@@ -1781,7 +2464,11 @@ final class ReportServiceTest extends DatabaseTestCase
         $order = new Order();
         $order->setUuid(Uuid::uuid4()->toString());
         $order->setCreatedAt($createdAt);
-        $order->setPaidAt($createdAt);
+        // `paid_at` is nullable and null on 1,884 orders, which is what makes average table time a sample, so a
+        // test can ask for its own (`null` included) rather than inheriting `created_at` and a table time of 0.
+        $order->setPaidAt(array_key_exists('paidAt', $spec) && $spec['paidAt'] === null
+            ? null
+            : new DateTimeImmutable($spec['paidAt'] ?? $spec['at'], new DateTimeZone('Europe/Athens')));
         $order->setStatus($spec['status'] ?? 'PAID');
         $order->setAdults($spec['adults'] ?? 0);
         $order->setMinors($spec['minors'] ?? 0);
