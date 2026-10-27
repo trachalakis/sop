@@ -158,10 +158,19 @@ and the owner cannot tell which is wrong.
 The builder owns the formulation. What the spec fixes:
 
 - One named SQL fragment for a line total, used by every aggregate, living beside the service that owns it.
-- **It must reproduce `round(x, 1)` per line** — to 10 cents, not to the cent (§0.1) — and then sum. Cast to
-  `numeric` before rounding: the hazard here is float-versus-numeric, not the rounding mode, since PHP's `round()`
-  and Postgres' `ROUND(numeric, 1)` both go half away from zero. The test must include a line whose raw total
-  lands exactly on a half case (`x.x5`).
+- **It must reproduce `round(x, 1)` per line** — to 10 cents, not to the cent (§0.1) — and then sum. The test must
+  include a line whose raw total lands exactly on a half case (`x.x5`).
+
+  **Corrected after Task 2 measured it.** This spec originally prescribed casting to `numeric` before rounding, on
+  the reasoning that the hazard was float-versus-numeric rather than the rounding mode. The mode claim holds; the
+  cast prescription was wrong and would have shipped wrong money. A direct `float8 → numeric` cast **pre-rounds to
+  15 digits and invents ties**: `25.549999999999997` becomes `25.55` and then rounds to `25.6`, where PHP gives
+  `25.5` — 44 wrong lines in a single month. Float scaling (`floor(abs*10+0.5)/10`) loses the other way, on 2
+  lines. What matches is **`round((<double expr>)::text::numeric, 1)::double precision`**: PHP's `round($x, 1)`
+  rounds the shortest decimal that uniquely identifies the double, half away from zero, and PostgreSQL has printed
+  exactly that shortest decimal since version 12 — so the text route hands `numeric` the same digits PHP sees. Zero
+  mismatches over 238,664 adversarial values and all 267,041 modern entries. It depends on `extra_float_digits >= 1`
+  (the default since 12), which `ReportMoneyTest` asserts by name rather than assuming.
 - A test that runs both implementations over **a full busy month of real orders** — 2024-08 is the heaviest at
   3,829 orders / 32,571 entries — and asserts equality **order by order**, not a sample of ten.
 - **The old era is out of scope for that test, and out of scope for the screen.** §0.1.1 establishes that every

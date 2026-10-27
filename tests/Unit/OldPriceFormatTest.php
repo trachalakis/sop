@@ -95,12 +95,24 @@ final class OldPriceFormatTest extends TestCase
 
     public function test_a_weight_of_zero_is_treated_as_no_weight(): void
     {
-        // Seven old rows carry weight 0. getPrice() only skips the adjustment for NULL, so a 0 would scale the
-        // price to nothing; the inversion treats 0 as absent, which is what makes those rows round-trip.
+        // Seven old rows carry weight 0 and 53 modern ones do. The entity's guard is `!= null` — LOOSE — so 0
+        // means "no weight" there, and both halves of this file have to agree with it. This test used to pin the
+        // inverse only, which let the forward function scale a zero-weight line to nothing undetected.
         $this->assertSame(
             invertOldLineTotal(5.0, 1, null, 0.0, 0.0),
             invertOldLineTotal(5.0, 1, 0, 0.0, 0.0)
         );
+        $this->assertSame(
+            currentLineTotal(50.0, 1, null, 0.0, 0.0),
+            currentLineTotal(50.0, 1, 0, 0.0, 0.0),
+            'a zero weight must not scale the line away'
+        );
+        // And against the authority itself, which is the only thing that settles it.
+        $this->assertSame(
+            $this->entry(50.0, 1, 0, 0.0, [])->getPrice(),
+            currentLineTotal(50.0, 1, 0, 0.0, 0.0)
+        );
+        $this->assertSame(50.0, currentLineTotal(50.0, 1, 0, 0.0, 0.0));
     }
 
     public function test_a_quantity_of_zero_cannot_be_inverted(): void

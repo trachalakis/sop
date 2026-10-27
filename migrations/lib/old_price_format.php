@@ -38,7 +38,12 @@ function currentLineTotal(float $menuItemPrice, int $quantity, ?int $weight, flo
 
     // Mirrors getPrice()'s two branches verbatim. Both are algebraically `$price * $weight / 1000`, and that
     // simplification is what this code must NOT do: it changes the result in the last bits for some weights.
-    if ($weight !== null) {
+    //
+    // The guard is `null or 0`, not `not null`: the entity writes `if ($this->weight != null)`, a LOOSE
+    // comparison, so a weight of 0 means "no weight" there. A strict `!== null` here applied the adjustment and
+    // scaled the line to nothing — unfaithful for the 7 zero-weight rows in the old era and the 53 in the modern
+    // one. `invertOldLineTotal()` below had it right from the start; this is the half that did not.
+    if ($weight !== null && $weight !== 0) {
         if ($weight < 1000) {
             $price -= ($price * ((1000 - $weight) / 1000));
         } else {
