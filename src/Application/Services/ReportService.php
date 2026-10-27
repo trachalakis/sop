@@ -145,14 +145,14 @@ final class ReportService
         $total = ReportSql::orderTotal('o');
         $sql = "WITH scoped AS MATERIALIZED (
                 SELECT
-                    {$this->inWindow()} AS in_window,
-                    {$this->inComparison()} AS in_comparison,
+                    {$this->inWindow('o')} AS in_window,
+                    {$this->inComparison('o')} AS in_comparison,
                     o.table_id,
                     o.adults + o.minors AS guests,
-                    {$this->drinksOnly()} AS drinks_only,
+                    {$this->drinksOnly('o')} AS drinks_only,
                     {$total} AS total
                 FROM orders o
-                WHERE ({$this->inWindow()} OR {$this->inComparison()}) AND {$this->matchesMenu()}
+                WHERE ({$this->inWindow('o')} OR {$this->inComparison('o')}) AND {$this->matchesMenu('o')}
             )
             SELECT
                 count(*) FILTER (WHERE in_window) AS orders,
@@ -186,15 +186,16 @@ final class ReportService
     private function cancelledFigures(ReportPeriod $period, ?int $menuId): array
     {
         $amount = ReportSql::cancelledAmount('ce');
+        $o = 'co';
         $sql = "WITH scoped AS MATERIALIZED (
                 SELECT
-                    {$this->inWindow()} AS in_window,
-                    {$this->inComparison()} AS in_comparison,
+                    {$this->inWindow($o)} AS in_window,
+                    {$this->inComparison($o)} AS in_comparison,
                     {$amount} AS amount
                 FROM order_entries ce
-                JOIN orders o ON o.id = ce.order_id
+                JOIN orders {$o} ON {$o}.id = ce.order_id
                 WHERE " . ReportSql::hasCancellations('ce') . "
-                  AND ({$this->inWindow()} OR {$this->inComparison()}) AND {$this->matchesMenu()}
+                  AND ({$this->inWindow($o)} OR {$this->inComparison($o)}) AND {$this->matchesMenu($o)}
             )
             SELECT
                 COALESCE(sum(amount) FILTER (WHERE in_window), 0::double precision) AS cancelled,
@@ -227,10 +228,10 @@ final class ReportService
                     EXTRACT(HOUR FROM o.created_at AT TIME ZONE CAST(:timezone AS text))::int AS hour,
                     o.table_id,
                     o.adults + o.minors AS guests,
-                    {$this->drinksOnly()} AS drinks_only,
+                    {$this->drinksOnly('o')} AS drinks_only,
                     {$total} AS total
                 FROM orders o
-                WHERE {$this->inWindow()} AND {$this->matchesMenu()}
+                WHERE {$this->inWindow('o')} AND {$this->matchesMenu('o')}
             )
             SELECT
                 hour,
@@ -276,13 +277,21 @@ final class ReportService
      * so this is 21 hours in every week of the year); a week gives all twenty-four, the later hours of the last
      * day excepted.
      *
-     * Counted on the wall clock rather than by stepping through instants, and the wall clock is where the two
-     * DST nights land: a week containing one credits every day with an 03:00, though on the spring-forward
-     * night there is none and on the fall-back night there are two. The error is confined to the hours the
-     * trading day does not reach anyway -- **15 orders in hours 02:00-04:59 in the whole modern era** (13, 1
-     * and 1), measured -- and a correction would mean deciding what a non-existent hour averages. The hour the
-     * window ends in counts only if the window actually reaches into it, and the hour it ends on the stroke of
-     * does not count at all.
+     * Counted on the wall clock rather than by stepping through instants, and the wall clock is where the DST
+     * nights land. The exposure is exactly one hour, and only in one direction: a period containing a
+     * **spring-forward** night credits every one of its days with an 03:00, though that night has none, so
+     * hour 03's divisor is one too many. A **fall-back** night agrees -- its two 03:00 hours fall on the same
+     * date, which this counts once -- and every other hour of both nights is untouched.
+     *
+     * That bound is a property of **Europe/Athens**, not of this arithmetic: the EU transitions at 01:00 UTC
+     * land on 03:00/04:00 local, inside the 02:00-05:00 dead zone a trading day never reaches, which holds
+     * **15 orders in the whole modern era** (13 at 02:00, 1 at 03:00, 1 at 04:00 -- measured). The timezone
+     * comes from `$period->start`, so a zone whose transition falls in service hours would move the error
+     * somewhere that matters, and a correction would then have to decide what an hour that did not happen
+     * averages over.
+     *
+     * The hour the window ends in counts only if the window actually reaches into it, and the hour it ends on
+     * the stroke of does not count at all.
      *
      * @return array<int, int>
      */
@@ -364,7 +373,11 @@ final class ReportService
 
         return array_filter(
             $parameters,
-            static fn($value, string $name): bool => str_contains($sql, ':' . $name),
+            // Whole placeholders only. `str_contains(':menu')` would also match a `:menuId` added later and
+            // bind a parameter the statement does not carry, which DBAL rejects; and the leading `(?<!:)`
+            // keeps a `::text` cast from reading as a placeholder named `text`.
+            static fn($value, string $name): bool
+                => preg_match('/(?<!:):' . preg_quote($name, '/') . '\b/', $sql) === 1,
             ARRAY_FILTER_USE_BOTH
         );
     }
@@ -374,16 +387,27 @@ final class ReportService
         return $at?->format('Y-m-d H:i:sP');
     }
 
-    /** Half open, so an order at the stroke of the end belongs to the next period and not to both. */
-    private function inWindow(): string
+    /**
+     * Half open, so an order at the stroke of the end belongs to the next period and not to both.
+     *
+     * The four predicates below are interpolated into statements that alias `orders` for themselves -- the
+     * cancellations pass joins it as `co` -- so each one is told which alias it is being built around, and
+     * checks it through `ReportSql::alias()` rather than trusting it. The same reasoning as `ReportSql`'s own:
+     * an alias is SQL, and the collision case does not fail, it answers quietly wrong numbers.
+     */
+    private function inWindow(string $orderAlias): string
     {
-        return '(o.created_at >= CAST(:start AS timestamptz) AND o.created_at < CAST(:end AS timestamptz))';
+        $o = ReportSql::alias($orderAlias);
+
+        return "({$o}.created_at >= CAST(:start AS timestamptz) AND {$o}.created_at < CAST(:end AS timestamptz))";
     }
 
-    private function inComparison(): string
+    private function inComparison(string $orderAlias): string
     {
-        return '(o.created_at >= CAST(:comparisonStart AS timestamptz)'
-            . ' AND o.created_at < CAST(:comparisonEnd AS timestamptz))';
+        $o = ReportSql::alias($orderAlias);
+
+        return "({$o}.created_at >= CAST(:comparisonStart AS timestamptz)"
+            . " AND {$o}.created_at < CAST(:comparisonEnd AS timestamptz))";
     }
 
     /**
@@ -391,22 +415,26 @@ final class ReportService
      * no entries at all is drinks-only to the entity too -- its loop has nothing to fall out of -- so it brings
      * no guests, which is what the covers rule says about a table that ordered nothing.
      */
-    private function drinksOnly(): string
+    private function drinksOnly(string $orderAlias): string
     {
-        return 'NOT EXISTS (
+        $o = ReportSql::alias($orderAlias);
+
+        return "NOT EXISTS (
                     SELECT 1 FROM order_entries de JOIN menu_items dm ON dm.id = de.menu_item_id
-                    WHERE de.order_id = o.id AND dm.is_drink = false
-                )';
+                    WHERE de.order_id = {$o}.id AND dm.is_drink = false
+                )";
     }
 
     /** Any entry in the menu keeps the order; no menu filter keeps everything. */
-    private function matchesMenu(): string
+    private function matchesMenu(string $orderAlias): string
     {
-        return '(CAST(:menu AS int) IS NULL OR EXISTS (
+        $o = ReportSql::alias($orderAlias);
+
+        return "(CAST(:menu AS int) IS NULL OR EXISTS (
                     SELECT 1 FROM order_entries fe
                     JOIN menu_items fm ON fm.id = fe.menu_item_id
                     JOIN menu_sections fs ON fs.id = fm.menu_section_id
-                    WHERE fe.order_id = o.id AND fs.menu_id = CAST(:menu AS int)
-                ))';
+                    WHERE fe.order_id = {$o}.id AND fs.menu_id = CAST(:menu AS int)
+                ))";
     }
 }

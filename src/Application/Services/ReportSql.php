@@ -206,15 +206,22 @@ final class ReportSql
 
     /**
      * Aliases are interpolated into SQL, so they are checked rather than trusted: the shape, and then against
-     * the two names this class uses for its own subqueries.
+     * the names this class uses for its own subqueries.
      *
      * A caller's alias that collides with one of those is the dangerous case, because it does not fail -- it
      * produces money that is quietly wrong. `orderTotal('report_entry')` would emit
      * `WHERE report_entry.order_id = report_entry.id` and `lineTotal('report_extra')`
      * `WHERE report_extra.order_entry_id = report_extra.id`. Unquoted identifiers fold to lower case in
      * Postgres, so the comparison does too.
+     *
+     * Public because the expressions above are composed into larger statements whose own predicates name the
+     * same tables: a caller that interpolates an alias of its own around them checks it here rather than
+     * writing a second, weaker copy of this test (`ReportService` does).
+     *
+     * @throws InvalidArgumentException for an alias that is not a plain identifier, or that is one of this
+     *         class's own
      */
-    private static function alias(string $alias): string
+    public static function alias(string $alias): string
     {
         if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $alias) !== 1) {
             throw new InvalidArgumentException(sprintf('%s is not a usable table alias.', var_export($alias, true)));

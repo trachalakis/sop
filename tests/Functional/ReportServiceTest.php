@@ -7,6 +7,7 @@ namespace Tests\Functional;
 use Application\Services\OrdersReportService;
 use Application\Services\ReportPeriod;
 use Application\Services\ReportService;
+use Application\Services\ReportSql;
 use DateTimeImmutable;
 use DateTimeZone;
 use Domain\Entities\MenuItem;
@@ -16,6 +17,7 @@ use Domain\Entities\OrderEntry;
 use Domain\Entities\OrderEntryCancellation;
 use Domain\Entities\OrderEntryExtra;
 use Domain\Entities\Table;
+use InvalidArgumentException;
 use Ramsey\Uuid\Uuid;
 use Tests\Support\DatabaseTestCase;
 use Tests\Support\QueryLog;
@@ -69,14 +71,23 @@ final class ReportServiceTest extends DatabaseTestCase
         $this->assertEqualsWithDelta(19.9, $kpis['sales']['value'], self::EPSILON);
     }
 
-    /** The window is half open: an order at `start` is in the period, an order at `end` belongs to the next one. */
-    public function test_the_window_includes_its_start_and_excludes_its_end(): void
+    /**
+     * Both windows are half open: an order at `start` is in the period, an order at `end` belongs to the next
+     * one. Pinned on the comparison window too, which closes at the same clock time a week earlier -- an
+     * inclusive edge there would quietly inflate the figure a delta is measured against.
+     */
+    public function test_the_windows_include_their_start_and_exclude_their_end(): void
     {
         $this->seed(['at' => '2026-02-17 05:00:00', 'lines' => [['unit' => 7.0]]]);
         $this->seed(['at' => '2026-02-17 14:30:00', 'lines' => [['unit' => 100.0]]]);
         $this->seed(['at' => '2026-02-17 04:59:59', 'lines' => [['unit' => 200.0]]]);
+        $this->seed(['at' => '2026-02-10 05:00:00', 'lines' => [['unit' => 3.0]]]);
+        $this->seed(['at' => '2026-02-10 14:30:00', 'lines' => [['unit' => 400.0]]]);
 
-        $this->assertEqualsWithDelta(7.0, $this->overview('today')['kpis']['sales']['value'], self::EPSILON);
+        $kpis = $this->overview('today')['kpis'];
+
+        $this->assertEqualsWithDelta(7.0, $kpis['sales']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(3.0, $kpis['sales']['comparison'], self::EPSILON);
     }
 
     /** Tables served counts orders with a table; take-away and the employee's own meal are sales without one. */
@@ -224,12 +235,19 @@ final class ReportServiceTest extends DatabaseTestCase
     {
         $order = $this->seed(['at' => '2026-02-17 13:10', 'table' => true, 'adults' => 2, 'lines' => [['unit' => 12.0]]]);
         $this->setEntryTimestamps($order, '2026-02-17 10:10');
+        // A table that drank and ate nothing, in the same hour: sales and a table, but no covers -- the
+        // bucket's guests are the KPI's guests, counted by the same rule, or the hover line disagrees with
+        // the card above it.
+        $this->seed(['at' => '2026-02-17 13:40', 'table' => true, 'adults' => 6, 'minors' => 2,
+            'lines' => [['unit' => 5.0, 'drink' => true]]]);
+        // And a take-away in the same hour with covers keyed on it, which no bucket counts either.
+        $this->seed(['at' => '2026-02-17 13:50', 'table' => false, 'adults' => 4, 'lines' => [['unit' => 3.0]]]);
 
         $hours = $this->hoursByHour($this->overview('today'));
 
-        $this->assertEqualsWithDelta(12.0, $hours[13]['sales'], self::EPSILON);
+        $this->assertEqualsWithDelta(20.0, $hours[13]['sales'], self::EPSILON);
         $this->assertEqualsWithDelta(0.0, $hours[10]['sales'], self::EPSILON);
-        $this->assertSame(1, $hours[13]['tables']);
+        $this->assertSame(2, $hours[13]['tables']);
         $this->assertSame(2, $hours[13]['guests']);
     }
 
@@ -363,8 +381,13 @@ final class ReportServiceTest extends DatabaseTestCase
     {
         $this->seed(['at' => '2026-02-16 12:00', 'table' => true, 'adults' => 2, 'lines' => [['unit' => 10.05]]]);
         $this->seed(['at' => '2026-02-16 23:40', 'table' => true, 'adults' => 3, 'lines' => [['unit' => 7.7, 'quantity' => 3]]]);
-        $this->seed(['at' => '2026-02-17 03:00', 'table' => false, 'lines' => [['unit' => 4.0]]]);
+        // A take-away keyed with covers on it: `orders.adults` is set whether or not there is a table, so the
+        // hour grid's guests have to drop it exactly as the KPI does.
+        $this->seed(['at' => '2026-02-17 03:00', 'table' => false, 'adults' => 8, 'minors' => 2, 'lines' => [['unit' => 4.0]]]);
         $this->seed(['at' => '2026-02-17 13:45', 'table' => true, 'adults' => 1, 'lines' => [['unit' => 2.5], ['unit' => 1.2, 'drink' => true]]]);
+        // Every population the three figures count has to be represented here or the invariant is vacuous:
+        // a table that only drank (sales and a table, no guests) and a take-away (sales, neither).
+        $this->seed(['at' => '2026-02-16 19:20', 'table' => true, 'adults' => 4, 'minors' => 1, 'lines' => [['unit' => 6.5, 'drink' => true]]]);
 
         $overview = $this->overview('week');
 
@@ -472,22 +495,66 @@ final class ReportServiceTest extends DatabaseTestCase
         $this->assertEqualsWithDelta(60.0, $all['kpis']['sales']['value'], self::EPSILON);
     }
 
-    /** The filter applies to the comparison window and to the hour buckets too, or the deltas lie. */
+    /**
+     * The filter applies to the comparison window and to the hour buckets too, or the deltas and the chart
+     * lie about a period the cards are right about.
+     *
+     * The order that must not be counted is seeded **inside the period**, at 13:00 today. An other-menu order
+     * placed only in the comparison window would leave the hours assertion unable to fail: the hours are
+     * computed over the period alone, so it would be absent from them filter or no filter.
+     */
     public function test_the_menu_filter_applies_to_the_comparison_and_the_hours(): void
     {
         $other = $this->otherMenuItem();
-        $this->seed(['at' => '2026-02-17 12:00', 'lines' => [['unit' => 10.0]]]);
+        $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 2, 'lines' => [['unit' => 10.0]]]);
+        $this->seed(['at' => '2026-02-17 13:00', 'table' => true, 'adults' => 5,
+            'lines' => [['unit' => 400.0, 'item' => $other]]]);
         $this->seed(['at' => '2026-02-10 12:00', 'lines' => [['unit' => 20.0]]]);
         $this->seed(['at' => '2026-02-10 13:00', 'lines' => [['unit' => 300.0, 'item' => $other]]]);
 
         $overview = $this->overviewFor($this->period('today'), $this->food()->getMenuSection()->getMenu()->getId());
+        $hours = $this->hoursByHour($overview);
 
         $this->assertEqualsWithDelta(20.0, $overview['kpis']['sales']['comparison'], self::EPSILON);
-        $this->assertEqualsWithDelta(
-            10.0,
-            array_sum(array_column($overview['hours'], 'sales')),
-            self::EPSILON
-        );
+        $this->assertEqualsWithDelta(10.0, $overview['kpis']['sales']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(10.0, array_sum(array_column($overview['hours'], 'sales')), self::EPSILON);
+        $this->assertEqualsWithDelta(0.0, $hours[13]['sales'], self::EPSILON, 'the other menu\'s hour');
+        $this->assertSame(0, $hours[13]['tables']);
+        $this->assertSame(0, $hours[13]['guests']);
+        // And the buckets still add up to the headline figure under a filter.
+        $this->assertSame($overview['kpis']['tables']['value'], array_sum(array_column($overview['hours'], 'tables')));
+        $this->assertSame($overview['kpis']['guests']['value'], array_sum(array_column($overview['hours'], 'guests')));
+    }
+
+    /**
+     * The cancelled card obeys the chip like every other card. Its figure is reached from the cancelled
+     * entries rather than from the period's orders, which is a second place the filter has to be applied --
+     * and a card that ignored the chip while the five beside it honoured it is the kind of disagreement
+     * nobody can explain to the owner.
+     */
+    public function test_the_menu_filter_applies_to_the_cancelled_figure(): void
+    {
+        $other = $this->otherMenuItem();
+        $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 2, 'lines' => [
+            ['unit' => 10.0, 'cancellations' => 1],
+        ]]);
+        $this->seed(['at' => '2026-02-17 12:30', 'table' => true, 'adults' => 2, 'lines' => [
+            ['unit' => 70.0, 'item' => $other, 'cancellations' => 2],
+        ]]);
+        // Last Tuesday, so the comparison is filtered too: one in each menu again.
+        $this->seed(['at' => '2026-02-10 12:00', 'lines' => [['unit' => 5.0, 'cancellations' => 1]]]);
+        $this->seed(['at' => '2026-02-10 12:30', 'lines' => [['unit' => 90.0, 'item' => $other, 'cancellations' => 1]]]);
+
+        $mine = $this->overviewFor($this->period('today'), $this->food()->getMenuSection()->getMenu()->getId());
+        $theirs = $this->overviewFor($this->period('today'), $other->getMenuSection()->getMenu()->getId());
+        $all = $this->overview('today');
+
+        $this->assertEqualsWithDelta(10.0, $mine['kpis']['cancelled']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(5.0, $mine['kpis']['cancelled']['comparison'], self::EPSILON);
+        $this->assertEqualsWithDelta(140.0, $theirs['kpis']['cancelled']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(90.0, $theirs['kpis']['cancelled']['comparison'], self::EPSILON);
+        $this->assertEqualsWithDelta(150.0, $all['kpis']['cancelled']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(95.0, $all['kpis']['cancelled']['comparison'], self::EPSILON);
     }
 
     /** A menu filter that matches nothing in the comparison window leaves no comparison, not a zero. */
@@ -582,6 +649,61 @@ final class ReportServiceTest extends DatabaseTestCase
             array_values(array_filter($large->sql, static fn(string $sql): bool => !str_starts_with(ltrim($sql), 'WITH'))),
             'a report only reads: ' . $large->dump()
         );
+    }
+
+    /**
+     * The aliases the statements are built around are checked by `ReportSql`'s own guard rather than by a
+     * second, weaker copy of it: they are interpolated into SQL, and the collision case does not fail -- it
+     * answers quietly wrong money. The cancellations pass aliases `orders` as `co`, so the parameter these
+     * predicates take is exercised by every cancellation test above.
+     */
+    public function test_the_alias_guard_is_reportsqls_and_not_a_copy(): void
+    {
+        $this->assertSame('co', ReportSql::alias('co'));
+
+        $accepted = [];
+        foreach (['report_entry', 'REPORT_CANCELLATION', 'o; DROP TABLE orders', 'o.x', '', '1o'] as $alias) {
+            try {
+                ReportSql::alias($alias);
+                $accepted[] = $alias;
+            } catch (InvalidArgumentException) {
+            }
+        }
+        $this->assertSame([], $accepted, 'ReportService would interpolate these into SQL unchecked');
+
+        // And the service's own predicates refuse one, rather than passing it through to the SQL. Reached by
+        // reflection: no call site offers a bad alias today, so nothing else can show the guard is live.
+        foreach (['inWindow', 'inComparison', 'drinksOnly', 'matchesMenu'] as $predicate) {
+            $method = new \ReflectionMethod(ReportService::class, $predicate);
+            $service = new ReportService($this->em->getConnection());
+            $this->assertStringContainsString('co.', $method->invoke($service, 'co'));
+            try {
+                $method->invoke($service, 'report_entry');
+                $this->fail(sprintf('%s() interpolated a reserved alias into SQL', $predicate));
+            } catch (InvalidArgumentException) {
+            }
+        }
+    }
+
+    /**
+     * The parameter filter binds whole placeholders, not prefixes.
+     *
+     * Tasks 4 to 6 add ids to these same statements, and the day one of them is called `:menuId` a
+     * `str_contains(':menu')` test would bind `:menu` to a statement that does not carry it -- which DBAL
+     * refuses, from a call site that looks unrelated. Reached through reflection because the failure mode
+     * belongs to a future caller rather than to any statement this class sends today.
+     */
+    public function test_the_parameter_filter_matches_whole_placeholders_and_not_prefixes(): void
+    {
+        $parameters = new \ReflectionMethod(ReportService::class, 'parameters');
+        $service = new ReportService($this->em->getConnection());
+        $bind = fn(string $sql): array
+            => array_keys($parameters->invoke($service, $sql, $this->period('today'), 7));
+
+        $this->assertSame(['start', 'end'], $bind('WHERE x >= CAST(:start AS timestamptz) AND x < CAST(:end AS timestamptz)'));
+        $this->assertSame(['menu'], $bind('WHERE m = CAST(:menu AS int)'));
+        $this->assertSame(['comparisonStart'], $bind('WHERE x >= CAST(:comparisonStart AS timestamptz)'));
+        $this->assertSame([], $bind('WHERE m = CAST(:menuId AS int) AND h = :startHour AND e = :ending'));
     }
 
     /** The service is wired, so the action of task 7 can ask the container for it. */
