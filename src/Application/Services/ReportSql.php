@@ -166,8 +166,30 @@ final class ReportSql
     public static function cancelledAmount(string $entryAlias = 'e'): string
     {
         $e = self::alias($entryAlias);
-        $x = self::EXTRAS_ALIAS;
         $c = self::CANCELLATIONS_ALIAS;
+
+        $count = "(SELECT count(*) FROM order_entry_cancellations {$c} WHERE {$c}.order_entry_id = {$e}.id)";
+
+        // `$unit * $count`, as the legacy service multiplies -- not a sum over the cancellation rows, which
+        // adds the same double n times and need not land on the same bits.
+        return '(' . self::cancelledUnit($e) . " * ({$count})::double precision)";
+    }
+
+    /**
+     * What **one** cancellation of an `order_entries` row costs: the amount above with the row count factored
+     * out, for the caller that lists the cancellations one by one rather than totalling them.
+     *
+     * The same legacy departures apply, because it is the same expression: the strict weight guard and the
+     * simplified weight product documented on `cancelledAmount()`. It exists so the list and the card cannot
+     * drift -- the card is this expression times the row count, and the list is this expression per row. The
+     * two sums agree to a float's last bits rather than to the bit, which is `n` additions of a double against
+     * one multiplication by `n`; a line total is published to 10 cents, so that difference is invisible at the
+     * precision the screen reads (`ReportServiceTest` pins the list against the card).
+     */
+    public static function cancelledUnit(string $entryAlias = 'e'): string
+    {
+        $e = self::alias($entryAlias);
+        $x = self::EXTRAS_ALIAS;
 
         // The strict guard and the simplified product, verbatim.
         $unit = "CASE
@@ -179,11 +201,7 @@ final class ReportSql
                 SELECT sum({$x}.price) FROM order_entry_extras {$x} WHERE {$x}.order_entry_id = {$e}.id
             ), 0::double precision)";
 
-        $count = "(SELECT count(*) FROM order_entry_cancellations {$c} WHERE {$c}.order_entry_id = {$e}.id)";
-
-        // `$unit * $count`, as the legacy service multiplies -- not a sum over the cancellation rows, which
-        // adds the same double n times and need not land on the same bits.
-        return "((({$unit}) + {$extras}) * ({$count})::double precision)";
+        return "(({$unit}) + {$extras})";
     }
 
     /** Whether anything at all was cancelled from an `order_entries` row, for a caller that only wants those. */

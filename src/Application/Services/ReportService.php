@@ -18,8 +18,8 @@ use Doctrine\DBAL\Connection;
  * An expression repeated per output column multiplies that cost by the number of columns, so each figure group
  * computes the totals **once per order** in a materialised CTE and aggregates the result.
  *
- * `overview()` currently answers `kpis` and `hours`; `categories`, `waiters`, `cancellations` and `openTables`
- * arrive with the tasks that build them.
+ * `overview()` currently answers `kpis`, `hours`, `categories`, `waiters` and `cancellations`; `openTables`
+ * arrives with the task that builds it.
  *
  * ## The populations, which are the whole correctness question
  *
@@ -65,6 +65,38 @@ use Doctrine\DBAL\Connection;
  *
  * `days` is counted per hour rather than per period: at Wednesday lunchtime a week has covered 19:00 twice and
  * 21:00 once, and a single divisor would quietly halve every evening bar of an open week.
+ *
+ * ## The three panels
+ *
+ * **categories** is `menu_sections` by the money of **their own lines**, so a mixed order is split between the
+ * sections it bought from rather than attributed whole to one of them -- the only figure here that is a sum of
+ * `lineTotal()` rather than of `orderTotal()`. The two differ only by the second rounding `Order::getPrice()`
+ * applies to the sum of its lines, which is why the panel still adds up to the headline figure.
+ *
+ * **waiters** is the legacy `OrdersReportService`'s waiter stats: a row only for an order that **has** a waiter,
+ * which is the whole correctness question of this panel. An order with no waiter is in sales and in no waiter's
+ * column, so **waiter sales do not sum to total sales** (spec 1.3) and a bare `GROUP BY user_id` would invent a
+ * nameless waiter holding the difference.
+ *
+ * The guard is on the **waiter**, not on the employee, because that is the condition the legacy service tests.
+ * Spec 0.1 reads as though the two were the same thing -- "2,666 orders carry an `employee_id` with no waiter
+ * and no table" -- and they are not: measured on 2026-10-27, 2,666 orders carry an `employee_id` and no table,
+ * **2,665 of them carry a waiter as well**, and exactly **one** order in the whole history has no waiter at all.
+ * So an employee's meal keyed by a waiter is in that waiter's sales today, and stays there; what it never joins
+ * is their tables or their covers, because it has no table. The legacy service's own comment ("self-meal orders
+ * have no waiter and are excluded") is wrong about this database, and mirroring the condition rather than the
+ * comment is what keeps the two pages agreeing.
+ *
+ * Each of the three figures counts the population its own card counts: every order of theirs for `sales`, the
+ * ones with a table for `perTable`, the ones with a table that are not drinks-only for `perGuest`. A waiter who
+ * served no table divides 0 by 0, and answers 0.00.
+ *
+ * **cancellations** is one row per `order_entry_cancellations` row, because the reason lives on that row and is
+ * free text the list publishes verbatim. The chips are the same rows folded on `lower(btrim(...))` -- 3,003 rows
+ * hold 1,110 distinct reasons after the fold, so spec 0.2 rules a top six and one "everything else" number
+ * rather than a chip each. The fold is counted in PHP over the rows the one statement already answered, so a
+ * chip cannot disagree with the list below it; the list is the whole period (391 rows in the heaviest month ever
+ * recorded), and a caller that ever truncates it has to take the counts into SQL.
  */
 final class ReportService
 {
@@ -78,6 +110,13 @@ final class ReportService
         'cancelled' => true,
     ];
 
+    /**
+     * How many cancellation reasons get a chip of their own, the rest being one number (spec 0.2). Six because
+     * the reasons are free text with a long tail -- 1,110 distinct over 3,003 rows after folding -- and the
+     * design's chip row holds about that many before it wraps into the list below it.
+     */
+    private const REASON_CHIPS = 6;
+
     public function __construct(private Connection $connection)
     {
     }
@@ -90,7 +129,16 @@ final class ReportService
      *                     order). The order is kept whole; its lines are not split between menus.
      * @return array{
      *     kpis: array<string, array{value: float|int, comparison: float|int|null}>,
-     *     hours: list<array{hour: int, sales: float, tables: int, guests: int, days: int}>
+     *     hours: list<array{hour: int, sales: float, tables: int, guests: int, days: int}>,
+     *     categories: list<array{id: int, name: string, sales: float, share: float}>,
+     *     waiters: list<array{id: int, name: string, tables: int, guests: int, sales: float, perTable: float,
+     *         perGuest: float, cancelled: int}>,
+     *     cancellations: array{
+     *         rows: list<array{time: string, item: ?string, table: ?string, waiter: ?string, reason: string,
+     *             amount: float}>,
+     *         reasons: list<array{reason: string, count: int}>,
+     *         otherCount: int
+     *     }
      * }
      */
     public function overview(ReportPeriod $period, ?int $menuId = null): array
@@ -98,7 +146,13 @@ final class ReportService
         // Orders before the 2024 price format cannot be priced at all (spec 0.1.1), so a period that ends
         // before the cutoff answers zeroes without asking: there is no question to ask.
         if (!$period->reportable) {
-            return ['kpis' => $this->figures([], false), 'hours' => []];
+            return [
+                'kpis' => $this->figures([], false),
+                'hours' => [],
+                'categories' => [],
+                'waiters' => [],
+                'cancellations' => ['rows' => [], 'reasons' => [], 'otherCount' => 0],
+            ];
         }
 
         $counts = $this->headlineFigures($period, $menuId);
@@ -108,6 +162,9 @@ final class ReportService
         return [
             'kpis' => $this->figures($counts + $cancelled, $comparable),
             'hours' => $this->hours($period, $menuId),
+            'categories' => $this->categories($period, $menuId),
+            'waiters' => $this->waiterRows($period, $menuId),
+            'cancellations' => $this->cancellations($period, $menuId),
         ];
     }
 
@@ -208,6 +265,226 @@ final class ReportService
             'cancelled' => (float) ($row['cancelled'] ?? 0),
             'comparison_cancelled' => (float) ($row['comparison_cancelled'] ?? 0),
         ];
+    }
+
+    /**
+     * What sold: `menu_sections` by the money of their own lines, biggest first, each with its share.
+     *
+     * Keyed on the **line** rather than on the order, so the order that bought a steak and a glass of wine puts
+     * 24.00 in the grill and 4.00 in the cellar instead of 28.00 in whichever one came first. That makes this
+     * the one figure built from `lineTotal()`: `orderTotal()` cannot be split between sections.
+     *
+     * The share is of the categories' own total, so the bars add to 100%. The alternative, a share of
+     * `kpis.sales`, is the same number to within the second rounding `Order::getPrice()` applies to the sum of
+     * its lines -- every entry has a menu item (`order_entries.menu_item_id` is `NOT NULL`, measured) so no
+     * money is outside a section -- but it could not be relied on to reach 100% and the design's own `pct`
+     * divides by the panel's total.
+     *
+     * @return list<array{id: int, name: string, sales: float, share: float}>
+     */
+    private function categories(ReportPeriod $period, ?int $menuId): array
+    {
+        $line = ReportSql::lineTotal('ke');
+        $name = $this->translatedName('menu_section_translations', 'menu_section_id', 'totals.id');
+        $sql = "WITH scoped AS MATERIALIZED (
+                SELECT ks.id AS id, {$line} AS total
+                FROM order_entries ke
+                JOIN orders ko ON ko.id = ke.order_id
+                JOIN menu_items km ON km.id = ke.menu_item_id
+                JOIN menu_sections ks ON ks.id = km.menu_section_id
+                WHERE {$this->inWindow('ko')} AND {$this->matchesMenu('ko')}
+            ),
+            totals AS (
+                SELECT id, COALESCE(sum(total), 0::double precision) AS sales FROM scoped GROUP BY id
+            )
+            SELECT totals.id, totals.sales, {$name} AS name
+            FROM totals
+            ORDER BY totals.sales DESC, totals.id ASC";
+
+        $rows = $this->connection->fetchAllAssociative($sql, $this->parameters($sql, $period, $menuId));
+        $total = array_sum(array_map(static fn(array $row): float => (float) $row['sales'], $rows));
+
+        return array_map(static fn(array $row): array => [
+            'id' => (int) $row['id'],
+            'name' => (string) $row['name'],
+            'sales' => (float) $row['sales'],
+            // A period whose every section totalled nothing -- complimentary items only -- divides by zero.
+            'share' => $total == 0.0 ? 0.0 : (float) $row['sales'] / $total,
+        ], $rows);
+    }
+
+    /**
+     * Who sold it: a row per waiter, biggest first.
+     *
+     * `user_id IS NOT NULL` is the whole panel, and it is the legacy service's own condition rather than a test
+     * on `employee_id` -- see the class docblock for why those are not the same set. An order with no waiter is
+     * in sales and in no waiter's column; grouped without the guard it becomes a row with no id and no name,
+     * which then appears in the list and in every share taken over it.
+     *
+     * The three money figures keep their own populations, matching the three headline cards: all of the
+     * waiter's orders (their take-away included, as the legacy service has it), those with a table, and those
+     * with a table that are not drinks-only. The two ratios are published rather than left to the caller because
+     * the table sales they divide are not otherwise in the payload, and both answer 0.00 for a waiter who served
+     * no table at all rather than dividing by zero.
+     *
+     * `cancelled` is a **count of cancellation rows**, counted once per order inside the pass, which is what
+     * spec 1.3 means by a cancellation count and what the design's "2 items" column shows.
+     *
+     * @return list<array{id: int, name: string, tables: int, guests: int, sales: float, perTable: float,
+     *     perGuest: float, cancelled: int}>
+     */
+    private function waiterRows(ReportPeriod $period, ?int $menuId): array
+    {
+        $total = ReportSql::orderTotal('wo');
+        $sql = "WITH scoped AS MATERIALIZED (
+                SELECT
+                    wo.user_id AS waiter,
+                    wo.table_id,
+                    wo.adults + wo.minors AS guests,
+                    {$this->drinksOnly('wo')} AS drinks_only,
+                    {$total} AS total,
+                    (
+                        SELECT count(*) FROM order_entry_cancellations wc
+                        JOIN order_entries we ON we.id = wc.order_entry_id
+                        WHERE we.order_id = wo.id
+                    ) AS cancelled
+                FROM orders wo
+                WHERE wo.user_id IS NOT NULL AND {$this->inWindow('wo')} AND {$this->matchesMenu('wo')}
+            ),
+            totals AS (
+                SELECT
+                    waiter,
+                    count(*) FILTER (WHERE table_id IS NOT NULL) AS tables,
+                    COALESCE(sum(guests) FILTER (WHERE table_id IS NOT NULL AND NOT drinks_only), 0) AS guests,
+                    COALESCE(sum(total), 0::double precision) AS sales,
+                    COALESCE(sum(total) FILTER (WHERE table_id IS NOT NULL), 0::double precision) AS table_sales,
+                    COALESCE(sum(total) FILTER (WHERE table_id IS NOT NULL AND NOT drinks_only), 0::double precision)
+                        AS guest_sales,
+                    COALESCE(sum(cancelled), 0) AS cancelled
+                FROM scoped
+                GROUP BY waiter
+            )
+            SELECT totals.*, wu.full_name AS name
+            FROM totals
+            JOIN users wu ON wu.id = totals.waiter
+            ORDER BY totals.sales DESC, wu.full_name ASC, totals.waiter ASC";
+
+        $rows = $this->connection->fetchAllAssociative($sql, $this->parameters($sql, $period, $menuId));
+
+        return array_map(static function (array $row): array {
+            $tables = (int) $row['tables'];
+            $guests = (int) $row['guests'];
+
+            return [
+                'id' => (int) $row['waiter'],
+                'name' => (string) $row['name'],
+                'tables' => $tables,
+                'guests' => $guests,
+                'sales' => (float) $row['sales'],
+                'perTable' => $tables === 0 ? 0.0 : (float) $row['table_sales'] / $tables,
+                'perGuest' => $guests === 0 ? 0.0 : (float) $row['guest_sales'] / $guests,
+                'cancelled' => (int) $row['cancelled'],
+            ];
+        }, $rows);
+    }
+
+    /**
+     * What was cancelled: a row per cancellation, most recent first, and the folded top-six reasons.
+     *
+     * The rows belong to the period by the **order's** `created_at` like the figure they add up to, so a
+     * cancellation keyed in at 03:30 is listed with the 23:00 sale it refers to -- in a window its own stamp
+     * falls outside of, which is the point of the rule (spec 1.3). A row's `time` is nonetheless its own, since
+     * two cancellations of one order happened at two different moments and the order's time is already on the
+     * order.
+     *
+     * The amount is `ReportSql::cancelledUnit()`, the figure's own expression per row, so the list sums to the
+     * card. The reasons are folded and counted here rather than in a second statement: the fold itself is SQL,
+     * the counting is over rows this pass has already answered, and counting them anywhere else is a second
+     * population that can drift from the list it labels.
+     *
+     * @return array{
+     *     rows: list<array{time: string, item: ?string, table: ?string, waiter: ?string, reason: string,
+     *         amount: float}>,
+     *     reasons: list<array{reason: string, count: int}>,
+     *     otherCount: int
+     * }
+     */
+    private function cancellations(ReportPeriod $period, ?int $menuId): array
+    {
+        $amount = ReportSql::cancelledUnit('xe');
+        $item = $this->translatedName('menu_item_translations', 'menu_item_id', 'xm.id');
+        $sql = "WITH scoped AS MATERIALIZED (
+                SELECT
+                    xc.id AS id,
+                    xc.created_at AS at,
+                    xc.cancellation_reason AS reason,
+                    lower(btrim(xc.cancellation_reason)) AS folded,
+                    {$amount} AS amount,
+                    {$item} AS item,
+                    xt.name AS table_name,
+                    xu.full_name AS waiter
+                FROM order_entry_cancellations xc
+                JOIN order_entries xe ON xe.id = xc.order_entry_id
+                JOIN orders xo ON xo.id = xe.order_id
+                JOIN menu_items xm ON xm.id = xe.menu_item_id
+                LEFT JOIN tables xt ON xt.id = xo.table_id
+                LEFT JOIN users xu ON xu.id = xo.user_id
+                WHERE {$this->inWindow('xo')} AND {$this->matchesMenu('xo')}
+            )
+            SELECT * FROM scoped ORDER BY at DESC, id DESC";
+
+        $timezone = $period->start->getTimezone();
+        $rows = [];
+        $counts = [];
+        foreach ($this->connection->fetchAllAssociative($sql, $this->parameters($sql, $period, $menuId)) as $row) {
+            $folded = (string) $row['folded'];
+            $counts[$folded] = ($counts[$folded] ?? 0) + 1;
+            $rows[] = [
+                'time' => (new DateTimeImmutable((string) $row['at']))->setTimezone($timezone)->format(DATE_ATOM),
+                'item' => $row['item'] === null ? null : (string) $row['item'],
+                'table' => $row['table_name'] === null ? null : (string) $row['table_name'],
+                'waiter' => $row['waiter'] === null ? null : (string) $row['waiter'],
+                'reason' => (string) $row['reason'],
+                'amount' => (float) $row['amount'],
+            ];
+        }
+
+        $reasons = [];
+        foreach ($counts as $reason => $count) {
+            $reasons[] = ['reason' => (string) $reason, 'count' => $count];
+        }
+        // Commonest first, and alphabetically where two reasons tie, so the sixth chip is not a matter of the
+        // order the rows happened to arrive in.
+        usort($reasons, static fn(array $a, array $b): int
+            => [$b['count'], $a['reason']] <=> [$a['count'], $b['reason']]);
+
+        return [
+            'rows' => $rows,
+            'reasons' => array_slice($reasons, 0, self::REASON_CHIPS),
+            'otherCount' => array_sum(array_column(array_slice($reasons, self::REASON_CHIPS), 'count')),
+        ];
+    }
+
+    /**
+     * The name of a `menu_sections` or `menu_items` row, in the language the owner reads.
+     *
+     * The default language as `Domain\Services\DefaultLanguage` defines it -- the row flagged default, else the
+     * first active one by position, else the first at all -- expressed as an ordering so one statement answers
+     * it for every row without this service taking a dependency on the languages table. Where the default
+     * language has no translation for a row the next best language's name is used, because a report with a
+     * blank where a name should be reads as a broken screen rather than as a missing translation.
+     *
+     * The three arguments are this class's own literals, never a caller's.
+     */
+    private function translatedName(string $table, string $foreignKey, string $id): string
+    {
+        return "(
+                SELECT nt.name FROM {$table} nt
+                JOIN languages nl ON nl.id = nt.language_id
+                WHERE nt.{$foreignKey} = {$id}
+                ORDER BY nl.is_default DESC, nl.is_active DESC, nl.position ASC, nl.id ASC
+                LIMIT 1
+            )";
     }
 
     /**
