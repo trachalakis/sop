@@ -87,11 +87,16 @@ export function progressTone(progress) {
   return percent >= 70 ? 'warn' : 'bad'
 }
 
-/** The default row is the one flagged, which is also where the API's `defaultCode` comes from; the code in capitals stands in when the rows do not hold it. */
+/**
+ * The default row is the one flagged, which is also where the API's `defaultCode` comes from; a code in capitals
+ * stands in when the rows do not hold it. `defaultCode` is the full locale (it has to be: `pt_PT` and `pt_BR` share
+ * a two-letter code and §1.7 makes the row the identity), so the stand-in takes the language part of it rather than
+ * rendering `EL_GR` where a name belongs.
+ */
 function defaultName(summary, languages) {
   if (!summary.defaultCode) return ''
   const row = languages.find((l) => l.isDefault)
-  return (row && row.englishName) || summary.defaultCode.toUpperCase()
+  return (row && row.englishName) || summary.defaultCode.split('_')[0].toUpperCase()
 }
 
 /** "3 γλώσσες · Greek είναι η προεπιλογή · 2 ενεργές". The default's name needs the rows; without a default the middle part goes. */

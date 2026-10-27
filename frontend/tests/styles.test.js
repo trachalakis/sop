@@ -118,6 +118,29 @@ describe('design system css', () => {
    * plus four 10px gaps — 328 — so `minmax(0, 1fr)` resolved to 0, the language name disappeared and
    * `.bo-table { overflow: hidden }` clipped the rest, there being no `.bo-table__scroll` around this table.
    */
+  /**
+   * The 600px arithmetic, the sibling of the one below. At exactly 600px a row has 534px (600 less the same 66px of
+   * padding and border), the fixed tracks and five gaps take 370, and the two flexible tracks share 164 — so a
+   * `minmax(130px, 1fr)` floor under the progress bar left the name 34px, less than the 38px code chip, and the
+   * who cell overflowed into the clip. Whatever the split, the floor under the bar has to stay 0: a bar can shrink,
+   * a language name cannot.
+   */
+  it('leaves the language name room at 600px by letting the progress bar take the squeeze', () => {
+    const css = read('components.css')
+    const rules = [...css.matchAll(/\.bo-table--languages\s*\{([^}]*)\}/g)].map((m) => m[1])
+    expect(rules.length).toBeGreaterThan(2)
+    const medium = rules[rules.length - 2]
+    const tracks = medium.match(/--bo-cols:\s*([^;]+)/)[1].trim().split(/\s+(?![^(]*\))/)
+    const fixed = tracks.filter((track) => /^\d+px$/.test(track)).reduce((n, track) => n + parseInt(track, 10), 0)
+    const floors = tracks
+      .map((track) => track.match(/^minmax\((\d+)px,/))
+      .filter(Boolean)
+      .reduce((n, m) => n + parseInt(m[1], 10), 0)
+    const gaps = (tracks.length - 1) * 10
+    // 534 at 600px. The fixed tracks, the gaps and every minmax floor must leave a name column behind.
+    expect(fixed + floors + gaps).toBeLessThanOrEqual(534 - 96)
+  })
+
   it('fits the narrow language row inside a 390px screen, with a line for every cell', () => {
     const css = read('components.css')
     const rules = [...css.matchAll(/\.bo-table--languages\s*\{([^}]*)\}/g)].map((m) => m[1])

@@ -187,7 +187,8 @@ describe('summaryText', () => {
 
   it('falls back to the code in capitals when the rows do not hold the default', () => {
     const noneFlagged = rows.map((l) => ({ ...l, isDefault: false }))
-    expect(summaryText({ total: 2, active: 2, defaultCode: 'pt' }, noneFlagged)).toBe('2 γλώσσες · PT είναι η προεπιλογή · 2 ενεργές')
+    // The API sends the full locale, so the stand-in has to take its language part: `PT`, never `PT_BR`.
+    expect(summaryText({ total: 2, active: 2, defaultCode: 'pt_BR' }, noneFlagged)).toBe('2 γλώσσες · PT είναι η προεπιλογή · 2 ενεργές')
     expect(summaryText({ total: 2, active: 2, defaultCode: 'el' }, noneFlagged)).toBe('2 γλώσσες · EL είναι η προεπιλογή · 2 ενεργές')
     expect(summaryText({ total: 2, active: 2, defaultCode: 'pt' })).toBe('2 γλώσσες · PT είναι η προεπιλογή · 2 ενεργές')
   })

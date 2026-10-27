@@ -517,7 +517,10 @@
 .bo-add__actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 .bo-add__error { flex: 1; min-width: 0; }
 @media (max-width: 899.98px) {
-  .bo-table--languages { --bo-cols: 36px minmax(0, 1.4fr) 130px 110px minmax(130px, 1fr) 44px; }
+  /* The progress track takes the squeeze, not the name: at exactly 600px the fixed tracks and gaps leave 164px
+     for the two flexible ones, and a 130px floor under the bar left the name 34px — less than the 38px code chip,
+     so the who cell overflowed and `.bo-table { overflow: hidden }` clipped it. A bar ellipsises; a name does not. */
+  .bo-table--languages { --bo-cols: 36px minmax(0, 1.4fr) 130px 110px minmax(0, 1fr) 44px; }
   .bo-lang__radio { min-height: var(--bo-tap); }
 }
 @media (max-width: 599.98px) {
