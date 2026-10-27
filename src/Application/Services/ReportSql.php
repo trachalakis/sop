@@ -33,8 +33,8 @@ use InvalidArgumentException;
  *
  *  - **`!= null` is a loose comparison**, so a weight of 0 skips the adjustment exactly as a NULL does. 53
  *    entries in the modern era carry weight 0 (three of them in 2024-08); read strictly they would each lose
- *    their whole line. Note that `migrations/lib/old_price_format.php` uses `!== null` here and so differs
- *    from the entity for those rows -- the entity is the authority this file mirrors.
+ *    their whole line. `migrations/lib/old_price_format.php` read it strictly until f9ea9e0 and so disagreed
+ *    with the entity on exactly those rows; the entity is the authority both files mirror.
  *  - **The two weight branches are written out literally.** They are algebraically `$price * $weight / 1000`,
  *    and writing them that way is wrong: across the 372 distinct weights in the historical data the two forms
  *    differ for 2.8 million unit prices, and at a weight of 1 g the difference survives `round($x, 1)` as a
@@ -45,9 +45,12 @@ use InvalidArgumentException;
  *    `(1000 - 650) / 1000` as integer 0.
  *
  * The one deliberate departure: PHP folds the extras into the unit price one at a time, and this expression
- * adds their sum. Float addition is not associative, so the two can differ in the last bits -- but they do not
- * here: measured over all 267,041 modern entries (389 of which carry two or more extras) the two forms give the
- * same line total for every row.
+ * adds their sum. Float addition is not associative, so the two can differ in the last bits -- but not at this
+ * precision. 5,679 entries carry two or more extras (4,722 with two, 861 with three, 93 with four, 3 with
+ * five), 3,667 of them in the modern era, and 522 extras carry a negative price; **every permutation** of the
+ * sequential fold gives the same rounded line total for every one of those rows. It cannot do otherwise: the
+ * fold's orderings differ by a few parts in 10^16, a line total is rounded to 10 cents, and the rounding
+ * boundary is 5 cents away.
  *
  * ## The rounding, which is the whole difficulty
  *
@@ -92,7 +95,12 @@ final class ReportSql
      */
     public static function lineTotal(string $entryAlias = 'e'): string
     {
-        $e = self::alias($entryAlias);
+        return self::line(self::alias($entryAlias));
+    }
+
+    /** The expression itself, over an alias already checked (or one of this class's own). */
+    private static function line(string $e): string
+    {
         $x = self::EXTRAS_ALIAS;
 
         // getPrice()'s two branches, verbatim. `weight != null` in PHP is false for 0 as well as for NULL.
@@ -121,7 +129,7 @@ final class ReportSql
     {
         $o = self::alias($orderAlias);
         $e = self::ENTRY_ALIAS;
-        $line = self::lineTotal($e);
+        $line = self::line($e);
 
         $sum = "(SELECT sum({$line}) FROM order_entries {$e} WHERE {$e}.order_id = {$o}.id)";
 
@@ -137,11 +145,28 @@ final class ReportSql
         return "round((({$expression})::double precision)::text::numeric, 1)::double precision";
     }
 
-    /** Aliases are interpolated into SQL, so they are checked rather than trusted. */
+    /**
+     * Aliases are interpolated into SQL, so they are checked rather than trusted: the shape, and then against
+     * the two names this class uses for its own subqueries.
+     *
+     * A caller's alias that collides with one of those is the dangerous case, because it does not fail -- it
+     * produces money that is quietly wrong. `orderTotal('report_entry')` would emit
+     * `WHERE report_entry.order_id = report_entry.id` and `lineTotal('report_extra')`
+     * `WHERE report_extra.order_entry_id = report_extra.id`. Unquoted identifiers fold to lower case in
+     * Postgres, so the comparison does too.
+     */
     private static function alias(string $alias): string
     {
         if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $alias) !== 1) {
             throw new InvalidArgumentException(sprintf('%s is not a usable table alias.', var_export($alias, true)));
+        }
+
+        if (in_array(strtolower($alias), [self::ENTRY_ALIAS, self::EXTRAS_ALIAS], true)) {
+            throw new InvalidArgumentException(sprintf(
+                '%s is reserved: ReportSql uses it for its own subqueries, and a caller using it too would '
+                . 'produce a correlated join to itself rather than an error.',
+                var_export($alias, true)
+            ));
         }
 
         return $alias;

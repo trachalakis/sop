@@ -354,6 +354,37 @@ final class ReportMoneyTest extends DatabaseTestCase
         $this->assertSame(0.0, round(0.049999999999999996, 1), 'PHP no longer rounds this double to nothing');
     }
 
+    /**
+     * The expression is only right on PHP 8.4 and later, so the interpreter is pinned here as well as in
+     * `composer.json`.
+     *
+     * Up to 8.3 `round()` pre-rounded to about 15 significant digits before rounding to the requested places;
+     * 8.4 took that out and rounds the shortest decimal that identifies the double. The whole difference lands
+     * on money: `round(13.649999999999999, 1)` is 13.7 on 8.2 and 8.3 and 13.6 on 8.4 and 8.5 (measured in this
+     * container, which carries all four). So on an 8.3 host `OrderEntry::getPrice()` itself computes different
+     * money, the faithful mirror would be the `round(x::numeric, 1)` cast this file rejects, and the two
+     * implementations would disagree on 44 lines a month without a word from anything.
+     *
+     * `composer.json`'s `"php": "^8.4"` stops a deploy; this stops a green suite on the wrong interpreter. The
+     * version assertion names the hazard and the two value assertions catch it even on a build that lies about
+     * its version.
+     */
+    public function test_the_interpreter_rounds_the_way_this_expression_assumes(): void
+    {
+        $this->assertGreaterThanOrEqual(
+            80400,
+            PHP_VERSION_ID,
+            sprintf(
+                'ReportSql mirrors PHP 8.4\'s round(), and this is PHP %s. Up to 8.3 round() pre-rounds to 15 '
+                . 'significant digits, so getPrice() and ReportSql would disagree on every line whose raw total '
+                . 'sits a hair under a 10-cent tie. Run on 8.4 or later (composer.json requires ^8.4).',
+                PHP_VERSION
+            )
+        );
+        $this->assertSame(13.6, round(13.649999999999999, 1), 'this interpreter rounds like PHP 8.3 (13.7), which ReportSql does not mirror');
+        $this->assertSame(25.5, round(25.549999999999997, 1), 'this interpreter rounds like PHP 8.3 (25.6), which ReportSql does not mirror');
+    }
+
     // ---------------------------------------------------------------- orderTotal
 
     /**
@@ -379,11 +410,17 @@ final class ReportMoneyTest extends DatabaseTestCase
         $this->assertSame(0.0, $this->sqlOrderTotal($order->getId()));
     }
 
-    /** The aliases are interpolated into SQL, so they are checked rather than trusted. */
+    /**
+     * The aliases are interpolated into SQL, so they are checked rather than trusted -- including against the
+     * two names ReportSql uses for its own subqueries, which are the dangerous ones: they do not fail, they
+     * correlate the subquery to itself and answer with money that is quietly wrong.
+     */
     public function test_it_refuses_an_alias_that_is_not_a_plain_identifier(): void
     {
         $accepted = [];
-        foreach (['e; DROP TABLE orders', 'e.x', '1e', '', 'e"', 'o)', 'order_entries e'] as $alias) {
+        $aliases = ['e; DROP TABLE orders', 'e.x', '1e', '', 'e"', 'o)', 'order_entries e',
+            'report_entry', 'report_extra', 'REPORT_ENTRY', 'Report_Extra'];
+        foreach ($aliases as $alias) {
             foreach ([ReportSql::lineTotal(...), ReportSql::orderTotal(...)] as $method) {
                 try {
                     $method($alias);
@@ -438,7 +475,7 @@ final class ReportMoneyTest extends DatabaseTestCase
             $this->busyMonthBounds()
         );
 
-        return array_map('floatval', array_column($rows, 'total', 'id'));
+        return $this->totalsByIdThatAreNotNull($rows, 'entry');
     }
 
     /** @return array<int, float> keyed by order id */
@@ -449,6 +486,25 @@ final class ReportMoneyTest extends DatabaseTestCase
               WHERE o.created_at >= :start AND o.created_at < :end',
             $this->busyMonthBounds()
         );
+
+        return $this->totalsByIdThatAreNotNull($rows, 'order');
+    }
+
+    /**
+     * Keyed by id and cast only after the NULLs have been ruled out.
+     *
+     * `(float) null` is 0.0, so casting first would turn an expression that returns NULL -- a missing COALESCE,
+     * a NULL column reached through an outer join -- into a plausible zero, and every comparison against an
+     * order or a line that really is worth nothing would pass. The masking is what let a missing COALESCE
+     * survive the whole suite once.
+     *
+     * @param array<array{id: int|string, total: string|float|null}> $rows
+     * @return array<int, float>
+     */
+    private function totalsByIdThatAreNotNull(array $rows, string $what): array
+    {
+        $nulls = array_column(array_values(array_filter($rows, fn(array $row) => $row['total'] === null)), 'id');
+        $this->assertSame([], $nulls, sprintf('ReportSql returned NULL rather than a total for these %s ids', $what));
 
         return array_map('floatval', array_column($rows, 'total', 'id'));
     }
@@ -462,20 +518,27 @@ final class ReportMoneyTest extends DatabaseTestCase
             ->getResult();
     }
 
+    /** Not cast before the NULL is ruled out -- see totalsByIdThatAreNotNull(): `(float) null` is a plausible 0.0. */
     private function sqlLineTotal(int $entryId): float
     {
-        return (float) $this->connection()->fetchOne(
+        $total = $this->connection()->fetchOne(
             'SELECT ' . ReportSql::lineTotal('e') . ' FROM order_entries e WHERE e.id = :id',
             ['id' => $entryId]
         );
+        $this->assertNotNull($total, sprintf('ReportSql::lineTotal() returned NULL for entry %d', $entryId));
+
+        return (float) $total;
     }
 
     private function sqlOrderTotal(int $orderId): float
     {
-        return (float) $this->connection()->fetchOne(
+        $total = $this->connection()->fetchOne(
             'SELECT ' . ReportSql::orderTotal('o') . ' FROM orders o WHERE o.id = :id',
             ['id' => $orderId]
         );
+        $this->assertNotNull($total, sprintf('ReportSql::orderTotal() returned NULL for order %d', $orderId));
+
+        return (float) $total;
     }
 
     /**
