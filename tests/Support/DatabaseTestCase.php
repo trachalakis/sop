@@ -59,4 +59,58 @@ abstract class DatabaseTestCase extends TestCase
 
         return $language->getId();
     }
+
+    /**
+     * The language this install has flagged default right now, as a row.
+     *
+     * The Menus API treats the default language's name as mandatory, so every translations body has to carry it.
+     * A fixture that spelled `el_GR` out would go red the moment the owner moved the default - which is the one
+     * thing the Languages page exists to make possible - so fixtures read the flag instead of naming a locale.
+     */
+    protected function defaultLanguage(): Language
+    {
+        $language = $this->em->getRepository(Language::class)->findOneBy(['isDefault' => true]);
+        $this->assertNotNull($language, 'no language is marked default');
+
+        return $language;
+    }
+
+    protected function defaultLanguageId(): int
+    {
+        return $this->defaultLanguage()->getId();
+    }
+
+    /** The two-letter code of the default language, which is what the entity translation accessors key on. */
+    protected function defaultLanguageIso(): string
+    {
+        return $this->defaultLanguage()->getIsoCode();
+    }
+
+    /**
+     * An active language that is NOT the default, in the order the back office set. The menu fixtures name every
+     * active language, so this is the one a test uses to show that a non-default name neither blocks a save nor
+     * decides a name match.
+     */
+    protected function otherLanguage(): Language
+    {
+        $languages = $this->em->getRepository(Language::class)->findBy(['isActive' => true], ['position' => 'asc', 'id' => 'asc']);
+        foreach ($languages as $language) {
+            if (!$language->getIsDefault()) {
+                return $language;
+            }
+        }
+
+        $this->fail('the install has no active language besides the default');
+    }
+
+    protected function otherLanguageId(): int
+    {
+        return $this->otherLanguage()->getId();
+    }
+
+    /** The two-letter code of otherLanguage(). */
+    protected function otherLanguageIso(): string
+    {
+        return $this->otherLanguage()->getIsoCode();
+    }
 }

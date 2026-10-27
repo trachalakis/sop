@@ -58,8 +58,22 @@ class PoString
     	$this->isActive = $isActive;
     }
 
+    /**
+     * Whitespace collapsed and trimmed: the key a label is looked up by.
+     *
+     * The implementation lives here, beside the column, because `po_strings.label` carries a UNIQUE index on the
+     * RAW value while Translator keys its catalogue on this normalised form. Two rows differing only in whitespace
+     * would otherwise both be accepted, and the strings editor would show two rows for one string with only one of
+     * them able to resolve. `Translator::normalise()` delegates here, so there is exactly one implementation.
+     */
+    public static function normaliseLabel(string $label): string
+    {
+    	return trim(preg_replace('/\s+/', ' ', $label));
+    }
+
+    /** Normalised on the way in, so the unique index and the lookup key agree whatever the caller passes. */
     public function setLabel(string $label): void
     {
-    	$this->label = $label;
+    	$this->label = self::normaliseLabel($label);
     }
 }

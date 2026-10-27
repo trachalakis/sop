@@ -24,9 +24,10 @@ final class MenusApiTest extends ApiTestCase
 
         $data = $this->json($this->call(ListMenus::class, 'GET', '/admin/api/menus'));
         $this->assertSame(['menus', 'languages', 'printers', 'defaultLanguageId'], array_keys($data));
-        $this->assertSame($this->languageId('el_GR'), $data['defaultLanguageId'], 'the default is a row, named by its id');
-        $this->assertContains('el_GR', array_column($data['languages'], 'code'), 'code is the full locale');
-        $this->assertNotContains('el', array_column($data['languages'], 'code'));
+        $this->assertSame($this->defaultLanguageId(), $data['defaultLanguageId'], 'the default is a row, named by its id');
+        $codes = array_column($data['languages'], 'code');
+        $this->assertContains($this->defaultLanguage()->getLocale(), $codes, 'code is the full locale');
+        $this->assertNotContains($this->defaultLanguageIso(), $codes, 'never the two-letter code two locales can share');
         $mine = array_values(array_filter($data['menus'], fn($m) => $m['id'] === $menu->getId()))[0];
         $this->assertSame(['id' => $menu->getId(), 'name' => $menu->getName(), 'note' => null, 'menuType' => 'a_la_carte', 'isActive' => true, 'sectionCount' => 1, 'itemCount' => 1, 'archivedCount' => 0], $mine);
         foreach ($data['printers'] as $p) {
@@ -132,10 +133,19 @@ final class MenusApiTest extends ApiTestCase
 
         $data = $this->json($this->call(ListMenus::class, 'GET', '/admin/api/menus'));
         $ids = array_column($data['languages'], 'id');
+
+        // RELATIVE order over the rows this test made, not the whole list: the owner adds languages through the
+        // Languages page, and a test that spelled today's rows out would go red the first time they did.
+        $this->assertSame(0, array_search($this->defaultLanguageId(), $ids, true), 'the default comes first');
         $this->assertSame(
-            [$this->languageId('el_GR'), $this->languageId('en_EN'), $early->getId(), $late->getId()],
-            $ids,
-            'default first, then by position'
+            [$early->getId(), $late->getId()],
+            array_values(array_intersect($ids, [$early->getId(), $late->getId()])),
+            'position 20 before position 50'
+        );
+        $this->assertGreaterThan(
+            array_search($this->defaultLanguageId(), $ids, true),
+            array_search($early->getId(), $ids, true),
+            'both of them after the default, whatever its position'
         );
         $this->assertNotContains($hidden->getId(), $ids, 'inactive languages stay out');
     }

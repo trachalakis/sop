@@ -31,31 +31,35 @@ final class SectionsApiTest extends ApiTestCase
         MenuEntitiesTest::makeSection($this->em, $menu, 'First', 1);
         $this->em->flush();
         $printerId = $this->printerId();
+        // The mandatory name goes to whichever language is the default, and the clearable one to an active
+        // language that is not: naming el_GR and en_EN here would red the first time the owner moved the default.
+        $default = $this->defaultLanguageId();
+        $other = $this->otherLanguageId();
 
         $create = $this->call(CreateSection::class, 'POST', '/admin/api/menus/' . $menu->getId() . '/sections', [
-            'translations' => [$this->languageId('el_GR') => ['name' => 'Ψητά'], $this->languageId('en_EN') => ['name' => 'Grill']],
+            'translations' => [$default => ['name' => 'Ψητά'], $other => ['name' => 'Grill']],
             'printerIds' => $printerId ? [$printerId] : [],
             'optionGroups' => [['title' => 'Sauce', 'isRequired' => false, 'maxChoices' => 1, 'choices' => [['name' => 'BBQ', 'price' => 0]]]],
         ], ['id' => (string) $menu->getId()]);
         $this->assertSame(201, $create->getStatusCode(), (string) $create->getBody());
         $section = $this->json($create)['section'];
         $this->assertSame(2, $section['position']);
-        $this->assertSame('Ψητά', $section['translations'][$this->languageId('el_GR')]['name']);
-        $this->assertSame('Grill', $section['translations'][$this->languageId('en_EN')]['name']);
+        $this->assertSame('Ψητά', $section['translations'][$default]['name']);
+        $this->assertSame('Grill', $section['translations'][$other]['name']);
         $this->assertSame($printerId ? [$printerId] : [], $section['printerIds']);
         $this->assertSame('Sauce', $section['optionGroups'][0]['title']);
 
         $update = $this->call(UpdateSection::class, 'PUT', '/admin/api/sections/' . $section['id'], [
-            'translations' => [$this->languageId('en_EN') => ['name' => '']],
+            'translations' => [$other => ['name' => '']],
             'optionGroups' => [['title' => 'Side', 'isRequired' => true, 'maxChoices' => 1, 'choices' => [['name' => 'Fries', 'price' => 0], ['name' => 'Salad', 'price' => 1]]]],
         ], ['id' => (string) $section['id']]);
         $this->assertSame(200, $update->getStatusCode(), (string) $update->getBody());
         $updated = $this->json($update)['section'];
-        $this->assertSame('', $updated['translations'][$this->languageId('en_EN')]['name'], 'empty name clears the translation');
-        $this->assertSame('Ψητά', $updated['translations'][$this->languageId('el_GR')]['name'], 'omitted language untouched');
+        $this->assertSame('', $updated['translations'][$other]['name'], 'empty name clears the translation');
+        $this->assertSame('Ψητά', $updated['translations'][$default]['name'], 'omitted language untouched');
         $this->assertSame(['Side'], array_column($updated['optionGroups'], 'title'), 'groups replaced');
 
-        $bad = $this->call(UpdateSection::class, 'PUT', '/admin/api/sections/' . $section['id'], ['translations' => [$this->languageId('el_GR') => ['name' => '']], 'printerIds' => [999999]], ['id' => (string) $section['id']]);
+        $bad = $this->call(UpdateSection::class, 'PUT', '/admin/api/sections/' . $section['id'], ['translations' => [$default => ['name' => '']], 'printerIds' => [999999]], ['id' => (string) $section['id']]);
         $this->assertSame(422, $bad->getStatusCode());
         $this->assertArrayHasKey('name', $this->json($bad)['error']['fields']);
         $this->assertArrayHasKey('printerIds', $this->json($bad)['error']['fields']);

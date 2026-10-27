@@ -430,8 +430,9 @@ final class LanguagesApiTest extends ApiTestCase
         // Whichever row holds the default, not the one that holds it today: moving it is this page's headline
         // action. `test_summary_default_code_is_null_when_no_row_is_marked` covers the other branch.
         $this->assertSame(
-            substr((string) $this->em->getConnection()->fetchOne('SELECT locale FROM languages WHERE is_default'), 0, 2),
-            $before['defaultCode']
+            (string) $this->em->getConnection()->fetchOne('SELECT locale FROM languages WHERE is_default'),
+            $before['defaultCode'],
+            'the locale, so pt_PT and pt_BR can be told apart'
         );
         $this->assertSame(count($this->payload()['languages']), $before['total']);
 
@@ -1082,7 +1083,7 @@ final class LanguagesApiTest extends ApiTestCase
         $payload = $this->json($response);
         $this->assertTrue($this->row($payload, $id)['isDefault'], 'the answer shows the new default, not the identity map it was read from');
         $this->assertFalse($this->row($payload, $previous)['isDefault']);
-        $this->assertSame('zz', $payload['summary']['defaultCode']);
+        $this->assertSame('zz_ZZ', $payload['summary']['defaultCode'], 'the locale identifies the default, not the shared code');
     }
 
     public function test_the_partial_unique_index_is_there_and_cannot_be_deferred(): void

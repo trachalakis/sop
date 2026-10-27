@@ -11,9 +11,10 @@ declare(strict_types=1);
  *    a re-run never overwrites an order set in the UI).
  * 3. Marks the default. Which row: --default-locale=xx_XX picks the row with exactly that locale; without it, the row
  *    whose ISO code (first two letters of locale) equals DEFAULT_LANGUAGE from app/.env (the setting this migration
- *    retires; 'el' when unset). Refuses to run - writes nothing, exits 1 - when no row matches, or when several do
- *    (say pt_PT and pt_BR: pass --default-locale=pt_PT), rather than guessing. When a default is already marked (a
- *    re-run) it is left alone and neither the flag nor the env value is consulted.
+ *    retires; 'el' when unset). Refuses to run - writes nothing, exits 1 - when no row matches, when several do
+ *    (say pt_PT and pt_BR: pass --default-locale=pt_PT), or when the one row that matches is INACTIVE, rather than
+ *    guessing. When a default is already marked (a re-run) it is left alone and neither the flag nor the env value
+ *    is consulted.
  * 4. UNIQUE (locale) and UNIQUE (name) on languages, UNIQUE (label) on po_strings and UNIQUE (po_string_id,
  *    language_id) on po_string_translations, each preceded by a report of the duplicates that would block it; any
  *    duplicate aborts the migration.
@@ -105,20 +106,25 @@ try {
     }
 
     // 3: the default.
-    $existing = $pdo->query('SELECT id, locale FROM languages WHERE is_default')->fetchAll(PDO::FETCH_ASSOC);
+    $existing = $pdo->query('SELECT id, locale, is_active FROM languages WHERE is_default')->fetchAll(PDO::FETCH_ASSOC);
     if (count($existing) > 1) {
         fail('More than one language is already marked default.');
     }
     if (count($existing) === 1) {
         echo "Default already marked: {$existing[0]['locale']} (id {$existing[0]['id']}), left alone.\n";
+        // Not a refusal: this run did not choose that row, and refusing here would block the indexes and foreign
+        // keys below on the very install that needs them. Said out loud, because it is the state described next.
+        if (!$existing[0]['is_active']) {
+            echo "  WARNING: that default is INACTIVE. No menu item or section can be saved until it is activated or another active language is made the default.\n";
+        }
     } else {
         if ($defaultLocale !== null) {
-            $stmt = $pdo->prepare('SELECT id, locale FROM languages WHERE locale = ? ORDER BY id');
+            $stmt = $pdo->prepare('SELECT id, locale, is_active FROM languages WHERE locale = ? ORDER BY id');
             $stmt->execute([$defaultLocale]);
             $what = "the locale '{$defaultLocale}' (--default-locale)";
         } else {
             $iso = trim((string) ($_ENV['DEFAULT_LANGUAGE'] ?? 'el'));
-            $stmt = $pdo->prepare('SELECT id, locale FROM languages WHERE substr(locale, 1, 2) = ? ORDER BY id');
+            $stmt = $pdo->prepare('SELECT id, locale, is_active FROM languages WHERE substr(locale, 1, 2) = ? ORDER BY id');
             $stmt->execute([$iso]);
             $what = "the ISO code '{$iso}' (DEFAULT_LANGUAGE in app/.env, 'el' when unset)";
         }
@@ -129,6 +135,19 @@ try {
         }
         if (count($matches) > 1) {
             fail('' . count($matches) . " languages have {$what} (" . implode(', ', array_column($matches, 'locale')) . '). Refusing to guess which is the default; nothing was written.' . $hint);
+        }
+        // An inactive default is worse than no default: the Menus API requires a name in the default language and
+        // rejects a body naming an inactive one, so there is no body that saves any menu item or section; and both
+        // bill-printing screens preselect the default from the ACTIVE list, so every bill silently opens in the
+        // first active language. This is the same refusal PUT /admin/api/languages/{id}/default gives (409
+        // DEFAULT_INACTIVE), and this script is the only other writer of is_default.
+        if (!$matches[0]['is_active']) {
+            fail(
+                "The only language with {$what} is INACTIVE: {$matches[0]['locale']} (id {$matches[0]['id']})."
+                . ' An inactive default leaves no body that can save a menu item or section, and makes every bill'
+                . ' open in the first active language instead. Nothing was written. Activate that language, or pass'
+                . ' --default-locale=<locale> naming an active one.'
+            );
         }
         // The partial unique index is created after this, so the single UPDATE can never trip it.
         $pdo->prepare('UPDATE languages SET is_default = true WHERE id = ?')->execute([$matches[0]['id']]);

@@ -90,7 +90,9 @@ final class LanguageApiSupport
             'summary' => [
                 'total' => count($languages),
                 'active' => count(array_filter($languages, fn(array $row) => $row['isActive'])),
-                'defaultCode' => $default['code'] ?? null,
+                // The LOCALE, not the two-letter code: `pt_PT` beside `pt_BR` share a code, so a code could not say
+                // which of them is the default. The key keeps its name because the page reads `summary.defaultCode`.
+                'defaultCode' => $default['locale'] ?? null,
             ],
         ];
     }

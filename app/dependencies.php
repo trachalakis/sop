@@ -69,6 +69,7 @@ use Psr\Container\ContainerInterface;
 use Slim\Views\Twig;
 use Application\Actions\Admin\Api\Staff\StaffApiSupport;
 use Application\Settings\Settings;
+use Application\Assets\PublicAsset;
 use Application\Assets\ViteManifest;
 use Application\Services\OrdersReportService;
 use Application\Services\ScansReportService;
@@ -124,6 +125,11 @@ return function (ContainerBuilder $containerBuilder) {
                 return $c->get(ViteManifest::class)->resolve($entry);
             }));
 
+            // vite_asset's sibling, for the plain public/ files no build step hashes.
+            $twig->getEnvironment()->addFunction(new \Twig\TwigFunction('asset', function (string $path) use ($c) {
+                return $c->get(PublicAsset::class)->url($path);
+            }));
+
             return $twig;
         },
         ViteManifest::class => function () {
@@ -131,6 +137,9 @@ return function (ContainerBuilder $containerBuilder) {
                 __DIR__ . '/../public/assets/admin/dist/.vite/manifest.json',
                 '/assets/admin/dist/'
             );
+        },
+        PublicAsset::class => function () {
+            return new PublicAsset(__DIR__ . '/../public');
         },
         Settings::class => function (ContainerInterface $c) {
             $settings = $c->get('settings');

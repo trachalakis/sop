@@ -21,7 +21,7 @@ final class MigratedSectionGroupsTest extends ApiTestCase
     private function createItem(int $sectionId, string $name): MenuItem
     {
         $response = $this->call(CreateItem::class, 'POST', '/admin/api/sections/' . $sectionId . '/items', [
-            'translations' => [$this->languageId('el_GR') => ['name' => $name]], 'price' => 1,
+            'translations' => [$this->defaultLanguageId() => ['name' => $name]], 'price' => 1,
         ], ['id' => (string) $sectionId]);
         $this->assertSame(201, $response->getStatusCode(), (string) $response->getBody());
         return $this->em->find(MenuItem::class, $this->json($response)['item']['id']);

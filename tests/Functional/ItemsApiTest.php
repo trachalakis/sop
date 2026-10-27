@@ -37,7 +37,7 @@ final class ItemsApiTest extends ApiTestCase
     {
         [, $section] = $this->sectionWithDefault();
         $create = $this->call(CreateItem::class, 'POST', '/admin/api/sections/' . $section->getId() . '/items', [
-            'translations' => [$this->languageId('el_GR') => ['name' => 'Μπριζόλα', 'description' => 'Χοιρινή']],
+            'translations' => [$this->defaultLanguageId() => ['name' => 'Μπριζόλα', 'description' => 'Χοιρινή']],
             'price' => 12.5, 'priceUnit' => 'item',
         ], ['id' => (string) $section->getId()]);
         $this->assertSame(201, $create->getStatusCode(), (string) $create->getBody());
@@ -45,20 +45,21 @@ final class ItemsApiTest extends ApiTestCase
         $this->assertSame(1, $item['position']);
         $this->assertTrue($item['isActive']);
         $this->assertTrue($item['inStock']);
-        $this->assertSame('Χοιρινή', $item['translations'][$this->languageId('el_GR')]['description']);
+        $this->assertSame('Χοιρινή', $item['translations'][$this->defaultLanguageId()]['description']);
         $this->assertSame(['Side'], array_column($item['optionGroups'], 'title'), 'section defaults copied');
         $this->assertTrue($item['optionGroups'][0]['isRequired']);
         $this->assertSame([], $item['printerIds']);
 
         $explicit = $this->call(CreateItem::class, 'POST', '/admin/api/sections/' . $section->getId() . '/items', [
-            'translations' => [$this->languageId('el_GR') => ['name' => 'Ψάρι']], 'price' => 52, 'priceUnit' => 'kg', 'optionGroups' => [],
+            'translations' => [$this->defaultLanguageId() => ['name' => 'Ψάρι']], 'price' => 52, 'priceUnit' => 'kg', 'optionGroups' => [],
         ], ['id' => (string) $section->getId()]);
         $this->assertSame(201, $explicit->getStatusCode());
         $this->assertSame([], $this->json($explicit)['item']['optionGroups']);
         $this->assertSame('kg', $this->json($explicit)['item']['priceUnit']);
         $this->assertSame(2, $this->json($explicit)['item']['position']);
 
-        $bad = $this->call(CreateItem::class, 'POST', '/admin/api/sections/' . $section->getId() . '/items', ['translations' => [$this->languageId('en_EN') => ['name' => 'x']], 'price' => -1], ['id' => (string) $section->getId()]);
+        // A name in a language that is NOT the default does not satisfy the mandatory default name.
+        $bad = $this->call(CreateItem::class, 'POST', '/admin/api/sections/' . $section->getId() . '/items', ['translations' => [$this->otherLanguageId() => ['name' => 'x']], 'price' => -1], ['id' => (string) $section->getId()]);
         $this->assertSame(422, $bad->getStatusCode());
         $this->assertArrayHasKey('name', $this->json($bad)['error']['fields']);
         $this->assertArrayHasKey('price', $this->json($bad)['error']['fields']);
@@ -250,7 +251,7 @@ final class ItemsApiTest extends ApiTestCase
 
         $create = $this->call(CreateItem::class, 'POST', '/admin/api/sections/' . $section->getId() . '/items', [
             'translations' => [
-                $this->languageId('el_GR') => ['name' => 'Ψωμί'],
+                $this->defaultLanguageId() => ['name' => 'Ψωμί'],
                 $pt->getId() => ['name' => 'Pao PT'],
                 $br->getId() => ['name' => 'Pao BR'],
             ],
@@ -268,6 +269,6 @@ final class ItemsApiTest extends ApiTestCase
         $data = $this->json($upd)['item'];
         $this->assertSame('Paozinho', $data['translations'][$br->getId()]['name']);
         $this->assertSame('Pao PT', $data['translations'][$pt->getId()]['name'], 'the sibling dialect is untouched');
-        $this->assertSame('Ψωμί', $data['translations'][$this->languageId('el_GR')]['name']);
+        $this->assertSame('Ψωμί', $data['translations'][$this->defaultLanguageId()]['name']);
     }
 }

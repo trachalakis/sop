@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use Application\Services\Translator;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManager;
@@ -42,6 +43,8 @@ final class LanguageEntitiesTest extends DatabaseTestCase
      */
     public static function makeString(EntityManager $em, string $label, bool $active = true): PoString
     {
+        // The setter normalises, so the lookups have to as well or a raw label would miss its own row and collide.
+        $label = PoString::normaliseLabel($label);
         $string = null;
         foreach ($em->getUnitOfWork()->getScheduledEntityInsertions() as $pending) {
             if ($pending instanceof PoString && $pending->getLabel() === $label) {
@@ -149,6 +152,46 @@ final class LanguageEntitiesTest extends DatabaseTestCase
         $this->expectException(UniqueConstraintViolationException::class);
         $this->expectExceptionMessage('po_strings_label_uniq');
         $this->em->getConnection()->executeStatement('INSERT INTO po_strings (is_active, label) VALUES (true, ?)', [$label]);
+    }
+
+    public function test_a_label_is_stored_normalised_so_the_index_and_the_lookup_key_agree(): void
+    {
+        // `po_strings.label` is unique on the RAW column while Translator keys its catalogue on the normalised
+        // form, so a row stored un-normalised could never resolve. The setter is what keeps the two the same.
+        $raw = "  label.\n\t" . $this->suffix() . "   with   spaces  ";
+        $normalised = Translator::normalise($raw);
+        $this->assertNotSame($raw, $normalised, 'premise: this label needs normalising');
+
+        // Straight through the entity, not makeString: the setter is what is under test here.
+        $string = new PoString();
+        $string->setLabel($raw);
+        $string->setIsActive(true);
+        $this->em->persist($string);
+        $this->em->flush();
+        $id = $string->getId();
+        $this->em->clear();
+
+        $this->assertSame($normalised, $this->em->getConnection()->fetchOne('SELECT label FROM po_strings WHERE id = ?', [$id]));
+        $this->assertSame($normalised, $this->em->find(PoString::class, $id)->getLabel());
+    }
+
+    public function test_two_labels_differing_only_in_whitespace_cannot_both_be_stored(): void
+    {
+        $label = 'label.' . $this->suffix() . ' two words';
+        self::makeString($this->em, $label);
+        $this->em->flush();
+
+        // Written through the entity the second label normalises to the first, so po_strings_label_uniq is what
+        // answers. Without the setter's normalisation these are two different raw values and both would be stored.
+        $second = new PoString();
+        $second->setLabel("  {$label}\n ");
+        $this->assertSame($label, $second->getLabel(), 'the setter collapsed it onto the first label');
+
+        // Through the connection, not a flush: a failed flush closes the container's EntityManager for the rest of
+        // the suite (the header comment's rule, and the reason the sibling uniqueness tests are written this way).
+        $this->expectException(UniqueConstraintViolationException::class);
+        $this->expectExceptionMessage('po_strings_label_uniq');
+        $this->em->getConnection()->executeStatement('INSERT INTO po_strings (is_active, label) VALUES (true, ?)', [$second->getLabel()]);
     }
 
     public function test_make_string_finds_a_label_the_catalogue_already_holds_instead_of_colliding(): void

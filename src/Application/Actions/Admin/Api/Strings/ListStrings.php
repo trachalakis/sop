@@ -215,7 +215,11 @@ final class ListStrings
      */
     private function rows(array $languageIds): array
     {
-        // `is_active::int`: PDO's pgsql driver hands a boolean back as 'f', and (bool) 'f' is true.
+        // `is_active::int`, with the `(bool) (int)` below, is defence rather than a fix. On this stack DBAL 4's
+        // pdo_pgsql hands a boolean column back as a native bool (`is_active` reads bool(true), `is_active::int`
+        // reads int(1)), so both casts are no-ops today and dropping either one is an EQUIVALENT mutant - a
+        // green suite says nothing about it. Kept because a driver that returned the wire form 'f' would make
+        // `(bool) 'f'` true, which is the one way this column could read backwards.
         $strings = $this->support->em()->getConnection()->fetchAllAssociative(
             'SELECT id, label, is_active::int AS is_active FROM po_strings'
         );

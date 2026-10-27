@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Application\Services;
 
 use Doctrine\ORM\EntityManager;
+use Domain\Entities\PoString;
 use Domain\Services\DefaultLanguage;
 
 /**
@@ -32,10 +33,13 @@ final class Translator
     /**
      * The one place whitespace in a label is normalised: the filter, translate() and the catalogue sync all go
      * through here, so a label written across two lines in a template is the same key everywhere.
+     *
+     * The implementation sits on PoString, which also normalises in its label setter — the unique index is on the
+     * raw column, so the stored label and this lookup key have to be the same string.
      */
     public static function normalise(string $label): string
     {
-        return trim(preg_replace('/\s+/', ' ', $label));
+        return PoString::normaliseLabel($label);
     }
 
     public function translate(string $label): string

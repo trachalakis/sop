@@ -171,6 +171,11 @@ final class MenuEntitiesTest extends DatabaseTestCase
 
     public function test_default_language_comes_from_the_default_row(): void
     {
-        $this->assertSame('el', $this->container->get(DefaultLanguage::class)->code());
+        // The flagged row, read independently in SQL - not the literal 'el'. Moving the default is what the
+        // Languages page is for, and DefaultLanguageTest owns the resolution order for the rows it makes itself.
+        $locale = $this->em->getConnection()->fetchOne('SELECT locale FROM languages WHERE is_default');
+        $this->assertNotFalse($locale, 'premise: this install has a default marked');
+
+        $this->assertSame(substr((string) $locale, 0, 2), $this->container->get(DefaultLanguage::class)->code());
     }
 }

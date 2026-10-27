@@ -46,10 +46,14 @@ final class MenuCopyServiceTest extends DatabaseTestCase
         [$menu, $section, $burger, $steak] = $this->sourceMenu();
         $target = MenuEntitiesTest::makeMenu($this->em, 'tgt ' . bin2hex(random_bytes(3)));
         $targetSection = MenuEntitiesTest::makeSection($this->em, $target, 'Grill');
-        $targetSection->getTranslation('el')->setName('  grill EL ');   // case/whitespace-insensitive match
+        // The copy matches on the DEFAULT language's name, so that is the one given a case/whitespace variant,
+        // and the names that must not decide a match go to an active language that is not the default.
+        $default = $this->defaultLanguageIso();
+        $other = $this->otherLanguageIso();
+        $targetSection->getTranslation($default)->setName('  grill ' . strtoupper($default) . ' ');
         $existing = MenuEntitiesTest::makeItem($this->em, $targetSection, 'Burger', 99.0, 1);
         $existing->setInStock(false);
-        $existing->getTranslation('en')->setName('Old EN');
+        $existing->getTranslation($other)->setName('Old ' . strtoupper($other));
         $stale = new OptionGroup();
         $stale->setTitle('Stale');
         $stale->setPosition(1);
@@ -57,8 +61,8 @@ final class MenuCopyServiceTest extends DatabaseTestCase
         $stale->addChoice($staleChoice);
         $existing->addOptionGroup($stale);
         $existing->addExtra($staleChoice);
-        $burger->getTranslation('en')->setName('Burger EN');
-        $burger->getTranslation('en')->setDescription('Beef');
+        $burger->getTranslation($other)->setName('Burger ' . strtoupper($other));
+        $burger->getTranslation($other)->setDescription('Beef');
         $this->em->flush();
         $existingId = $existing->getId();
 
@@ -78,8 +82,8 @@ final class MenuCopyServiceTest extends DatabaseTestCase
         $this->assertSame('Side', $overwritten->getOptionGroups()->first()->getTitle());
         $this->assertCount(1, $overwritten->getExtras(), 'stale extra removed');
         $this->assertSame('Fries', $overwritten->getExtras()->first()->getName());
-        $this->assertSame('Burger EN', $overwritten->getTranslation('en')->getName());
-        $this->assertSame('Beef', $overwritten->getTranslation('en')->getDescription());
+        $this->assertSame('Burger ' . strtoupper($other), $overwritten->getTranslation($other)->getName());
+        $this->assertSame('Beef', $overwritten->getTranslation($other)->getDescription());
         $this->assertTrue($overwritten->getInStock());
         $this->assertCount(2, $this->em->find(Menu::class, $target->getId())->getMenuSections()->first()->getMenuItems(), 'no duplicate created');
     }
@@ -98,7 +102,7 @@ final class MenuCopyServiceTest extends DatabaseTestCase
         $target = $this->em->find(Menu::class, $target->getId());
         $this->assertCount(1, $target->getMenuSections());
         $created = $target->getMenuSections()->first();
-        $this->assertSame('Grill el', $created->getTranslation('el')->getName());
+        $this->assertSame('Grill ' . $this->defaultLanguageIso(), $created->getTranslation($this->defaultLanguageIso())->getName());
         $this->assertCount(2, $created->getMenuItems(), 'archived item not copied');
     }
 
