@@ -1,0 +1,149 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Application\Services;
+
+use InvalidArgumentException;
+
+/**
+ * The money of an order, in SQL.
+ *
+ * There is no `price` column on `orders`: every sales figure in this application is derived from
+ * `Domain\Entities\OrderEntry::getPrice()`, which the legacy `/admin/report` runs in PHP over a hydrated
+ * trading day. The Reports page is asked for a month (32,571 entries in the heaviest one) plus a comparison
+ * month, plus hourly buckets and a per-waiter split, so it computes the same money in the database instead.
+ *
+ * That makes this file the one place where the formula exists twice, which is the one thing worth guarding:
+ * `tests/Functional/ReportMoneyTest.php` pins these expressions against the hydrated entity, line by line and
+ * order by order, over the whole of 2024-08. If `getPrice()` is ever changed, that test fails and this file has
+ * to follow. Every aggregate on the new screen is built from these two methods and never from its own copy.
+ *
+ * ## What it mirrors
+ *
+ *     $price = $this->menuItemPrice;
+ *     if ($this->weight != null) {                                      // loose: 0 is "no weight"
+ *         if ($this->weight < 1000) { $price -= ($price * ((1000 - $this->weight) / 1000)); }
+ *         else                      { $price += $price * (($this->weight - 1000) / 1000); }
+ *     }
+ *     foreach ($this->orderEntryExtras as $x) { $price = $price + $x->getPrice(); }
+ *     return round(($this->quantity * $price) - $this->discount, 1);
+ *
+ * Three details in there are load-bearing, and all three cost 10 cents a line to get wrong:
+ *
+ *  - **`!= null` is a loose comparison**, so a weight of 0 skips the adjustment exactly as a NULL does. 53
+ *    entries in the modern era carry weight 0 (three of them in 2024-08); read strictly they would each lose
+ *    their whole line. Note that `migrations/lib/old_price_format.php` uses `!== null` here and so differs
+ *    from the entity for those rows -- the entity is the authority this file mirrors.
+ *  - **The two weight branches are written out literally.** They are algebraically `$price * $weight / 1000`,
+ *    and writing them that way is wrong: across the 372 distinct weights in the historical data the two forms
+ *    differ for 2.8 million unit prices, and at a weight of 1 g the difference survives `round($x, 1)` as a
+ *    whole 10 cents (50.00 at 1 g totals 0.00 literally and 0.10 simplified).
+ *  - **The arithmetic is `double precision` throughout, in PHP's order.** PHP floats and Postgres doubles are
+ *    both IEEE-754, so the two implementations agree bit for bit as long as no step is reordered and nothing
+ *    becomes `numeric` before the rounding. The integer divisions are cast, or Postgres would compute
+ *    `(1000 - 650) / 1000` as integer 0.
+ *
+ * The one deliberate departure: PHP folds the extras into the unit price one at a time, and this expression
+ * adds their sum. Float addition is not associative, so the two can differ in the last bits -- but they do not
+ * here: measured over all 267,041 modern entries (389 of which carry two or more extras) the two forms give the
+ * same line total for every row.
+ *
+ * ## The rounding, which is the whole difficulty
+ *
+ * A line total is `round($x, 1)` -- 10 cents, not the cent -- and PHP 8.4 rounds **the shortest decimal that
+ * identifies the double**, half away from zero. Postgres has no `round(double precision, int)`, so getting to
+ * one decimal needs a conversion, and the obvious ones do not agree with PHP:
+ *
+ *  - `round($x::numeric, 1)` goes through `%.15g` first, which invents a tie that is not there: the double
+ *    25.549999999999997 (70.00 at 365 g, entry 165105) becomes 25.55 and rounds up, while PHP gives 25.5.
+ *    Measured: 44 of 32,571 lines in 2024-08, and 20,000 of 238,664 adversarial values.
+ *  - Scaling in floating point (`floor(abs($x) * 10 + 0.5) / 10`) loses the other way: 13.649999999999999
+ *    (42.00 at 325 g, entry 165165) times 10 lands exactly on 136.5 and rounds up, while PHP gives 13.6.
+ *
+ * `$x::text::numeric` is the one that matches. Postgres has printed the shortest round-tripping decimal since
+ * version 12, which is the same decimal PHP's `round()` works on, and `round(numeric, 1)` goes half away from
+ * zero as PHP does. It agrees with PHP on all 238,664 adversarial values (every 10-cent tie up to 2,000, their
+ * double neighbours, and 180,000 random values) and on all 267,041 entries of the modern era.
+ *
+ * The text is printed by the session, so this depends on `extra_float_digits >= 1`, which has been the default
+ * since Postgres 12. At 0 the server prints 15 digits and a double a hair under a tie starts rounding up again;
+ * `ReportMoneyTest::test_the_session_prints_doubles_at_full_precision` is the guard for that.
+ *
+ * ## Summing
+ *
+ * `Order::getPrice()` rounds every line, sums the rounded lines and rounds again, and `orderTotal()` does the
+ * same. Three lines of 1.05 are 3.3 that way and 3.2 if the raw sum is rounded once, so the order of rounding
+ * and summing is not a detail either. Sales over a period is `sum(orderTotal(...))`, which is what the legacy
+ * `OrdersReportService` accumulates (it sums `Order::getPrice()` and never rounds the result); summing
+ * `lineTotal()` straight over the period would skip the per-order rounding and drift from the legacy page.
+ */
+final class ReportSql
+{
+    /** The aliases this class introduces of its own, kept odd enough not to collide with a caller's. */
+    private const EXTRAS_ALIAS = 'report_extra';
+    private const ENTRY_ALIAS = 'report_entry';
+
+    /**
+     * One `order_entries` row's total, rounded to 10 cents: the SQL of `OrderEntry::getPrice()`.
+     *
+     * Includes the row's extras as a correlated subquery, so the caller only has to have `order_entries` in
+     * scope under `$entryAlias`.
+     */
+    public static function lineTotal(string $entryAlias = 'e'): string
+    {
+        $e = self::alias($entryAlias);
+        $x = self::EXTRAS_ALIAS;
+
+        // getPrice()'s two branches, verbatim. `weight != null` in PHP is false for 0 as well as for NULL.
+        $unit = "CASE
+                WHEN {$e}.weight IS NULL OR {$e}.weight = 0 THEN {$e}.menu_item_price
+                WHEN {$e}.weight < 1000
+                    THEN {$e}.menu_item_price - ({$e}.menu_item_price * ((1000 - {$e}.weight)::double precision / 1000::double precision))
+                ELSE {$e}.menu_item_price + ({$e}.menu_item_price * (({$e}.weight - 1000)::double precision / 1000::double precision))
+            END";
+
+        $extras = "COALESCE((
+                SELECT sum({$x}.price) FROM order_entry_extras {$x} WHERE {$x}.order_entry_id = {$e}.id
+            ), 0::double precision)";
+
+        // The extras go on the unit price, before the quantity; the discount comes off the line.
+        $raw = "({$e}.quantity::double precision * (({$unit}) + {$extras})) - {$e}.discount";
+
+        return self::roundToTenCents($raw);
+    }
+
+    /**
+     * An order's total, rounded to 10 cents: the SQL of `Order::getPrice()`, which sums the rounded lines and
+     * rounds the sum. An order with no entries is 0.00, as the entity's `$cost = 0` makes it.
+     */
+    public static function orderTotal(string $orderAlias = 'o'): string
+    {
+        $o = self::alias($orderAlias);
+        $e = self::ENTRY_ALIAS;
+        $line = self::lineTotal($e);
+
+        $sum = "(SELECT sum({$line}) FROM order_entries {$e} WHERE {$e}.order_id = {$o}.id)";
+
+        return self::roundToTenCents("COALESCE({$sum}, 0::double precision)");
+    }
+
+    /**
+     * PHP's `round($x, 1)` over a `double precision` expression: through the double's own shortest decimal,
+     * which is the number PHP rounds, and back to a double so the result keeps composing as a float.
+     */
+    private static function roundToTenCents(string $expression): string
+    {
+        return "round((({$expression})::double precision)::text::numeric, 1)::double precision";
+    }
+
+    /** Aliases are interpolated into SQL, so they are checked rather than trusted. */
+    private static function alias(string $alias): string
+    {
+        if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $alias) !== 1) {
+            throw new InvalidArgumentException(sprintf('%s is not a usable table alias.', var_export($alias, true)));
+        }
+
+        return $alias;
+    }
+}
