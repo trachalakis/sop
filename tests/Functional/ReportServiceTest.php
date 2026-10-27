@@ -1410,26 +1410,41 @@ final class ReportServiceTest extends DatabaseTestCase
     }
 
     /**
-     * With no `now` given the database's own clock is used, and it is the **wall** clock -- not the transaction's
-     * start, which `now()` freezes at and which in this suite is the moment the test began.
+     * With no `now` given the panel measures to the **wall** clock. The decision is pinned twice: in the SQL, which
+     * says why, and in behaviour, which says it works.
      *
-     * The test waits two seconds **before** seeding, so the transaction started at least two seconds before the
-     * order's `created_at` was taken from the clock: a panel measuring to `now()` sees an order created ninety
-     * minutes ago as younger than ninety minutes and says 89, every time, where without the wait it would only do
-     * so on the runs where a second boundary happened to fall in between. `created_at` is stored to the second,
-     * so with the wall clock the answer is 90, never less.
+     * Why: `now()` is frozen at the start of the transaction, so in a suite that wraps every test in one it is the
+     * moment the test began, and elapsed time would be silently zero or short in every test that did not pass a
+     * `$now`. In production a request is one short transaction and the two would barely differ -- which is exactly
+     * how the mistake would survive.
      */
-    public function test_with_no_now_the_panel_measures_to_the_clock(): void
+    public function test_with_no_now_the_panel_asks_the_wall_clock_and_not_the_transaction_start(): void
+    {
+        $log = new QueryLog($this->em);
+        (new ReportService($log->em()->getConnection()))->openTables(null);
+
+        $this->assertCount(1, $log->sql);
+        $this->assertStringContainsString('clock_timestamp()', $log->sql[0]);
+        $this->assertDoesNotMatchRegularExpression('/\bnow\s*\(/i', $log->sql[0]);
+    }
+
+    /**
+     * The behaviour, with no sleep: the order is created **exactly sixty seconds before the database's clock**,
+     * set in SQL so it has microsecond precision (Doctrine stores whole seconds). The wall clock reads at least
+     * sixty seconds of age, so one minute. The transaction started strictly earlier than that clock reading, so
+     * a panel measuring to `now()` would read a little *less* than sixty -- a minute short, in zero time.
+     */
+    public function test_with_no_now_a_table_sixty_seconds_old_is_one_minute_old(): void
     {
         $this->quietLiveOpenOrders();
-        sleep(2);
-        $at = (new DateTimeImmutable('-90 minutes', new DateTimeZone('Europe/Athens')))->format('Y-m-d H:i:s');
-        $this->seed(['at' => $at, 'status' => 'OPEN', 'table' => true, 'adults' => 1, 'lines' => [['unit' => 1.0]]]);
+        $order = $this->seed(['at' => '2026-02-17 12:00', 'status' => 'OPEN', 'table' => true, 'adults' => 1,
+            'lines' => [['unit' => 1.0]]]);
+        $this->em->getConnection()->executeStatement(
+            "UPDATE orders SET created_at = clock_timestamp() - interval '60 seconds' WHERE id = :id",
+            ['id' => $order->getId()]
+        );
 
-        $minutes = $this->openTables()['rows'][0]['minutes'];
-
-        $this->assertGreaterThanOrEqual(90, $minutes);
-        $this->assertLessThanOrEqual(91, $minutes);
+        $this->assertSame(1, $this->openTables()['rows'][0]['minutes']);
     }
 
     /**
@@ -1460,46 +1475,26 @@ final class ReportServiceTest extends DatabaseTestCase
         $this->assertSame(16, $panel['guests']);
     }
 
-    /**
-     * An open order whose table row is gone must not break the panel or lose its money. `orders.table_id` has a
-     * foreign key today, so the state is unreachable here and the test has to **drop the constraint** (inside
-     * the rolled-back transaction -- DDL is transactional in PostgreSQL) to build it. It pins the `LEFT JOIN`:
-     * `tables` carries no data this panel could not do without, and an inner join would delete the row.
-     */
-    public function test_an_open_order_whose_table_row_is_missing_is_listed_without_a_table(): void
-    {
-        $this->quietLiveOpenOrders();
-        $gone = $this->newTable('Gone');
-        $this->seed(['at' => '2026-02-17 12:00', 'status' => 'OPEN', 'table' => $gone, 'adults' => 3,
-            'lines' => [['unit' => 25.0]]]);
-        $this->seed(['at' => '2026-02-17 12:10', 'status' => 'OPEN', 'table' => $this->newTable('Kept'),
-            'adults' => 2, 'lines' => [['unit' => 5.0]]]);
-        $connection = $this->em->getConnection();
-        $connection->executeStatement('ALTER TABLE orders DROP CONSTRAINT fk_table');
-        $connection->executeStatement('DELETE FROM tables WHERE id = :id', ['id' => $gone->getId()]);
+    // There is deliberately no test of an open order whose `tables` row is missing: `orders.table_id` carries
+    // `fk_table`, so the state cannot exist, and building it means dropping the constraint on a shared database.
+    // The asymmetry with `user_id` (no foreign key; 14,812 orders point at a deleted user) is what the deleted
+    // waiter test above covers and this does not need to.
 
-        $panel = $this->openTables();
-
-        $this->assertSame(2, $panel['count']);
-        $this->assertSame(5, $panel['guests']);
-        $this->assertEqualsWithDelta(30.0, $panel['total'], self::EPSILON);
-        $this->assertNull($panel['rows'][0]['table']);
-        $this->assertStringStartsWith('Kept', (string) $panel['rows'][1]['table']);
-    }
-
-    /** A row is the five things the design shows and nothing else, and the oldest order leads. */
+    /** A row is its order's id plus the five things the design shows, and the oldest order leads. */
     public function test_a_row_carries_table_waiter_guests_minutes_and_total_oldest_first(): void
     {
         $this->quietLiveOpenOrders();
         $maria = $this->waiter('Maria');
-        $this->seed(['at' => '2026-02-17 13:00', 'status' => 'OPEN', 'table' => $this->newTable('Late'),
+        $late = $this->seed(['at' => '2026-02-17 13:00', 'status' => 'OPEN', 'table' => $this->newTable('Late'),
             'adults' => 1, 'lines' => [['unit' => 2.0]]]);
-        $this->seed(['at' => '2026-02-17 12:00', 'status' => 'OPEN', 'table' => $this->newTable('Early'),
+        $early = $this->seed(['at' => '2026-02-17 12:00', 'status' => 'OPEN', 'table' => $this->newTable('Early'),
             'adults' => 2, 'minors' => 1, 'waiter' => $maria, 'lines' => [['unit' => 6.0, 'quantity' => 2]]]);
 
         $rows = $this->openTables(null, '2026-02-17 13:30:00')['rows'];
 
-        $this->assertSame(['table', 'waiter', 'guests', 'minutes', 'total'], array_keys($rows[0]));
+        $this->assertSame(['id', 'table', 'waiter', 'guests', 'minutes', 'total'], array_keys($rows[0]));
+        $this->assertSame($early->getId(), $rows[0]['id']);
+        $this->assertSame($late->getId(), $rows[1]['id']);
         $this->assertStringStartsWith('Early', $rows[0]['table']);
         $this->assertSame($maria->getFullName(), $rows[0]['waiter']);
         $this->assertSame(3, $rows[0]['guests']);
@@ -1507,6 +1502,22 @@ final class ReportServiceTest extends DatabaseTestCase
         $this->assertEqualsWithDelta(12.0, $rows[0]['total'], self::EPSILON);
         $this->assertStringStartsWith('Late', $rows[1]['table']);
         $this->assertNull($rows[1]['waiter']);
+    }
+
+    /** Two open orders on one table are two rows with two keys -- the table is not the identity of a row. */
+    public function test_two_open_orders_on_one_table_have_distinct_row_ids(): void
+    {
+        $this->quietLiveOpenOrders();
+        $shared = $this->newTable('Shared');
+        $first = $this->seed(['at' => '2026-02-17 12:00', 'status' => 'OPEN', 'table' => $shared, 'adults' => 2,
+            'lines' => [['unit' => 4.0]]]);
+        $second = $this->seed(['at' => '2026-02-17 12:30', 'status' => 'OPEN', 'table' => $shared, 'adults' => 3,
+            'lines' => [['unit' => 6.0]]]);
+
+        $rows = $this->openTables()['rows'];
+
+        $this->assertSame([$first->getId(), $second->getId()], array_column($rows, 'id'));
+        $this->assertSame($rows[0]['table'], $rows[1]['table']);
     }
 
     /**

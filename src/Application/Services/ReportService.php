@@ -126,9 +126,16 @@ use Doctrine\DBAL\Connection;
  * people nursing four coffees are four people.
  *
  * The waiter keeps the distinction the waiter panel keeps: `null` is an order nobody keyed, the empty string is
- * an order whose waiter has been deleted from `users` (`orders.user_id` has no foreign key). The `tables` join
- * is a `LEFT JOIN` for the same defensive reason, although `orders.table_id` does have one today: a row whose
- * table has gone is listed with a `null` table rather than dropping its money from the panel.
+ * an order whose waiter has been deleted from `users`.
+ *
+ * **`orders.user_id` has no foreign key and `orders.table_id` does** (`fk_table`, 0 violating rows). That
+ * asymmetry is why Task 4 needed a `LEFT JOIN` to `users` and this panel does not need one for `tables`: a
+ * deleted waiter is a state the database allows, a missing table is one it refuses. The `tables` join is a
+ * `LEFT JOIN` all the same -- it costs nothing and cannot lose a row -- but no test can reach the branch it
+ * guards, and none pretends to.
+ *
+ * Each row carries the **order's id**, because two open orders can share a table and the table is therefore not
+ * a key; a list rendered without one reuses its DOM between rows.
  */
 final class ReportService
 {
@@ -183,7 +190,7 @@ final class ReportService
      *         reasons: list<array{reason: string, count: int}>,
      *         otherCount: int
      *     },
-     *     openTables: array{count: int, total: float, guests: int, rows: list<array{table: ?string,
+     *     openTables: array{count: int, total: float, guests: int, rows: list<array{id: int, table: ?string,
      *         waiter: ?string, guests: int, minutes: int, total: float}>}
      * }
      */
@@ -232,7 +239,8 @@ final class ReportService
      *     count: int,
      *     total: float,
      *     guests: int,
-     *     rows: list<array{table: ?string, waiter: ?string, guests: int, minutes: int, total: float}>
+     *     rows: list<array{id: int, table: ?string, waiter: ?string, guests: int, minutes: int,
+     *         total: float}>
      * }
      */
     public function openTables(?int $waiterId, ?DateTimeImmutable $now = null): array
@@ -278,6 +286,8 @@ final class ReportService
             'guests' => (int) ($rows[0]['open_guests'] ?? 0),
             // Longest-waiting first: the table somebody should look at is the one at the top.
             'rows' => array_map(static fn(array $row): array => [
+                // The order's id: two open orders can share a table, so nothing else is a stable key for a list.
+                'id' => (int) $row['id'],
                 'table' => $row['table_name'] === null ? null : (string) $row['table_name'],
                 'waiter' => $row['waiter'] === null ? null : (string) $row['waiter'],
                 'guests' => (int) $row['guests'],
