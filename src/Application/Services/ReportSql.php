@@ -17,7 +17,8 @@ use InvalidArgumentException;
  * That makes this file the one place where the formula exists twice, which is the one thing worth guarding:
  * `tests/Functional/ReportMoneyTest.php` pins these expressions against the hydrated entity, line by line and
  * order by order, over the whole of 2024-08. If `getPrice()` is ever changed, that test fails and this file has
- * to follow. Every aggregate on the new screen is built from these two methods and never from its own copy.
+ * to follow. Every aggregate on the new screen is built from these methods and never from its own copy --
+ * including `cancelledAmount()`, which mirrors a *different* legacy formula and documents why.
  *
  * ## What it mirrors
  *
@@ -86,6 +87,7 @@ final class ReportSql
     /** The aliases this class introduces of its own, kept odd enough not to collide with a caller's. */
     private const EXTRAS_ALIAS = 'report_extra';
     private const ENTRY_ALIAS = 'report_entry';
+    private const CANCELLATIONS_ALIAS = 'report_cancellation';
 
     /**
      * One `order_entries` row's total, rounded to 10 cents: the SQL of `OrderEntry::getPrice()`.
@@ -137,6 +139,63 @@ final class ReportSql
     }
 
     /**
+     * What one `order_entries` row's cancellations cost, in SQL: the unit price without the line discount,
+     * times the number of cancellation rows -- `OrdersReportService::buildReport()`'s `cancellationsCost`
+     * contribution for that entry, and 0 for an entry nothing was cancelled from.
+     *
+     * This is **not** `lineTotal()` with a different discount. The legacy formula the owner's page prints
+     * reads the same three columns and reads two of them differently, and spec 1.3 pins the new screen to it
+     * ("the amount follows the legacy formula"), so the departures are mirrored rather than corrected:
+     *
+     *  - **The weight guard is strict** (`$weight !== null`), where `getPrice()`'s is loose. So a weight of 0
+     *    multiplies the unit price by 0 here and is ignored there. 53 entries in the modern era carry weight 0.
+     *  - **The weight adjustment is the simplified `price * weight / 1000`**, not `getPrice()`'s two written-out
+     *    branches, which differ from it in the last bits (see the class docblock) -- and nothing rounds here, so
+     *    that difference survives into the figure instead of being absorbed by `round($x, 1)`.
+     *
+     * Both make the cancelled amount disagree with the money the same line contributed to sales. That is the
+     * legacy page's arithmetic, it is what the owner has been reading, and the spec's anti-goal is a figure that
+     * *disagrees* with the old page -- so the mirror is the point. `ReportServiceTest` pins this against
+     * `OrdersReportService` over seeded entries, as `ReportMoneyTest` pins the two methods above against the
+     * entity; both were also checked against the whole of 2024-08, where the two implementations agree to the
+     * bit (3257.9250000000002 either way over 3,003 historical cancellations' month).
+     *
+     * A cancelled line stays in sales whatever this says: cancellations are reported beside the money, never
+     * deducted from it (spec 1.3).
+     */
+    public static function cancelledAmount(string $entryAlias = 'e'): string
+    {
+        $e = self::alias($entryAlias);
+        $x = self::EXTRAS_ALIAS;
+        $c = self::CANCELLATIONS_ALIAS;
+
+        // The strict guard and the simplified product, verbatim.
+        $unit = "CASE
+                WHEN {$e}.weight IS NULL THEN {$e}.menu_item_price
+                ELSE {$e}.menu_item_price * ({$e}.weight::double precision / 1000::double precision)
+            END";
+
+        $extras = "COALESCE((
+                SELECT sum({$x}.price) FROM order_entry_extras {$x} WHERE {$x}.order_entry_id = {$e}.id
+            ), 0::double precision)";
+
+        $count = "(SELECT count(*) FROM order_entry_cancellations {$c} WHERE {$c}.order_entry_id = {$e}.id)";
+
+        // `$unit * $count`, as the legacy service multiplies -- not a sum over the cancellation rows, which
+        // adds the same double n times and need not land on the same bits.
+        return "((({$unit}) + {$extras}) * ({$count})::double precision)";
+    }
+
+    /** Whether anything at all was cancelled from an `order_entries` row, for a caller that only wants those. */
+    public static function hasCancellations(string $entryAlias = 'e'): string
+    {
+        $e = self::alias($entryAlias);
+        $c = self::CANCELLATIONS_ALIAS;
+
+        return "EXISTS (SELECT 1 FROM order_entry_cancellations {$c} WHERE {$c}.order_entry_id = {$e}.id)";
+    }
+
+    /**
      * PHP's `round($x, 1)` over a `double precision` expression: through the double's own shortest decimal,
      * which is the number PHP rounds, and back to a double so the result keeps composing as a float.
      */
@@ -161,7 +220,7 @@ final class ReportSql
             throw new InvalidArgumentException(sprintf('%s is not a usable table alias.', var_export($alias, true)));
         }
 
-        if (in_array(strtolower($alias), [self::ENTRY_ALIAS, self::EXTRAS_ALIAS], true)) {
+        if (in_array(strtolower($alias), [self::ENTRY_ALIAS, self::EXTRAS_ALIAS, self::CANCELLATIONS_ALIAS], true)) {
             throw new InvalidArgumentException(sprintf(
                 '%s is reserved: ReportSql uses it for its own subqueries, and a caller using it too would '
                 . 'produce a correlated join to itself rather than an error.',

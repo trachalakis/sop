@@ -72,6 +72,7 @@ use Application\Settings\Settings;
 use Application\Assets\PublicAsset;
 use Application\Assets\ViteManifest;
 use Application\Services\OrdersReportService;
+use Application\Services\ReportService;
 use Application\Services\ScansReportService;
 use Application\Services\InvoiceParserService;
 use Application\Services\ApiTokenService;
@@ -289,6 +290,11 @@ return function (ContainerBuilder $containerBuilder) {
         },
         ScansReportService::class => function (ContainerInterface $c) {
             return new ScansReportService();
+        },
+        ReportService::class => function (ContainerInterface $c) {
+            // The Reports page's aggregates are SQL, so the service takes the connection rather than the
+            // EntityManager: nothing it answers is a hydrated entity.
+            return new ReportService($c->get(EntityManager::class)->getConnection());
         },
         TakeOutOrderFactory::class => function (ContainerInterface $c) {
             return new TakeOutOrderFactory(
