@@ -213,7 +213,7 @@ final class ReportServiceTest extends DatabaseTestCase
         $this->assertSame(0, $kpis['tables']['comparison']);
         $this->assertSame(0, $kpis['guests']['comparison']);
         $this->assertEqualsWithDelta(0.0, $kpis['guestSales']['comparison'], self::EPSILON);
-        $this->assertEqualsWithDelta(0.0, $kpis['cancelled']['comparison'], self::EPSILON);
+        $this->assertEqualsWithDelta(0.0, $kpis['cancelledAmount']['comparison'], self::EPSILON);
     }
 
     /** A custom range has no comparison window at all, and the answer says so rather than inventing one. */
@@ -423,9 +423,16 @@ final class ReportServiceTest extends DatabaseTestCase
             ->buildReport([$order], new DateTimeImmutable(self::NOW));
         $kpis = $this->overview('today')['kpis'];
 
+        // The key is `cancelledAmount` because it is money. The **count** of the same rows is
+        // `cancelledCount`, in the waiter panel -- one name never means both, or a card renders a count of
+        // rows with a euro sign in front of it.
+        $this->assertSame(
+            ['sales', 'tableSales', 'tables', 'guestSales', 'guests', 'cancelledAmount'],
+            array_keys($kpis)
+        );
         // 10.00 x 2 cancelled, no discount applied; (20.00 x 500/1000 + 1.50) x 1 = 11.50.
-        $this->assertEqualsWithDelta(31.5, $kpis['cancelled']['value'], self::EPSILON);
-        $this->assertEqualsWithDelta($legacy['cancellationsCost'], $kpis['cancelled']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(31.5, $kpis['cancelledAmount']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta($legacy['cancellationsCost'], $kpis['cancelledAmount']['value'], self::EPSILON);
         // And the sale itself is untouched: 3 x 10.00 - 4.00 + 1 x 11.50 + 8.00.
         $this->assertEqualsWithDelta(45.5, $kpis['sales']['value'], self::EPSILON);
         $this->assertEqualsWithDelta($legacy['sales'], $kpis['sales']['value'], self::EPSILON);
@@ -442,8 +449,8 @@ final class ReportServiceTest extends DatabaseTestCase
             ->buildReport([$order], new DateTimeImmutable(self::NOW));
         $kpis = $this->overview('today')['kpis'];
 
-        $this->assertEqualsWithDelta(0.0, $kpis['cancelled']['value'], self::EPSILON);
-        $this->assertEqualsWithDelta($legacy['cancellationsCost'], $kpis['cancelled']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(0.0, $kpis['cancelledAmount']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta($legacy['cancellationsCost'], $kpis['cancelledAmount']['value'], self::EPSILON);
         // The same weight is ignored by the line total, which is the disagreement the mirror preserves.
         $this->assertEqualsWithDelta(30.0, $kpis['sales']['value'], self::EPSILON);
     }
@@ -463,7 +470,7 @@ final class ReportServiceTest extends DatabaseTestCase
             ['unit' => 100.0, 'cancellations' => 1, 'cancelledAt' => '2026-02-17 12:00'],
         ]]);
 
-        $this->assertEqualsWithDelta(10.0, $this->overview('today')['kpis']['cancelled']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(10.0, $this->overview('today')['kpis']['cancelledAmount']['value'], self::EPSILON);
     }
 
     // ---------------------------------------------------------------- what sold: the categories
@@ -631,7 +638,7 @@ final class ReportServiceTest extends DatabaseTestCase
         $this->assertEqualsWithDelta(1701.6, $overview['waiters'][0]['sales'], self::EPSILON);
         $this->assertSame(1, $overview['waiters'][0]['tables']);
         $this->assertSame(4, $overview['waiters'][0]['guests']);
-        $this->assertSame(1, $overview['waiters'][0]['cancelled']);
+        $this->assertSame(1, $overview['waiters'][0]['cancelledCount']);
         // Every order here has a waiter, so the panel accounts for all of the day's money.
         $this->assertEqualsWithDelta(
             $overview['kpis']['sales']['value'],
@@ -645,7 +652,7 @@ final class ReportServiceTest extends DatabaseTestCase
         $this->assertSame(['', $maria->getFullName()], array_column($rows, 'waiter'));
         $this->assertSame(
             count($rows),
-            array_sum(array_column($overview['waiters'], 'cancelled')),
+            array_sum(array_column($overview['waiters'], 'cancelledCount')),
             'a cancellation in the list and in no waiter\'s count'
         );
     }
@@ -676,7 +683,7 @@ final class ReportServiceTest extends DatabaseTestCase
 
         // The comparison is measured, so the window really is in play.
         $this->assertEqualsWithDelta(400.0, $overview['kpis']['sales']['comparison'], self::EPSILON);
-        $this->assertEqualsWithDelta(800.0, $overview['kpis']['cancelled']['comparison'], self::EPSILON);
+        $this->assertEqualsWithDelta(800.0, $overview['kpis']['cancelledAmount']['comparison'], self::EPSILON);
 
         $this->assertSame([$this->sectionName($this->food())], array_column($overview['categories'], 'name'));
         $this->assertEqualsWithDelta([10.0], array_column($overview['categories'], 'sales'), self::EPSILON);
@@ -849,11 +856,13 @@ final class ReportServiceTest extends DatabaseTestCase
     }
 
     /**
-     * A waiter's `cancelled` is the **count of cancellation rows**, which is what the design's "2 items" column
-     * shows and what spec 1.3 says a cancellation count is. The amount of the same three rows is 24.00, so a
-     * row that published the money instead would still look plausible.
+     * A waiter's `cancelledCount` is the **count of cancellation rows**, which is what the design's "2 items"
+     * column shows and what spec 1.3 says a cancellation count is. The amount of the same three rows is 24.00,
+     * so a row that published the money instead would still look plausible -- which is why the count and the
+     * money have names that say which they are, and why this test pins the panel's keys as well as its
+     * figures.
      */
-    public function test_a_waiters_cancelled_is_a_count_of_rows_and_the_rows_are_ordered_by_sales(): void
+    public function test_a_waiters_cancelled_count_is_a_count_of_rows_and_the_rows_are_ordered_by_sales(): void
     {
         $maria = $this->waiter('Maria');
         $nikos = $this->waiter('Nikos');
@@ -868,8 +877,14 @@ final class ReportServiceTest extends DatabaseTestCase
         $overview = $this->overview('today');
 
         $this->assertSame([$maria->getId(), $nikos->getId()], array_column($overview['waiters'], 'id'));
-        $this->assertSame([3, 0], array_column($overview['waiters'], 'cancelled'));
-        $this->assertEqualsWithDelta(24.0, $overview['kpis']['cancelled']['value'], self::EPSILON);
+        $this->assertSame(
+            ['id', 'name', 'tables', 'guests', 'sales', 'perTable', 'perGuest', 'cancelledCount'],
+            array_keys($overview['waiters'][0]),
+            'the count of rows is cancelledCount; the money of those rows is cancelledAmount'
+        );
+        $this->assertSame([3, 0], array_column($overview['waiters'], 'cancelledCount'));
+        // The money of the same three rows, under the name that means money.
+        $this->assertEqualsWithDelta(24.0, $overview['kpis']['cancelledAmount']['value'], self::EPSILON);
     }
 
     // ---------------------------------------------------------------- what was cancelled
@@ -937,7 +952,7 @@ final class ReportServiceTest extends DatabaseTestCase
         $this->assertSame($this->atom('2026-02-17 03:30'), $yesterday['cancellations']['rows'][0]['time']);
         $this->assertSame([], $today['cancellations']['rows'], 'keyed on the cancellation it would land here');
         $this->assertSame([], $today['cancellations']['reasons']);
-        $this->assertEqualsWithDelta(0.0, $today['kpis']['cancelled']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(0.0, $today['kpis']['cancelledAmount']['value'], self::EPSILON);
     }
 
     /**
@@ -1029,11 +1044,11 @@ final class ReportServiceTest extends DatabaseTestCase
         $this->assertSame(0, $cancellations['otherCount']);
         // Verbatim in the list, whitespace and all, and in the money.
         $this->assertSame(['λαθος', '', '   '], array_column($cancellations['rows'], 'reason'));
-        $this->assertEqualsWithDelta(6.0, $this->overview('today')['kpis']['cancelled']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(6.0, $this->overview('today')['kpis']['cancelledAmount']['value'], self::EPSILON);
     }
 
     /**
-     * The list is the card: its rows add up to `kpis.cancelled` and its length is the "N items" the design puts
+     * The list is the card: its rows add up to `kpis.cancelledAmount` and its length is the "N items" the design puts
      * beside the figure. The fixture is the one the legacy formula is pinned on, so the amounts are the legacy
      * page's own -- and the sale itself is untouched, because a cancelled line stays in sales (spec 1.3).
      */
@@ -1053,7 +1068,7 @@ final class ReportServiceTest extends DatabaseTestCase
         // Two rows at 10.00 (the line discount is not applied) and one at 20.00 x 500/1000 + 1.50.
         $this->assertEqualsWithDelta([11.5, 10.0, 10.0], array_column($rows, 'amount'), self::EPSILON);
         $this->assertEqualsWithDelta(
-            $overview['kpis']['cancelled']['value'],
+            $overview['kpis']['cancelledAmount']['value'],
             array_sum(array_column($rows, 'amount')),
             self::EPSILON
         );
@@ -1148,12 +1163,12 @@ final class ReportServiceTest extends DatabaseTestCase
         $theirs = $this->overviewFor($this->period('today'), $other->getMenuSection()->getMenu()->getId());
         $all = $this->overview('today');
 
-        $this->assertEqualsWithDelta(10.0, $mine['kpis']['cancelled']['value'], self::EPSILON);
-        $this->assertEqualsWithDelta(5.0, $mine['kpis']['cancelled']['comparison'], self::EPSILON);
-        $this->assertEqualsWithDelta(140.0, $theirs['kpis']['cancelled']['value'], self::EPSILON);
-        $this->assertEqualsWithDelta(90.0, $theirs['kpis']['cancelled']['comparison'], self::EPSILON);
-        $this->assertEqualsWithDelta(150.0, $all['kpis']['cancelled']['value'], self::EPSILON);
-        $this->assertEqualsWithDelta(95.0, $all['kpis']['cancelled']['comparison'], self::EPSILON);
+        $this->assertEqualsWithDelta(10.0, $mine['kpis']['cancelledAmount']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(5.0, $mine['kpis']['cancelledAmount']['comparison'], self::EPSILON);
+        $this->assertEqualsWithDelta(140.0, $theirs['kpis']['cancelledAmount']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(90.0, $theirs['kpis']['cancelledAmount']['comparison'], self::EPSILON);
+        $this->assertEqualsWithDelta(150.0, $all['kpis']['cancelledAmount']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(95.0, $all['kpis']['cancelledAmount']['comparison'], self::EPSILON);
     }
 
     /**
@@ -1597,7 +1612,7 @@ final class ReportServiceTest extends DatabaseTestCase
             $team['perGuest']['team'],
             self::EPSILON
         );
-        $this->assertEqualsWithDelta($kpis['cancelled']['value'], $team['cancelled']['team'], self::EPSILON);
+        $this->assertEqualsWithDelta($kpis['cancelledAmount']['value'], $team['cancelledAmount']['team'], self::EPSILON);
 
         // And the numbers themselves: 160.00 over three tables and five covers, 130.00 of it at tables and
         // 110.00 of it at tables that ate.
@@ -1606,7 +1621,7 @@ final class ReportServiceTest extends DatabaseTestCase
         $this->assertSame(5, $team['guests']['team']);
         $this->assertEqualsWithDelta(130.0 / 3, $team['perTable']['team'], self::EPSILON);
         $this->assertEqualsWithDelta(22.0, $team['perGuest']['team'], self::EPSILON);
-        $this->assertEqualsWithDelta(110.0, $team['cancelled']['team'], self::EPSILON);
+        $this->assertEqualsWithDelta(110.0, $team['cancelledAmount']['team'], self::EPSILON);
     }
 
     /**
@@ -1633,7 +1648,7 @@ final class ReportServiceTest extends DatabaseTestCase
         $this->assertSame($maria->getId(), $selected['id']);
         $this->assertSame($maria->getFullName(), $selected['name']);
         $this->assertSame(
-            ['sales', 'tables', 'guests', 'perTable', 'perGuest', 'cancelled'],
+            ['sales', 'tables', 'guests', 'perTable', 'perGuest', 'cancelledAmount'],
             array_keys($kpis)
         );
         $this->assertSame(
@@ -1647,13 +1662,13 @@ final class ReportServiceTest extends DatabaseTestCase
         $this->assertSame(3, $kpis['guests']['value']);
         $this->assertEqualsWithDelta(60.0, $kpis['perTable']['value'], self::EPSILON);
         $this->assertEqualsWithDelta(100.0 / 3, $kpis['perGuest']['value'], self::EPSILON);
-        $this->assertEqualsWithDelta(100.0, $kpis['cancelled']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(100.0, $kpis['cancelledAmount']['value'], self::EPSILON);
         // And Nikos is the other side of every one of them.
         $nikosKpis = $this->waitersView('today', $nikos->getId())['selected']['kpis'];
         $this->assertEqualsWithDelta(10.0, $nikosKpis['sales']['value'], self::EPSILON);
         $this->assertEqualsWithDelta(10.0, $nikosKpis['perTable']['value'], self::EPSILON);
         $this->assertEqualsWithDelta(5.0, $nikosKpis['perGuest']['value'], self::EPSILON);
-        $this->assertEqualsWithDelta(10.0, $nikosKpis['cancelled']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(10.0, $nikosKpis['cancelledAmount']['value'], self::EPSILON);
         // The team is the same team whoever is selected -- it is the figure, not the waiter's view of it.
         $this->assertEqualsWithDelta($kpis['sales']['team'], $nikosKpis['sales']['team'], self::EPSILON);
     }
@@ -1800,7 +1815,7 @@ final class ReportServiceTest extends DatabaseTestCase
         $this->assertSame([$maria->getId()], array_column($view['list'], 'id'), 'the idle waiter sold nothing today');
         $this->assertSame($idle->getId(), $selected['id']);
         $this->assertSame($idle->getFullName(), $selected['name'], 'a waiter with no sales still has a name');
-        foreach (['sales', 'perTable', 'perGuest', 'cancelled'] as $figure) {
+        foreach (['sales', 'perTable', 'perGuest', 'cancelledAmount'] as $figure) {
             $this->assertSame(0.0, $selected['kpis'][$figure]['value'], $figure . ' should be a zero, not a NaN');
         }
         $this->assertSame(0, $selected['kpis']['tables']['value']);
@@ -2003,7 +2018,7 @@ final class ReportServiceTest extends DatabaseTestCase
         $this->assertEqualsWithDelta([10.0], array_column($view['list'], 'sales'), self::EPSILON);
         $this->assertSame([1], array_column($view['list'], 'tables'));
         $this->assertEqualsWithDelta(10.0, $selected['kpis']['sales']['value'], self::EPSILON);
-        $this->assertEqualsWithDelta(10.0, $selected['kpis']['cancelled']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(10.0, $selected['kpis']['cancelledAmount']['value'], self::EPSILON);
         $this->assertEqualsWithDelta(30.0, $selected['pace']['tableMinutes']['value'], self::EPSILON);
         $this->assertSame(1, $selected['pace']['tableMinutes']['sampleSize']);
         $this->assertEqualsWithDelta(0.5, $selected['pace']['itemsPerGuest']['value'], self::EPSILON);
@@ -2045,7 +2060,7 @@ final class ReportServiceTest extends DatabaseTestCase
         $this->assertEqualsWithDelta([1.0], array_column($view['list'], 'share'), self::EPSILON);
         $this->assertEqualsWithDelta(10.0, $view['selected']['kpis']['sales']['value'], self::EPSILON);
         $this->assertSame(1, $view['selected']['kpis']['tables']['value']);
-        $this->assertEqualsWithDelta(10.0, $view['selected']['kpis']['cancelled']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(10.0, $view['selected']['kpis']['cancelledAmount']['value'], self::EPSILON);
         $this->assertEqualsWithDelta(30.0, $view['selected']['pace']['tableMinutes']['value'], self::EPSILON);
         $this->assertSame(1, $view['selected']['pace']['tableMinutes']['sampleSize']);
         $this->assertSame([$this->sectionName($this->food())], array_column($view['selected']['categories'], 'name'));
@@ -2084,7 +2099,7 @@ final class ReportServiceTest extends DatabaseTestCase
         $this->assertSame($ghostId, $view['selected']['id']);
         $this->assertSame('', $view['selected']['name']);
         $this->assertEqualsWithDelta(1701.6, $view['selected']['kpis']['sales']['value'], self::EPSILON);
-        $this->assertEqualsWithDelta(1701.6, $view['selected']['kpis']['cancelled']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(1701.6, $view['selected']['kpis']['cancelledAmount']['value'], self::EPSILON);
         $this->assertEqualsWithDelta(60.0, $view['selected']['pace']['tableMinutes']['value'], self::EPSILON);
         $this->assertSame(1, $view['selected']['kpis']['tables']['value']);
         $this->assertEqualsWithDelta(1701.6 / 1711.6, $view['selected']['kpis']['sales']['value'] / $view['team']['sales'], self::EPSILON);
@@ -2132,7 +2147,7 @@ final class ReportServiceTest extends DatabaseTestCase
 
         $this->assertSame([], $view['list']);
         $this->assertNull($view['selected']);
-        $this->assertSame(['sales' => 0.0, 'tables' => 0, 'guests' => 0, 'cancelled' => 0.0], $view['team']);
+        $this->assertSame(['sales' => 0.0, 'tables' => 0, 'guests' => 0, 'cancelledAmount' => 0.0], $view['team']);
         // One statement: there is nobody to ask a second question about.
         $this->assertCount(1, $log->sql, $log->dump());
         $this->assertCount(1, $this->waitersView('yesterday')['list']);
@@ -2161,7 +2176,7 @@ final class ReportServiceTest extends DatabaseTestCase
 
         $this->assertFalse($period->reportable);
         $this->assertSame([], $view['list']);
-        $this->assertSame(['sales' => 0.0, 'tables' => 0, 'guests' => 0, 'cancelled' => 0.0], $view['team']);
+        $this->assertSame(['sales' => 0.0, 'tables' => 0, 'guests' => 0, 'cancelledAmount' => 0.0], $view['team']);
         $this->assertSame($maria->getFullName(), $view['selected']['name']);
         $this->assertSame(0.0, $view['selected']['kpis']['sales']['value']);
         $this->assertSame(0.0, $view['selected']['kpis']['sales']['team']);

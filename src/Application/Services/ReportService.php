@@ -40,8 +40,12 @@ use Doctrine\DBAL\Connection;
  * the front end does from numbers it already has, and the same two divisions give their comparisons. Shipping
  * the ratios as well would be a second source for a number already in the payload.
  *
- * **cancelled** is the legacy page's cancellation formula (`ReportSql::cancelledAmount()`), which is deliberately
- * not the line total; a cancelled line stays in sales.
+ * **cancelledAmount** is the legacy page's cancellation formula (`ReportSql::cancelledAmount()`), which is
+ * deliberately not the line total; a cancelled line stays in sales. It is money wherever it appears -- in the
+ * KPIs, in the team block and on the per-waiter card -- and the **count** of the same rows is
+ * `cancelledCount`, in the overview's waiter panel. Neither name ever means the other thing: the design calls
+ * both of them "Cancelled", and a payload that did the same would hand the front end a number whose unit
+ * depends on which panel is reading it.
  *
  * ## The comparison
  *
@@ -176,7 +180,7 @@ final class ReportService
         'tables' => false,
         'guestSales' => true,
         'guests' => false,
-        'cancelled' => true,
+        'cancelledAmount' => true,
     ];
 
     /**
@@ -206,7 +210,7 @@ final class ReportService
         'guests' => ['share', false],
         'perTable' => ['average', true],
         'perGuest' => ['average', true],
-        'cancelled' => ['share', true],
+        'cancelledAmount' => ['share', true],
     ];
 
     /**
@@ -231,7 +235,7 @@ final class ReportService
      *     hours: list<array{hour: int, sales: float, tables: int, guests: int, days: int}>,
      *     categories: list<array{id: int, name: string, sales: float, share: float}>,
      *     waiters: list<array{id: int, name: string, tables: int, guests: int, sales: float, perTable: float,
-     *         perGuest: float, cancelled: int}>,
+     *         perGuest: float, cancelledCount: int}>,
      *     cancellations: array{
      *         rows: list<array{time: string, item: ?string, table: ?string, waiter: ?string, reason: string,
      *             amount: float}>,
@@ -299,7 +303,7 @@ final class ReportService
      *                       nobody sold.
      * @return array{
      *     list: list<array{id: int, name: string, sales: float, tables: int, guests: int, share: float}>,
-     *     team: array{sales: float, tables: int, guests: int, cancelled: float},
+     *     team: array{sales: float, tables: int, guests: int, cancelledAmount: float},
      *     selected: ?array{
      *         id: int, name: string,
      *         kpis: array<string, array{value: float|int, team: float|int, kind: string}>,
@@ -349,7 +353,7 @@ final class ReportService
                 'sales' => $team['sales'],
                 'tables' => $team['tables'],
                 'guests' => $team['guests'],
-                'cancelled' => $team['cancelled'],
+                'cancelledAmount' => $team['cancelledAmount'],
             ],
             'selected' => null,
         ];
@@ -564,15 +568,16 @@ final class ReportService
                   AND ({$this->inWindow($o)} OR {$this->inComparison($o)}) AND {$this->matchesMenu($o)}
             )
             SELECT
-                COALESCE(sum(amount) FILTER (WHERE in_window), 0::double precision) AS cancelled,
-                COALESCE(sum(amount) FILTER (WHERE in_comparison), 0::double precision) AS comparison_cancelled
+                COALESCE(sum(amount) FILTER (WHERE in_window), 0::double precision) AS \"cancelledAmount\",
+                COALESCE(sum(amount) FILTER (WHERE in_comparison), 0::double precision)
+                    AS \"comparison_cancelledAmount\"
             FROM scoped";
 
         $row = $this->connection->fetchAssociative($sql, $this->parameters($sql, $period, $menuId));
 
         return [
-            'cancelled' => (float) ($row['cancelled'] ?? 0),
-            'comparison_cancelled' => (float) ($row['comparison_cancelled'] ?? 0),
+            'cancelledAmount' => (float) ($row['cancelledAmount'] ?? 0),
+            'comparison_cancelledAmount' => (float) ($row['comparison_cancelledAmount'] ?? 0),
         ];
     }
 
@@ -650,11 +655,12 @@ final class ReportService
      * the table sales they divide are not otherwise in the payload, and both answer 0.00 for a waiter who served
      * no table at all rather than dividing by zero.
      *
-     * `cancelled` is a **count of cancellation rows**, counted once per order inside the pass, which is what
-     * spec 1.3 means by a cancellation count and what the design's "2 items" column shows.
+     * `cancelledCount` is a **count of cancellation rows**, counted once per order inside the pass, which is
+     * what spec 1.3 means by a cancellation count and what the design's "2 items" column shows. The money of
+     * those same rows is the per-waiter view's `cancelledAmount`, out of this same pass.
      *
      * @return list<array{id: int, name: string, tables: int, guests: int, sales: float, perTable: float,
-     *     perGuest: float, cancelled: int}>
+     *     perGuest: float, cancelledCount: int}>
      */
     private function waiterRows(ReportPeriod $period, ?int $menuId): array
     {
@@ -669,9 +675,11 @@ final class ReportService
                 'sales' => $figures['sales'],
                 'perTable' => $figures['perTable'],
                 'perGuest' => $figures['perGuest'],
-                // The count of cancellation rows, which is what the design's "2 items" column shows -- not the
-                // money, which is the per-waiter view's `cancelled` card.
-                'cancelled' => (int) $row['cancelled'],
+                // The count of cancellation rows, which is what the design's "2 items" column shows. The
+                // money of the same rows is `cancelledAmount`, on the per-waiter card and in the KPIs; one
+                // name never means both, because a field whose meaning depends on where it is read is how a
+                // screen comes to print a count of rows with a euro sign in front of it.
+                'cancelledCount' => (int) $row['cancelled_count'],
             ];
         }, $this->waiterTotals($period, $menuId));
     }
@@ -680,13 +688,13 @@ final class ReportService
      * One row per waiter with every column either view needs, biggest seller first: the raw pass both the
      * overview's panel and the per-waiter view read, which is spec 1.3's "one service, one query set".
      *
-     * `cancelled` is a **count** of cancellation rows and `cancelled_amount` their money by the legacy formula
+     * `cancelled_count` is a **count** of cancellation rows and `cancelled_amount` their money by the legacy formula
      * (`ReportSql::cancelledAmount()`, which is deliberately not a line total); the overview's panel publishes
      * the first and the per-waiter card the second, from the one pass, so the "N items" beside a figure can
      * never belong to a different set of rows than the figure.
      *
      * @return list<array<string, mixed>> keyed `waiter`, `name`, `tables`, `guests`, `sales`, `table_sales`,
-     *     `guest_sales`, `cancelled`, `cancelled_amount`
+     *     `guest_sales`, `cancelled_count`, `cancelled_amount`
      */
     private function waiterTotals(ReportPeriod $period, ?int $menuId): array
     {
@@ -703,7 +711,7 @@ final class ReportService
                         SELECT count(*) FROM order_entry_cancellations wc
                         JOIN order_entries we ON we.id = wc.order_entry_id
                         WHERE we.order_id = wo.id
-                    ) AS cancelled,
+                    ) AS cancelled_count,
                     (
                         SELECT COALESCE(sum({$amount}), 0::double precision)
                         FROM order_entries wa
@@ -721,7 +729,7 @@ final class ReportService
                     COALESCE(sum(total) FILTER (WHERE " . self::TABLES . "), 0::double precision) AS table_sales,
                     COALESCE(sum(total) FILTER (WHERE " . self::COVERS . "), 0::double precision)
                         AS guest_sales,
-                    COALESCE(sum(cancelled), 0) AS cancelled,
+                    COALESCE(sum(cancelled_count), 0) AS cancelled_count,
                     COALESCE(sum(cancelled_amount), 0::double precision) AS cancelled_amount
                 FROM scoped
                 GROUP BY waiter
@@ -748,7 +756,8 @@ final class ReportService
      * period) is every figure at zero, never a `null` where the screen draws a number.
      *
      * @param array<string, mixed> $row a `waiterTotals()` row, their sum, or `[]`
-     * @return array{sales: float, tables: int, guests: int, perTable: float, perGuest: float, cancelled: float}
+     * @return array{sales: float, tables: int, guests: int, perTable: float, perGuest: float,
+     *     cancelledAmount: float}
      */
     private static function waiterFigures(array $row): array
     {
@@ -761,7 +770,7 @@ final class ReportService
             'guests' => $guests,
             'perTable' => $tables === 0 ? 0.0 : (float) $row['table_sales'] / $tables,
             'perGuest' => $guests === 0 ? 0.0 : (float) $row['guest_sales'] / $guests,
-            'cancelled' => (float) ($row['cancelled_amount'] ?? 0),
+            'cancelledAmount' => (float) ($row['cancelled_amount'] ?? 0),
         ];
     }
 
@@ -771,9 +780,9 @@ final class ReportService
      * Both sides come from `waiterFigures()`, so a card cannot compare a waiter's rule with the team's.
      *
      * @param array{sales: float, tables: int, guests: int, perTable: float, perGuest: float,
-     *     cancelled: float} $own
+     *     cancelledAmount: float} $own
      * @param array{sales: float, tables: int, guests: int, perTable: float, perGuest: float,
-     *     cancelled: float} $team
+     *     cancelledAmount: float} $team
      * @return array<string, array{value: float|int, team: float|int, kind: string}>
      */
     private static function waiterKpis(array $own, array $team): array
@@ -943,7 +952,7 @@ final class ReportService
      * `waiter` keeps the distinction the waiter panel keeps, and for the same reason: `null` is an order nobody
      * keyed, the **empty string** is an order whose waiter has been deleted out of `users` (14,812 orders are in
      * that state). A single `LEFT JOIN` would collapse the two and make the list disagree with the panel beside
-     * it, which is how `sum(waiters.cancelled)` came to read 1 against two rows of this list.
+     * it, which is how `sum(waiters.cancelledCount)` came to read 1 against two rows of this list.
      *
      * @return array{
      *     rows: list<array{time: string, item: ?string, table: ?string, waiter: ?string, reason: string,
