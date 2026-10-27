@@ -105,7 +105,7 @@ someone backfills a row.
 | **"Cash in drawer expected"** — float + cash taken | **Cut, and it is the reason the panel above cannot be half-built.** This figure exists to be counted against real money in a real drawer. A wrong one is worse than none |
 | **Service pace**: average table time · first order after seating · items per guest · drinks share of sales | **Three of four built.** Table time is `created_at`→`paid_at`, items per guest and drinks share are derivable. **"First order after seating" is cut**: nothing records a seating time, and an order *is* the first thing that happens to a table (§0.1) |
 | An open-tables row reading **"Table 2, 5 — Seated · no order yet"** | **Cut**, same reason: a table with no order is not open as far as this database is concerned. The panel lists tables that have an order |
-| **Cancellation reason chips**, one per reason | **Built as a top-6 plus "everything else".** The reasons are free text — 1,110 distinct after folding over 3,003 rows — so a chip per reason is a thousand chips. Chips fold on trim + lowercase and show the folded form; the list below keeps each row's reason verbatim |
+| **Cancellation reason chips**, one per reason | **Built as a top-6 plus "everything else", and the chip shows the commonest VERBATIM spelling of its group rather than the folded key** — the folded key reads `λαθοσ`, a misspelling, and showing the owner a misspelling to advertise our own normalisation is the wrong trade (ruled after Task 4's review). The fold stays the grouping key. Note the honest shape: in one real month the "everything else" bucket is **298 of 391 rows**, because there are 1,110 distinct reasons — the six chips are a minority of what happened, and the panel must not imply otherwise. The reasons are free text — 1,110 distinct after folding over 3,003 rows — so a chip per reason is a thousand chips. Chips fold on trim + lowercase and show the folded form; the list below keeps each row's reason verbatim |
 | **Export CSV** and **Print day report** buttons | **Built.** CSV exports the period's orders, one row each, with the columns the overview shows. The print view reuses the existing legacy print route rather than a new template — see §1.6 |
 | **Custom dates** button | **Built**, as two date inputs in a popover. The period control and custom dates are one piece of URL state: `?period=custom&from=&to=` |
 | A **menu filter** chip group (All / À la carte / Take-away / Delivery) | **Built, from the real menus table**, not four hard-coded chips. `Report` already filters by menu id |
@@ -293,6 +293,11 @@ The sidebar (`admin/partials/bo_shell.twig`) gains a Reports link. The design's 
 entry that does not exist yet; leave it out.
 
 ### 1.6 Export CSV and print
+
+Two volumes Task 7 must handle, measured in Task 4: the **cancellation list is uncapped** by design, so a
+whole-era custom range returns **3,001 rows** in the payload and needs a cap or pagination; and the **categories
+panel publishes every section** (28 in a busy month, 43 era-wide) where the design shows seven plus "everything
+else" — capping in SQL would break the sum-to-headline property, so the cap belongs to the screen.
 
 - **CSV** is a second route, `GET /admin/api/reports/export`, taking the same query as §1.4 and answering
   `text/csv` with a `Content-Disposition` filename carrying the period. One row per order: time, table, waiter,
