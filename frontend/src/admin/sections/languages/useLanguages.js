@@ -5,11 +5,9 @@ import { useToast } from '../../lib/toast.js'
 import { useUrlState } from '../../lib/urlState.js'
 import { errorMessage, quietly } from '../../lib/errors.js'
 import { moveInList } from '../../lib/list.js'
-import { scopeRows, sortLanguages, summaryText, translationLanguages } from './languages.js'
+import { cellKey, scopeRows, sortLanguages, summaryText, TEXTS_TAB as TEXTS, translationLanguages } from './languages.js'
 
 const BASE = '/admin/api'
-/** The URL value of the Κείμενα tab (the copy key is `languages.tabs.strings`; the query parameter is the spec's). */
-const TEXTS = 'texts'
 /** The one value the strings endpoint's `only` filter takes; everything else is the whole store. */
 const UNTRANSLATED = 'untranslated'
 /** `LanguageInput::MAX_POSITION`: a position outside 0–999 is a 422. */
@@ -129,7 +127,16 @@ export function useLanguages(props) {
   const pages = ref(first.pages ?? 1)
   /** The cells whose write is out, as "<stringId>:<languageId>"; the editor shows each as working. */
   const pending = ref([])
-  const loading = ref(false)
+  /**
+   * How many reads are out — BOTH reads, counted rather than flagged.
+   *
+   * Counted, because a superseded page of strings must not take the flag down while the page the owner is waiting
+   * for is still out (each read clears only its own count). Both reads, because `loadLanguages()` is the progress
+   * re-read, and the table whose bars it is refetching is the one that has to say so: a flag that only covered
+   * `loadStrings()` would leave the Γλώσσες table announcing nothing at all.
+   */
+  const reads = ref(0)
+  const loading = computed(() => reads.value > 0)
 
   const url = useUrlState(['tab', 'q', 'only', 'page'])
   const { show } = useToast()
@@ -205,6 +212,28 @@ export function useLanguages(props) {
   // of its list and by everything that lands newer state over it, so a slow answer is dropped instead of reverting.
   let payloadSeq = 0
   let listSeq = 0
+  /**
+   * The language writes' own generation: bumped as each one is SENT, so an answer can be asked whether a newer
+   * write has gone out behind it.
+   *
+   * Nothing else here orders these four writes against each other. `payloadSeq` and `listSeq` order the two reads
+   * and `cellSeq` orders one cell's translations; two language writes in flight were applied in the order their
+   * answers happened to arrive. The default radio is a native radio group on purpose (arrow keys walk the column,
+   * and every stop fires `change`), so two `/default` PUTs in flight is the ordinary keyboard path, not a race —
+   * and the loser used to be the screen, which could name a default the server does not hold, with no symptom
+   * until a reload. §1.8 is the whole point of this screen.
+   *
+   * **Coupling worth naming:** send order is taken as the server's order. It is, because `public/index.php` calls
+   * `session_start()` and never closes the session early, so PHP holds the session file's lock for the whole
+   * request and same-browser writes are serialised in the order they arrive. A session handler without that lock
+   * would make two concurrent writes genuinely unordered, and then only a re-read after the last answer could make
+   * the screen agree with the server.
+   */
+  let writeSeq = 0
+  /** A token for a write about to be sent. Taken immediately before the call, never before a write may be declined. */
+  const nextWrite = () => ++writeSeq
+  /** Whether this write is still the newest one sent — i.e. whether it is the one that owns the screen. */
+  const isNewest = (token) => token === writeSeq
   // A saved translation moved `progress.interface` and the summary, and only the payload knows the new numbers. The
   // bars are on the other tab, so the re-read waits for the owner to go and look at them (the tab watcher below).
   let progressStale = false
@@ -222,9 +251,16 @@ export function useLanguages(props) {
    * Swaps a write's answer in: the languages, the catalogue and the summary together, never one of the three.
    * Returns false for an answer that is not the payload, so the caller reports it rather than blanking the screen.
    * The rows are sorted here too, so `languages` is in display order whatever order they arrived in.
+   *
+   * `token` is the write's own generation (`nextWrite()`), and an answer that is no longer the newest write's is
+   * **dropped here** rather than applied: this is the one place a payload lands, so no caller can forget to ask.
+   * A dropped answer is still a true answer — the write happened — so it returns true and the caller reports
+   * nothing; what the screen will show is the newest write's own payload. A read passes no token: it has
+   * `payloadSeq` for the same job.
    */
-  function apply(answer) {
+  function apply(answer, token = null) {
     if (!answer || !Array.isArray(answer.languages) || !Array.isArray(answer.catalog) || !answer.summary) return false
+    if (token !== null && !isNewest(token)) return true
     // Whatever lands here is newer than any payload read still out, so those are invalidated: a re-read started on a
     // tab switch must not come back a moment later and undo the write the owner made while waiting for it.
     payloadSeq++
@@ -250,12 +286,15 @@ export function useLanguages(props) {
    */
   async function loadLanguages() {
     const seq = ++payloadSeq
+    reads.value++
     try {
       const answer = await api.get(`${BASE}/languages`)
       if (seq !== payloadSeq) return
       apply(answer)
     } catch (e) {
       // The bars stay as they were; the next write or reload corrects them.
+    } finally {
+      reads.value--
     }
   }
 
@@ -274,7 +313,7 @@ export function useLanguages(props) {
     if (only.value === UNTRANSLATED) query.set('only', UNTRANSLATED)
     if (page.value !== 1) query.set('page', String(page.value))
     const qs = query.toString()
-    loading.value = true
+    reads.value++
     try {
       const answer = await api.get(`${BASE}/strings${qs === '' ? '' : `?${qs}`}`)
       if (seq !== listSeq) return
@@ -291,7 +330,7 @@ export function useLanguages(props) {
       if (seq !== listSeq) return
       refusal(e, true)
     } finally {
-      if (seq === listSeq) loading.value = false
+      reads.value--
     }
   }
 
@@ -323,13 +362,17 @@ export function useLanguages(props) {
   async function addLanguage(input) {
     const held = new Set(languages.value.map((l) => l.id))
     const sent = body(typeof input === 'string' ? { code: input } : input || {}, CREATE_FIELDS)
+    const token = nextWrite()
     let answer
     try {
       answer = await run(() => api.post(`${BASE}/languages`, sent))
     } catch (e) {
       return failed(e, loadLanguages)
     }
-    if (!apply(answer)) return refusal(null)
+    if (!apply(answer, token)) return refusal(null)
+    // A newer write is out: it owns the screen, and it will say what it did. Reading the list for the row this
+    // write added would name a row from a payload that is no longer on screen.
+    if (!isNewest(token)) return { ok: true }
     // The answer is the whole list, so the row that was added is the one whose id is new. An answer that names no new
     // row (a list the client already had) leaves the toast nameless, so what was submitted stands in for it.
     const created = languages.value.find((l) => !held.has(l.id))
@@ -342,13 +385,16 @@ export function useLanguages(props) {
     const row = form || {}
     if (row.id === null || row.id === undefined) return declined()
     const before = byId(row.id)
+    const token = nextWrite()
     let answer
     try {
       answer = await run(() => api.put(`${BASE}/languages/${row.id}`, body(row, SAVE_FIELDS)))
     } catch (e) {
       return failed(e, loadLanguages)
     }
-    if (!apply(answer)) return refusal(null)
+    if (!apply(answer, token)) return refusal(null)
+    // A newer write is out: it owns the screen, and its own toast is the one that names what the owner last asked for.
+    if (!isNewest(token)) return { ok: true }
     show(t('languages.toast.saved', { name: nameOf(byId(row.id) || before) }))
     return { ok: true }
   }
@@ -356,13 +402,17 @@ export function useLanguages(props) {
   /** Makes the row the default. Refused (409) for an inactive language, or one missing a mandatory menu name. */
   async function setDefault(id) {
     const before = byId(id)
+    const token = nextWrite()
     let answer
     try {
       answer = await run(() => api.put(`${BASE}/languages/${id}/default`))
     } catch (e) {
       return failed(e, loadLanguages)
     }
-    if (!apply(answer)) return refusal(null)
+    if (!apply(answer, token)) return refusal(null)
+    // A newer radio click is out — which is one arrow key away — so this payload was dropped, and naming this row
+    // as the default would be the screen and the toast disagreeing about which language the bill prints in.
+    if (!isNewest(token)) return { ok: true }
     show(t('languages.toast.defaultSet', { name: nameOf(byId(id) || before) }))
     return { ok: true }
   }
@@ -371,13 +421,16 @@ export function useLanguages(props) {
   async function removeLanguage(id) {
     // Read before the write: the answer no longer carries the row, so this is the only place its name is known.
     const victim = byId(id)
+    const token = nextWrite()
     let answer
     try {
       answer = await run(() => api.delete(`${BASE}/languages/${id}`))
     } catch (e) {
       return failed(e, loadLanguages)
     }
-    if (!apply(answer)) return refusal(null)
+    if (!apply(answer, token)) return refusal(null)
+    // A newer write is out: it owns the screen, and it will say what it did.
+    if (!isNewest(token)) return { ok: true }
     show(t('languages.toast.removed', { name: nameOf(victim) }))
     return { ok: true }
   }
@@ -403,13 +456,17 @@ export function useLanguages(props) {
     const lower = dir < 0 ? other : moved
     const [lo, hi] = swapPositions(upper, lower)
     let answer
+    let second
     try {
-      apply(await run(() => api.put(`${BASE}/languages/${upper.id}`, { position: lo })))
+      const firstToken = nextWrite()
+      apply(await run(() => api.put(`${BASE}/languages/${upper.id}`, { position: lo })), firstToken)
+      second = nextWrite()
       answer = await run(() => api.put(`${BASE}/languages/${lower.id}`, { position: hi }))
     } catch (e) {
       return failed(e, loadLanguages)
     }
-    if (!apply(answer)) return refusal(null)
+    // No toast either way, so there is nothing to suppress for a stale answer: apply() has already dropped it.
+    if (!apply(answer, second)) return refusal(null)
     return { ok: true }
   }
 
@@ -427,7 +484,7 @@ export function useLanguages(props) {
    * screen, and the next load will bring it with everything else.
    */
   async function setTranslation(stringId, languageId, text) {
-    const key = `${stringId}:${languageId}`
+    const key = cellKey(stringId, languageId)
     const seq = (cellSeq.get(key) || 0) + 1
     cellSeq.set(key, seq)
     pending.value = [...pending.value, key]

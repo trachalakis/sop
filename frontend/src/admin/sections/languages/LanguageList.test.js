@@ -223,6 +223,21 @@ describe('LanguageList', () => {
     expect(row(w, 12).find('[data-test="not-deletable"]').exists()).toBe(false)
   })
 
+  /**
+   * The same trap `ScopeTable`'s chips are tested against: a `title` on a non-focusable span is a hover
+   * affordance, and on this row it was the ONLY place the explanation lived — so a screen reader reached the end
+   * of the row, read an em dash and had nothing else to say about a missing button. The sentence is rendered.
+   */
+  it('gives the row with no × its explanation in text, not only in a hover', () => {
+    const cell = row(mountList(), 7).find('[data-test="not-deletable"]')
+    expect(cell.find('[data-test="not-deletable-why"]').text())
+      .toBe('Έχει μεταφράσεις ή είναι η προεπιλογή — απενεργοποιήστε την αντί να την αφαιρέσετε')
+    // Off screen, because the dash is the design and 81 characters do not fit a 44px column.
+    expect(cell.find('[data-test="not-deletable-why"]').classes()).toContain('bo-sr-only')
+    // And the dash itself is hidden from the reader that now has the sentence: it would read "— Έχει μεταφράσεις…".
+    expect(cell.find('[aria-hidden="true"]').text()).toBe('—')
+  })
+
   it('asks before removing, beside the row it would remove, and emits once', async () => {
     const w = mountList()
     await row(w, 12).find('[data-test="remove"]').trigger('click')
@@ -315,12 +330,30 @@ describe('LanguageList', () => {
     expect(w.emitted('move')).toEqual([[{ id: 12, direction: -1 }], [{ id: 12, direction: 1 }]])
   })
 
-  it('stops the arrows and the × while a write is out, and says the table is busy', () => {
+  it('stops the arrows, the switch and the × while a write is out, and says the table is busy', () => {
     const w = mountList({ busy: true })
     for (const button of w.findAll('.bo-reorder__btn')) expect(button.attributes('disabled')).toBeDefined()
     expect(row(w, 12).find('[data-test="remove"]').attributes('disabled')).toBeDefined()
+    // The switch is a write like the others. The radio is deliberately NOT disabled: it is a native radio group,
+    // and disabling it mid-write would break the arrow-key walk down the column — a stale answer is dropped by the
+    // composable's write token instead.
+    expect(row(w, 12).find('[data-test="active"]').attributes('disabled')).toBeDefined()
+    expect(row(w, 12).find('[data-test="default"]').attributes('disabled')).toBeUndefined()
     expect(w.find('section').attributes('aria-busy')).toBe('true')
     expect(mountList().find('section').attributes('aria-busy')).toBe('false')
+  })
+
+  /**
+   * `busy` counts the writes, so the table announced nothing at all while `loadLanguages()` was refetching the
+   * bars it draws — the one read whose answer this table is the only place to see.
+   */
+  it('says it is busy while its progress bars are being re-read, without stopping a single control', () => {
+    const w = mountList({ loading: true })
+    expect(w.find('section').attributes('aria-busy')).toBe('true')
+    // A read changes nothing, so nothing waits for it: the arrows, the switch and the × stay live.
+    for (const button of row(w, 12).findAll('.bo-reorder__btn')) expect(button.attributes('disabled')).toBeUndefined()
+    expect(row(w, 12).find('[data-test="active"]').attributes('disabled')).toBeUndefined()
+    expect(row(w, 12).find('[data-test="remove"]').attributes('disabled')).toBeUndefined()
   })
 
   it('renders a refusal beside the control that caused it, and on that row only', () => {
@@ -373,6 +406,16 @@ describe('LanguageList', () => {
     const faded = inactive.findAll(':scope > *').filter((cell) => !cell.classes().includes('bo-table__controls'))
     expect(faded.map((cell) => cell.classes()[0])).toEqual(['bo-lang__who', 'bo-lang__progress'])
     expect(inactive.find('[data-test="active-refusal"]').text()).toBe('Η γλώσσα δεν άλλαξε')
+  })
+
+  /**
+   * The bar is on screen at 390px too (the owner's checklist asks for it), which it cannot be while the cell
+   * carries the class that hides a column below 600px.
+   */
+  it('keeps the progress column at every width', () => {
+    const w = mountList()
+    expect(row(w, 12).find('.bo-lang__progress').classes()).not.toContain('bo-col-hide-narrow')
+    expect(w.find('.bo-table__head').html()).not.toContain('bo-col-hide-narrow')
   })
 
   it('explains what the order is for', () => {

@@ -2,7 +2,7 @@
 import { computed, reactive, watch } from 'vue'
 import { BoEmpty, BoIcon, BoSegmented } from '../../components/index.js'
 import { t, plural } from '../../lib/i18n.js'
-import { translationLanguages } from './languages.js'
+import { cellKey, translationLanguages } from './languages.js'
 
 /**
  * The Κείμενα tab: every translatable string in the store, one input per language the app translates into, saved
@@ -67,7 +67,12 @@ const columns = computed(() => translationLanguages(props.languages, props.sourc
 const filters = computed(() => [ALL, UNTRANSLATED].map((id) => ({ id, label: t(`languages.strings.filters.${id}`) })))
 const filter = computed(() => (props.only === UNTRANSLATED ? UNTRANSLATED : ALL))
 
-const keyOf = (stringId, languageId) => `${stringId}:${languageId}`
+/**
+ * The cell key, from the section's own helper rather than spelled out again here: `pending` and `errors` are both
+ * handed down keyed by it, and a format that drifted from the composable's would silently stop matching — no
+ * pending cells, no refusals, and nothing to throw.
+ */
+const keyOf = cellKey
 /** What the server holds for this cell. `columns()` in ListStrings fills a missing language with `''`, and so does this. */
 const textOf = (row, language) => {
   const stored = row.translations && row.translations[language.id]

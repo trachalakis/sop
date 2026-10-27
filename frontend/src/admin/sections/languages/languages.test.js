@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import el from '../../messages/el.js'
 import {
   sortLanguages, isSourceLanguage, translationLanguages, progressPercent, progressText, progressTone, summaryText, filterCatalog, scopeRows,
+  cellKey, TEXTS_TAB,
 } from './languages.js'
 
 // progress as the API sends it: [done, total] for each of the three kinds.
@@ -340,5 +341,25 @@ describe('the copy the later tasks call', () => {
       expect(typeof forms.one).toBe('string')
       expect(typeof forms.other).toBe('string')
     }
+  })
+})
+
+/**
+ * The two values the composable, the page and the editor all have to spell the same way. They are here so that the
+ * format is named ONCE: the literals in `useLanguages.test.js` (`pending` reads `'1:3'`) and in
+ * `StringEditor.test.js` (`pending: ['41:12']`, `errors: { '41:12': … }`) are each a consumer's own copy of it, and
+ * a change to this helper that did not match them would red those two files rather than silently stopping every
+ * pending mark and every refusal from rendering.
+ */
+describe('the values the three files share', () => {
+  it('keys a cell by string id, a colon and language id', () => {
+    expect(cellKey(1, 3)).toBe('1:3')
+    expect(cellKey(41, 12)).toBe('41:12')
+    // Two different cells never collide, which a separator-less key would: 1:23 and 12:3.
+    expect(cellKey(1, 23)).not.toBe(cellKey(12, 3))
+  })
+
+  it('names the Κείμενα tab as the spec\'s query parameter spells it', () => {
+    expect(TEXTS_TAB).toBe('texts')
   })
 })

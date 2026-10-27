@@ -237,6 +237,26 @@ describe('LanguagesApp', () => {
       expect(api.get).toHaveBeenCalledTimes(1)
       expect(api.get).toHaveBeenCalledWith('/admin/api/languages')
     })
+
+    /**
+     * The bars are the one thing on this screen a read changes, and `busy` counts writes only — so the table that
+     * is showing stale bars has to say so itself.
+     */
+    it('says the language table is busy while the progress bars are being re-read', async () => {
+      const w = mountApp()
+      await clickTab(w, 1)
+      api.put.mockResolvedValueOnce({ string: cancel({ translations: { 4: 'Cancel', 2: 'Abbrechen' } }) })
+      await type(w, 11, 4, 'Cancel')
+      const held = deferred()
+      api.get.mockReturnValueOnce(held.promise)
+
+      await clickTab(w, 0)
+
+      expect(table(w).attributes('aria-busy')).toBe('true')
+      held.resolve(payload())
+      await flushPromises()
+      expect(table(w).attributes('aria-busy')).toBe('false')
+    })
   })
 
   describe('adding a language', () => {
@@ -753,6 +773,65 @@ describe('LanguagesApp', () => {
       await clickTab(w, 0)
 
       expect(row(w, 2).find('[data-test="default-refusal"]').exists()).toBe(false)
+    })
+  })
+
+  /**
+   * The same thing a tab click does, done by the three controls that stay on the tab: each of them is reached by
+   * LEAVING a cell, which is what sends the write, and each refetches the page under the answer. 69 strings over a
+   * PAGE_SIZE of 50 is the live store, so the pager is on screen on day one.
+   */
+  describe('leaving a cell by moving the grid under it', () => {
+    const paged = () => props({ strings: firstPage({ total: 69, pages: 2 }) })
+
+    it('toasts a refusal whose cell the pager moved away: the Επόμενη click IS the blur that sent the write', async () => {
+      const w = mountApp(paged())
+      await clickTab(w, 1)
+      const answer = deferred()
+      api.put.mockReturnValueOnce(answer.promise)
+      // Page 2 holds the other string, so the cell that was typed into is not on it.
+      api.get.mockResolvedValueOnce({ strings: [save()], total: 69, page: 2, pages: 2 })
+      const input = cellInput(w, 11, 4)
+      await input.setValue('Cancel')
+      input.trigger('blur') // leaving the field is what saves it...
+      await hook(w, 'next').trigger('click') // ...and this is the click that did it
+      await flushPromises()
+      expect(hook(w, 'page').text()).toBe('Σελίδα 2 από 2')
+      expect(cellInput(w, 11, 4).exists()).toBe(false)
+
+      answer.reject(fail(422, 'validation', 'Μη έγκυρα στοιχεία', { translation: 'Έως 2000 χαρακτήρες' }))
+      await flushPromises()
+
+      // Nothing on page 2 could render it, so it is said out loud rather than lost.
+      expect(toast()).toBe('Έως 2000 χαρακτήρες')
+      expect(w.findAll('[data-test^="error-"]')).toHaveLength(0)
+
+      // And back on page 1 there is no red sentence beside a stored value nobody refused.
+      api.get.mockResolvedValueOnce(firstPage({ total: 69, pages: 2 }))
+      await hook(w, 'prev').trigger('click')
+      await flushPromises()
+      expect(cellInput(w, 11, 4).element.value).toBe('')
+      expect(cellError(w, 11, 4).exists()).toBe(false)
+    })
+
+    it('toasts one whose rows the search box replaced, for the same reason', async () => {
+      const w = mountApp(paged())
+      await clickTab(w, 1)
+      const answer = deferred()
+      api.put.mockReturnValueOnce(answer.promise)
+      api.get.mockResolvedValueOnce({ strings: [], total: 0, page: 1, pages: 1 })
+      const input = cellInput(w, 11, 4)
+      await input.setValue('Cancel')
+      input.trigger('blur')
+      await hook(w, 'search').setValue('ωωω') // the click into the search box blurred the cell
+      await flushPromises()
+      expect(cellInput(w, 11, 4).exists()).toBe(false)
+
+      answer.reject(fail(422, 'validation', 'Μη έγκυρα στοιχεία', { translation: 'Έως 2000 χαρακτήρες' }))
+      await flushPromises()
+
+      expect(toast()).toBe('Έως 2000 χαρακτήρες')
+      expect(w.findAll('[data-test^="error-"]')).toHaveLength(0)
     })
   })
 })

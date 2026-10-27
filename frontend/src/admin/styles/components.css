@@ -521,8 +521,39 @@
   .bo-lang__radio { min-height: var(--bo-tap); }
 }
 @media (max-width: 599.98px) {
-  /* The bar goes, as the items table drops its own wide columns; the two controls and the × stay. */
-  .bo-table--languages { --bo-cols: 36px minmax(0, 1fr) 104px 104px 44px; }
+  /*
+     One line per cell instead of a column each, because at 390px there is no room for columns: a row has 324px to
+     play with (390 − 32 page padding − 2 card border − 32 row padding), and 36 + 104 + 104 + 44 of fixed track plus
+     four 10px gaps came to 328 — so `minmax(0, 1fr)` resolved to 0, the name vanished and `.bo-table { overflow:
+     hidden }` clipped what was left (this table has no `.bo-table__scroll` wrapper; only the strings grid does).
+     36 + 44 + two gaps leaves 224px for the name, and the default cell's missing-names warning gets the full 278px
+     rather than wrapping an 85-character sentence down a 104px column.
+
+     Still one row, with one border and the arrows as its left rail: the Γλώσσες row does not stack into a card.
+  */
+  .bo-table--languages { --bo-cols: 36px minmax(0, 1fr) 44px; }
+  .bo-table--languages .bo-table__row {
+    grid-template-areas:
+      "order who      remove"
+      "order default  default"
+      "order active   active"
+      "order progress progress";
+    row-gap: 6px;
+  }
+  .bo-table--languages .bo-table__row > .bo-reorder { grid-area: order; }
+  .bo-table--languages .bo-lang__who { grid-area: who; }
+  .bo-table--languages .bo-lang__cell--default { grid-area: default; }
+  .bo-table--languages .bo-lang__cell--active { grid-area: active; }
+  .bo-table--languages .bo-lang__progress { grid-area: progress; }
+  .bo-table--languages .bo-table__row > .bo-table__right { grid-area: remove; }
+  /*
+     The head is the caveat band at this width. A column label would stand over a cell that is no longer in its
+     column, and every cell says what it is in its own words anyway — the checked radio reads «Προεπιλογή», the
+     switch Ενεργή/Ανενεργή, the bar its percentage. The Default header is the one that stays: it carries the note,
+     and it is the `aria-describedby` target every radio points at.
+  */
+  .bo-table--languages .bo-table__head { grid-template-columns: minmax(0, 1fr); }
+  .bo-table--languages .bo-table__head > span:not(.bo-lang__head-default) { display: none; }
 }
 
 /* ===== Κείμενα: the string editor ===== */

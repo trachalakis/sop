@@ -5,6 +5,24 @@ import { normalize } from '../../lib/text.js'
 const KINDS = Object.freeze(['interface', 'items', 'sections'])
 
 /**
+ * The URL value of the Κείμενα tab (the copy key is `languages.tabs.strings`; this spelling is the spec's query
+ * parameter). One constant, because the composable writes it into the URL and the page decides which tab body to
+ * mount by comparing against it: two copies that drift leave a tab that cannot be left.
+ */
+export const TEXTS_TAB = 'texts'
+
+/**
+ * What a cell of the Κείμενα grid goes by, everywhere: the composable's `pending` and `cellSeq`, the page's
+ * `stringErrors`, and the editor's lookup of both.
+ *
+ * One function and not three literals. Each of the three built this string for itself, and nothing compares the
+ * formats — so a drift in any one of them would not throw and no test would name it: the inputs would simply stop
+ * going pending and the refusals would stop rendering, which is the silent-failure shape this screen has paid for
+ * more than once.
+ */
+export const cellKey = (stringId, languageId) => `${stringId}:${languageId}`
+
+/**
  * Position, then id, so the list never reshuffles. Returns a copy.
  *
  * THE COLUMN ORDER OF THE Κείμενα TAB COMES FROM HERE, never from iterating a string's `translations` object. That

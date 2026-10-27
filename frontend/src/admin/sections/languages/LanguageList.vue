@@ -15,8 +15,17 @@ const props = defineProps({
   languages: { type: Array, required: true },
   /** The two-letter code the app's texts are written in: that language is the source, and has nothing to translate. */
   sourceCode: { type: String, default: null },
-  /** A write is out: the arrows and the × stop, because moveLanguage() declines a second move rather than queueing it. */
+  /** A write is out: the arrows, the switches and the × stop, because moveLanguage() declines a second move rather than queueing it. */
   busy: { type: Boolean, default: false },
+  /**
+   * A read is out, which is said to assistive technology and to nothing else.
+   *
+   * Separate from `busy` because `busy` also stops the controls, and a re-read must not: the only read that lands
+   * here is `loadLanguages()`, which refetches the progress bars and the summary after a translation moved them.
+   * `busy` counts writes alone, so without this the table announced nothing at all while its bars were being
+   * refetched — the gap `StringEditor` closed with `busy || loading`.
+   */
+  loading: { type: Boolean, default: false },
   /**
    * What the server refused, by the control that asked for it: `{default|active|remove: {id, message}}`.
    * Each one renders in that row's own cell, beside the control that caused it — a refusal under the table is a
@@ -94,7 +103,7 @@ function removeRow(id) {
 </script>
 
 <template>
-  <section ref="table" class="bo-card bo-table bo-table--languages" :aria-label="t('languages.title')" :aria-busy="busy ? 'true' : 'false'">
+  <section ref="table" class="bo-card bo-table bo-table--languages" :aria-label="t('languages.title')" :aria-busy="busy || loading ? 'true' : 'false'">
     <div class="bo-table__head">
       <span data-test="head">{{ t('languages.list.columns.order') }}</span>
       <span data-test="head">{{ t('languages.list.columns.language') }}</span>
@@ -108,7 +117,7 @@ function removeRow(id) {
         <span class="bo-lang__head-note" data-test="default-note">{{ t('languages.list.defaultNote') }}</span>
       </span>
       <span data-test="head">{{ t('languages.list.columns.active') }}</span>
-      <span class="bo-col-hide-narrow" data-test="head">{{ t('languages.list.columns.progress') }}</span>
+      <span data-test="head">{{ t('languages.list.columns.progress') }}</span>
       <span data-test="head"></span>
     </div>
 
@@ -141,7 +150,7 @@ function removeRow(id) {
           direct-child selector, so a class on the switch itself does nothing and the one control that reactivates
           a language — and any refusal under it — would be shown at half opacity.
         -->
-        <span class="bo-lang__cell bo-table__controls" data-test="default-cell">
+        <span class="bo-lang__cell bo-lang__cell--default bo-table__controls" data-test="default-cell">
           <!--
             A real radio: the group is the shared `name`, not a common ancestor, so arrow keys walk the column
             although every option is in a different grid row. Its accessible name is the language, never the
@@ -176,10 +185,11 @@ function removeRow(id) {
           <span v-if="refusalFor('default', row.language.id)" class="bo-error bo-lang__refusal" data-test="default-refusal">{{ refusalFor('default', row.language.id) }}</span>
         </span>
 
-        <span class="bo-lang__cell bo-table__controls" data-test="active-cell">
+        <span class="bo-lang__cell bo-lang__cell--active bo-table__controls" data-test="active-cell">
           <BoSwitch
             v-if="!row.language.isDefault"
             data-test="active"
+            :disabled="busy"
             :model-value="row.language.isActive"
             :label="t('languages.list.activeLabel', { name: row.name })"
             @update:model-value="emit('save', { id: row.language.id, isActive: $event })"
@@ -188,7 +198,7 @@ function removeRow(id) {
           <span v-if="refusalFor('active', row.language.id)" class="bo-error bo-lang__refusal" data-test="active-refusal">{{ refusalFor('active', row.language.id) }}</span>
         </span>
 
-        <span class="bo-lang__progress bo-col-hide-narrow">
+        <span class="bo-lang__progress">
           <span class="bo-lang__bar-row">
             <span
               class="bo-progress"
@@ -216,8 +226,18 @@ function removeRow(id) {
             :aria-label="t('languages.list.remove', { name: row.name })"
             @click="confirming = row.language.id"
           ><BoIcon name="close" :size="16" /></button>
-          <!-- No × at all for a language that holds translations or is the default: the hint says what to do instead. -->
-          <span v-else class="bo-lang__nodelete" data-test="not-deletable" :title="t('languages.list.notDeletable')">—</span>
+          <!--
+            No × at all for a language that holds translations or is the default: the hint says what to do instead.
+
+            The em dash is for the eye and the `title` for the mouse; neither reaches a screen reader, which on a
+            non-focusable span reads the dash alone and nothing else — the trap `ScopeTable`'s chips are tested
+            against. So the sentence itself is rendered, off screen, and the dash is hidden from the reader that
+            now has something to say.
+          -->
+          <span v-else class="bo-lang__nodelete" data-test="not-deletable" :title="t('languages.list.notDeletable')">
+            <span aria-hidden="true">—</span>
+            <span class="bo-sr-only" data-test="not-deletable-why">{{ t('languages.list.notDeletable') }}</span>
+          </span>
         </span>
       </div>
 

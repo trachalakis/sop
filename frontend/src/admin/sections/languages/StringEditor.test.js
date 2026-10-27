@@ -413,6 +413,26 @@ describe('StringEditor', () => {
     expect(hook(mountEditor({ strings: [], total: 0, page: 2, pages: 2 }), 'empty').text()).toBe('Δεν υπάρχουν κείμενα ακόμη.')
   })
 
+  /**
+   * The gone page's only way back. `pages > 1` already holds in the test above, so the `page > pages` clause was
+   * doing nothing there — and it is the whole thing here: one page of results and a hand-edited `?page=2` leaves a
+   * grid saying "this page no longer exists" with no control on screen to leave it by.
+   */
+  it('keeps the pager on a page that no longer exists, even where the result is a single page', async () => {
+    const w = mountEditor({ strings: [], total: 69, page: 2, pages: 1 })
+    expect(hook(w, 'page').text()).toBe('Σελίδα 2 από 1')
+    expect(hook(w, 'empty').text()).toBe('Αυτή η σελίδα δεν υπάρχει πια. Γυρίστε στην προηγούμενη.')
+    await hook(w, 'prev').trigger('click')
+    expect(w.emitted('update:page')).toEqual([[1]])
+  })
+
+  /** The cap on `prev`, which is what "walks back in one click rather than thirty-eight" means. */
+  it('walks back from a hand-edited ?page=40 to the last page there is, in one click', async () => {
+    const w = mountEditor({ strings: [], total: 69, page: 40, pages: 2 })
+    await hook(w, 'prev').trigger('click')
+    expect(w.emitted('update:page')).toEqual([[2]])
+  })
+
   it('asks for a language instead of a grid when nothing is active to translate into', () => {
     const w = mountEditor({ languages: [el, italian] })
     expect(hook(w, 'no-languages').text()).toBe('Δεν υπάρχει ενεργή γλώσσα για μετάφραση. Προσθέστε ή ενεργοποιήστε μία στις Γλώσσες.')

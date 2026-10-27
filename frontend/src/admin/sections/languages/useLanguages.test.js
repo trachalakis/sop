@@ -391,6 +391,39 @@ describe('useLanguages', () => {
       expect(api.get).not.toHaveBeenCalled()
       expect(m.languages.value.filter((l) => l.isDefault).map((l) => l.id)).toEqual([1])
     })
+
+    /**
+     * Two writes in flight, answering in the other order — the ordinary keyboard path, because the default radio is
+     * a real radio group and an arrow key checks the next one immediately, firing `change` at every stop.
+     *
+     * Nothing used to order these two against each other: `payloadSeq`/`listSeq` order the reads and `cellSeq`
+     * orders one cell's translations, so the payload that happened to arrive LAST won. That is the screen naming a
+     * default the server does not hold, with no symptom until a reload — and §1.8 is the whole point of the screen.
+     */
+    it('drops a write answer a newer write has overtaken, so the screen cannot name a default the server no longer holds', async () => {
+      const m = useLanguages(props())
+      const slow = deferred()
+      const fast = deferred()
+      api.put.mockReturnValueOnce(slow.promise).mockReturnValueOnce(fast.promise)
+
+      // Deutsch first, then English: English is the last thing the owner asked for, and — the session file being
+      // locked for the whole request — the last thing the server hears.
+      const german_ = m.setDefault(3)
+      const english_ = m.setDefault(2)
+
+      // The newer write answers first...
+      fast.resolve(payload({ languages: [greek({ isDefault: false, deletable: true }), english({ isDefault: true }), german()] }))
+      expect(await english_).toEqual({ ok: true })
+      // ...and the older one lands afterwards, carrying the state the server held before English's write.
+      slow.resolve(payload({ languages: [greek({ isDefault: false, deletable: true }), english(), german({ isDefault: true })] }))
+      expect(await german_).toEqual({ ok: true })
+
+      expect(m.languages.value.filter((l) => l.isDefault).map((l) => l.id)).toEqual([2])
+      expect(m.summary.value.defaultCode).toBe('en')
+      expect(m.summaryLine.value).toBe('3 γλώσσες · English είναι η προεπιλογή · 3 ενεργές')
+      // And the overtaken write says nothing: its toast would name Deutsch over a screen that reads English.
+      expect(toast()).toBe('Προεπιλογή · English')
+    })
   })
 
   /* ---- removing ---- */

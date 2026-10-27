@@ -110,6 +110,48 @@ describe('design system css', () => {
     expect(narrow).not.toContain('min-width')
   })
 
+  /**
+   * The 390px arithmetic, because jsdom applies no stylesheet and nothing else in the suite can see a clipped row.
+   *
+   * A `.bo-table__row` has 324px to lay out at 390px: 390 less 32px of `.bo-page` padding, 2px of `.bo-card`
+   * border and 32px of its own padding. The template this replaced asked for 36 + 104 + 104 + 44 of fixed track
+   * plus four 10px gaps — 328 — so `minmax(0, 1fr)` resolved to 0, the language name disappeared and
+   * `.bo-table { overflow: hidden }` clipped the rest, there being no `.bo-table__scroll` around this table.
+   */
+  it('fits the narrow language row inside a 390px screen, with a line for every cell', () => {
+    const css = read('components.css')
+    const rules = [...css.matchAll(/\.bo-table--languages\s*\{([^}]*)\}/g)].map((m) => m[1])
+    expect(rules.length).toBeGreaterThan(1)
+    const narrow = rules[rules.length - 1]
+    const AVAILABLE = 324
+    const GAP = 10
+    // Split on the spaces between tracks, not the one inside `minmax(0, 1fr)`.
+    const tracks = narrow.match(/--bo-cols:\s*([^;]+)/)[1].trim().split(/\s+(?![^(]*\))/)
+    const fixed = tracks.filter((track) => /^\d+px$/.test(track)).reduce((n, track) => n + parseInt(track, 10), 0)
+    const gaps = (tracks.length - 1) * GAP
+    expect(fixed + gaps).toBeLessThan(AVAILABLE)
+    // And what is left over is a column a name can live in, not the last four pixels of the row.
+    expect(AVAILABLE - fixed - gaps).toBeGreaterThanOrEqual(180)
+
+    const row = css.match(/\.bo-table--languages \.bo-table__row\s*\{([^}]*)\}/)[1]
+    const lines = [...row.match(/grid-template-areas:([^;]+);/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1].trim().split(/\s+/))
+    // One row of the table, laid out over four lines — it does not stack into a card.
+    expect(lines).toHaveLength(4)
+    for (const line of lines) expect(line, line.join(' ')).toHaveLength(tracks.length)
+    const span = (name) => lines.flat().filter((cell) => cell === name).length
+    // The radio, the switch and the bar each take the full width: the missing-names warning is an 85-character
+    // sentence, and a 104px column wrapped it down some seven lines. The bar is here at all — at this width it
+    // used to be dropped, and the owner's checklist asks for it.
+    for (const cell of ['default', 'active', 'progress']) expect(span(cell), cell).toBe(2)
+    // The arrows are the row's left rail rather than a line of their own.
+    expect(span('order')).toBe(4)
+
+    // The head is the caveat band at this width, and the Default header is the cell that stays: it carries the
+    // note AND the `aria-describedby` target every radio points at.
+    const head = css.match(/\.bo-table--languages \.bo-table__head > span:not\(\.bo-lang__head-default\)\s*\{([^}]*)\}/)
+    expect(head[1]).toMatch(/display:\s*none/)
+  })
+
   it('the person\'s name in the staff table truncates like the line under it, so a long bold name cannot run into the roles column', () => {
     const css = read('components.css')
     const rule = [...css.matchAll(/\.bo-people__who-text\s*>\s*\.bo-table__name\s*\{([^}]*)\}/g)].map((m) => m[1])

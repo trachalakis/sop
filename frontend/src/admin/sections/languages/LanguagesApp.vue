@@ -7,6 +7,7 @@ import AddLanguage from './AddLanguage.vue'
 import LanguageList from './LanguageList.vue'
 import ScopeTable from './ScopeTable.vue'
 import StringEditor from './StringEditor.vue'
+import { cellKey, TEXTS_TAB as TEXTS } from './languages.js'
 import { useLanguages } from './useLanguages.js'
 
 /**
@@ -41,9 +42,6 @@ const {
   strings: stringRows, total, pages, pending, busy, loading,
   addLanguage, saveLanguage, setDefault, removeLanguage, moveLanguage, setTranslation,
 } = useLanguages(props)
-
-/** The URL value of the Κείμενα tab, as `useLanguages` writes it. */
-const TEXTS = 'texts'
 
 const tabList = computed(() => [
   { id: 'languages', label: t('languages.tabs.languages') },
@@ -160,8 +158,6 @@ async function onAdd(input) {
  */
 const stringErrors = ref({})
 
-const cellKey = (stringId, languageId) => `${stringId}:${languageId}`
-
 /**
  * Drops one cell's refusal, as a new object so the change registers. Returns whether there was one to drop, so the
  * caller only waits for a render that is actually happening.
@@ -190,21 +186,29 @@ function cellMessage(result) {
   return fields.translation || fields.languageId || result.message || t('common.error.generic')
 }
 
-/* ---- what a tab change takes with it ---- */
+/* ---- what leaving a cell takes with it ---- */
 
 /**
- * Which mounting of the tab bodies is on screen, bumped by every tab change.
+ * Which view of the store is on screen: the tab, the search, the filter and the page, as one value.
  *
- * A tab change unmounts the tab it leaves, and takes that tab's own state with it — `StringEditor`'s `drafts` map
- * above all, which is the only place the owner's un-stored text lives. Both refusal maps live up here and would
- * otherwise outlive the control that asked and the value that was refused, so a switch clears them: a message
- * whose text has gone points at a value that was never refused, which is worse than no message at all.
+ * **The one choke point**, the way `columnKey()` is the one choke point for the column reload. Every one of these
+ * four is reached by *leaving a cell*, which is what sends the write: clicking the other tab, clicking "Επόμενη",
+ * clicking a filter chip, typing in the search box. The tab unmounts `StringEditor` outright and the other three
+ * refetch the page under the answer, and all four take `drafts` with them — the only place the owner's un-stored
+ * text lives — so a refusal that lands afterwards has neither the control that asked nor the value that was
+ * refused. A watcher per control would be three more places to forget; one derived value cannot be.
  *
- * The counter is what tells a write's answer whether the grid it came from is still mounted. `tab.value !== TEXTS`
- * alone would miss the round trip — away and back while one write is out — which drops the drafts just the same.
+ * The page's two refusal maps live up here and would otherwise outlive both, so a view change clears them: a
+ * message whose text has gone points at a value that was never refused, which is worse than no message at all.
+ *
+ * The counter is what tells a write's answer whether the grid it came from is still on screen. `tab.value !== TEXTS`
+ * alone would miss the round trip — away and back while one write is out — which drops the drafts just the same,
+ * and it misses the pager and the filters entirely.
  */
+const viewKey = computed(() => [tab.value, q.value, only.value, page.value].join('\u0000'))
+
 let generation = 0
-watch(tab, () => {
+watch(viewKey, () => {
   generation++
   refusals.value = {}
   stringErrors.value = {}
@@ -224,9 +228,10 @@ async function onTranslate({ stringId, languageId, text }) {
     clearCell(key)
     return
   }
-  // The grid that asked is gone — and this is the ordinary way out of a cell, not a race: clicking the other tab
-  // IS what blurs the input and sends the write. Nothing is mounted to carry the message and the text it refused
-  // died with the drafts, so it toasts, exactly as a refused reorder does.
+  // The grid that asked is gone — and this is the ordinary way out of a cell, not a race: the click on the other
+  // tab, on "Επόμενη" or on a filter chip IS what blurs the input and sends the write. Nothing is mounted to carry
+  // the message, or the rows under it have been replaced and the text it refused died with the drafts, so it
+  // toasts, exactly as a refused reorder does.
   if (sentOn !== generation) {
     show(cellMessage(result))
     return
@@ -275,6 +280,7 @@ async function onTranslate({ stringId, languageId, text }) {
         :languages="languages"
         :source-code="sourceCode"
         :busy="busy"
+        :loading="loading"
         :refusals="refusals"
         @save="onSave"
         @default="onDefault"
