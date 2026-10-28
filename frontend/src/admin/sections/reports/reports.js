@@ -44,7 +44,9 @@ export function count(n) {
 
 /** A fixed number of decimals with a comma: (2.6) -> "2,6". */
 export function decimal(n, digits = 1) {
-  return finite(n).toFixed(digits).replace('.', ',')
+  const text = finite(n).toFixed(digits)
+  // Same rule as money, money0 and percent: a sign belongs only to a figure that survives rounding.
+  return (Number(text) === 0 ? text.replace('-', '') : text).replace('.', ',')
 }
 
 // Which way is good. A delta is a comparison, not a colour: more sales is good, more cancellations is not.
@@ -54,33 +56,46 @@ const BETTER = {
   tables: 'up',
   guestSales: 'up',
   guests: 'up',
-  avgPerTable: 'up',
+  perTable: 'up',
   perGuest: 'up',
   cancelledAmount: 'down',
   cancelledCount: 'down',
 }
 
+// A figure that can be compared: present and finite. null is "nothing there", not zero.
+const usable = (n) => n !== null && n !== undefined && Number.isFinite(Number(n))
+
+// Past this the exact figure tells the owner nothing the cap does not, and the chip is narrow.
+const CAP = 999
+
 const noComparison = () => ({ text: t('reports.delta.none'), tone: 'neutral' })
 
 /**
- * The change of `value` against `comparison`, as the chip's text and tone. `comparison` is null when there is
- * nothing to compare with (the ordinary case for a custom range) and the answer is then the no-comparison text,
- * never NaN or +∞; so is a comparison of zero against something, which no percentage can express. A metric this
- * does not know is shown but never coloured.
+ * The change of `value` against `comparison`, as the chip's text and tone. `metric` is a key of the payload (`sales`,
+ * `perTable`, `cancelledCount`...) and says which way is good; one this does not know, or none, throws, and it throws
+ * before anything else is looked at. A custom range has no comparison and so returns early, which would let a typo
+ * pass silently on every custom range and only fail on a week or a month: checked first, it fails on the first render
+ * in any period.
+ *
+ * The answer is the no-comparison text, neutral, when `comparison` is null (the ordinary case for a custom range) or
+ * not finite, when it is zero against something (no percentage expresses that), and when `value` itself is not
+ * finite: a malformed payload is not a fall of 100%. The text is capped at ">+999%" / "<-999%"; the tone is not.
  */
 export function delta(value, comparison, metric) {
-  if (comparison === null || comparison === undefined || !Number.isFinite(Number(comparison))) return noComparison()
+  if (!Object.hasOwn(BETTER, metric)) throw new Error(`delta(): unknown metric "${metric}"`)
+  if (!usable(comparison) || !usable(value)) return noComparison()
   const was = Number(comparison)
-  const now = finite(value)
+  const now = Number(value)
   if (was === 0 && now !== 0) return noComparison()
 
   const change = was === 0 ? 0 : ((now - was) / Math.abs(was)) * 100
   const rounded = Math.round(Math.abs(change)) * Math.sign(change)
   if (rounded === 0) return { text: '0%', tone: 'neutral' }
 
-  const better = BETTER[metric]
-  const tone = better === undefined ? 'neutral' : (rounded > 0) === (better === 'up') ? 'good' : 'bad'
-  return { text: (rounded > 0 ? '+' : '-') + Math.abs(rounded) + '%', tone }
+  const tone = (rounded > 0) === (BETTER[metric] === 'up') ? 'good' : 'bad'
+  const size = Math.abs(rounded)
+  const text = size > CAP ? (rounded > 0 ? '>+' : '<-') + CAP + '%' : (rounded > 0 ? '+' : '-') + size + '%'
+  return { text, tone }
 }
 
 /** The y-axis step for a tallest bar of `max`: the design's ladder, 100 / 200 / 500 / 1000. */
@@ -100,8 +115,14 @@ export function axisLabel(n) {
 
 /**
  * Pixel heights for a row of bars. The axis tops out at the tallest bucket rounded up to the step, and the bars
- * scale to that, not to the tallest bucket. Every bar is at least 2px, so a quiet hour is visible and an empty one
- * is a sliver rather than a gap. `mid` is the middle tick.
+ * scale to that, not to the tallest bucket. A non-zero bucket is at least 2px, so a quiet hour is visible; an empty
+ * one is 0px, a zero-height bar and not a gap (the spec's own words), because the grid is 24 hours wide and the
+ * restaurant opens at 05:00, and a 2px stub across every closed hour would imply activity that did not happen.
+ * `mid` is the middle tick.
+ *
+ * `heights[i]` is the height of the fill only, not of the button: each bar is a <button> that must be hovered,
+ * clicked, focused and arrowed across all 24 hours, and a 0px button can be none of those. The button spans the full
+ * column and the fill sits inside it.
  */
 export function barHeights(buckets, pixels) {
   const values = (buckets || []).map((b) => finite(b))
@@ -109,7 +130,8 @@ export function barHeights(buckets, pixels) {
   const step = axisStep(max)
   const top = Math.max(step, Math.ceil(max / step) * step)
   return {
-    heights: values.map((v) => Math.max(2, Math.round((v / top) * pixels))),
+    // A negative is not > 0, so it takes the zero branch: no clamp is needed, and none should be added back.
+    heights: values.map((v) => (v > 0 ? Math.max(2, Math.round((v / top) * pixels)) : 0)),
     top,
     mid: top / 2,
   }

@@ -33,6 +33,11 @@ describe('money0', () => {
     expect(money0(-1234.5)).toBe('-€1.235')
     expect(money0(null)).toBe('€0')
   })
+
+  it('never prints a negative zero: a sign belongs only to an amount that survives rounding', () => {
+    expect(money0(-0.4)).toBe('€0')
+    expect(money0(-0.5)).toBe('-€1')
+  })
 })
 
 describe('percent', () => {
@@ -60,11 +65,24 @@ describe('count and decimal', () => {
     expect(count(null)).toBe('0')
   })
 
+  it('count keeps the sign of a negative', () => {
+    expect(count(-1)).toBe('-1')
+    expect(count(-1234)).toBe('-1.234')
+    expect(count(-0.4)).toBe('0')
+  })
+
   it('decimal writes a comma and a fixed number of digits', () => {
     expect(decimal(2.6)).toBe('2,6')
     expect(decimal(3)).toBe('3,0')
     expect(decimal(0.333, 2)).toBe('0,33')
     expect(decimal(NaN)).toBe('0,0')
+  })
+
+  it('decimal keeps the sign of a negative, and never prints a negative zero', () => {
+    expect(decimal(-2.6)).toBe('-2,6')
+    expect(decimal(-0.04)).toBe('0,0')
+    expect(decimal(-0.0001, 0)).toBe('0')
+    expect(decimal(-0.05)).toBe('-0,1')
   })
 })
 
@@ -96,15 +114,52 @@ describe('delta', () => {
   })
 
   it('every measured and derived figure of the screen reads up as good', () => {
-    for (const metric of ['sales', 'tableSales', 'tables', 'guestSales', 'guests', 'avgPerTable', 'perGuest']) {
+    for (const metric of ['sales', 'tableSales', 'tables', 'guestSales', 'guests', 'perTable', 'perGuest']) {
       expect(delta(150, 100, metric), metric).toEqual({ text: '+50%', tone: 'good' })
       expect(delta(50, 100, metric), metric).toEqual({ text: '-50%', tone: 'bad' })
     }
   })
 
-  it('a metric it does not know is shown but never coloured', () => {
-    expect(delta(120, 100, 'mystery')).toEqual({ text: '+20%', tone: 'neutral' })
-    expect(delta(80, 100)).toEqual({ text: '-20%', tone: 'neutral' })
+  it('a metric it does not know, or none, throws: a typo must not become a figure that is shown but never coloured', () => {
+    expect(() => delta(120, 100, 'mystery')).toThrow(/mystery/)
+    expect(() => delta(80, 100)).toThrow()
+    // avgPerTable is the el.js copy key, not a name in the payload
+    expect(() => delta(150, 100, 'avgPerTable')).toThrow()
+    // a name inherited from Object.prototype is not a metric either
+    expect(() => delta(150, 100, 'toString')).toThrow()
+  })
+
+  it('the metric is checked before the comparison, so a typo fails on a custom range too, which has none', () => {
+    expect(() => delta(500, null, 'mystery')).toThrow()
+    expect(() => delta(500, undefined, 'mystery')).toThrow()
+    expect(() => delta(500, NaN)).toThrow()
+    expect(() => delta(500, 0, 'mystery')).toThrow()
+    expect(() => delta(null, null, 'mystery')).toThrow()
+    expect(delta(500, null, 'sales')).toEqual({ text: 'χωρίς σύγκριση', tone: 'neutral' })
+  })
+
+  it('a negative comparison is measured against its size, not its sign', () => {
+    // (-5 - -10) / |-10| = +50%: dividing by the signed -10 would read -50% and call a recovery bad
+    expect(delta(-5, -10, 'sales')).toEqual({ text: '+50%', tone: 'good' })
+    expect(delta(-15, -10, 'sales')).toEqual({ text: '-50%', tone: 'bad' })
+  })
+
+  it('a value that is not a number is no comparison, not a fall of 100%', () => {
+    for (const value of [null, undefined, NaN, Infinity, 'abc']) {
+      expect(delta(value, 100, 'sales'), String(value)).toEqual({ text: 'χωρίς σύγκριση', tone: 'neutral' })
+      expect(delta(value, 100, 'cancelledAmount'), String(value)).toEqual({ text: 'χωρίς σύγκριση', tone: 'neutral' })
+    }
+    expect(delta(0, 100, 'sales')).toEqual({ text: '-100%', tone: 'bad' })
+  })
+
+  it('caps the text at 999% for the narrow chip and leaves the tone alone', () => {
+    expect(delta(1099, 100, 'sales')).toEqual({ text: '+999%', tone: 'good' })
+    expect(delta(1100, 100, 'sales')).toEqual({ text: '>+999%', tone: 'good' })
+    expect(delta(1, 1e-9, 'sales')).toEqual({ text: '>+999%', tone: 'good' })
+    expect(delta(15, 0.1, 'cancelledAmount')).toEqual({ text: '>+999%', tone: 'bad' })
+    expect(delta(-1100, 100, 'sales')).toEqual({ text: '<-999%', tone: 'bad' })
+    expect(delta(-1100, 100, 'cancelledAmount')).toEqual({ text: '<-999%', tone: 'good' })
+    expect(delta(-899, 100, 'sales')).toEqual({ text: '-999%', tone: 'bad' })
   })
 
   it('a change that rounds to nothing is flat and neutral, with no sign and no "-0%"', () => {
@@ -149,13 +204,15 @@ describe('axisLabel', () => {
 describe('barHeights', () => {
   it('scales to the axis top, which is the tallest bucket rounded up to the step, not to the tallest bucket', () => {
     // max 900 -> step 500 -> top 1000. Scaled to 900 the 250 would be 50px and the tallest 180px.
-    expect(barHeights([0, 1, 250, 900], 180)).toEqual({ heights: [2, 2, 45, 162], top: 1000, mid: 500 })
+    expect(barHeights([0, 1, 250, 900], 180)).toEqual({ heights: [0, 2, 45, 162], top: 1000, mid: 500 })
   })
 
-  it('keeps a non-zero bucket visible at 2px, however small, and gives an empty hour the same sliver rather than a gap', () => {
-    // 1 of 1000 is 0.18px: rounded it vanishes, and only the minimum keeps it. 0 stays a bar too.
+  it('keeps a non-zero bucket visible at 2px, however small, and an empty hour is a zero-height bar, not a 2px stub', () => {
+    // 1 of 1000 is 0.18px: rounded it vanishes, and only the minimum keeps it. 0 is 0: the restaurant opens at 05:00,
+    // and a stub in every closed hour would imply sales that did not happen. One fixture holds both on purpose: with
+    // only zeros, or only tiny buckets, the two branches could not be told apart.
     const { heights } = barHeights([0, 1, 1000], 180)
-    expect(heights).toEqual([2, 2, 180])
+    expect(heights).toEqual([0, 2, 180])
   })
 
   it('uses the pixel height it is given, and the lower rungs of the ladder', () => {
@@ -165,17 +222,18 @@ describe('barHeights', () => {
   })
 
   it('the top rung gives thousands', () => {
-    expect(barHeights([3000, 1500, 0], 180)).toEqual({ heights: [180, 90, 2], top: 3000, mid: 1500 })
+    expect(barHeights([3000, 1500, 0], 180)).toEqual({ heights: [180, 90, 0], top: 3000, mid: 1500 })
     expect(barHeights([2500], 180)).toEqual({ heights: [150], top: 3000, mid: 1500 })
   })
 
   it('a period with no sales still has an axis, and an empty list has no bars', () => {
-    expect(barHeights([0, 0, 0], 180)).toEqual({ heights: [2, 2, 2], top: 100, mid: 50 })
+    expect(barHeights([0, 0, 0], 180)).toEqual({ heights: [0, 0, 0], top: 100, mid: 50 })
     expect(barHeights([], 180)).toEqual({ heights: [], top: 100, mid: 50 })
   })
 
-  it('treats a negative or missing bucket as zero', () => {
-    expect(barHeights([-20, null, 100], 100).heights).toEqual([2, 2, 100])
+  it('treats a negative or missing bucket as zero, and keeps a tiny non-zero one at 2px beside them', () => {
+    expect(barHeights([-20, null, 100], 100).heights).toEqual([0, 0, 100])
+    expect(barHeights([-20, null, 0.1, 100], 100).heights).toEqual([0, 0, 2, 100])
   })
 })
 
@@ -270,13 +328,56 @@ describe('the reports copy', () => {
   })
 
   it('each KPI subtitle names its own denominator', () => {
-    expect(t('reports.kpi.sub.perGuest', { guests: '168', perTable: '2,9' }))
+    expect(plural('reports.kpi.sub.perGuest', 168, { guests: '168', perTable: '2,9' }))
       .toBe('168 πελάτες σε τραπέζια με φαγητό · 2,9 ανά τραπέζι')
-    expect(t('reports.kpi.sub.avgPerTable', { tables: '58' })).toBe('σε 58 τραπέζια με παραγγελία')
+    expect(plural('reports.kpi.sub.perGuest', 1, { guests: '1', perTable: '1,0' }))
+      .toBe('1 πελάτης σε τραπέζι με φαγητό · 1,0 ανά τραπέζι')
+    expect(plural('reports.kpi.sub.avgPerTable', 58, { tables: '58' })).toBe('σε 58 τραπέζια με παραγγελία')
+    expect(plural('reports.kpi.sub.avgPerTable', 1, { tables: '1' })).toBe('σε 1 τραπέζι με παραγγελία')
     expect(t('reports.kpi.sub.cancelled', { share: '2,3%' })).toBe('2,3% των πωλήσεων')
     expect(t('reports.kpi.sub.tables')).toBe('παραγγελίες με τραπέζι')
     expect(t('reports.kpi.perGuestHint'))
-      .toBe('Πωλήσεις των τραπεζιών που έφαγαν, δια των πελατών τους. Τα τραπέζια μόνο με ποτά δεν μετράνε, ούτε οι παραγγελίες χωρίς τραπέζι. Η παλιά αναφορά διαιρεί τις συνολικές πωλήσεις, για αυτό βγάζει άλλο νούμερο.')
+      .toBe('Πωλήσεις των τραπεζιών με φαγητό, διαιρεμένες με τους πελάτες τους. Τα τραπέζια μόνο με ποτά δεν μετράνε, ούτε οι παραγγελίες χωρίς τραπέζι. Η παλιά αναφορά διαιρεί τις συνολικές πωλήσεις με όλους τους πελάτες, γι\' αυτό βγάζει άλλο νούμερο.')
+  })
+
+  it('a count with its noun agrees in number: never "1 τραπέζια" or "1 πελάτες"', () => {
+    expect(plural('reports.unit.tables', 1, { n: '1' })).toBe('1 τραπέζι')
+    expect(plural('reports.unit.tables', 2, { n: '2' })).toBe('2 τραπέζια')
+    expect(plural('reports.unit.guests', 1, { n: '1' })).toBe('1 πελάτης')
+    expect(plural('reports.unit.guests', 1200, { n: '1.200' })).toBe('1.200 πελάτες')
+    // the strings that carry two of them take both already counted out
+    expect(t('reports.hours.hover', { sales: '€120,00', tables: '1 τραπέζι', guests: '2 πελάτες' }))
+      .toBe('€120,00 · 1 τραπέζι · 2 πελάτες')
+    expect(t('reports.waiters.sub', { tables: '1 τραπέζι', guests: '1 πελάτης' })).toBe('1 τραπέζι · 1 πελάτης')
+    expect(plural('reports.waiter.hourShare', 1, { sales: '€40,00', tables: '1', pct: '10%' }))
+      .toBe('€40,00 · 1 τραπέζι · 10% της ομάδας αυτή την ώρα')
+    expect(plural('reports.waiter.hourShare', 2, { sales: '€80,00', tables: '2', pct: '20%' }))
+      .toBe('€80,00 · 2 τραπέζια · 20% της ομάδας αυτή την ώρα')
+    expect(plural('reports.openTables.sub', 1, { guests: '1', waiter: 'Μαρία', elapsed: '34 λ' })).toBe('1 πελάτης · Μαρία · 34 λ')
+    expect(plural('reports.openTables.sub', 4, { guests: '4', waiter: 'Μαρία', elapsed: '34 λ' })).toBe('4 πελάτες · Μαρία · 34 λ')
+  })
+
+  it('the per-waiter cancellation subtitle is not gendered: half the staff are not "του"', () => {
+    expect(t('reports.kpi.sub.cancelledOwn', { share: '2,3%' })).toBe('2,3% των πωλήσεων του σερβιτόρου')
+    expect(t('reports.waiter.select')).toBe('Επιλέξτε σερβιτόρο για να δείτε τα στοιχεία')
+  })
+
+  it('the hours grid and the truncation note read as Greek', () => {
+    expect(t('reports.hours.peak')).toBe('η ώρα αιχμής')
+    expect(t('reports.hours.hint')).toBe('Περάστε το ποντίκι πάνω από μια ώρα ή χρησιμοποιήστε τα βέλη')
+    expect(t('reports.hours.guestsNote')).toBe('Στους πελάτες μετρούν μόνο τα τραπέζια με φαγητό')
+    expect(t('reports.period.truncatedNote', { date: '01/01/2024' }))
+      .toBe('Τα στοιχεία πριν από 01/01/2024 δεν περιλαμβάνονται: οι παλιότερες παραγγελίες έχουν άλλη μορφή τιμών και δεν μπορούν να υπολογιστούν αξιόπιστα.')
+  })
+
+  it('has the column headers of the cancellations list and the labels of the two money figures behind the ratios', () => {
+    expect(t('reports.cancellations.columns.item')).toBe('Είδος')
+    expect(t('reports.cancellations.columns.table')).toBe('Τραπέζι')
+    expect(t('reports.cancellations.columns.waiter')).toBe('Σερβιτόρος')
+    expect(t('reports.cancellations.columns.reason')).toBe('Αιτιολογία')
+    expect(t('reports.cancellations.columns.time')).toBe('Ώρα')
+    expect(t('reports.kpi.tableSales')).toBe('Πωλήσεις τραπεζιών')
+    expect(t('reports.kpi.guestSales')).toBe('Πωλήσεις τραπεζιών με φαγητό')
   })
 
   it('a per-waiter KPI says whether it is a share of the team or a comparison with its average', () => {
@@ -297,8 +398,10 @@ describe('the reports copy', () => {
 
   it('an unreportable period is not an empty one', () => {
     expect(t('reports.empty.period', { period: 'Δευτέρα 19 Οκτ 2026' })).toBe('Καμία παραγγελία · Δευτέρα 19 Οκτ 2026')
-    expect(t('reports.empty.unreportable'))
+    // the year is the cutoff's, handed in by the caller, so the copy cannot drift from ReportPeriod::FORMAT_CHANGED_AT
+    expect(t('reports.empty.unreportable', { year: '2024' }))
       .toBe('Η περίοδος είναι πριν από την αλλαγή στη μορφή των παραγγελιών (2024) και δεν έχει αξιόπιστα στοιχεία. Δεν σημαίνει ότι δεν έγιναν παραγγελίες.')
+    expect(t('reports.empty.unreportable', { year: '2031' })).toContain('(2031)')
   })
 
   it('writes the elapsed-time forms', () => {

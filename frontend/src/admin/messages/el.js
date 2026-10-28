@@ -563,7 +563,7 @@ export default {
       from: 'Από', to: 'Έως', apply: 'Εφαρμογή',
       // {label} is the API's own text for the period, {date} the day the measured part begins (dd/mm/yyyy).
       truncated: '{label} · μετρά από {date}',
-      truncatedNote: 'Τα στοιχεία πριν από τις {date} δεν περιλαμβάνονται: οι παλιότερες παραγγελίες έχουν άλλη μορφή τιμών και δεν μπορούν να υπολογιστούν αξιόπιστα.',
+      truncatedNote: 'Τα στοιχεία πριν από {date} δεν περιλαμβάνονται: οι παλιότερες παραγγελίες έχουν άλλη μορφή τιμών και δεν μπορούν να υπολογιστούν αξιόπιστα.',
     },
     menus: { aria: 'Μενού', all: 'Όλα τα μενού' },
     export: 'Εξαγωγή CSV',
@@ -573,26 +573,41 @@ export default {
     live: 'ζωντανά',
     empty: {
       period: 'Καμία παραγγελία · {period}',
-      // A period before the cutoff answers zeroes by design, so "no orders" would be a lie about it.
-      unreportable: 'Η περίοδος είναι πριν από την αλλαγή στη μορφή των παραγγελιών (2024) και δεν έχει αξιόπιστα στοιχεία. Δεν σημαίνει ότι δεν έγιναν παραγγελίες.',
+      // A period before the cutoff answers zeroes by design, so "no orders" would be a lie about it. {year} is the
+      // year of the cutoff (ReportPeriod::FORMAT_CHANGED_AT), never written here, so the copy cannot drift from it.
+      unreportable: 'Η περίοδος είναι πριν από την αλλαγή στη μορφή των παραγγελιών ({year}) και δεν έχει αξιόπιστα στοιχεία. Δεν σημαίνει ότι δεν έγιναν παραγγελίες.',
     },
     // What delta() answers when there is nothing to compare with: a custom range, or a period with no predecessor.
     delta: { none: 'χωρίς σύγκριση' },
+    // A count with its noun, for the strings that carry two of them. Pick the form with plural() on the raw number and
+    // pass the formatted one as `n`: plural('reports.unit.guests', 1200, { n: count(1200) }) is "1.200 πελάτες".
+    unit: {
+      tables: { one: '{n} τραπέζι', other: '{n} τραπέζια' },
+      guests: { one: '{n} πελάτης', other: '{n} πελάτες' },
+    },
     kpi: {
       sales: 'Πωλήσεις',
+      // The money of the orders that have a table, and of the table orders that count as guests (the covers rule).
+      tableSales: 'Πωλήσεις τραπεζιών',
+      guestSales: 'Πωλήσεις τραπεζιών με φαγητό',
       tables: 'Τραπέζια',
       avgPerTable: 'Μέσος όρος ανά τραπέζι',
       perGuest: 'Πωλήσεις ανά πελάτη',
       cancelled: 'Ακυρώσεις μετά την αποστολή',
-      // Each subtitle names the population its figure is over: they are three different ones.
+      // Each subtitle names the population its figure is over: they are three different ones. avgPerTable and
+      // perGuest are read with plural(), on the raw count of tables and of guests; {tables} and {guests} are the
+      // formatted figures.
       sub: {
         tables: 'παραγγελίες με τραπέζι',
-        avgPerTable: 'σε {tables} τραπέζια με παραγγελία',
-        perGuest: '{guests} πελάτες σε τραπέζια με φαγητό · {perTable} ανά τραπέζι',
+        avgPerTable: { one: 'σε {tables} τραπέζι με παραγγελία', other: 'σε {tables} τραπέζια με παραγγελία' },
+        perGuest: {
+          one: '{guests} πελάτης σε τραπέζι με φαγητό · {perTable} ανά τραπέζι',
+          other: '{guests} πελάτες σε τραπέζια με φαγητό · {perTable} ανά τραπέζι',
+        },
         cancelled: '{share} των πωλήσεων',
-        cancelledOwn: '{share} των δικών του πωλήσεων',
+        cancelledOwn: '{share} των πωλήσεων του σερβιτόρου',
       },
-      perGuestHint: 'Πωλήσεις των τραπεζιών που έφαγαν, δια των πελατών τους. Τα τραπέζια μόνο με ποτά δεν μετράνε, ούτε οι παραγγελίες χωρίς τραπέζι. Η παλιά αναφορά διαιρεί τις συνολικές πωλήσεις, για αυτό βγάζει άλλο νούμερο.',
+      perGuestHint: 'Πωλήσεις των τραπεζιών με φαγητό, διαιρεμένες με τους πελάτες τους. Τα τραπέζια μόνο με ποτά δεν μετράνε, ούτε οι παραγγελίες χωρίς τραπέζι. Η παλιά αναφορά διαιρεί τις συνολικές πωλήσεις με όλους τους πελάτες, γι\' αυτό βγάζει άλλο νούμερο.',
       items: { one: '{n} είδος', other: '{n} είδη' },
     },
     hours: {
@@ -602,13 +617,14 @@ export default {
       noteAverage: 'Μέσος όρος ανά ώρα και ημέρα',
       hour: '{h}:00',
       range: '{from} έως {to}, {sales}',
-      hover: '{sales} · {tables} τραπέζια · {guests} πελάτες',
-      peak: 'η πιο πολυάσχολη ώρα',
-      hint: 'Περάστε πάνω από μια ώρα ή χρησιμοποιήστε τα βέλη',
+      // {tables} and {guests} are already counted out: plural('reports.unit.tables', n, { n: count(n) }).
+      hover: '{sales} · {tables} · {guests}',
+      peak: 'η ώρα αιχμής',
+      hint: 'Περάστε το ποντίκι πάνω από μια ώρα ή χρησιμοποιήστε τα βέλη',
       empty: 'Δεν υπάρχουν πωλήσεις ανά ώρα για αυτή την περίοδο',
       axisZero: '0',
       // The grid's guests follow the same covers rule as sales per guest.
-      guestsNote: 'Οι πελάτες μετράνε μόνο τραπέζια με φαγητό',
+      guestsNote: 'Στους πελάτες μετρούν μόνο τα τραπέζια με φαγητό',
     },
     categories: {
       title: 'Πωλήσεις ανά κατηγορία',
@@ -623,7 +639,8 @@ export default {
       columns: { waiter: 'Σερβιτόρος', tables: 'Τραπέζια', sales: 'Πωλήσεις', perTable: 'Ανά τραπέζι', perGuest: 'Ανά πελάτη', cancelled: 'Ακυρώσεις' },
       empty: 'Δεν υπάρχουν πωλήσεις σερβιτόρων για αυτή την περίοδο',
       share: '{pct} των πωλήσεων',
-      sub: '{tables} τραπέζια · {guests} πελάτες',
+      // {tables} and {guests} are already counted out, as in hours.hover.
+      sub: '{tables} · {guests}',
       pick: 'Επιλογή σερβιτόρου',
     },
     waiter: {
@@ -637,8 +654,12 @@ export default {
       team: 'ομάδα {value}',
       only: '{name} μόνο · {note}',
       notOnShift: 'Εκτός βάρδιας',
-      hourShare: '{sales} · {tables} τραπέζια · {pct} της ομάδας αυτή την ώρα',
-      select: 'Επιλέξτε σερβιτόρο για να δείτε τα στοιχεία του',
+      // plural() on the raw count of tables; {tables} is the formatted one.
+      hourShare: {
+        one: '{sales} · {tables} τραπέζι · {pct} της ομάδας αυτή την ώρα',
+        other: '{sales} · {tables} τραπέζια · {pct} της ομάδας αυτή την ώρα',
+      },
+      select: 'Επιλέξτε σερβιτόρο για να δείτε τα στοιχεία',
       kpi: { sales: 'Πωλήσεις', tables: 'Τραπέζια', guests: 'Πελάτες', perTable: 'Πωλήσεις ανά τραπέζι', perGuest: 'Πωλήσεις ανά πελάτη', cancelled: 'Ακυρώσεις μετά την αποστολή' },
       sub: { guestsPerTable: '{n} ανά τραπέζι' },
     },
@@ -665,6 +686,7 @@ export default {
       empty: 'Καμία ακύρωση σε αυτή την περίοδο',
       noItem: 'Άγνωστο είδος',
       noTable: 'Χωρίς τραπέζι',
+      columns: { item: 'Είδος', table: 'Τραπέζι', waiter: 'Σερβιτόρος', reason: 'Αιτιολογία', time: 'Ώρα' },
     },
     openTables: {
       title: 'Ανοιχτά τραπέζια τώρα',
@@ -674,7 +696,8 @@ export default {
       count: { one: '{n} τραπέζι', other: '{n} τραπέζια' },
       // The live head count is a different measure from the overview's guests, which follow the covers rule.
       guestsNote: 'Όσοι κάθονται τώρα· δεν είναι το ίδιο μέτρο με τους πελάτες των πωλήσεων',
-      sub: '{guests} πελάτες · {waiter} · {elapsed}',
+      // plural() on the raw head count; {guests} is the formatted one.
+      sub: { one: '{guests} πελάτης · {waiter} · {elapsed}', other: '{guests} πελάτες · {waiter} · {elapsed}' },
       empty: 'Κανένα ανοιχτό τραπέζι αυτή τη στιγμή',
       noTable: 'Χωρίς τραπέζι',
     },
