@@ -194,4 +194,131 @@ describe('design system css', () => {
     expect(rule[0]).toMatch(/text-overflow:\s*ellipsis/)
     expect(rule[0]).toMatch(/white-space:\s*nowrap/)
   })
+
+  describe('the sales-by-hour card', () => {
+    const css = () => read('components.css')
+    // The declarations of the one top-level rule for `selector` (outside any @media), exactly as written.
+    const rule = (selector) => {
+      const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const found = [...css().matchAll(new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`, 'g'))].map((m) => m[1])
+      expect(found.length, selector).toBe(1)
+      return found[0]
+    }
+    const phone = () => {
+      const block = css().match(/@media \(max-width: 599\.98px\) \{\s*\.bo-hours \{[\s\S]*?\n\}/)
+      expect(block, 'the phone block').not.toBeNull()
+      return block[0]
+    }
+    const px = (declarations, property) => {
+      const match = declarations.match(new RegExp(`(?:^|[;\\s])${property}:\\s*(\\d+)px`))
+      expect(match, property).not.toBeNull()
+      return Number(match[1])
+    }
+
+    it('gives the plot, the y-axis and every bar the one height the component scales to', () => {
+      const source = readFileSync(resolve(here, '../src/admin/sections/reports/HourChart.vue'), 'utf8')
+      const scale = Number(source.match(/const PLOT_PX = (\d+)/)[1])
+      // barHeights() is handed PLOT_PX and the axis ticks are laid out in the y-axis column, so a plot or a column that
+      // disagrees with it draws every bar taller or shorter than the figure it carries.
+      expect(px(rule('.bo-hours__plot'), 'height')).toBe(scale)
+      expect(px(rule('.bo-hours__y'), 'height')).toBe(scale)
+      expect(px(rule('.bo-hours__bar'), 'height')).toBe(scale)
+    })
+
+    it('makes each bar a button the height of its column, so an hour with no sales can still be hovered, clicked and focused', () => {
+      const bar = rule('.bo-hours__bar')
+      expect(bar).toMatch(/height:\s*180px/)
+      expect(bar).toMatch(/flex:\s*1\b/)
+      expect(bar).toMatch(/min-width:\s*0/)
+      expect(bar).toMatch(/flex-direction:\s*column/)
+      // The fill sits on the baseline, under its label.
+      expect(bar).toMatch(/justify-content:\s*flex-end/)
+      expect(bar).toMatch(/cursor:\s*pointer/)
+      // Nothing in the button's own rules may shrink it: only the fill's inline height varies.
+      expect(bar).not.toMatch(/max-height|\bheight:\s*0/)
+      // The 0px fill is the component's inline style; the stylesheet gives it no floor that would turn it into a stub.
+      expect(rule('.bo-hours__fill')).not.toMatch(/min-height/)
+    })
+
+    it('draws the bar to the mark spec: at most 24px thick, a 4px round data end, square on the baseline', () => {
+      const fill = rule('.bo-hours__fill')
+      expect(fill).toMatch(/width:\s*100%/)
+      expect(fill).toMatch(/max-width:\s*24px/)
+      expect(fill).toMatch(/border-radius:\s*4px 4px 0 0/)
+      expect(fill).toMatch(/display:\s*block/)
+    })
+
+    it('keeps each hour label under its bar: the ticks have the bars\' padding, at every width', () => {
+      const barPad = rule('.bo-hours__bar').match(/padding:\s*0 (\d+)px/)[1]
+      const tickPad = rule('.bo-hours__tick').match(/padding:\s*0 (\d+)px/)[1]
+      expect(tickPad).toBe(barPad)
+      // The plot and the tick row start and end alike.
+      expect(rule('.bo-hours__plot')).toMatch(/padding:\s*0 2px/)
+      expect(rule('.bo-hours__ticks')).toMatch(/padding:\s*6px 2px 0/)
+      // And on a phone both change together, in one rule, so they cannot drift apart.
+      expect(phone()).toMatch(/\.bo-hours__bar,\s*\.bo-hours__tick\s*\{\s*padding:\s*0 1px/)
+    })
+
+    it('centres a label that is wider than its column on that column, instead of letting it run off to the right', () => {
+      const tick = rule('.bo-hours__tick')
+      expect(tick).toMatch(/display:\s*flex/)
+      expect(tick).toMatch(/justify-content:\s*center/)
+      expect(tick).toMatch(/white-space:\s*nowrap/)
+      expect(tick).toMatch(/min-width:\s*0/)
+      expect(tick).toMatch(/flex:\s*1\b/)
+    })
+
+    it('thins the hour labels: every second one past twelve bars, every second always on a phone, every fourth when dense on a phone', () => {
+      expect(rule('.bo-hours__ticks--dense .bo-hours__tick--minor')).toMatch(/visibility:\s*hidden/)
+      const small = phone()
+      expect(small).toMatch(/\.bo-hours__tick--minor\s*\{\s*visibility:\s*hidden/)
+      expect(small).toMatch(/\.bo-hours__ticks--dense \.bo-hours__tick:nth-child\(4n \+ 3\)\s*\{\s*visibility:\s*hidden/)
+      // Hidden, not removed: the columns keep their width, so the labels that remain stay under their own bars.
+      expect(small).not.toMatch(/display:\s*none/)
+    })
+
+    it('reserves room above the plot for the peak\'s label, and keeps a label on one line', () => {
+      // 11px of text, its 4px gap and a margin: a bar that reaches the top of the axis puts its label above the plot.
+      expect(px(rule('.bo-hours__chart'), 'padding-top')).toBeGreaterThanOrEqual(18)
+      expect(rule('.bo-hours__value')).toMatch(/white-space:\s*nowrap/)
+    })
+
+    it('lets the chart shrink inside its card rather than push the page sideways', () => {
+      for (const selector of ['.bo-hours', '.bo-hours__chart', '.bo-hours__main']) {
+        const declarations = rule(selector)
+        expect(declarations, selector).toMatch(/min-width:\s*0/)
+      }
+      expect(rule('.bo-hours__main')).toMatch(/flex:\s*1\b/)
+    })
+
+    it('shows keyboard focus on a bar, inside the column so a neighbour cannot cover it', () => {
+      const focus = rule('.bo-hours__bar:focus-visible')
+      expect(focus).toMatch(/outline:\s*2px solid var\(--bo-accent\)/)
+      expect(focus).toMatch(/outline-offset:\s*-2px/)
+    })
+
+    it('colours the bars from the tokens: the accent, and its dark step on the hovered one', () => {
+      expect(rule('.bo-hours__fill')).toMatch(/background:\s*var\(--bo-accent\)/)
+      expect(rule('.bo-hours__bar--on .bo-hours__fill')).toMatch(/background:\s*var\(--bo-accent-dark\)/)
+      // Text wears text tokens, never the data colour.
+      for (const selector of ['.bo-hours__value', '.bo-hours__tick', '.bo-hours__y', '.bo-hours__status-text']) {
+        expect(rule(selector), selector).not.toMatch(/--bo-accent/)
+      }
+      expect(rule('.bo-hours__tick--on')).toMatch(/color:\s*var\(--bo-ink\)/)
+    })
+
+    it('writes no raw colour anywhere in the card\'s rules', () => {
+      const rules = [...css().matchAll(/\.bo-hours[^{]*\{[^}]*\}/g)].map((m) => m[0])
+      expect(rules.length).toBeGreaterThan(15)
+      for (const r of rules) expect(r).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i)
+    })
+
+    it('draws the mid gridline at half the plot, which is where the middle tick says it is', () => {
+      const plot = rule('.bo-hours__plot')
+      expect(plot).toMatch(/linear-gradient\(to top,\s*transparent 49\.5%,\s*var\(--bo-divider\) 49\.5%,\s*var\(--bo-divider\) 50\.5%,\s*transparent 50\.5%\)/)
+      expect(plot).toMatch(/border-bottom:\s*1px solid var\(--bo-input-border\)/)
+      expect(plot).toMatch(/align-items:\s*flex-end/)
+      expect(rule('.bo-hours__y')).toMatch(/justify-content:\s*space-between/)
+    })
+  })
 })

@@ -617,6 +617,8 @@ export default {
       noteAverage: 'Μέσος όρος ανά ώρα και ημέρα',
       hour: '{h}:00',
       range: '{from} έως {to}, {sales}',
+      // The same span without the figure: the status line's title, where the figure is the line beside it.
+      span: '{from} έως {to}',
       // {tables} and {guests} are already counted out: plural('reports.unit.tables', n, { n: count(n) }).
       hover: '{sales} · {tables} · {guests}',
       peak: 'η ώρα αιχμής',
