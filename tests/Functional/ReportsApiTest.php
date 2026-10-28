@@ -763,6 +763,19 @@ final class ReportsApiTest extends ApiTestCase
         $this->assertStringContainsString('"' . str_replace('"', '""', $mariaName) . '"', (string) $response->getBody(), 'the comma and quote are escaped, not split');
     }
 
+    /**
+     * `created_at` comes back in whatever zone the connection's session is in, and nothing in the export may depend
+     * on which: the time is Athens's wall clock, always. The session is set to UTC for this one transaction, where
+     * a column read raw would say 10:00 for the noon order.
+     */
+    public function test_the_time_column_is_athens_whatever_zone_the_session_is_in(): void
+    {
+        $this->seed('2026-02-16 12:00', 10.0, $this->waiter('Maria'), true, 2);
+        $this->em->getConnection()->executeStatement("SET LOCAL TIME ZONE 'UTC'");
+
+        $this->assertSame('2026-02-16 12:00', $this->csvRows($this->export(self::RANGE))[1][0]);
+    }
+
     public function test_a_deleted_waiter_is_a_hash_id_and_an_unkeyed_order_is_an_empty_cell_in_one_export(): void
     {
         $f = $this->exportFixture();
