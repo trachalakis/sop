@@ -125,6 +125,46 @@ final class ReportsApiTest extends ApiTestCase
         $this->assertEqualsWithDelta(10.0, $waiters['waiters']['team']['sales'], 1e-9);
     }
 
+    /**
+     * Fix 5 (ruling 24). Two real menus with an order each, so a filter that was applied is told apart from one
+     * that was sanitised: an unknown menu answers the sum of both (50), never the zero of a filter that matches
+     * nothing and never either menu's own figure.
+     */
+    public function test_a_menu_that_no_menu_has_is_no_menu_and_the_report_is_for_all_of_them(): void
+    {
+        $maria = $this->waiter('Maria');
+        $mine = $this->seed('2026-02-16 12:00', 10.0, $maria, true, 2);
+        $other = $this->otherMenuItem();
+        $this->seed('2026-02-16 13:00', 40.0, $maria, true, 2, $other);
+        $mineId = $mine->getOrderEntries()[0]->getMenuItem()->getMenuSection()->getMenu()->getId();
+        $otherId = $other->getMenuSection()->getMenu()->getId();
+        $this->assertNotSame($mineId, $otherId, 'precondition: two menus');
+
+        $nobodys = (int) $this->em->getConnection()->fetchOne('SELECT COALESCE(MAX(id), 0) + 1000 FROM menus');
+        $this->assertSame(0, (int) $this->em->getConnection()->fetchOne('SELECT COUNT(*) FROM menus WHERE id = :id', ['id' => $nobodys]));
+
+        $unknown = $this->ok(self::RANGE + ['menu' => (string) $nobodys]);
+        $this->assertNull($unknown['filters']['menu'], 'the filter publishes what was applied: nothing');
+        $this->assertEqualsWithDelta(50.0, $unknown['overview']['kpis']['sales']['value'], 1e-9);
+
+        // The same two menus, each asked for by a real id, are still filters.
+        $this->assertEqualsWithDelta(10.0, $this->ok(self::RANGE + ['menu' => (string) $mineId])['overview']['kpis']['sales']['value'], 1e-9);
+        $this->assertEqualsWithDelta(40.0, $this->ok(self::RANGE + ['menu' => (string) $otherId])['overview']['kpis']['sales']['value'], 1e-9);
+        $this->assertSame($otherId, $this->ok(self::RANGE + ['menu' => (string) $otherId])['filters']['menu']);
+
+        // The waiters view, with a real waiter beside it: the waiter is kept, the menu is not.
+        $view = $this->ok(self::RANGE + ['view' => 'waiters', 'menu' => (string) $nobodys, 'waiter' => (string) $maria->getId()]);
+        $this->assertNull($view['filters']['menu']);
+        $this->assertSame($maria->getId(), $view['filters']['waiter']);
+        $this->assertEqualsWithDelta(50.0, $view['waiters']['team']['sales'], 1e-9);
+        $this->assertEqualsWithDelta(50.0, $view['waiters']['selected']['kpis']['sales']['value'], 1e-9);
+
+        // It is a 422 for the waiter and only for the waiter: an unknown menu beside it is not an error.
+        $response = $this->get(self::RANGE + ['menu' => (string) $nobodys, 'waiter' => '999999']);
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertSame(['waiter'], array_keys($this->json($response)['error']['fields']));
+    }
+
     // ---------------------------------------------------------------- refused keys
 
     public function test_dates_that_are_not_dates_are_422_naming_their_own_field(): void
@@ -589,36 +629,50 @@ final class ReportsApiTest extends ApiTestCase
     // ---------------------------------------------------------------- cost
 
     /**
-     * Seven statements for the overview, six for the per-waiter view, and one more where a waiter was asked for
-     * (the check that the id is somebody's) -- whatever the period holds. `QueryLog::selects()` would answer 0:
-     * the aggregates start with `WITH`, so the statements are counted, not the SELECTs.
+     * Seven statements for the overview, six for the per-waiter view, and one more where a waiter and/or a menu was
+     * asked for -- a single statement however many of the two, because the existence check is two `EXISTS` columns
+     * in one SELECT -- whatever the period holds. `QueryLog::selects()` would answer 0: the aggregates start with
+     * `WITH`, so the statements are counted, not the SELECTs.
      */
     public function test_the_payload_costs_a_fixed_number_of_queries_whatever_the_period_holds(): void
     {
         $waiters = [$this->waiter('Maria'), $this->waiter('Nikos'), $this->waiter('Eleni')];
         $second = $this->otherMenuItem();
+        $menu = (string) $second->getMenuSection()->getMenu()->getId();
         $this->seed('2026-02-16 12:00', 10.0, $waiters[0], true, 2, null, ['cancellations' => 1]);
 
-        $small = [
-            'overview' => $this->countedStatements(self::RANGE),
-            'waiters' => $this->countedStatements(self::RANGE + ['view' => 'waiters']),
-            'asked' => $this->countedStatements(self::RANGE + ['view' => 'waiters', 'waiter' => (string) $waiters[0]->getId()]),
+        $queries = function () use ($waiters, $menu): array {
+            $asked = ['waiter' => (string) $waiters[0]->getId()];
+
+            return [
+                'overview' => $this->countedStatements(self::RANGE),
+                'waiters' => $this->countedStatements(self::RANGE + ['view' => 'waiters']),
+                'asked' => $this->countedStatements(self::RANGE + ['view' => 'waiters'] + $asked),
+                'overview+menu' => $this->countedStatements(self::RANGE + ['menu' => $menu]),
+                'overview+waiter' => $this->countedStatements(self::RANGE + $asked),
+                'overview+both' => $this->countedStatements(self::RANGE + ['menu' => $menu] + $asked),
+                'waiters+both' => $this->countedStatements(self::RANGE + ['view' => 'waiters', 'menu' => $menu] + $asked),
+                'unknown menu' => $this->countedStatements(self::RANGE + ['menu' => '999999999']),
+            ];
+        };
+        $expected = [
+            'overview' => 7, 'waiters' => 6, 'asked' => 7,
+            'overview+menu' => 8, 'overview+waiter' => 8, 'overview+both' => 8, 'waiters+both' => 7,
+            'unknown menu' => 8,
         ];
+
+        $small = $queries();
 
         for ($i = 0; $i < 49; $i++) {
             $this->seed('2026-02-17 ' . (10 + intdiv($i, 4)) . ':' . (10 + $i % 4) . ':00', 3.5, $waiters[$i % 3], true, 2,
                 $i % 2 === 0 ? $second : null, ['cancellations' => 1, 'reason' => 'reason ' . $i]);
         }
 
-        $large = [
-            'overview' => $this->countedStatements(self::RANGE),
-            'waiters' => $this->countedStatements(self::RANGE + ['view' => 'waiters']),
-            'asked' => $this->countedStatements(self::RANGE + ['view' => 'waiters', 'waiter' => (string) $waiters[0]->getId()]),
-        ];
+        $large = $queries();
 
         $count = static fn(QueryLog $log): int => count($log->sql);
-        $this->assertSame(['overview' => 7, 'waiters' => 6, 'asked' => 7], array_map($count, $small), 'five orders: ' . $this->dumpAll($small));
-        $this->assertSame(['overview' => 7, 'waiters' => 6, 'asked' => 7], array_map($count, $large), 'fifty orders: ' . $this->dumpAll($large));
+        $this->assertSame($expected, array_map($count, $small), 'five orders: ' . $this->dumpAll($small));
+        $this->assertSame($expected, array_map($count, $large), 'fifty orders: ' . $this->dumpAll($large));
     }
 
     // ---------------------------------------------------------------- wiring
@@ -667,7 +721,7 @@ final class ReportsApiTest extends ApiTestCase
     private function countedStatements(array $query): QueryLog
     {
         $log = new QueryLog($this->em);
-        $action = new ListReport(new ReportService($log->em()->getConnection()), $log->em());
+        $action = new ListReport(new ReportService($log->em()->getConnection()), $log->em()->getConnection());
         $response = $this->get($query, $action);
         $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
 

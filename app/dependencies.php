@@ -79,6 +79,7 @@ use Application\Services\ApiTokenService;
 use Application\Services\TakeOutOrderFactory;
 use Application\Services\Translator;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\ORMSetup;
 use Monolog\Logger;
@@ -291,6 +292,8 @@ return function (ContainerBuilder $containerBuilder) {
         ScansReportService::class => function (ContainerInterface $c) {
             return new ScansReportService();
         },
+        // The EntityManager's own connection, for the services and actions whose queries are SQL and not entities.
+        Connection::class => fn($c) => $c->get(EntityManager::class)->getConnection(),
         ReportService::class => function (ContainerInterface $c) {
             // The Reports page's aggregates are SQL, so the service takes the connection rather than the
             // EntityManager: nothing it answers is a hydrated entity.

@@ -25,8 +25,9 @@ use InvalidArgumentException;
  * `from`/`to` are checked whenever they are present, whatever the period: a garbage date is a caller's bug even
  * where `ReportPeriod` would ignore it. They are *required* only for `custom`.
  *
- * Whether `waiter` is somebody is the action's question (it needs the database); whether it can be an id at all is
- * this one's. Every id goes through `RouteId`, so an `int4` overflow is an error here and not a SQLSTATE 22003.
+ * Whether `waiter` is somebody, and whether `menu` is a menu, are the action's questions (they need the database:
+ * an unknown waiter is refused, an unknown menu becomes null); whether either can be an id at all is this one's.
+ * Every id goes through `RouteId`, so an `int4` overflow is an error here and not a SQLSTATE 22003.
  */
 final class ReportQuery
 {

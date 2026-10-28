@@ -8,7 +8,7 @@ use Application\Http\JsonResponse;
 use Application\Services\ReportPeriod;
 use Application\Services\ReportService;
 use DateTimeImmutable;
-use Doctrine\ORM\EntityManager;
+use Doctrine\DBAL\Connection;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
@@ -18,7 +18,13 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * two publishing rules coming out.
  *
  * Cost is fixed whatever the period holds: the overview is 7 statements, the per-waiter view 6, and a requested
- * waiter adds the one that checks the id is somebody's.
+ * waiter and/or menu adds exactly one more -- a single statement that checks every id given, as two `EXISTS`
+ * columns when both are. So the overview with a menu or a waiter is 8, and the per-waiter view with a waiter 7.
+ *
+ * Two ids are checked against the database, and they are treated differently on purpose. A `waiter` that nobody
+ * has ever been is a 422, because the figures would be attributed to a person. A `menu` that no menu has is
+ * sanitised to `null`, "all menus", because it only narrows the figures; `filters.menu` then publishes `null` so
+ * the screen can say so, where applying it would answer an all-zero report that looks real (hand-off ruling 24).
  *
  * Publishing rules (hand-off ruling 23):
  *  - The cancellation list is capped at the {@see self::CANCELLATION_CAP} most recent rows, because a whole-era
@@ -33,7 +39,7 @@ final class ListReport
     /** The most cancellation rows the payload carries; the newest, since the service orders them `at DESC, id DESC`. */
     public const CANCELLATION_CAP = 200;
 
-    public function __construct(private ReportService $reports, private EntityManager $em)
+    public function __construct(private ReportService $reports, private Connection $connection)
     {
     }
 
@@ -42,10 +48,16 @@ final class ListReport
         $query = ReportQuery::parse($request->getQueryParams(), new DateTimeImmutable());
         $errors = $query['errors'];
 
-        // Known only to the database: a well-formed waiter id that nobody has ever used is a stale link or a typo,
-        // and the service would answer it with a screenful of zeroes that reads like a waiter who sold nothing.
-        if ($query['waiterId'] !== null && !isset($errors['waiter']) && !$this->isKnownWaiter($query['waiterId'])) {
+        // Known only to the database, and asked in one statement for whichever of the two was given. A well-formed
+        // waiter id that nobody has ever used is a stale link or a typo, and the service would answer it with a
+        // screenful of zeroes that reads like a waiter who sold nothing: refused. A well-formed menu id that no
+        // menu has would answer the same zeroes under a filter nothing on screen can explain: it is "all menus".
+        $known = $this->known($query['waiterId'], $query['menuId']);
+        if ($query['waiterId'] !== null && !isset($errors['waiter']) && !$known['waiter']) {
             $errors['waiter'] = ReportQuery::WAITER_UNKNOWN;
+        }
+        if ($query['menuId'] !== null && !$known['menu']) {
+            $query['menuId'] = null;
         }
 
         if ($errors !== []) {
@@ -57,9 +69,11 @@ final class ListReport
 
     /**
      * @param array{period: ReportPeriod, view: string, menuId: ?int, waiterId: ?int, errors: array} $query
-     * @param array<string, mixed> $raw the query parameters, for the dates the filters echo
+     * @param array<string, mixed> $raw the query parameters, for the dates the filters echo. Required, not
+     *        defaulted: a caller that left it out would publish `filters.from`/`to` as null and lose a custom range
+     *        on first paint with no error anywhere.
      */
-    public function payload(array $query, array $raw = []): array
+    public function payload(array $query, array $raw): array
     {
         $period = $query['period'];
         $payload = [
@@ -89,16 +103,38 @@ final class ListReport
     }
 
     /**
-     * Somebody's: a `users` row, or an order that points at one that is gone. `orders.user_id` has no foreign key
-     * and 14,812 orders point at a missing row, so a deleted waiter is still a waiter -- listed, selectable, and
-     * published with an empty name -- and an existence check on `users` alone would refuse exactly them.
+     * Whether each id that was given is somebody's / some menu's, in one statement; an id not given is not asked
+     * about and answers true, so the caller needs no second branch.
+     *
+     * A waiter is somebody when they are a `users` row or an order that points at one that is gone:
+     * `orders.user_id` has no foreign key and 14,812 orders point at a missing row, so a deleted waiter is still a
+     * waiter -- listed, selectable, and published with an empty name -- and an existence check on `users` alone
+     * would refuse exactly them.
+     *
+     * @return array{waiter: bool, menu: bool}
      */
-    private function isKnownWaiter(int $id): bool
+    private function known(?int $waiterId, ?int $menuId): array
     {
-        return (bool) $this->em->getConnection()->fetchOne(
-            'SELECT EXISTS (SELECT 1 FROM users WHERE id = :id) OR EXISTS (SELECT 1 FROM orders WHERE user_id = :id)',
-            ['id' => $id]
-        );
+        $columns = [];
+        $params = [];
+        if ($waiterId !== null) {
+            $columns[] = '(EXISTS (SELECT 1 FROM users WHERE id = :waiter) OR EXISTS (SELECT 1 FROM orders WHERE user_id = :waiter)) AS waiter';
+            $params['waiter'] = $waiterId;
+        }
+        if ($menuId !== null) {
+            $columns[] = 'EXISTS (SELECT 1 FROM menus WHERE id = :menu) AS menu';
+            $params['menu'] = $menuId;
+        }
+        if ($columns === []) {
+            return ['waiter' => true, 'menu' => true];
+        }
+
+        $row = $this->connection->fetchAssociative('SELECT ' . implode(', ', $columns), $params);
+
+        return [
+            'waiter' => $waiterId === null || (bool) $row['waiter'],
+            'menu' => $menuId === null || (bool) $row['menu'],
+        ];
     }
 
     /** @return array<string, mixed> */
