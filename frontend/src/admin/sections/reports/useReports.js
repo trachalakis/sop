@@ -21,6 +21,30 @@ const toDate = (value) => (typeof value === 'string' && value !== '' ? value : n
  * `useUrlState` hands back a string or null. Everything that changes the QUERY, and nothing else, fetches, once per
  * tick however many pieces moved. A fetch carries a sequence token so a slow answer cannot land over a newer one.
  * There is no write path here, so there is nothing to refuse, roll back or conflict.
+ *
+ * A custom period with no `from` or no `to` is not a question yet, so it asks nothing: it supersedes whatever is in
+ * flight (an answer for the period the owner just left must not land under the custom tab), forgets what was last
+ * requested (so going back to that period fetches again, instead of being skipped as "already shown") and clears
+ * `loading`. A bare early return would leave stale figures under the wrong tab; do not shortcut it.
+ *
+ * Contract for the components built on this (Tasks 11-15):
+ *  - After a failure STATE AND SCREEN DISAGREE: the tab says Month while the figures are today's. `data.period` is the
+ *    only truth. Take headings, `periodText` and the empty-state period name from `data.period`, never from the state
+ *    `period`, or the screen lies after any failure and during any slow fetch.
+ *  - There is no retry signal: clicking the tab that is already selected is a no-op (the query is unchanged), so
+ *    `reload()` must be wired to something visible.
+ *  - `loading` means "an answer is pending", not "show nothing". The old figures stay underneath, so dim them, do not
+ *    blank them.
+ *  - `data` can be null (a page rendered without a payload).
+ *  - No fetch on mount, and `useUrlState` reads `window.location` at construction, so a mount test must `replaceState`
+ *    before it mounts.
+ *  - `query` is the one string the screen is showing, built once: the export button must open
+ *    `/admin/api/reports/export?${query}` rather than rebuild it (a rebuilt string would send the leftover `waiter` on
+ *    the overview view, which `query` deliberately drops).
+ *  - In tests, a mocked answer must echo the menu asked for or omit `filters.menu` (the menu is read back from the
+ *    answer), and `api.get.mockReset()` is needed because `vi.clearAllMocks` leaves `mockReturnValueOnce` queues that
+ *    cascade into the next test.
+ *  - Prefer `flushPromises` to this file's test `settle()` in component tests: `settle()` counts microtasks.
  */
 export function useReports(props) {
   const data = ref(props.data || null)
@@ -81,6 +105,12 @@ export function useReports(props) {
 
   async function load() {
     const mine = ++seq
+    // Not a question yet: see the docblock. Supersede, forget, and stop loading; do not merely return.
+    if (period.value === 'custom' && (from.value === null || to.value === null)) {
+      requested = null
+      loading.value = false
+      return
+    }
     const sent = query.value
     requested = sent
     loading.value = true
@@ -92,7 +122,7 @@ export function useReports(props) {
       data.value = payload
       adopt(payload)
     } catch (e) {
-      if (mine !== seq) return
+      if (mine !== seq || query.value !== sent) return
       show(e.message)
     } finally {
       if (mine === seq) loading.value = false
@@ -114,5 +144,5 @@ export function useReports(props) {
   adopt(props.data)
   watch(query, (next) => { if (next !== requested) load() })
 
-  return { view, period, from, to, menuId, waiterId, data, loading, reload, pickWaiter }
+  return { view, period, from, to, menuId, waiterId, query, data, loading, reload, pickWaiter }
 }

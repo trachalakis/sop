@@ -262,12 +262,66 @@ describe('useReports', () => {
   })
 
   it('a failed fetch toasts and leaves the previous figures on screen', async () => {
-    api.get.mockRejectedValueOnce(new ApiError(422, 'validation', 'Δώστε ημερομηνία έναρξης', { from: 'Δώστε ημερομηνία έναρξης' }))
+    api.get.mockRejectedValueOnce(new ApiError(422, 'validation', 'Δεν βρέθηκε ο σερβιτόρος', { waiter: 'Δεν βρέθηκε ο σερβιτόρος' }))
+    const m = useReports(props(payload(100)))
+    m.pickWaiter(999999)
+    await settle()
+    expect(api.get).toHaveBeenCalledTimes(1)
+    expect(useToast().message.value).toBe('Δεν βρέθηκε ο σερβιτόρος')
+    expect(sales(m)).toBe(100)
+    expect(m.loading.value).toBe(false)
+  })
+
+  it('a custom period missing its start or its end asks nothing: no fetch, no toast, the figures kept, not loading', async () => {
+    api.get.mockResolvedValue(payload(1))
     const m = useReports(props(payload(100)))
     m.period.value = 'custom'
     await settle()
-    expect(useToast().message.value).toBe('Δώστε ημερομηνία έναρξης')
+    expect(api.get).not.toHaveBeenCalled()
+    expect(useToast().message.value).toBe('')
     expect(sales(m)).toBe(100)
+    expect(m.loading.value).toBe(false)
+    m.from.value = '2025-03-01' // the end is still missing
+    await settle()
+    expect(api.get).not.toHaveBeenCalled()
+    expect(m.loading.value).toBe(false)
+    m.to.value = '2025-03-09'
+    await settle()
+    expect(api.get).toHaveBeenCalledTimes(1)
+    expect(queryOf(lastUrl())).toEqual({ view: 'overview', period: 'custom', from: '2025-03-01', to: '2025-03-09' })
+  })
+
+  it('a custom period with an end but no start asks nothing either', async () => {
+    window.history.replaceState(null, '', '/admin/reports?period=custom&to=2025-03-09')
+    api.get.mockResolvedValue(payload(1))
+    const m = useReports(props(payload(100)))
+    m.menuId.value = 2 // the query moves, the question is still incomplete
+    await settle()
+    expect(api.get).not.toHaveBeenCalled()
+    expect(useToast().message.value).toBe('')
+    expect(m.loading.value).toBe(false)
+    await m.reload()
+    expect(api.get).not.toHaveBeenCalled()
+    expect(m.loading.value).toBe(false)
+  })
+
+  it('leaving a period for an incomplete custom one and coming back is not skipped, and the old answer cannot land under the wrong tab', async () => {
+    const month = deferred()
+    api.get.mockReturnValueOnce(month.promise).mockResolvedValueOnce(payload(222, { period: { period: 'month', reportable: true } }))
+    const m = useReports(props(payload(100)))
+    m.period.value = 'month'
+    await settle()
+    expect(m.loading.value).toBe(true)
+    m.period.value = 'custom'
+    await settle()
+    expect(m.loading.value).toBe(false)
+    month.resolve(payload(111))
+    await settle()
+    expect(sales(m)).toBe(100) // dropped: it answers a question the owner has left
+    m.period.value = 'month'
+    await settle()
+    expect(api.get).toHaveBeenCalledTimes(2)
+    expect(sales(m)).toBe(222)
     expect(m.loading.value).toBe(false)
   })
 
@@ -360,5 +414,56 @@ describe('useReports', () => {
     expect(m.menuId.value).toBe(5)
     expect(sales(m)).toBe(2)
     expect(api.get).toHaveBeenCalledTimes(2)
+  })
+
+  it('a reload in the same tick as a change is the one fetch: the watcher sees the query already requested', async () => {
+    api.get.mockResolvedValue(payload(1))
+    const m = useReports(props())
+    m.period.value = 'week'
+    m.reload()
+    await settle()
+    expect(api.get).toHaveBeenCalledTimes(1)
+  })
+
+  it('the view setter writes only a valid value, so junk never reaches the address bar', async () => {
+    api.get.mockResolvedValue(payload(1))
+    const m = useReports(props())
+    m.view.value = 'junk'
+    await settle()
+    expect(params()).toEqual({})
+    expect(m.view.value).toBe('overview')
+    expect(api.get).not.toHaveBeenCalled()
+    m.view.value = 'waiters'
+    await settle()
+    expect(params()).toEqual({ view: 'waiters' })
+    m.view.value = 'junk'
+    await settle()
+    expect(params()).toEqual({})
+  })
+
+  it('a failure for a question already changed does not toast, even when it is the newest request', async () => {
+    const d = deferred()
+    api.get.mockReturnValueOnce(d.promise).mockResolvedValueOnce(payload(2))
+    const m = useReports(props())
+    m.menuId.value = 3
+    await settle()
+    // the request fails in the same tick the owner picks menu 5, before the watcher has turned that into a fetch
+    d.reject(new ApiError(500, 'error', 'Κάτι πήγε στραβά'))
+    m.menuId.value = 5
+    await settle()
+    expect(useToast().message.value).toBe('')
+    expect(sales(m)).toBe(2)
+    expect(api.get).toHaveBeenCalledTimes(2)
+  })
+
+  it('returns the query the screen is showing, the one string the export button must reuse', async () => {
+    window.history.replaceState(null, '', '/admin/reports?waiter=9&period=month&menu=4')
+    const m = useReports(props())
+    expect(new URLSearchParams(m.query.value).get('waiter')).toBeNull() // dropped on the overview view
+    expect(queryOf('x?' + m.query.value)).toEqual({ view: 'overview', period: 'month', menu: '4' })
+    api.get.mockResolvedValue(payload(1))
+    m.pickWaiter(9)
+    await settle()
+    expect(lastUrl()).toBe(`/admin/api/reports?${m.query.value}`)
   })
 })
