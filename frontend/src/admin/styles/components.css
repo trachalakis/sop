@@ -704,10 +704,48 @@
 .bo-rep-open__table { font-weight: 700; overflow-wrap: anywhere; }
 .bo-rep-open__sub { color: var(--bo-ink-3); overflow-wrap: anywhere; }
 .bo-rep-open__total { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* The per-waiter view: a picker beside the detail. The detail reuses the overview's own panels, so what is styled here is
+   the picker, the heading, the pace panel and the grids that arrange them. `wd` is "waiter detail": not `waiters`, which
+   is the overview's table. */
+.bo-rep-wd { display: grid; grid-template-columns: minmax(230px, 270px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.bo-rep-wd__picker { gap: 4px; padding: 10px; position: sticky; top: 0; }
+.bo-rep-wd__picker-title { margin: 0; padding: 6px 8px 8px; font-size: 11px; font-weight: 700; color: var(--bo-ink-3); text-transform: uppercase; letter-spacing: 0.4px; }
+.bo-rep-wd__who { display: flex; flex-direction: column; gap: 6px; min-height: var(--bo-tap); padding: 10px 12px; border: 1.5px solid var(--bo-border); border-radius: var(--bo-radius-btn); background: var(--bo-surface); color: var(--bo-ink); font: inherit; text-align: left; cursor: pointer; }
+.bo-rep-wd__who[aria-pressed="true"] { border-color: var(--bo-accent); background: var(--bo-selected-bg); }
+.bo-rep-wd__who:focus-visible { outline: 2px solid var(--bo-accent); outline-offset: 2px; }
+.bo-rep-wd__line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.bo-rep-wd__name { min-width: 0; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.bo-rep-wd__sales { flex: none; font-family: var(--bo-font-title); font-size: 18px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bo-rep-wd__sub { font-size: 12px; color: var(--bo-ink-3); }
+.bo-rep-wd__shareline { display: flex; align-items: center; gap: 6px; }
+.bo-rep-wd__track { display: block; flex: 1; min-width: 0; height: 6px; border-radius: 3px; background: var(--bo-divider); overflow: hidden; }
+.bo-rep-wd__fill { display: block; height: 100%; background: var(--bo-accent); border-radius: 3px; }
+.bo-rep-wd__pct { flex: none; font-size: 11px; color: var(--bo-ink-3); text-align: right; white-space: nowrap; }
+.bo-rep-wd__note { margin: 0; padding: 6px 8px 2px; font-size: 12px; line-height: 1.4; color: var(--bo-ink-3); }
+.bo-rep-wd__main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.bo-rep-wd__head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.bo-rep-wd__title { margin: 0; min-width: 0; font-family: var(--bo-font-title); font-size: 24px; font-weight: 700; overflow-wrap: anywhere; }
+.bo-rep-wd__period { margin-left: auto; font-size: 13px; color: var(--bo-ink-3); }
+.bo-rep-wd__split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr); gap: 16px; align-items: start; }
+.bo-rep-wd__split--panels { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.bo-rep-wd__stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.bo-rep-wd__pace { gap: 4px; }
+.bo-rep-wd__pace-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--bo-divider); }
+.bo-rep-wd__pace-what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bo-rep-wd__pace-label { font-size: 14px; font-weight: 500; }
+.bo-rep-wd__pace-sub { font-size: 12px; color: var(--bo-ink-3); overflow-wrap: anywhere; }
+.bo-rep-wd__pace-value { font-family: var(--bo-font-title); font-size: 20px; font-weight: 700; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bo-rep-wd__pace-value--none { font-family: inherit; font-size: 13px; font-weight: 500; color: var(--bo-ink-3); white-space: normal; }
 @media (max-width: 599.98px) {
   .bo-rep-panel { padding: 12px; }
   .bo-rep-cats__list { grid-template-columns: minmax(56px, 96px) minmax(0, 1fr) auto auto; gap: 8px; }
   .bo-rep-open__row { grid-template-columns: 64px minmax(0, 1fr) auto; }
+}
+@media (max-width: 899.98px) {
+  .bo-rep-wd { grid-template-columns: minmax(0, 1fr); }
+  .bo-rep-wd__picker { position: static; }
+  .bo-rep-wd__split { grid-template-columns: minmax(0, 1fr); }
+  .bo-rep-wd__split--panels { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 899.98px) {
   .bo-reports-bar__views { margin-left: 0; }

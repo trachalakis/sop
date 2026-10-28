@@ -558,7 +558,40 @@ describe('design system css', () => {
         '.bo-rep-open__table': {},
         '.bo-rep-open__sub': {},
         '.bo-rep-open__total': {},
+        '.bo-rep-wd': { display: 'grid', 'align-items': 'start' },
+        '.bo-rep-wd__picker': { position: 'sticky' },
+        '.bo-rep-wd__picker-title': {},
+        '.bo-rep-wd__who': { display: 'flex', 'flex-direction': 'column', 'text-align': 'left' },
+        '.bo-rep-wd__who[aria-pressed="true"]': {},
+        '.bo-rep-wd__who:focus-visible': {},
+        '.bo-rep-wd__line': { display: 'flex', 'justify-content': 'space-between', 'align-items': 'baseline' },
+        '.bo-rep-wd__name': {},
+        '.bo-rep-wd__sales': {},
+        '.bo-rep-wd__sub': {},
+        '.bo-rep-wd__shareline': { display: 'flex', 'align-items': 'center' },
+        '.bo-rep-wd__track': { display: 'block' },
+        '.bo-rep-wd__fill': { display: 'block' },
+        '.bo-rep-wd__pct': { 'text-align': 'right' },
+        '.bo-rep-wd__note': {},
+        '.bo-rep-wd__main': column,
+        '.bo-rep-wd__head': { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'baseline' },
+        '.bo-rep-wd__title': {},
+        '.bo-rep-wd__period': {},
+        '.bo-rep-wd__split': { display: 'grid', 'align-items': 'start' },
+        '.bo-rep-wd__split--panels': {},
+        '.bo-rep-wd__stack': column,
+        '.bo-rep-wd__pace': {},
+        '.bo-rep-wd__pace-row': { display: 'grid', 'align-items': 'center' },
+        '.bo-rep-wd__pace-what': column,
+        '.bo-rep-wd__pace-label': {},
+        '.bo-rep-wd__pace-sub': {},
+        '.bo-rep-wd__pace-value': { 'text-align': 'right' },
+        '.bo-rep-wd__pace-value--none': {},
         '@phone .bo-rep-panel': {},
+        '@phone .bo-rep-wd': {},
+        '@phone .bo-rep-wd__picker': { position: 'static' },
+        '@phone .bo-rep-wd__split': {},
+        '@phone .bo-rep-wd__split--panels': {},
         '@phone .bo-rep-cats__list': {},
         '@phone .bo-rep-open__row': {},
       })
@@ -572,6 +605,96 @@ describe('design system css', () => {
         const d = decls(text.slice(text.indexOf('{') + 1, text.lastIndexOf('}')))
         for (const property of ['overflow', 'overflow-x', 'overflow-y', 'clip-path']) expect([undefined, 'visible'], `${property} in ${selector}`).toContain(d[property])
       }
+    })
+    // The per-waiter view (WaiterDetail). The exhaustive map above pins every flow, wrap and alignment declaration of its
+    // rules; these pin the numbers and the overflow behaviour that make it usable at 1280px and at 390px.
+    describe('the per-waiter view', () => {
+      const wd = () => [...css().matchAll(/(?:^|\n)([ \t]*)(\.bo-rep-wd[^{]*)\{([^}]*)\}/g)].map((m) => ({ phone: m[1] !== '', selector: m[2].trim(), d: decls(m[3]) }))
+      const own = (selector) => {
+        const found = wd().filter((r) => !r.phone && r.selector === selector)
+        expect(found.length, selector).toBe(1)
+        return found[0].d
+      }
+      const narrow = (selector) => {
+        const found = wd().filter((r) => r.phone && r.selector === selector)
+        expect(found.length, `${selector} in the narrow block`).toBe(1)
+        return found[0].d
+      }
+
+      it('puts the picker in a 230 to 270px column beside a detail that is free to shrink', () => {
+        expect(tracks(own('.bo-rep-wd')['grid-template-columns'])).toEqual(['minmax(230px, 270px)', 'minmax(0, 1fr)'])
+        // The detail is a grid item and a flex column: neither may be as wide as its widest figure.
+        expect(own('.bo-rep-wd__main')['min-width']).toBe('0')
+        expect(own('.bo-rep-wd__stack')['min-width']).toBe('0')
+        expect(own('.bo-rep-wd__pace-what')['min-width']).toBe('0')
+        expect(own('.bo-rep-wd__name')['min-width']).toBe('0')
+      })
+
+      it('stacks the picker above the detail under 900px, and un-sticks it', () => {
+        expect(css()).toMatch(/@media \(max-width: 899\.98px\) \{\s*\.bo-rep-wd \{/)
+        expect(narrow('.bo-rep-wd')['grid-template-columns']).toBe('minmax(0, 1fr)')
+        expect(narrow('.bo-rep-wd__picker').position).toBe('static')
+        expect(own('.bo-rep-wd__picker').top).toBe('0')
+      })
+
+      it('lays the hours and the pace out 3:2 and the panels out in columns of at least 300px, each collapsing to one column when narrow', () => {
+        expect(tracks(own('.bo-rep-wd__split')['grid-template-columns'])).toEqual(['minmax(0, 3fr)', 'minmax(260px, 2fr)'])
+        expect(own('.bo-rep-wd__split--panels')['grid-template-columns']).toMatch(/^repeat\(auto-fit,\s*minmax\(300px,\s*1fr\)\)$/)
+        expect(narrow('.bo-rep-wd__split')['grid-template-columns']).toBe('minmax(0, 1fr)')
+        expect(narrow('.bo-rep-wd__split--panels')['grid-template-columns']).toBe('minmax(0, 1fr)')
+      })
+
+      it('gives the pace row a shrinking text column and a value that never wraps, except the "not measured" words', () => {
+        expect(own('.bo-rep-wd__pace-row')['grid-template-columns']).toBe('minmax(0, 1fr) auto')
+        expect(own('.bo-rep-wd__pace-value')['white-space']).toBe('nowrap')
+        expect(own('.bo-rep-wd__pace-value--none')['white-space']).toBe('normal')
+        expect(own('.bo-rep-wd__pace-sub')['overflow-wrap']).toBe('anywhere')
+      })
+
+      it('lets a long waiter name wrap instead of pushing the sales figure out of the picker, and keeps the figure on one line', () => {
+        expect(own('.bo-rep-wd__name')['overflow-wrap']).toBe('anywhere')
+        expect(own('.bo-rep-wd__title')['overflow-wrap']).toBe('anywhere')
+        expect(own('.bo-rep-wd__sales').flex).toBe('none')
+        expect(own('.bo-rep-wd__sales')['white-space']).toBe('nowrap')
+        expect(own('.bo-rep-wd__pct').flex).toBe('none')
+        expect(own('.bo-rep-wd__pct')['white-space']).toBe('nowrap')
+      })
+
+      it('draws the share bar as a block fill in a block track that takes the width the figure leaves it', () => {
+        const track = own('.bo-rep-wd__track')
+        expect(track.flex).toBe('1')
+        expect(track['min-width']).toBe('0')
+        expect(track.overflow).toBe('hidden')
+        const fill = own('.bo-rep-wd__fill')
+        expect(fill.height).toBe('100%')
+        // The width is the component's, in style, and nothing here may floor or cap it.
+        expect(fill).not.toHaveProperty('width')
+        expect(fill).not.toHaveProperty('min-width')
+        expect(fill).not.toHaveProperty('max-width')
+      })
+
+      it('marks the pressed waiter by its aria-pressed attribute, from the tokens, and keeps a visible focus ring', () => {
+        const on = own('.bo-rep-wd__who[aria-pressed="true"]')
+        expect(on['border-color']).toBe('var(--bo-accent)')
+        expect(on.background).toBe('var(--bo-selected-bg)')
+        expect(own('.bo-rep-wd__who:focus-visible').outline).toMatch(/var\(--bo-accent\)/)
+        expect(own('.bo-rep-wd__who')['min-height']).toBe('var(--bo-tap)')
+      })
+
+      it('pushes the period to the right end of the heading line', () => {
+        expect(own('.bo-rep-wd__period')['margin-left']).toBe('auto')
+      })
+
+      it('clips nothing but the share bar\'s own track, and writes no raw colour', () => {
+        for (const { selector, d } of wd()) {
+          for (const property of ['overflow', 'overflow-x', 'overflow-y', 'clip-path']) {
+            if (selector === '.bo-rep-wd__track' && property === 'overflow') continue
+            expect([undefined, 'visible'], `${property} in ${selector}`).toContain(d[property])
+          }
+          for (const [property, value] of Object.entries(d)) expect(value, `${property} in ${selector}`).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i)
+        }
+        expect(wd().length).toBeGreaterThan(25)
+      })
     })
   })
 })

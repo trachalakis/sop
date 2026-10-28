@@ -667,6 +667,8 @@ export default {
         other: '{sales} · {tables} τραπέζια · {pct} της ομάδας αυτή την ώρα',
       },
       select: 'Επιλέξτε σερβιτόρο για να δείτε τα στοιχεία',
+      // The categories panel's note in the per-waiter view: its percentages are of the waiter's own sales.
+      categoriesNote: 'ποσοστό επί των πωλήσεων του σερβιτόρου',
       kpi: { sales: 'Πωλήσεις', tables: 'Τραπέζια', guests: 'Πελάτες', perTable: 'Πωλήσεις ανά τραπέζι', perGuest: 'Πωλήσεις ανά πελάτη', cancelled: 'Ακυρώσεις μετά την αποστολή' },
       sub: { guestsPerTable: '{n} ανά τραπέζι' },
     },
