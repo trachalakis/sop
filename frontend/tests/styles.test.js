@@ -359,4 +359,142 @@ describe('design system css', () => {
       expect(rule('.bo-hours__y')).toMatch(/justify-content:\s*space-between/)
     })
   })
+  describe('the four overview panels (categories, waiters, cancellations, open tables)', () => {
+    const css = () => read('components.css')
+    const rule = (selector) => {
+      const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const found = [...css().matchAll(new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`, 'g'))].map((m) => m[1])
+      expect(found.length, selector).toBe(1)
+      return found[0]
+    }
+    const decls = (declarations) =>
+      Object.fromEntries(
+        declarations.split(';').map((d) => d.trim()).filter(Boolean).map((d) => [d.slice(0, d.indexOf(':')).trim(), d.slice(d.indexOf(':') + 1).trim()]),
+      )
+    // The tracks of a `grid-template-columns` value, top level only (a space inside minmax() or repeat() is not a split).
+    const tracks = (value) => {
+      const out = []
+      let depth = 0
+      let current = ''
+      for (const ch of value) {
+        if (ch === '(') depth++
+        if (ch === ')') depth--
+        if (ch === ' ' && depth === 0) {
+          if (current) out.push(current)
+          current = ''
+        } else current += ch
+      }
+      if (current) out.push(current)
+      return out
+    }
+    const panelRules = () => [...css().matchAll(/\.bo-rep-(?:panel|cats|waiters|cancels|open)[^{]*\{[^}]*\}/g)].map((m) => m[0])
+
+    it('lays the category bars out in ONE grid whose track column is the same width on every row', () => {
+      // A bar's width is a share of its track. With a grid per row the track would be as wide as that row's name and
+      // amount leave it, and 20% on one row would be a different length from 20% on the next. One grid, rows that
+      // vanish (`display: contents`), and a track that may shrink to zero but takes everything else.
+      const list = decls(rule('.bo-rep-cats__list'))
+      expect(list.display).toBe('grid')
+      const columns = tracks(list['grid-template-columns'])
+      expect(columns).toHaveLength(4)
+      expect(columns[1]).toBe('minmax(0, 1fr)')
+      expect(decls(rule('.bo-rep-cats__row')).display).toBe('contents')
+      // And the phone's redefinition keeps the same shape.
+      const phone = css().match(/@media \(max-width: 599\.98px\) \{\s*\.bo-rep-panel \{[\s\S]*?\n\}/)[0]
+      const small = phone.match(/\.bo-rep-cats__list \{[^}]*grid-template-columns:\s*([^;]*);/)[1]
+      expect(tracks(small)).toHaveLength(4)
+      expect(tracks(small)[1]).toBe('minmax(0, 1fr)')
+    })
+
+    it('draws the category bar as a block inside a block track: nothing beside it can squeeze a full bar, and nothing floors or caps it', () => {
+      expect(decls(rule('.bo-rep-cats__track')).display).toBe('block')
+      expect(decls(rule('.bo-rep-cats__track'))['min-width']).toBe('0')
+      const bar = decls(rule('.bo-rep-cats__bar'))
+      expect(bar.display).toBe('block')
+      expect(bar.height).toBe('14px')
+      for (const property of ['width', 'min-width', 'max-width', 'flex', 'flex-shrink']) expect(bar[property], property).toBeUndefined()
+      expect(bar.background).toBe('var(--bo-accent)')
+    })
+
+    it('keeps the category name on one line with an ellipsis, and every figure on one line', () => {
+      const name = decls(rule('.bo-rep-cats__name'))
+      expect(name.overflow).toBe('hidden')
+      expect(name['text-overflow']).toBe('ellipsis')
+      expect(name['white-space']).toBe('nowrap')
+      expect(name['min-width']).toBe('0')
+      for (const selector of ['.bo-rep-cats__pct', '.bo-rep-cats__amount']) expect(decls(rule(selector))['white-space'], selector).toBe('nowrap')
+    })
+
+    it('gives the waiter table six columns in the grid the header and every row share, and scrolls it sideways rather than clipping one', () => {
+      const grid = decls(rule('.bo-rep-waiters__grid'))
+      expect(grid.display).toBe('grid')
+      // 1.2fr, 0.8fr and four of 1fr: six tracks, each able to shrink (minmax(0, ...)).
+      const columns = tracks(grid['grid-template-columns']).flatMap((track) => {
+        const repeated = track.match(/^repeat\((\d+),\s*(.*)\)$/)
+        return repeated ? Array(Number(repeated[1])).fill(repeated[2]) : [track]
+      })
+      expect(columns).toHaveLength(6)
+      for (const column of columns) expect(column).toMatch(/^minmax\(0,\s*[\d.]+fr\)$/)
+      // The wrapper scrolls, and the inner box has a width the six columns fit in, so on a phone it scrolls and does not squeeze.
+      expect(decls(rule('.bo-rep-waiters__table'))['overflow-x']).toBe('auto')
+      expect(decls(rule('.bo-rep-waiters__table'))['min-width']).toBe('0')
+      expect(Number(decls(rule('.bo-rep-waiters__inner'))['min-width'].replace('px', ''))).toBeGreaterThanOrEqual(400)
+    })
+
+    it('makes a waiter row a full-width, tap-sized button that shows its focus inside itself', () => {
+      const row = decls(rule('.bo-rep-waiters__row'))
+      expect(row.width).toBe('100%')
+      expect(row['box-sizing']).toBe('border-box')
+      expect(row['min-height']).toBe('var(--bo-tap)')
+      expect(row.cursor).toBe('pointer')
+      expect(decls(rule('.bo-rep-waiters__row:focus-visible'))['outline-offset']).toBe('-2px')
+    })
+
+    it('keeps the cancellation list inside its card: it scrolls past 520px, and a long reason gives way before its count does', () => {
+      const list = decls(rule('.bo-rep-cancels__list'))
+      expect(list['max-height']).toBe('520px')
+      expect(list['overflow-y']).toBe('auto')
+      const label = decls(rule('.bo-rep-cancels__chip-label'))
+      expect(label.overflow).toBe('hidden')
+      expect(label['text-overflow']).toBe('ellipsis')
+      expect(label['min-width']).toBe('0')
+      expect(decls(rule('.bo-rep-cancels__chip-count')).flex).toBe('none')
+      // The chip may shrink to its card and no further; without that its label has nothing to give way to.
+      const chip = decls(rule('.bo-rep-cancels__chip'))
+      expect(chip['max-width']).toBe('100%')
+      expect(chip['min-width']).toBe('0')
+    })
+
+    it('lets a long item or reason wrap inside the row instead of pushing the amount out of the card', () => {
+      const row = decls(rule('.bo-rep-cancels__row'))
+      expect(tracks(row['grid-template-columns'])[1]).toBe('minmax(0, 1fr)')
+      for (const selector of ['.bo-rep-cancels__item', '.bo-rep-cancels__sub', '.bo-rep-open__sub']) expect(decls(rule(selector))['overflow-wrap'], selector).toBe('anywhere')
+      expect(decls(rule('.bo-rep-cancels__what'))['min-width']).toBe('0')
+      expect(decls(rule('.bo-rep-cancels__amount'))['white-space']).toBe('nowrap')
+    })
+
+    it('wraps the three open-table tiles instead of cutting a figure when the card is narrow', () => {
+      expect(decls(rule('.bo-rep-open__tiles'))['grid-template-columns']).toMatch(/^repeat\(auto-fit,\s*minmax\(\d+px,\s*1fr\)\)$/)
+      expect(decls(rule('.bo-rep-open__tile'))['min-width']).toBe('0')
+      expect(decls(rule('.bo-rep-open__value'))['overflow-wrap']).toBe('anywhere')
+      expect(decls(rule('.bo-rep-open__row'))['grid-template-columns']).toMatch(/minmax\(0,\s*1fr\)/)
+    })
+
+    it('lets every panel shrink inside the page grid, and writes no raw colour in any of their rules', () => {
+      expect(decls(rule('.bo-rep-panel'))['min-width']).toBe('0')
+      const rules = panelRules()
+      expect(rules.length).toBeGreaterThan(40)
+      for (const r of rules) expect(r).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i)
+    })
+
+    it('clips nothing a panel draws except the boxes that are meant to scroll or truncate', () => {
+      const scrolling = new Set(['.bo-rep-waiters__table', '.bo-rep-cancels__list', '.bo-rep-cats__name', '.bo-rep-cancels__chip-label'])
+      for (const text of panelRules()) {
+        const selector = text.split('{')[0].trim()
+        if (scrolling.has(selector)) continue
+        const d = decls(text.slice(text.indexOf('{') + 1, text.lastIndexOf('}')))
+        for (const property of ['overflow', 'overflow-x', 'overflow-y', 'clip-path']) expect([undefined, 'visible'], `${property} in ${selector}`).toContain(d[property])
+      }
+    })
+  })
 })

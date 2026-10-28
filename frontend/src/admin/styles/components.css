@@ -646,6 +646,66 @@
   .bo-hours__tick--minor { visibility: hidden; }
   .bo-hours__ticks--dense .bo-hours__tick:nth-child(4n + 3) { visibility: hidden; }
 }
+/* The four overview panels beside the chart: category bars, the waiter table, the cancellation list and the live open
+   tables. One card, one head; each panel's own rules follow. */
+.bo-rep-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px; background: var(--bo-surface); border: 1px solid var(--bo-border); border-radius: var(--bo-radius-card); }
+.bo-rep-panel__head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.bo-rep-panel__title { margin: 0; font-size: 16px; font-weight: 700; }
+.bo-rep-panel__note { font-size: 13px; color: var(--bo-ink-3); }
+/* Sales by category. The list is ONE grid and each row is `display: contents`, so the track column is the same width on
+   every row: a bar's width is a percentage of that track, and two rows with different amounts must not get different
+   tracks. The track is a block (not a flex box), so the bar's percentage resolves against it and the figures beside it
+   cannot squeeze a full bar shorter. */
+.bo-rep-cats__list { display: grid; grid-template-columns: minmax(64px, 120px) minmax(0, 1fr) auto auto; gap: 8px 10px; align-items: center; font-size: 13px; }
+.bo-rep-cats__row { display: contents; }
+.bo-rep-cats__name { min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bo-rep-cats__track { display: block; min-width: 0; }
+.bo-rep-cats__bar { display: block; height: 14px; background: var(--bo-accent); border-radius: 0 4px 4px 0; }
+.bo-rep-cats__pct { font-size: 11px; color: var(--bo-ink-3); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bo-rep-cats__amount { font-weight: 700; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* The waiter table. Six columns do not fit a phone-width card, so the table scrolls sideways inside its card, and the
+   rows keep a width the figures fit in. */
+.bo-rep-waiters__all { height: 28px; padding: 0 4px; border: none; background: transparent; color: var(--bo-accent); font-size: 13px; font-weight: 700; cursor: pointer; }
+.bo-rep-waiters__table { min-width: 0; overflow-x: auto; }
+.bo-rep-waiters__inner { display: flex; flex-direction: column; min-width: 440px; }
+.bo-rep-waiters__grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr) repeat(4, minmax(0, 1fr)); gap: 8px; align-items: center; }
+.bo-rep-waiters__header { padding: 6px 0; font-size: 11px; font-weight: 700; color: var(--bo-ink-3); text-transform: uppercase; letter-spacing: 0.4px; }
+.bo-rep-waiters__row { box-sizing: border-box; width: 100%; min-height: var(--bo-tap); padding: 10px 0; border: none; border-top: 1px solid var(--bo-divider); background: transparent; color: var(--bo-ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.bo-rep-waiters__row:hover { background: var(--bo-bg); }
+.bo-rep-waiters__row:focus-visible { outline: 2px solid var(--bo-accent); outline-offset: -2px; border-radius: 4px; }
+.bo-rep-waiters__name { min-width: 0; font-weight: 700; color: var(--bo-accent); overflow-wrap: anywhere; }
+.bo-rep-waiters__num { text-align: right; font-variant-numeric: tabular-nums; }
+.bo-rep-waiters__sales { font-weight: 700; }
+/* Cancellations. The list can be 200 rows long, so it scrolls inside the card instead of stretching the page. */
+.bo-rep-cancels__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.bo-rep-cancels__chip { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; height: 26px; padding: 0 10px; border-radius: 13px; background: var(--bo-chip); color: var(--bo-ink-2); font-size: 12px; font-weight: 700; }
+.bo-rep-cancels__chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bo-rep-cancels__chip-count { flex: none; white-space: pre; }
+.bo-rep-cancels__list { display: flex; flex-direction: column; max-height: 520px; overflow-y: auto; }
+.bo-rep-cancels__row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--bo-divider); font-size: 13px; }
+.bo-rep-cancels__when { display: flex; flex-direction: column; gap: 1px; color: var(--bo-ink-3); font-variant-numeric: tabular-nums; }
+.bo-rep-cancels__date { font-size: 11px; color: var(--bo-muted); }
+.bo-rep-cancels__what { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.bo-rep-cancels__item { font-weight: 700; overflow-wrap: anywhere; }
+.bo-rep-cancels__sub { color: var(--bo-ink-3); overflow-wrap: anywhere; }
+.bo-rep-cancels__amount { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bo-rep-cancels__capped { margin: 0; font-size: 13px; line-height: 1.4; color: var(--bo-ink-3); }
+/* Open tables right now. */
+.bo-rep-open__tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
+.bo-rep-open__tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; border-radius: var(--bo-radius-btn); background: var(--bo-bg); }
+.bo-rep-open__label { font-size: 12px; color: var(--bo-ink-3); }
+.bo-rep-open__value { font-family: var(--bo-font-title); font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
+.bo-rep-open__note { margin: 0; font-size: 12px; line-height: 1.4; color: var(--bo-ink-3); }
+.bo-rep-open__list { display: flex; flex-direction: column; }
+.bo-rep-open__row { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--bo-divider); font-size: 13px; }
+.bo-rep-open__table { font-weight: 700; overflow-wrap: anywhere; }
+.bo-rep-open__sub { color: var(--bo-ink-3); overflow-wrap: anywhere; }
+.bo-rep-open__total { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 599.98px) {
+  .bo-rep-panel { padding: 12px; }
+  .bo-rep-cats__list { grid-template-columns: minmax(56px, 96px) minmax(0, 1fr) auto auto; gap: 8px; }
+  .bo-rep-open__row { grid-template-columns: 64px minmax(0, 1fr) auto; }
+}
 @media (max-width: 899.98px) {
   .bo-reports-bar__views { margin-left: 0; }
   .bo-reports-bar__menus { margin-left: 0; }
