@@ -507,9 +507,18 @@ final class ReportsApiTest extends ApiTestCase
         $this->assertNotSame('', $yesterday['comparisonLabel']);
 
         $this->assertSame(
-            ['period', 'start', 'end', 'comparisonStart', 'comparisonEnd', 'label', 'comparisonLabel', 'truncatedAt', 'reportable'],
+            ['period', 'start', 'end', 'comparisonStart', 'comparisonEnd', 'label', 'comparisonLabel', 'truncatedAt',
+                'reportable', 'formatChangedAt'],
             array_keys($custom)
         );
+
+        // The era boundary travels with every answer, including the unreportable one, because that is the answer
+        // whose copy has to name the year. `truncatedAt` is null there, so it could not have served.
+        $this->assertSame('2024-01-01', $custom['formatChangedAt']);
+        $before = $this->ok(['period' => 'custom', 'from' => '2023-05-05', 'to' => '2023-06-05'])['period'];
+        $this->assertFalse($before['reportable']);
+        $this->assertNull($before['truncatedAt']);
+        $this->assertSame('2024-01-01', $before['formatChangedAt']);
     }
 
     public function test_a_range_reaching_before_the_cutoff_says_where_it_was_cut(): void
