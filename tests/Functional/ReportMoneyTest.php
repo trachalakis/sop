@@ -274,6 +274,30 @@ final class ReportMoneyTest extends DatabaseTestCase
     }
 
     /**
+     * `order_entries.discount` is nullable, and a NULL subtracted from the line makes the whole line NULL, which
+     * `sum()` then drops without a word. None of the 368,942 rows is NULL today; this is the one that would be.
+     * The entity maps the column as a non-nullable `float`, so such a row would be a TypeError for PHP and there
+     * is nothing of `getPrice()`'s to compare with -- the SQL prices it as an undiscounted line rather than
+     * lose the line.
+     *
+     * The seeded discount is 3.00, so the line is 22.00 until the column is NULLed and 25.00 after: the test
+     * cannot pass by a discount that was never there. The UPDATE writes a value into a column that is already
+     * nullable, inside this test's own rolled-back transaction.
+     */
+    public function test_a_null_discount_is_no_discount_and_the_line_is_not_dropped(): void
+    {
+        [$order, $entries] = $this->seedOrder([['unit' => 12.5, 'quantity' => 2, 'discount' => 3.0]]);
+        $id = $entries[0]->getId();
+
+        $this->assertSame(22.0, $this->sqlLineTotal($id), 'the fixture: 25.00 less a discount of 3.00');
+
+        $this->connection()->executeStatement('UPDATE order_entries SET discount = NULL WHERE id = :id', ['id' => $id]);
+
+        $this->assertSame(25.0, $this->sqlLineTotal($id), 'a NULL discount must price as a discount of 0');
+        $this->assertSame(25.0, $this->sqlOrderTotal($order->getId()), 'and the order must not lose the line');
+    }
+
+    /**
      * The Global Constraint, pinned from both ends: the literal branches give 0.00 at a weight of 1 g, and the
      * simplification that looks equivalent gives 0.10 on this very database.
      *

@@ -132,7 +132,13 @@ final class ReportSql
             ), 0::double precision)";
 
         // The extras go on the unit price, before the quantity; the discount comes off the line.
-        $raw = "({$e}.quantity::double precision * (({$unit}) + {$extras})) - {$e}.discount";
+        //
+        // `discount` is nullable in the schema (none of 368,942 rows is NULL today), and a NULL subtracted would
+        // make the whole line NULL, which `sum()` drops in silence -- from the sales, the KPIs and every waiter's
+        // figures. `OrderEntry` maps the column as a non-nullable `float`, so a NULL is a TypeError in PHP and
+        // there is no behaviour of `getPrice()`'s for this to mirror: the COALESCE is not parity, it is a refusal
+        // to drop a line of money.
+        $raw = "({$e}.quantity::double precision * (({$unit}) + {$extras})) - COALESCE({$e}.discount, 0::double precision)";
 
         return self::roundToTenCents($raw);
     }
