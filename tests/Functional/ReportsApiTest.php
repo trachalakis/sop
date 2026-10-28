@@ -174,6 +174,19 @@ final class ReportsApiTest extends ApiTestCase
         $this->assertSame(['from', 'waiter'], array_keys($body['error']['fields']));
     }
 
+    /**
+     * `waiter` is validated before the custom range is, so it is found first, and the page lists it last. The
+     * order of the keys is part of the contract, which `assertSame` on `array_keys` (and not a key lookup) pins.
+     */
+    public function test_errors_come_back_in_page_order_whatever_order_they_were_found_in(): void
+    {
+        $body = $this->json($this->get(['period' => 'custom', 'waiter' => 'abc']));
+        $this->assertSame(['from', 'to', 'waiter'], array_keys($body['error']['fields']));
+
+        $body = $this->json($this->get(['period' => 'custom', 'from' => '2026-02-17', 'to' => '2026-02-16', 'waiter' => 'abc']));
+        $this->assertSame(['to', 'waiter'], array_keys($body['error']['fields']));
+    }
+
     public function test_a_waiter_whose_user_row_is_gone_is_still_a_waiter_and_keeps_their_orders(): void
     {
         $gone = $this->waiter('Gone');
@@ -230,6 +243,207 @@ final class ReportsApiTest extends ApiTestCase
         $this->assertArrayNotHasKey('waiters', $overview);
         $this->assertEqualsWithDelta(100.0, $overview['overview']['kpis']['sales']['value'], 1e-9);
         $this->assertSame($maria->getId(), $overview['filters']['waiter']);
+    }
+
+    // ---------------------------------------------------------------- cancellations: who keyed the order
+
+    /**
+     * Two different things `json_encode` is well placed to conflate: `''` is an order whose waiter was deleted
+     * from `users`, `null` is an order nobody keyed. Both halves in one fixture, with a third row that has a
+     * name, so every row is told apart by what it carries.
+     */
+    public function test_a_cancellation_row_says_null_for_nobody_and_the_empty_string_for_a_deleted_waiter(): void
+    {
+        $gone = $this->waiter('Gone');
+        $maria = $this->waiter('Maria');
+        $this->seed('2026-02-16 12:00', 12.0, $gone, true, 2, null, ['cancellations' => 1, 'reason' => 'deleted waiter']);
+        $this->seed('2026-02-16 13:00', 30.0, $maria, true, 2, null, ['cancellations' => 1, 'reason' => 'named waiter']);
+        $this->seed('2026-02-16 14:00', 5.0, null, false, 0, null, ['cancellations' => 1, 'reason' => 'nobody keyed it']);
+        $this->em->getConnection()->executeStatement('DELETE FROM users WHERE id = :id', ['id' => $gone->getId()]);
+        $this->em->clear();
+
+        $rows = $this->ok(self::RANGE)['overview']['cancellations']['rows'];
+        $waiterOf = array_column($rows, 'waiter', 'reason');
+
+        $this->assertCount(3, $rows);
+        $this->assertSame('', $waiterOf['deleted waiter']);
+        $this->assertNull($waiterOf['nobody keyed it']);
+        $this->assertSame($maria->getFullName(), $waiterOf['named waiter']);
+        // Raw JSON as well: `null` and `""` are different tokens on the wire.
+        $raw = (string) $this->get(self::RANGE)->getBody();
+        $this->assertStringContainsString('"waiter":null', $raw);
+        $this->assertStringContainsString('"waiter":""', $raw);
+    }
+
+    // ---------------------------------------------------------------- the shape of each view
+
+    public function test_each_view_publishes_exactly_these_blocks(): void
+    {
+        $maria = $this->waiter('Maria');
+        $this->seed('2026-02-16 12:00', 10.0, $maria, true, 2);
+
+        $this->assertSame(
+            ['kpis', 'hours', 'categories', 'waiters', 'cancellations', 'openTables'],
+            array_keys($this->ok(self::RANGE)['overview'])
+        );
+
+        $waiters = $this->ok(self::RANGE + ['view' => 'waiters', 'waiter' => (string) $maria->getId()])['waiters'];
+        $this->assertSame(['list', 'team', 'selected'], array_keys($waiters));
+        $this->assertSame(
+            ['id', 'name', 'kpis', 'hours', 'pace', 'categories', 'cancellations', 'openTables'],
+            array_keys($waiters['selected'])
+        );
+    }
+
+    // ---------------------------------------------------------------- the open tables (live)
+
+    /**
+     * Four open tables, built so no two populations coincide: two of Maria's (so her filter keeps more than one),
+     * one of Nikos's and one nobody keyed (so it excludes something, and `null` has a row to be on), each a
+     * different age so the order is the longest-waiting first. The install has real open orders of its own, so
+     * every assertion about the unfiltered block is about *these* rows, found by id.
+     *
+     * @return array{maria: User, nikos: User, ids: array<string, int>}
+     */
+    private function openFixture(): array
+    {
+        $maria = $this->waiter('Maria');
+        $nikos = $this->waiter('Nikos');
+        $ids = [
+            'maria60' => $this->seedOpen($maria, 25.0, 2, 60)->getId(),
+            'maria30' => $this->seedOpen($maria, 15.0, 1, 30)->getId(),
+            'nikos45' => $this->seedOpen($nikos, 8.0, 3, 45)->getId(),
+            'nobody10' => $this->seedOpen(null, 4.0, 1, 10)->getId(),
+        ];
+
+        return ['maria' => $maria, 'nikos' => $nikos, 'ids' => $ids];
+    }
+
+    /** @return array<int, array<string, mixed>> the block's rows keyed by order id, for the ids given */
+    private function rowsById(array $block, array $ids): array
+    {
+        return array_intersect_key(array_column($block['rows'], null, 'id'), array_flip($ids));
+    }
+
+    public function test_the_overviews_open_tables_block_has_this_exact_shape(): void
+    {
+        $f = $this->openFixture();
+
+        $block = $this->ok(self::RANGE)['overview']['openTables'];
+
+        $this->assertSame(['count', 'total', 'guests', 'rows'], array_keys($block));
+        $mine = $this->rowsById($block, $f['ids']);
+        $this->assertCount(4, $mine, 'the four seeded open orders are in the block');
+        foreach ($mine as $row) {
+            $this->assertSame(['id', 'table', 'waiter', 'guests', 'minutes', 'total'], array_keys($row));
+        }
+
+        $row = $mine[$f['ids']['maria60']];
+        $this->assertSame(2, $row['guests']);
+        $this->assertEqualsWithDelta(25.0, $row['total'], 1e-9);
+        $this->assertSame($f['maria']->getFullName(), $row['waiter']);
+        $this->assertIsString($row['table']);
+        $this->assertGreaterThanOrEqual(60, $row['minutes']);
+        $this->assertLessThanOrEqual(61, $row['minutes']);
+
+        // The headline is the sum of the rows beneath it, so the two cannot disagree on the screen.
+        $this->assertSame(count($block['rows']), $block['count']);
+        $this->assertSame(array_sum(array_column($block['rows'], 'guests')), $block['guests']);
+        $this->assertEqualsWithDelta(array_sum(array_column($block['rows'], 'total')), $block['total'], 1e-6);
+        $this->assertGreaterThanOrEqual(4, $block['count']);
+    }
+
+    public function test_an_open_order_nobody_keyed_has_a_null_waiter_and_a_deleted_waiters_has_an_empty_one(): void
+    {
+        $f = $this->openFixture();
+        $gone = $this->waiter('Gone');
+        $goneOrder = $this->seedOpen($gone, 6.0, 1, 20)->getId();
+        $this->em->getConnection()->executeStatement('DELETE FROM users WHERE id = :id', ['id' => $gone->getId()]);
+        $this->em->clear();
+
+        $mine = $this->rowsById($this->ok(self::RANGE)['overview']['openTables'], [...$f['ids'], $goneOrder]);
+
+        $this->assertNull($mine[$f['ids']['nobody10']]['waiter']);
+        $this->assertSame('', $mine[$goneOrder]['waiter']);
+        $this->assertSame($f['nikos']->getFullName(), $mine[$f['ids']['nikos45']]['waiter']);
+    }
+
+    /**
+     * Live: nothing about the period or the menu filter reaches it. The same four rows, with the same figures, in a
+     * range that holds orders, one that holds none, one before the pricing cutoff (which the service answers
+     * without asking anything of its own), a relative period, and under a menu that excludes everything else.
+     */
+    public function test_the_open_tables_do_not_move_with_the_period_or_the_menu(): void
+    {
+        $f = $this->openFixture();
+        // Period orders in a second menu, so the menu filter below has something to exclude and is not a no-op.
+        $this->seed('2026-02-16 12:00', 10.0, $f['maria'], true, 2);
+        $other = $this->otherMenuItem();
+        $this->seed('2026-02-16 13:00', 40.0, $f['maria'], true, 2, $other);
+        $otherMenu = (string) $other->getMenuSection()->getMenu()->getId();
+
+        $without = static function (array $rows): array {
+            return array_map(static function (array $row): array {
+                unset($row['minutes']);
+
+                return $row;
+            }, $rows);
+        };
+        $expected = $without($this->rowsById($this->ok(self::RANGE)['overview']['openTables'], $f['ids']));
+        $this->assertCount(4, $expected);
+
+        foreach ([
+            'empty range' => ['period' => 'custom', 'from' => '2026-02-21', 'to' => '2026-02-22'],
+            'before the cutoff' => ['period' => 'custom', 'from' => '2023-08-01', 'to' => '2023-08-31'],
+            'yesterday' => ['period' => 'yesterday'],
+            'a menu that excludes the rest' => self::RANGE + ['menu' => $otherMenu],
+        ] as $label => $query) {
+            $block = $this->ok($query)['overview']['openTables'];
+            $this->assertSame($expected, $without($this->rowsById($block, $f['ids'])), $label);
+        }
+
+        // And the filter really did exclude something, so the line above is not vacuous.
+        $this->assertEqualsWithDelta(40.0, $this->ok(self::RANGE + ['menu' => $otherMenu])['overview']['kpis']['sales']['value'], 1e-9);
+        $this->assertEqualsWithDelta(50.0, $this->ok(self::RANGE)['overview']['kpis']['sales']['value'], 1e-9);
+    }
+
+    public function test_the_selected_waiters_open_tables_are_theirs_alone_and_live_too(): void
+    {
+        $f = $this->openFixture();
+        $this->seed('2026-02-16 12:00', 10.0, $f['maria'], true, 2);
+        $other = $this->otherMenuItem();
+        $this->seed('2026-02-16 13:00', 40.0, $f['maria'], true, 2, $other);
+        $otherMenu = (string) $other->getMenuSection()->getMenu()->getId();
+
+        $block = $this->ok(self::RANGE + ['view' => 'waiters', 'waiter' => (string) $f['maria']->getId()])['waiters']['selected']['openTables'];
+
+        $this->assertSame(['count', 'total', 'guests', 'rows'], array_keys($block));
+        $this->assertSame(2, $block['count'], 'her two tables, not the four');
+        $this->assertEqualsWithDelta(40.0, $block['total'], 1e-9);
+        $this->assertSame(3, $block['guests']);
+        // Longest-waiting first, and nobody else's table among them.
+        $this->assertSame([$f['ids']['maria60'], $f['ids']['maria30']], array_column($block['rows'], 'id'));
+        $this->assertSame([$f['maria']->getFullName()], array_unique(array_column($block['rows'], 'waiter')));
+        foreach ($block['rows'] as $row) {
+            $this->assertSame(['id', 'table', 'waiter', 'guests', 'minutes', 'total'], array_keys($row));
+        }
+
+        // The other waiter's and the unkeyed one's are each their own, not hers.
+        $nikos = $this->ok(self::RANGE + ['view' => 'waiters', 'waiter' => (string) $f['nikos']->getId()])['waiters']['selected']['openTables'];
+        $this->assertSame([$f['ids']['nikos45']], array_column($nikos['rows'], 'id'));
+        $this->assertSame(1, $nikos['count']);
+
+        // Live: the period and the menu do not move her block.
+        $ids = static fn(array $b): array => array_column($b['rows'], 'id');
+        foreach ([
+            'empty range' => ['period' => 'custom', 'from' => '2026-02-21', 'to' => '2026-02-22'],
+            'before the cutoff' => ['period' => 'custom', 'from' => '2023-08-01', 'to' => '2023-08-31'],
+            'a menu that excludes the rest' => self::RANGE + ['menu' => $otherMenu],
+        ] as $label => $query) {
+            $again = $this->ok($query + ['view' => 'waiters', 'waiter' => (string) $f['maria']->getId()])['waiters']['selected']['openTables'];
+            $this->assertSame($ids($block), $ids($again), $label);
+            $this->assertSame(2, $again['count'], $label);
+        }
     }
 
     // ---------------------------------------------------------------- the period block
@@ -531,6 +745,21 @@ final class ReportsApiTest extends ApiTestCase
         foreach ($cancellations as $cancellation) {
             $this->em->persist($cancellation);
         }
+        $this->em->flush();
+
+        return $order;
+    }
+
+    /**
+     * An order that is open right now: created `$minutesAgo` minutes before the real clock, because the open
+     * tables are live and the service measures their age to the database's.
+     */
+    private function seedOpen(?User $waiter, float $unit, int $adults, int $minutesAgo): Order
+    {
+        $at = (new DateTimeImmutable("-{$minutesAgo} minutes", new DateTimeZone('Europe/Athens')))->format('Y-m-d H:i:s');
+        $order = $this->seed($at, $unit, $waiter, true, $adults);
+        $order->setStatus('OPEN');
+        $order->setPaidAt(null);
         $this->em->flush();
 
         return $order;

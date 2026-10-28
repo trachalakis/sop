@@ -166,4 +166,20 @@ final class ReportQueryTest extends TestCase
 
         $this->assertSame(['from', 'waiter'], array_keys($errors));
     }
+
+    /**
+     * `waiter` is validated before the custom range is, so it is *found* first; the page lists it last. Errors are
+     * reported in page order whatever order they were found in.
+     */
+    public function test_errors_are_reported_in_page_order_not_in_the_order_they_were_found(): void
+    {
+        $this->assertSame(
+            ['from', 'to', 'waiter'],
+            array_keys($this->parse(['period' => 'custom', 'waiter' => 'abc'])['errors'])
+        );
+        $this->assertSame(
+            ['to', 'waiter'],
+            array_keys($this->parse(['period' => 'custom', 'from' => '2026-02-10', 'to' => '2026-02-01', 'waiter' => 'abc'])['errors'])
+        );
+    }
 }
