@@ -28,14 +28,14 @@ const views = [
 const periods = ['today', 'yesterday', 'week', 'month'].map((id) => ({ id, label: t(`reports.period.${id}`) }))
 
 // The two dates are a draft until Apply: a range is a question, and half of one is not. Typing asks nothing; Apply
-// emits both at once, so the page changes `from` and `to` in one step and the composable fetches once.
+// emits both at once, so the page changes `from` and `to` in one step and the composable fetches once. A half-filled
+// range cannot be applied because the button is disabled; there is no other way to submit (no form, so no Enter).
 const draftFrom = ref(props.from || '')
 const draftTo = ref(props.to || '')
 watch(() => props.from, (v) => { draftFrom.value = v || '' })
 watch(() => props.to, (v) => { draftTo.value = v || '' })
 
 function apply() {
-  if (!draftFrom.value || !draftTo.value) return
   emit('update:range', { from: draftFrom.value, to: draftTo.value })
 }
 </script>
