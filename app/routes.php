@@ -18,6 +18,7 @@ use Application\Actions\Admin\Api\Languages\DeleteLanguage as ApiDeleteLanguage;
 use Application\Actions\Admin\Api\Languages\ListLanguages as ApiListLanguages;
 use Application\Actions\Admin\Api\Languages\SetDefaultLanguage as ApiSetDefaultLanguage;
 use Application\Actions\Admin\Api\Languages\UpdateLanguage as ApiUpdateLanguage;
+use Application\Actions\Admin\Api\Reports\ListReport as ApiListReport;
 use Application\Actions\Admin\Api\Strings\ListStrings as ApiListStrings;
 use Application\Actions\Admin\Api\Strings\SetTranslation as ApiSetTranslation;
 use Application\Actions\Admin\Api\Staff\CreatePerson as ApiCreatePerson;
@@ -223,6 +224,9 @@ return function (App $app, $container) {
         // JSON API — Strings (the Κείμενα tab of the languages page)
         $group->get('/api/strings', ApiListStrings::class);
         $group->put('/api/strings/{id:[0-9]+}', ApiSetTranslation::class);
+
+        // JSON API — Reports (read only; the CSV export will sit beside it as a fixed sub-path)
+        $group->get('/api/reports', ApiListReport::class);
 
         // JSON API — Staff
         $group->get('/api/staff', ApiListStaff::class);
