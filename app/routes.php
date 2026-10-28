@@ -18,6 +18,7 @@ use Application\Actions\Admin\Api\Languages\DeleteLanguage as ApiDeleteLanguage;
 use Application\Actions\Admin\Api\Languages\ListLanguages as ApiListLanguages;
 use Application\Actions\Admin\Api\Languages\SetDefaultLanguage as ApiSetDefaultLanguage;
 use Application\Actions\Admin\Api\Languages\UpdateLanguage as ApiUpdateLanguage;
+use Application\Actions\Admin\Api\Reports\ExportReport as ApiExportReport;
 use Application\Actions\Admin\Api\Reports\ListReport as ApiListReport;
 use Application\Actions\Admin\Api\Strings\ListStrings as ApiListStrings;
 use Application\Actions\Admin\Api\Strings\SetTranslation as ApiSetTranslation;
@@ -225,7 +226,10 @@ return function (App $app, $container) {
         $group->get('/api/strings', ApiListStrings::class);
         $group->put('/api/strings/{id:[0-9]+}', ApiSetTranslation::class);
 
-        // JSON API — Reports (read only; the CSV export will sit beside it as a fixed sub-path)
+        // JSON API — Reports (read only). The CSV export is a fixed sub-path and is registered before any
+        // `/api/reports/{id}` route a later change adds, so a parameter cannot swallow `export`. It needs no
+        // permission row of its own: the stored path `admin/api/reports` is an unanchored regex and matches it.
+        $group->get('/api/reports/export', ApiExportReport::class);
         $group->get('/api/reports', ApiListReport::class);
 
         // JSON API — Staff

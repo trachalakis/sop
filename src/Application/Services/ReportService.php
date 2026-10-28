@@ -409,6 +409,62 @@ final class ReportService
     }
 
     /**
+     * One row per order of the period, oldest first -- the CSV export's rows, and the one pass here that is not an
+     * aggregate. A Generator over one statement: the whole modern era is 47,756 orders, so the caller writes each
+     * row as it arrives and nothing here holds more than the row in hand. Nothing is hydrated.
+     *
+     * The same scope as every other pass -- `inWindow()`, `matchesMenu()` and `matchesWaiter()`, and the money is
+     * `ReportSql::orderTotal()`, so a row's total is the figure that order contributed to the overview. An
+     * unreportable period answers no rows and asks nothing.
+     *
+     * `items` is the sum of the entries' quantities (the plates carried, not the lines they were keyed on). The
+     * waiter is `null` when nobody keyed the order and `''` when the order points at a `users` row that is gone,
+     * the same two answers the cancellation list gives: `orders.user_id` has no foreign key and 14,812 orders point
+     * at a missing row, so the join to `users` is a LEFT one and an inner join would drop whole orders.
+     *
+     * @return \Generator<int, array{at: DateTimeImmutable, table: ?string, waiterId: ?int, waiter: ?string,
+     *     adults: int, minors: int, items: int, total: float}>
+     */
+    public function orderRows(ReportPeriod $period, ?int $menuId = null, ?int $waiterId = null): \Generator
+    {
+        if (!$period->reportable) {
+            return;
+        }
+
+        $total = ReportSql::orderTotal('o');
+        $sql = "SELECT
+                    o.id,
+                    o.created_at AS at,
+                    ot.name AS table_name,
+                    o.user_id AS waiter_id,
+                    CASE WHEN o.user_id IS NULL THEN NULL ELSE COALESCE(ou.full_name, '') END AS waiter,
+                    o.adults,
+                    o.minors,
+                    COALESCE((SELECT sum(oi.quantity) FROM order_entries oi WHERE oi.order_id = o.id), 0) AS items,
+                    {$total} AS total
+                FROM orders o
+                LEFT JOIN tables ot ON ot.id = o.table_id
+                LEFT JOIN users ou ON ou.id = o.user_id
+                WHERE {$this->inWindow('o')} AND {$this->matchesMenu('o')} AND {$this->matchesWaiter('o')}
+                ORDER BY o.created_at ASC, o.id ASC";
+
+        $timezone = $period->start->getTimezone();
+        $rows = $this->connection->executeQuery($sql, $this->parameters($sql, $period, $menuId, $waiterId));
+        foreach ($rows->iterateAssociative() as $row) {
+            yield [
+                'at' => (new DateTimeImmutable((string) $row['at']))->setTimezone($timezone),
+                'table' => $row['table_name'] === null ? null : (string) $row['table_name'],
+                'waiterId' => $row['waiter_id'] === null ? null : (int) $row['waiter_id'],
+                'waiter' => $row['waiter'] === null ? null : (string) $row['waiter'],
+                'adults' => (int) $row['adults'],
+                'minors' => (int) $row['minors'],
+                'items' => (int) $row['items'],
+                'total' => (float) $row['total'],
+            ];
+        }
+    }
+
+    /**
      * The tables with an order open right now: how many, what is owed on them, who is sitting at them, and a row
      * for each. Live -- it knows nothing of a period or a menu (see the class docblock).
      *

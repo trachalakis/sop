@@ -21,10 +21,11 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * waiter and/or menu adds exactly one more -- a single statement that checks every id given, as two `EXISTS`
  * columns when both are. So the overview with a menu or a waiter is 8, and the per-waiter view with a waiter 7.
  *
- * Two ids are checked against the database, and they are treated differently on purpose. A `waiter` that nobody
- * has ever been is a 422, because the figures would be attributed to a person. A `menu` that no menu has is
- * sanitised to `null`, "all menus", because it only narrows the figures; `filters.menu` then publishes `null` so
- * the screen can say so, where applying it would answer an all-zero report that looks real (hand-off ruling 24).
+ * Two ids are checked against the database, by `ReportScope` (shared with the CSV export), and they are treated
+ * differently on purpose. A `waiter` that nobody has ever been is a 422, because the figures would be attributed
+ * to a person. A `menu` that no menu has is sanitised to `null`, "all menus", because it only narrows the figures;
+ * `filters.menu` then publishes `null` so the screen can say so, where applying it would answer an all-zero
+ * report that looks real (hand-off ruling 24).
  *
  * Publishing rules (hand-off ruling 23):
  *  - The cancellation list is capped at the {@see self::CANCELLATION_CAP} most recent rows, because a whole-era
@@ -45,20 +46,10 @@ final class ListReport
 
     public function __invoke(Request $request, Response $response): Response
     {
-        $query = ReportQuery::parse($request->getQueryParams(), new DateTimeImmutable());
+        // Two ids are the database's to vouch for (`ReportScope`): an unknown waiter is a 422, an unknown menu is
+        // "all menus".
+        $query = ReportScope::resolve(ReportQuery::parse($request->getQueryParams(), new DateTimeImmutable()), $this->connection);
         $errors = $query['errors'];
-
-        // Known only to the database, and asked in one statement for whichever of the two was given. A well-formed
-        // waiter id that nobody has ever used is a stale link or a typo, and the service would answer it with a
-        // screenful of zeroes that reads like a waiter who sold nothing: refused. A well-formed menu id that no
-        // menu has would answer the same zeroes under a filter nothing on screen can explain: it is "all menus".
-        $known = $this->known($query['waiterId'], $query['menuId']);
-        if ($query['waiterId'] !== null && !isset($errors['waiter']) && !$known['waiter']) {
-            $errors['waiter'] = ReportQuery::WAITER_UNKNOWN;
-        }
-        if ($query['menuId'] !== null && !$known['menu']) {
-            $query['menuId'] = null;
-        }
 
         if ($errors !== []) {
             return JsonResponse::error($response, 422, 'validation', 'Μη έγκυρα στοιχεία', $errors);
@@ -100,41 +91,6 @@ final class ListReport
         }
 
         return $payload;
-    }
-
-    /**
-     * Whether each id that was given is somebody's / some menu's, in one statement; an id not given is not asked
-     * about and answers true, so the caller needs no second branch.
-     *
-     * A waiter is somebody when they are a `users` row or an order that points at one that is gone:
-     * `orders.user_id` has no foreign key and 14,812 orders point at a missing row, so a deleted waiter is still a
-     * waiter -- listed, selectable, and published with an empty name -- and an existence check on `users` alone
-     * would refuse exactly them.
-     *
-     * @return array{waiter: bool, menu: bool}
-     */
-    private function known(?int $waiterId, ?int $menuId): array
-    {
-        $columns = [];
-        $params = [];
-        if ($waiterId !== null) {
-            $columns[] = '(EXISTS (SELECT 1 FROM users WHERE id = :waiter) OR EXISTS (SELECT 1 FROM orders WHERE user_id = :waiter)) AS waiter';
-            $params['waiter'] = $waiterId;
-        }
-        if ($menuId !== null) {
-            $columns[] = 'EXISTS (SELECT 1 FROM menus WHERE id = :menu) AS menu';
-            $params['menu'] = $menuId;
-        }
-        if ($columns === []) {
-            return ['waiter' => true, 'menu' => true];
-        }
-
-        $row = $this->connection->fetchAssociative('SELECT ' . implode(', ', $columns), $params);
-
-        return [
-            'waiter' => $waiterId === null || (bool) $row['waiter'],
-            'menu' => $menuId === null || (bool) $row['menu'],
-        ];
     }
 
     /** @return array<string, mixed> */
