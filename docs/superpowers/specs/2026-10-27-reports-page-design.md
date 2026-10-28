@@ -281,8 +281,13 @@ One read endpoint, because there is nothing to write:
 ### 1.5 Page action
 
 `Application\Actions\Admin\Reports` renders `admin/bo_skeleton.twig` with `section: 'reports'`,
-`pageTitle: 'Αναφορές'`, `activeNavLink: 'reports'`, and `props: {data, filters, menus}` — the first paint comes from the
+`pageTitle: 'Αναφορές'`, `activeNavLink: 'reports'`, and `props: {data, menus}` — the first paint comes from the
 server so the screen is not empty for a round trip, exactly as the five shipped sections do. URL state: `/admin/reports?view=&period=&from=&to=&menu=&waiter=`.
+
+*(Corrected during Task 10. This said `props: {data, filters, menus}`. There is no separate `filters` prop:
+`data` is the API payload and already carries `filters`, so a second copy could disagree with it — and this
+sub-project has already paid once for a field whose meaning depended on where you read it. The composable
+reads `props.data.filters`.)*
 
 A permissions migration grants **both** `admin/api/reports` and `/admin/reports` to the roles allowed on the
 legacy `/admin/report`. On this install that is **nobody**: no `user_permissions` row matches it (§0.1), so the
