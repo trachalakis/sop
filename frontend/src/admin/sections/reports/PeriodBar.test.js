@@ -118,16 +118,61 @@ describe('PeriodBar', () => {
       expect(w.emitted('update:range')[0]).toEqual([{ from: '2024-08-03', to: '2024-08-09' }])
     })
 
-    it('cannot apply a half-filled range: the button is disabled and a click emits nothing', async () => {
-      const w = mountBar({ period: 'custom', from: '2024-08-01', to: null })
-      const apply = w.find('[data-test="apply"]')
-      expect(apply.attributes('disabled')).toBeDefined()
-      await apply.trigger('click')
+    it('shows both date inputs the first time custom is pressed, when neither date is set yet', () => {
+      // The ordinary first press: the period is custom and from/to are both still null. The row is there because of the
+      // period, not because a date happens to be filled.
+      const w = mountBar({ period: 'custom', from: null, to: null })
+      expect(w.find('[data-test="range"]').exists()).toBe(true)
+      expect(w.findAll('input[type="date"]')).toHaveLength(2)
+      expect(inputs(w).from.element.value).toBe('')
+      expect(inputs(w).to.element.value).toBe('')
+      expect(w.find('[data-test="apply"]').attributes('disabled')).toBeDefined()
+    })
+
+    it('shows no range row for a fixed period even when dates are set', () => {
+      expect(mountBar({ period: 'week', from: '2024-08-01', to: '2024-08-15' }).find('[data-test="range"]').exists()).toBe(false)
+    })
+
+    // A native click reaches a disabled button's handler in jsdom where @vue/test-utils' trigger() would skip it, so
+    // this is the only way to assert that apply() itself refuses an incomplete or inverted range.
+    const nativeClick = (w) => w.find('[data-test="apply"]').element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+
+    it.each([
+      ['to is empty', { from: '2024-08-01', to: null }],
+      ['from is empty', { from: null, to: '2024-08-15' }],
+      ['both are empty', { from: null, to: null }],
+    ])('cannot apply a half-filled range (%s): the button is disabled and apply() emits nothing', async (_, dates) => {
+      const w = mountBar({ period: 'custom', ...dates })
+      expect(w.find('[data-test="apply"]').attributes('disabled')).toBeDefined()
+      nativeClick(w)
+      await w.vm.$nextTick()
       expect(w.emitted('update:range')).toBeUndefined()
-      await inputs(w).to.setValue('2024-08-02')
+    })
+
+    it('enables Apply once the missing half is filled, and then emits both', async () => {
+      const w = mountBar({ period: 'custom', from: null, to: '2024-08-15' })
+      await inputs(w).from.setValue('2024-08-02')
       expect(w.find('[data-test="apply"]').attributes('disabled')).toBeUndefined()
       await w.find('[data-test="apply"]').trigger('click')
-      expect(w.emitted('update:range')).toEqual([[{ from: '2024-08-01', to: '2024-08-02' }]])
+      expect(w.emitted('update:range')).toEqual([[{ from: '2024-08-02', to: '2024-08-15' }]])
+    })
+
+    it('refuses an inverted range on the screen: Apply is disabled and apply() emits nothing', async () => {
+      const w = mountBar({ period: 'custom', from: '2024-08-15', to: '2024-08-01' })
+      expect(w.find('[data-test="apply"]').attributes('disabled')).toBeDefined()
+      nativeClick(w)
+      await w.vm.$nextTick()
+      expect(w.emitted('update:range')).toBeUndefined()
+      // putting it in order enables it again
+      await inputs(w).from.setValue('2024-07-30')
+      expect(w.find('[data-test="apply"]').attributes('disabled')).toBeUndefined()
+    })
+
+    it('accepts a one-day range, from equal to to', async () => {
+      const w = mountBar({ period: 'custom', from: '2024-08-05', to: '2024-08-05' })
+      expect(w.find('[data-test="apply"]').attributes('disabled')).toBeUndefined()
+      await w.find('[data-test="apply"]').trigger('click')
+      expect(w.emitted('update:range')).toEqual([[{ from: '2024-08-05', to: '2024-08-05' }]])
     })
 
     it('takes the dates the URL holds, if they change under it', async () => {

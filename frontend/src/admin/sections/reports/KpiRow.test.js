@@ -69,4 +69,29 @@ describe('KpiRow', () => {
   it('renders no card for no KPIs', () => {
     expect(cards(mountRow({ kpis: [] }))).toHaveLength(0)
   })
+
+  describe('note', () => {
+    const note = 'Πωλήσεις ανά πελάτη: οι πωλήσεις των τραπεζιών με φαγητό διά τους πελάτες τους.'
+
+    it('renders the note verbatim as a visible line under the grid, not inside any card', () => {
+      const w = mountRow({ note })
+      const line = w.find('[data-test="note"]')
+      expect(line.text()).toBe(note)
+      expect(line.element.tagName).toBe('P')
+      expect(line.attributes('title')).toBeUndefined()
+      expect(cards(w).some((c) => c.find('[data-test="note"]').exists())).toBe(false)
+      expect(w.find('.bo-kpis [data-test="note"]').exists()).toBe(false)
+    })
+
+    it('leaves the cards exactly as they were, with or without a note', () => {
+      const texts = (w) => cards(w).map((c) => c.text())
+      expect(texts(mountRow({ note }))).toEqual(texts(mountRow()))
+      expect(cards(mountRow({ note }))).toHaveLength(5)
+    })
+
+    it.each([[undefined], ['']])('renders nothing for an absent note (%j)', (value) => {
+      const w = mountRow(value === undefined ? {} : { note: value })
+      expect(w.find('[data-test="note"]').exists()).toBe(false)
+    })
+  })
 })

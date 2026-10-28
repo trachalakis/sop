@@ -599,12 +599,14 @@
 .bo-reports-bar__range { align-items: flex-end; }
 .bo-reports-bar__range .bo-field { min-width: 160px; }
 .bo-reports-bar .bo-btn.is-active { border-color: var(--bo-ink); background: var(--bo-ink); color: #FFFFFF; }
+.bo-kpis-wrap { display: flex; flex-direction: column; gap: 10px; }
 .bo-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 .bo-kpi { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 16px; background: var(--bo-surface); border: 1px solid var(--bo-border); border-radius: var(--bo-radius-card); }
 .bo-kpi__label { font-size: 13px; color: var(--bo-ink-3); }
 .bo-kpi__value { font-family: var(--bo-font-title); font-size: 30px; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
 .bo-kpi__foot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--bo-ink-2); }
 .bo-kpi__foot .bo-chip { flex: none; height: 20px; }
+.bo-kpis__note { margin: 0; font-size: 13px; line-height: 1.4; color: var(--bo-ink-3); }
 @media (max-width: 899.98px) {
   .bo-reports-bar__views { margin-left: 0; }
   .bo-reports-bar__menus { margin-left: 0; }

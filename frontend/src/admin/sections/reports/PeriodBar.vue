@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { BoChip, BoField, BoSegmented } from '../../components/index.js'
 import { t } from '../../lib/i18n.js'
 
@@ -28,14 +28,18 @@ const views = [
 const periods = ['today', 'yesterday', 'week', 'month'].map((id) => ({ id, label: t(`reports.period.${id}`) }))
 
 // The two dates are a draft until Apply: a range is a question, and half of one is not. Typing asks nothing; Apply
-// emits both at once, so the page changes `from` and `to` in one step and the composable fetches once. A half-filled
-// range cannot be applied because the button is disabled; there is no other way to submit (no form, so no Enter).
+// emits both at once, so the page changes `from` and `to` in one step and the composable fetches once. `complete` is
+// the one condition for a range that can be asked: both dates present and in order (ISO dates compare as strings).
+// It disables the button and guards apply(), so the two cannot drift; the server still refuses what it must.
 const draftFrom = ref(props.from || '')
 const draftTo = ref(props.to || '')
 watch(() => props.from, (v) => { draftFrom.value = v || '' })
 watch(() => props.to, (v) => { draftTo.value = v || '' })
 
+const complete = computed(() => Boolean(draftFrom.value && draftTo.value && draftFrom.value <= draftTo.value))
+
 function apply() {
+  if (!complete.value) return
   emit('update:range', { from: draftFrom.value, to: draftTo.value })
 }
 </script>
@@ -74,7 +78,7 @@ function apply() {
       <BoField :label="t('reports.period.to')" for="reports-to">
         <input id="reports-to" v-model="draftTo" type="date" class="bo-input" data-test="to" />
       </BoField>
-      <button type="button" class="bo-btn bo-btn--primary" data-test="apply" :disabled="!draftFrom || !draftTo" @click="apply">{{ t('reports.period.apply') }}</button>
+      <button type="button" class="bo-btn bo-btn--primary" data-test="apply" :disabled="!complete" @click="apply">{{ t('reports.period.apply') }}</button>
     </div>
   </header>
 </template>
