@@ -24,7 +24,8 @@ const props = defineProps({
   summary: { type: String, default: '' },
 })
 
-const reasonLabel = (reason) => (reason === '' ? t('reports.cancellations.noReason') : reason)
+// A reason of only whitespace is no reason: it would print as a blank cell. (null is the same, and never prints "null".)
+const reasonLabel = (reason) => (reason === null || reason === undefined || String(reason).trim() === '' ? t('reports.cancellations.noReason') : reason)
 
 const chips = computed(() => {
   const list = props.reasons.map((r, i) => ({ key: i, label: reasonLabel(r.reason), n: count(r.count) }))
@@ -74,7 +75,7 @@ const capped = computed(() => props.totalCount > props.rows.length)
       </div>
 
       <!-- Up to 200 rows: the list scrolls inside the card, so it is a focusable region and the keyboard can reach the rest. -->
-      <div class="bo-rep-cancels__list" role="region" tabindex="0" :aria-label="t('reports.cancellations.title')">
+      <div class="bo-rep-cancels__list" role="region" tabindex="0" :aria-label="t('reports.cancellations.list')">
         <div v-for="(line, i) in lines" :key="i" class="bo-rep-cancels__row" data-test="row">
           <span class="bo-rep-cancels__when">
             <span data-test="time">{{ line.time }}</span>

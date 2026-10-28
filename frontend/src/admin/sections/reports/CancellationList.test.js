@@ -67,6 +67,17 @@ describe('CancellationList', () => {
       expect(chips(w)).toEqual(['Χωρίς αιτιολογία · 2'])
     })
 
+    it('treats a whitespace-only reason as no reason, in a chip and in a row', () => {
+      const w = mountList({
+        reasons: [{ reason: '   ', count: 2 }],
+        otherCount: 0,
+        rows: [{ time: '2026-10-27T12:00:00+03:00', item: 'Α', table: '1', waiter: 'Μαρία', reason: ' \t ', amount: 1 }],
+      })
+      expect(chips(w)).toEqual(['Χωρίς αιτιολογία · 2'])
+      expect(part(lines(w)[0], 'sub')).toBe('1 · Μαρία · Χωρίς αιτιολογία')
+      expect(w.text()).not.toMatch(/·\s*·/)
+    })
+
     it('has no "everything else" chip when nothing was folded away', () => {
       const w = mountList({ otherCount: 0 })
       expect(chips(w)).toHaveLength(6)
@@ -136,6 +147,18 @@ describe('CancellationList', () => {
     it('does not use a table name where a waiter belongs, nor the reverse, when both are numeric-looking', () => {
       const w = mountList({ rows: [{ time: '2026-10-27T12:00:00+03:00', item: 'Α', table: '12', waiter: '31', reason: 'Χ', amount: 1 }] })
       expect(part(lines(w)[0], 'sub')).toBe('12 · 31 · Χ')
+    })
+  })
+
+  describe('the landmarks', () => {
+    it('names the scrolling list differently from the section around it, so two landmarks never share a name', () => {
+      const w = mountList()
+      const section = w.find('section').attributes('aria-label')
+      const region = w.find('[role="region"]')
+      expect(section).toBe('Ακυρώσεις μετά την αποστολή')
+      expect(region.attributes('aria-label')).toBe('Λίστα ακυρώσεων')
+      expect(region.attributes('aria-label')).not.toBe(section)
+      expect(region.attributes('tabindex')).toBe('0')
     })
   })
 

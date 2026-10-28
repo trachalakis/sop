@@ -27,26 +27,29 @@ const columns = ['waiter', 'tables', 'sales', 'perTable', 'perGuest', 'cancelled
 
     <div v-else class="bo-rep-waiters__table">
       <!-- Six columns need more than a phone's card is wide: the table scrolls sideways inside it (components.css). -->
-      <div class="bo-rep-waiters__inner">
-        <div class="bo-rep-waiters__grid bo-rep-waiters__header">
-          <span v-for="column in columns" :key="column" data-test="column" :class="{ 'bo-rep-waiters__num': column !== 'waiter' }">{{ t(`reports.waiters.columns.${column}`) }}</span>
+      <!-- A real table to a screen reader (roles, because the grid is CSS). A row cannot BE a button and also hold cells, so
+           the waiter's name is the button and it is stretched over the whole row (components.css): the tap target is
+           still the row, and the row is still six cells. -->
+      <div class="bo-rep-waiters__inner" role="table" :aria-label="t('reports.waiters.title')">
+        <div class="bo-rep-waiters__grid bo-rep-waiters__header" role="row">
+          <span v-for="column in columns" :key="column" role="columnheader" data-test="column" :class="{ 'bo-rep-waiters__num': column !== 'waiter' }">{{ t(`reports.waiters.columns.${column}`) }}</span>
         </div>
-        <button
-          v-for="row in rows"
-          :key="row.id"
-          type="button"
-          class="bo-rep-waiters__grid bo-rep-waiters__row"
-          data-test="row"
-          :aria-label="t('reports.waiters.openAria', { name: waiterName(row.name, row.id) })"
-          @click="emit('open', row.id)"
-        >
-          <span class="bo-rep-waiters__name" data-test="name">{{ waiterName(row.name, row.id) }}</span>
-          <span class="bo-rep-waiters__num" data-test="tables">{{ count(row.tables) }}</span>
-          <span class="bo-rep-waiters__num bo-rep-waiters__sales" data-test="sales">{{ money0(row.sales) }}</span>
-          <span class="bo-rep-waiters__num" data-test="perTable">{{ money(row.perTable) }}</span>
-          <span class="bo-rep-waiters__num" data-test="perGuest">{{ money(row.perGuest) }}</span>
-          <span class="bo-rep-waiters__num" data-test="cancelled">{{ plural('reports.cancellations.count', row.cancelledCount, { n: count(row.cancelledCount) }) }}</span>
-        </button>
+        <div v-for="row in rows" :key="row.id" class="bo-rep-waiters__grid bo-rep-waiters__row" role="row" data-test="row">
+          <span class="bo-rep-waiters__name" role="cell" data-test="name">
+            <button
+              type="button"
+              class="bo-rep-waiters__open"
+              data-test="open"
+              :aria-label="t('reports.waiters.openAria', { name: waiterName(row.name, row.id) })"
+              @click="emit('open', row.id)"
+            >{{ waiterName(row.name, row.id) }}</button>
+          </span>
+          <span class="bo-rep-waiters__num" role="cell" data-test="tables">{{ count(row.tables) }}</span>
+          <span class="bo-rep-waiters__num bo-rep-waiters__sales" role="cell" data-test="sales">{{ money0(row.sales) }}</span>
+          <span class="bo-rep-waiters__num" role="cell" data-test="perTable">{{ money(row.perTable) }}</span>
+          <span class="bo-rep-waiters__num" role="cell" data-test="perGuest">{{ money(row.perGuest) }}</span>
+          <span class="bo-rep-waiters__num" role="cell" data-test="cancelled">{{ plural('reports.cancellations.count', row.cancelledCount, { n: count(row.cancelledCount) }) }}</span>
+        </div>
       </div>
     </div>
   </section>

@@ -670,10 +670,13 @@
 .bo-rep-waiters__inner { display: flex; flex-direction: column; min-width: 440px; }
 .bo-rep-waiters__grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr) repeat(4, minmax(0, 1fr)); gap: 8px; align-items: center; }
 .bo-rep-waiters__header { padding: 6px 0; font-size: 11px; font-weight: 700; color: var(--bo-ink-3); text-transform: uppercase; letter-spacing: 0.4px; }
-.bo-rep-waiters__row { box-sizing: border-box; width: 100%; min-height: var(--bo-tap); padding: 10px 0; border: none; border-top: 1px solid var(--bo-divider); background: transparent; color: var(--bo-ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.bo-rep-waiters__row { position: relative; box-sizing: border-box; min-height: var(--bo-tap); padding: 10px 0; border-top: 1px solid var(--bo-divider); color: var(--bo-ink); font-size: 14px; text-align: left; cursor: pointer; }
 .bo-rep-waiters__row:hover { background: var(--bo-bg); }
-.bo-rep-waiters__row:focus-visible { outline: 2px solid var(--bo-accent); outline-offset: -2px; border-radius: 4px; }
-.bo-rep-waiters__name { min-width: 0; font-weight: 700; color: var(--bo-accent); overflow-wrap: anywhere; }
+.bo-rep-waiters__name { min-width: 0; overflow-wrap: anywhere; }
+.bo-rep-waiters__open { padding: 0; border: none; background: transparent; color: var(--bo-accent); font: inherit; font-weight: 700; text-align: inherit; cursor: pointer; }
+.bo-rep-waiters__open::after { content: ''; position: absolute; inset: 0; }
+.bo-rep-waiters__open:focus-visible { outline: none; }
+.bo-rep-waiters__open:focus-visible::after { outline: 2px solid var(--bo-accent); outline-offset: -2px; border-radius: 4px; }
 .bo-rep-waiters__num { text-align: right; font-variant-numeric: tabular-nums; }
 .bo-rep-waiters__sales { font-weight: 700; }
 /* Cancellations. The list can be 200 rows long, so it scrolls inside the card instead of stretching the page. */

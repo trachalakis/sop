@@ -31,12 +31,22 @@ const shown = computed(() => {
 // it would be clipped at 100% and no longer comparable with the rows above it.
 const biggest = computed(() => Math.max(0, ...shown.value.map((r) => r.sales)))
 
+// A share that sold something never prints as "0%" beside a non-zero amount (era-wide there are dozens of sections, so
+// small shares are the common case). Under half a percent it gains a decimal, and under 0,05% (which would still print
+// "0,0%") it is "<0,1%", the same marker the hour chart uses, so the figure printed is never smaller than the true one.
+const sharePct = (share) => {
+  const whole = percent(share)
+  if (!(share > 0) || whole !== '0%') return whole
+  const tenths = percent(share, 1)
+  return tenths === '0,0%' ? t('reports.hours.lessThan', { value: '0,1%' }) : tenths
+}
+
 const lines = computed(() =>
   shown.value.map((r) => ({
     key: r.key,
     name: r.name,
     width: shareWidth(r.sales, biggest.value),
-    pct: percent(r.share),
+    pct: sharePct(r.share),
     amount: money0(r.sales),
   })),
 )

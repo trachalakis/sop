@@ -22,7 +22,7 @@ const props = defineProps({
 const live = computed(() => (props.waiterName ? t('reports.waiter.only', { name: props.waiterName, note: t('reports.live') }) : t('reports.live')))
 
 const tiles = computed(() => [
-  { key: 'open', label: t('reports.openTables.open'), value: plural('reports.openTables.count', props.data.count, { n: count(props.data.count) }) },
+  { key: 'open', label: t('reports.openTables.open'), value: plural('reports.openTables.orders', props.data.count, { n: count(props.data.count) }) },
   { key: 'total', label: t('reports.openTables.onTables'), value: money(props.data.total) },
   { key: 'guests', label: t('reports.openTables.guests'), value: count(props.data.guests) },
 ])

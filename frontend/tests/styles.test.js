@@ -441,13 +441,20 @@ describe('design system css', () => {
       expect(Number(decls(rule('.bo-rep-waiters__inner'))['min-width'].replace('px', ''))).toBeGreaterThanOrEqual(400)
     })
 
-    it('makes a waiter row a full-width, tap-sized button that shows its focus inside itself', () => {
+    it('makes a waiter row a tap-sized row whose name is a button stretched over all of it, with its focus ring drawn inside', () => {
       const row = decls(rule('.bo-rep-waiters__row'))
-      expect(row.width).toBe('100%')
+      expect(row.position).toBe('relative')
       expect(row['box-sizing']).toBe('border-box')
       expect(row['min-height']).toBe('var(--bo-tap)')
       expect(row.cursor).toBe('pointer')
-      expect(decls(rule('.bo-rep-waiters__row:focus-visible'))['outline-offset']).toBe('-2px')
+      const open = decls(rule('.bo-rep-waiters__open'))
+      expect(open['text-align']).toBe('inherit')
+      expect(open.cursor).toBe('pointer')
+      const cover = decls(rule('.bo-rep-waiters__open::after'))
+      expect(cover.position).toBe('absolute')
+      expect(cover.inset).toBe('0')
+      expect(cover.content).toBe("''")
+      expect(decls(rule('.bo-rep-waiters__open:focus-visible::after'))['outline-offset']).toBe('-2px')
     })
 
     it('keeps the cancellation list inside its card: it scrolls past 520px, and a long reason gives way before its count does', () => {
@@ -485,6 +492,76 @@ describe('design system css', () => {
       const rules = panelRules()
       expect(rules.length).toBeGreaterThan(40)
       for (const r of rules) expect(r).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i)
+    })
+
+    // The declarations a panel's layout RESTS ON besides its tracks and its overflow: which way a box flows, whether it
+    // wraps, how its children and its text align, and what is positioned or reordered. They are pinned EXACTLY, as a map
+    // over every `.bo-rep-` rule, so changing one, adding one (a `direction: rtl`, a `display: flex` where a grid is
+    // wanted) or giving a new rule layout without saying so here all fail. A pin protects the declaration it names, so
+    // this names all of them. `@phone ` is the rule inside the phone media block.
+    it('pins every flow, wrap, alignment and positioning declaration of the panels exactly', () => {
+      const LAYOUT = ['display', 'flex-direction', 'flex-wrap', 'align-items', 'justify-content', 'text-align', 'direction', 'position', 'order', 'float', 'writing-mode', 'align-self', 'justify-self', 'grid-auto-flow', 'inset']
+      const found = {}
+      for (const m of css().matchAll(/(?:^|\n)([ \t]*)(\.bo-rep-[^{]*)\{([^}]*)\}/g)) {
+        const key = (m[1] ? '@phone ' : '') + m[2].trim()
+        expect(found[key], `${key} is declared twice`).toBeUndefined()
+        const d = decls(m[3])
+        found[key] = Object.fromEntries(LAYOUT.filter((p) => p in d).map((p) => [p, d[p]]))
+      }
+      const column = { display: 'flex', 'flex-direction': 'column' }
+      expect(found).toEqual({
+        '.bo-rep-panel': column,
+        '.bo-rep-panel__head': { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'baseline', 'justify-content': 'space-between' },
+        '.bo-rep-panel__title': {},
+        '.bo-rep-panel__note': {},
+        '.bo-rep-cats__list': { display: 'grid', 'align-items': 'center' },
+        '.bo-rep-cats__row': { display: 'contents' },
+        '.bo-rep-cats__name': {},
+        '.bo-rep-cats__track': { display: 'block' },
+        '.bo-rep-cats__bar': { display: 'block' },
+        '.bo-rep-cats__pct': { 'text-align': 'right' },
+        '.bo-rep-cats__amount': { 'text-align': 'right' },
+        '.bo-rep-waiters__all': {},
+        '.bo-rep-waiters__table': {},
+        '.bo-rep-waiters__inner': column,
+        '.bo-rep-waiters__grid': { display: 'grid', 'align-items': 'center' },
+        '.bo-rep-waiters__header': {},
+        '.bo-rep-waiters__row': { 'text-align': 'left', position: 'relative' },
+        '.bo-rep-waiters__row:hover': {},
+        '.bo-rep-waiters__name': {},
+        '.bo-rep-waiters__open': { 'text-align': 'inherit' },
+        '.bo-rep-waiters__open::after': { position: 'absolute', inset: '0' },
+        '.bo-rep-waiters__open:focus-visible': {},
+        '.bo-rep-waiters__open:focus-visible::after': {},
+        '.bo-rep-waiters__num': { 'text-align': 'right' },
+        '.bo-rep-waiters__sales': {},
+        '.bo-rep-cancels__chips': { display: 'flex', 'flex-wrap': 'wrap' },
+        '.bo-rep-cancels__chip': { display: 'inline-flex', 'align-items': 'center' },
+        '.bo-rep-cancels__chip-label': {},
+        '.bo-rep-cancels__chip-count': {},
+        '.bo-rep-cancels__list': column,
+        '.bo-rep-cancels__row': { display: 'grid', 'align-items': 'center' },
+        '.bo-rep-cancels__when': column,
+        '.bo-rep-cancels__date': {},
+        '.bo-rep-cancels__what': column,
+        '.bo-rep-cancels__item': {},
+        '.bo-rep-cancels__sub': {},
+        '.bo-rep-cancels__amount': {},
+        '.bo-rep-cancels__capped': {},
+        '.bo-rep-open__tiles': { display: 'grid' },
+        '.bo-rep-open__tile': column,
+        '.bo-rep-open__label': {},
+        '.bo-rep-open__value': {},
+        '.bo-rep-open__note': {},
+        '.bo-rep-open__list': column,
+        '.bo-rep-open__row': { display: 'grid', 'align-items': 'center' },
+        '.bo-rep-open__table': {},
+        '.bo-rep-open__sub': {},
+        '.bo-rep-open__total': {},
+        '@phone .bo-rep-panel': {},
+        '@phone .bo-rep-cats__list': {},
+        '@phone .bo-rep-open__row': {},
+      })
     })
 
     it('clips nothing a panel draws except the boxes that are meant to scroll or truncate', () => {

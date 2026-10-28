@@ -623,7 +623,8 @@ export default {
       hover: '{sales} · {tables} · {guests}',
       // The same line on the busiest hour: {line} is the hover string.
       hoverPeak: '{line} · {peak}',
-      // A figure that is not zero but would print as zero: "<€1", "<0,1". {value} is the smallest figure shown.
+      // A figure that is not zero but would print as zero: "<€1", "<0,1". {value} is the smallest figure shown. The
+      // category shares use it too ("<0,1%").
       lessThan: '<{value}',
       peak: 'η ώρα αιχμής',
       hint: 'Περάστε το ποντίκι πάνω από μια ώρα ή χρησιμοποιήστε τα βέλη',
@@ -686,6 +687,8 @@ export default {
       count: { one: '{n} είδος', other: '{n} είδη' },
       // The group with an empty reason, which is a group like any other.
       noReason: 'Χωρίς αιτιολογία',
+      // The scrolling list's own name: its section already carries the title.
+      list: 'Λίστα ακυρώσεων',
       other: 'Όλα τα υπόλοιπα',
       // The API publishes the newest rows and the true total.
       capped: 'Εμφανίζονται οι {shown} πιο πρόσφατες από {total}',
@@ -699,7 +702,8 @@ export default {
       open: 'Ανοιχτά',
       onTables: 'Στα τραπέζια',
       guests: 'Πελάτες',
-      count: { one: '{n} τραπέζι', other: '{n} τραπέζια' },
+      // The tile counts open ORDERS, not tables: two open orders can share a table, and the rows under the tile are orders.
+      orders: { one: '{n} παραγγελία', other: '{n} παραγγελίες' },
       // The live head count is a different measure from the overview's guests, which follow the covers rule.
       guestsNote: 'Όσοι κάθονται τώρα· δεν είναι το ίδιο μέτρο με τους πελάτες των πωλήσεων',
       // plural() on the raw head count; {guests} is the formatted one.

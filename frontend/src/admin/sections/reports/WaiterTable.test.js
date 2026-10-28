@@ -21,6 +21,7 @@ const mountTable = (over = {}) => {
   return wrapper
 }
 const lines = (w) => w.findAll('[data-test="row"]')
+const opener = (row) => row.find('[data-test="open"]')
 const cell = (row, name) => row.find(`[data-test="${name}"]`).text()
 
 describe('WaiterTable', () => {
@@ -51,32 +52,54 @@ describe('WaiterTable', () => {
   it('shows a waiter whose users row is gone as #id, because here the id is in the payload', () => {
     const w = mountTable()
     expect(cell(lines(w)[3], 'name')).toBe('#54')
-    expect(lines(w)[3].attributes('aria-label')).toBe('Άνοιγμα: #54')
+    expect(opener(lines(w)[3]).attributes('aria-label')).toBe('Άνοιγμα: #54')
   })
 
   it('emits open ONCE with the clicked waiter\'s id: the id, not the position, and not the first row\'s', () => {
     const w = mountTable()
-    lines(w)[2].trigger('click')
+    opener(lines(w)[2]).trigger('click')
     expect(w.emitted('open')).toHaveLength(1)
     expect(w.emitted('open')[0]).toEqual([31])
   })
 
   it('emits each row\'s own id, whichever row is clicked', async () => {
     const w = mountTable()
-    for (const index of [4, 1, 3, 0]) await lines(w)[index].trigger('click')
+    for (const index of [4, 1, 3, 0]) await opener(lines(w)[index]).trigger('click')
     expect(w.emitted('open').map((e) => e[0])).toEqual([61, 12, 54, 7])
   })
 
   it('keeps the whole list on screen: a click navigates nowhere and hides nothing', async () => {
     const w = mountTable()
-    await lines(w)[1].trigger('click')
+    await opener(lines(w)[1]).trigger('click')
     expect(lines(w)).toHaveLength(5)
   })
 
-  it('makes each row a real button, named for the waiter it opens', () => {
+  it('puts one real button in each row, named for the waiter it opens', () => {
     const w = mountTable()
-    expect(lines(w).every((r) => r.element.tagName === 'BUTTON' && r.attributes('type') === 'button')).toBe(true)
-    expect(lines(w).map((r) => r.attributes('aria-label'))).toEqual(['Άνοιγμα: Μαρία', 'Άνοιγμα: Νίκος', 'Άνοιγμα: Ελένη', 'Άνοιγμα: #54', 'Άνοιγμα: Γιώργος'])
+    expect(lines(w).every((r) => r.findAll('button').length === 1 && opener(r).element.tagName === 'BUTTON' && opener(r).attributes('type') === 'button')).toBe(true)
+    expect(lines(w).map((r) => opener(r).attributes('aria-label'))).toEqual(['Άνοιγμα: Μαρία', 'Άνοιγμα: Νίκος', 'Άνοιγμα: Ελένη', 'Άνοιγμα: #54', 'Άνοιγμα: Γιώργος'])
+  })
+
+  it('is a table to a screen reader: one table, a header row of six column headers, and rows of six cells', () => {
+    const w = mountTable()
+    const table = w.find('[role="table"]')
+    expect(table.exists()).toBe(true)
+    expect(table.attributes('aria-label')).toBe('Σερβιτόροι')
+    const rowEls = table.findAll('[role="row"]')
+    expect(rowEls).toHaveLength(1 + rows.length)
+    expect(rowEls[0].findAll('[role="columnheader"]')).toHaveLength(6)
+    expect(rowEls[0].findAll('[role="cell"]')).toHaveLength(0)
+    for (const r of lines(w)) {
+      expect(r.attributes('role')).toBe('row')
+      expect(r.findAll('[role="cell"]')).toHaveLength(6)
+      expect(r.findAll('[role="columnheader"]')).toHaveLength(0)
+    }
+  })
+
+  it('shares ONE grid between the header and every row, so the columns line up', () => {
+    const w = mountTable()
+    expect(w.find('.bo-rep-waiters__header').classes()).toContain('bo-rep-waiters__grid')
+    for (const r of lines(w)) expect(r.classes()).toContain('bo-rep-waiters__grid')
   })
 
   it('has a header button that opens the per-waiter view without choosing anyone: open(null)', async () => {

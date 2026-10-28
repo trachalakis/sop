@@ -98,6 +98,29 @@ describe('CategoryBars', () => {
     expect(w.text()).not.toContain('NaN')
   })
 
+  it('never prints a share that sold something as "0%" beside its amount: a decimal under half a percent, "<0,1%" under 0,05%', () => {
+    const w = mountBars({
+      rows: [
+        { id: 1, name: 'Ψητά', sales: 9000, share: 0.9955 },
+        { id: 2, name: 'Μισό τοις εκατό', sales: 45, share: 0.0049 },
+        { id: 3, name: 'Δέκατο', sales: 9, share: 0.001 },
+        { id: 4, name: 'Σχεδόν τίποτα', sales: 0.4, share: 0.00004 },
+        { id: 5, name: 'Δωρεάν', sales: 0, share: 0 },
+      ],
+    })
+    expect(lines(w).map((r) => part(r, 'pct'))).toEqual(['100%', '0,5%', '0,1%', '<0,1%', '0%'])
+    // Only a section with NO share prints a flat zero.
+    expect(lines(w).filter((r) => part(r, 'pct') === '0%').map((r) => part(r, 'name'))).toEqual(['Δωρεάν'])
+  })
+
+  it('applies the same rule to the "everything else" row, whose share is a sum', () => {
+    const named = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, name: `Κατηγορία ${i + 1}`, sales: 1000, share: 0.14 }))
+    const tail = [{ id: 8, name: 'Α', sales: 1, share: 0.00001 }, { id: 9, name: 'Β', sales: 1, share: 0.00002 }]
+    const w = mountBars({ rows: [...named, ...tail] })
+    expect(part(lines(w)[7], 'name')).toBe('Όλα τα υπόλοιπα')
+    expect(part(lines(w)[7], 'pct')).toBe('<0,1%')
+  })
+
   it('formats with the Greek thousands separator', () => {
     const w = mountBars({ rows: [{ id: 1, name: 'Ψητά', sales: 269322.8, share: 1 }] })
     expect(part(lines(w)[0], 'amount')).toBe('€269.323')

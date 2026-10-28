@@ -35,12 +35,21 @@ describe('OpenTables', () => {
       const w = mountOpen()
       expect(tiles(w)).toHaveLength(3)
       expect(tiles(w).map((t) => part(t, 'tile-label'))).toEqual(['Ανοιχτά', 'Στα τραπέζια', 'Πελάτες'])
-      expect(tiles(w).map((t) => part(t, 'tile-value'))).toEqual(['5 τραπέζια', '€12.619,50', '14'])
+      expect(tiles(w).map((t) => part(t, 'tile-value'))).toEqual(['5 παραγγελίες', '€12.619,50', '14'])
     })
 
-    it('counts a single open table in the singular', () => {
+    it('counts a single open order in the singular', () => {
       const w = mountOpen({ data: { count: 1, total: 84, guests: 6, rows: [rows[0]] } })
-      expect(part(tiles(w)[0], 'tile-value')).toBe('1 τραπέζι')
+      expect(part(tiles(w)[0], 'tile-value')).toBe('1 παραγγελία')
+    })
+
+    it('counts ORDERS and never calls them tables: two open orders share table 7, so five orders are on three named tables', () => {
+      const w = mountOpen()
+      expect(new Set(rows.filter((r) => r.table !== null).map((r) => r.table)).size).toBe(3)
+      expect(part(tiles(w)[0], 'tile-value')).toBe('5 παραγγελίες')
+      expect(part(tiles(w)[0], 'tile-value')).not.toContain('τραπέζ')
+      // The tile agrees with the list under it, which has a row per order.
+      expect(lines(w)).toHaveLength(data.count)
     })
 
     it('notes that the guests are a head count, not the sales guests, beside the tiles', () => {
