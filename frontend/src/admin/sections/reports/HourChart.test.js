@@ -4,12 +4,12 @@ import HourChart from './HourChart.vue'
 
 // A trading day runs 05:00 to 02:00, so a bucket is `{hour, sales, tables, guests, days}`: TOTALS, and the number of
 // days the bucket covers. The chart divides by `days`. The fixture is built so that every rule is observable:
-//  - `days` is 1 on some and 2 on others, and the 13:00 raw total (1.800) would put the axis at 2K where its per-day
+//  - `days` is 1 on some and 2 on others (a single trading day; a week's buckets carry about 7 and a month's 30 or 31,
+//    which is what the `days: 31` fixtures further down are for), and the 13:00 raw total (1.800) would put the axis at 2K where its per-day
 //    average (900) puts it at 1K, so a chart that forgot to divide shows a different axis AND a different label;
 //  - two buckets are zero (10:00 and 00:00), at the start and at the end of the list, and 15:00 is the 2px case;
 //  - the peak (13:00) and the bar the tests hover (14:00) are different bars, each with its own label;
-//  - 12:00 averages to 3,5 tables and 7,5 guests (rounded up) and 15:00 to 0,5 of each (rounded up to ONE, singular:
-//    a plural() on the raw 0,5 would say the plural of a figure that prints as 1);
+//  - 12:00 averages to 3,5 tables and 7,5 guests (rounded up) and 15:00 to 0,5 of each (one decimal, plural);
 //  - 23:00 averages to exactly one table and one guest, so the singular forms show, and 00:00 comes after 23:00 in
 //    the list, so the hour after 23 is 00 and the list is not sorted by the component.
 const buckets = [
@@ -46,14 +46,14 @@ describe('HourChart', () => {
       expect(bars(w)).toHaveLength(8)
       expect(bars(w).every((b) => b.element.tagName === 'BUTTON' && b.attributes('type') === 'button')).toBe(true)
       expect(bars(w).map((b) => b.attributes('aria-label'))).toEqual([
-        '10:00 έως 11:00, €0',
-        '11:00 έως 12:00, €90',
-        '12:00 έως 13:00, €350',
-        '13:00 έως 14:00, €900',
-        '14:00 έως 15:00, €500',
-        '15:00 έως 16:00, €1',
-        '23:00 έως 00:00, €60',
-        '00:00 έως 01:00, €0',
+        '10:00 έως 11:00, €0,00',
+        '11:00 έως 12:00, €90,00',
+        '12:00 έως 13:00, €350,00',
+        '13:00 έως 14:00, €900,00',
+        '14:00 έως 15:00, €500,00',
+        '15:00 έως 16:00, €0,50',
+        '23:00 έως 00:00, €60,00',
+        '00:00 έως 01:00, €0,00',
       ])
     })
 
@@ -100,7 +100,7 @@ describe('HourChart', () => {
           { hour: 13, sales: 100, tables: 1, guests: 1, days: 1 },
         ],
       })
-      expect(bars(w)[0].attributes('aria-label')).toBe('12:00 έως 13:00, €1.235')
+      expect(bars(w)[0].attributes('aria-label')).toBe('12:00 έως 13:00, €1.235,00')
       expect(labels(w).map((l) => l.text())).toEqual(['€1.235'])
     })
 
@@ -111,7 +111,7 @@ describe('HourChart', () => {
           { hour: 13, sales: 100, tables: 1, guests: 1 },
         ],
       })
-      expect(bars(w).map((b) => b.attributes('aria-label'))).toEqual(['12:00 έως 13:00, €300', '13:00 έως 14:00, €100'])
+      expect(bars(w).map((b) => b.attributes('aria-label'))).toEqual(['12:00 έως 13:00, €300,00', '13:00 έως 14:00, €100,00'])
     })
   })
 
@@ -169,7 +169,7 @@ describe('HourChart', () => {
     it('labels the hovered bar as well as the peak, for two different reasons', () => {
       const w = mountChart({ hovered: 14 })
       const labelled = bars(w).filter((b) => b.find('[data-test="value"]').exists())
-      expect(labelled.map((b) => b.attributes('aria-label'))).toEqual(['13:00 έως 14:00, €900', '14:00 έως 15:00, €500'])
+      expect(labelled.map((b) => b.attributes('aria-label'))).toEqual(['13:00 έως 14:00, €900,00', '14:00 έως 15:00, €500,00'])
       expect(labels(w).map((l) => l.text())).toEqual(['€900', '€500'])
     })
 
@@ -210,27 +210,27 @@ describe('HourChart', () => {
     it('says the hour, the per-day amount, and the tables and guests counted out one by one', () => {
       const w = mountChart({ hovered: 14 })
       expect(status(w).find('[data-test="status-title"]').text()).toBe('14:00 έως 15:00')
-      expect(status(w).find('[data-test="status-text"]').text()).toBe('€500 · 5 τραπέζια · 9 πελάτες')
+      expect(status(w).find('[data-test="status-text"]').text()).toBe('€500,00 · 5 τραπέζια · 9 πελάτες')
     })
 
     it('averages the tables and the guests too, and says the singular where the average is one', () => {
       const w = mountChart({ hovered: 23 })
       expect(status(w).find('[data-test="status-title"]').text()).toBe('23:00 έως 00:00')
-      expect(status(w).find('[data-test="status-text"]').text()).toBe('€60 · 1 τραπέζι · 1 πελάτης')
+      expect(status(w).find('[data-test="status-text"]').text()).toBe('€60,00 · 1 τραπέζι · 1 πελάτης')
     })
 
     it('rounds an average to the figure it prints and picks the noun for that figure', () => {
       const twelve = mountChart({ hovered: 12 })
-      expect(twelve.find('[role="status"] [data-test="status-text"]').text()).toBe('€350 · 4 τραπέζια · 8 πελάτες')
+      expect(twelve.find('[role="status"] [data-test="status-text"]').text()).toBe('€350,00 · 4 τραπέζια · 8 πελάτες')
       twelve.unmount()
-      // Half a table a day prints as "1", so it is "1 τραπέζι": the noun follows the printed number, not the raw one.
+      // Half a table a day is under one, so it keeps its decimal and is plural: "0,5 τραπέζια".
       const half = mountChart({ hovered: 15 })
-      expect(half.find('[role="status"] [data-test="status-text"]').text()).toBe('€1 · 1 τραπέζι · 1 πελάτης')
+      expect(half.find('[role="status"] [data-test="status-text"]').text()).toBe('€0,50 · 0,5 τραπέζια · 0,5 πελάτες')
     })
 
     it('says "the busiest hour" on the peak and only on the peak', () => {
       const peak = mountChart({ hovered: 13 })
-      expect(status(peak).find('[data-test="status-text"]').text()).toBe('€900 · 7 τραπέζια · 15 πελάτες · η ώρα αιχμής')
+      expect(status(peak).find('[data-test="status-text"]').text()).toBe('€900,00 · 7 τραπέζια · 15 πελάτες · η ώρα αιχμής')
       peak.unmount()
       const other = mountChart({ hovered: 14 })
       expect(status(other).text()).not.toContain('αιχμής')
@@ -238,7 +238,7 @@ describe('HourChart', () => {
 
     it('answers a zero hour with zeroes, in the plural', () => {
       const w = mountChart({ hovered: 10 })
-      expect(status(w).find('[data-test="status-text"]').text()).toBe('€0 · 0 τραπέζια · 0 πελάτες')
+      expect(status(w).find('[data-test="status-text"]').text()).toBe('€0,00 · 0 τραπέζια · 0 πελάτες')
     })
 
     it('falls back to the hint for an hour that is not in the list', () => {
@@ -252,12 +252,79 @@ describe('HourChart', () => {
     })
   })
 
+  // A week's buckets carry ~7 days and a month's ~30-31 (ReportService::daysPerHour), so an average can be a small
+  // fraction: with `days` of 1 or 2 any non-zero average is at least 0,5, which is why the fixture above cannot reach this.
+  describe('a non-zero average that would print as zero, over a month', () => {
+    const month = [
+      { hour: 19, sales: 3100, tables: 62, guests: 124, days: 31 },
+      { hour: 20, sales: 9, tables: 1, guests: 1, days: 31 },
+      { hour: 21, sales: 1550, tables: 15, guests: 30, days: 31 },
+    ]
+    const text = (w) => status(w).find('[data-test="status-text"]').text()
+
+    it('prints "<€1" on the chart and the real figure to the cent in the status line and the aria-label', () => {
+      const w = mountChart({ buckets: month, hovered: 20 })
+      expect(labels(w).map((l) => l.text())).toEqual(['€100', '<€1'])
+      expect(bars(w)[1].attributes('aria-label')).toBe('20:00 έως 21:00, €0,29')
+      expect(text(w).startsWith('€0,29 · ')).toBe(true)
+    })
+
+    it('prints "<0,1" for a count under a twentieth, and it takes the plural', () => {
+      const w = mountChart({ buckets: month, hovered: 20 })
+      expect(text(w)).toBe('€0,29 · <0,1 τραπέζια · <0,1 πελάτες')
+    })
+
+    it('prints one decimal for a count under one, and a whole number from one up', () => {
+      const w = mountChart({ buckets: month, hovered: 21 })
+      // 15/31 = 0,48 -> "0,5"; 30/31 = 0,97 prints as "1", singular, and not as "1,0".
+      expect(text(w)).toBe('€50,00 · 0,5 τραπέζια · 1 πελάτης')
+      w.unmount()
+      const peak = mountChart({ buckets: month, hovered: 19 })
+      expect(text(peak)).toBe('€100,00 · 2 τραπέζια · 4 πελάτες · η ώρα αιχμής')
+    })
+
+    it('draws the lines at their thresholds: 0,05 is "0,1" and 0,04 is "<0,1"; half a euro is "€1" and less is "<€1"', () => {
+      // A second, much busier hour takes the peak, so the hour under test is the hovered one and not the peak.
+      const edge = (days, tables, sales) =>
+        mountChart({ buckets: [{ hour: 12, sales, tables, guests: tables, days }, { hour: 13, sales: 5000, tables: 50, guests: 50, days: 1 }], hovered: 12 })
+      const atFiftieth = edge(20, 1, 20)
+      expect(text(atFiftieth)).toBe('€1,00 · 0,1 τραπέζια · 0,1 πελάτες')
+      atFiftieth.unmount()
+      const under = edge(25, 1, 12)
+      expect(text(under)).toBe('€0,48 · <0,1 τραπέζια · <0,1 πελάτες')
+      expect(labels(under).map((l) => l.text())).toEqual(['<€1', '€5.000'])
+      under.unmount()
+      const half = edge(20, 1, 10)
+      expect(labels(half).map((l) => l.text())).toEqual(['€1', '€5.000'])
+    })
+
+    it('says "<€1" on the peak too, when the whole month was a few euros', () => {
+      const w = mountChart({ buckets: [{ hour: 12, sales: 9, tables: 1, guests: 1, days: 31 }] })
+      expect(labels(w).map((l) => l.text())).toEqual(['<€1'])
+    })
+
+    it('leaves a true zero as "€0" on the chart, "€0,00" in prose and "0" for the counts', () => {
+      const w = mountChart({ buckets: [...month, { hour: 22, sales: 0, tables: 0, guests: 0, days: 31 }], hovered: 22 })
+      expect(labels(w).map((l) => l.text())).toEqual(['€100', '€0'])
+      expect(text(w)).toBe('€0,00 · 0 τραπέζια · 0 πελάτες')
+    })
+  })
+
   describe('the card', () => {
     it('carries its title and the note it is handed, as visible text', () => {
       const w = mountChart()
       expect(w.find('h2').text()).toBe('Πωλήσεις ανά ώρα')
       expect(w.find('[data-test="note"]').text()).toBe('Μέσος όρος ανά ώρα και ημέρα')
       expect(w.find('section').attributes('aria-label')).toBe('Πωλήσεις ανά ώρα')
+    })
+
+    it('hides the axis and the hour row from assistive technology: every bar already says its own hour', () => {
+      const w = mountChart()
+      expect(w.find('[data-test="ticks"]').attributes('aria-hidden')).toBe('true')
+      expect(w.find('.bo-hours__y').attributes('aria-hidden')).toBe('true')
+      // Nothing inside a bar is hidden, and the ticks are not reachable through any other ancestor that is not.
+      expect(bars(w).every((b) => b.attributes('aria-hidden') === undefined)).toBe(true)
+      expect(w.find('[role="group"]').attributes('aria-hidden')).toBeUndefined()
     })
 
     it('renders the empty label and no chart when there are no buckets', () => {
@@ -359,6 +426,23 @@ describe('HourChart', () => {
       const other = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true })
       bars(w)[3].element.dispatchEvent(other)
       expect(other.defaultPrevented).toBe(false)
+    })
+
+    it('lets a key with Alt, Ctrl or Meta through: Alt+Left is the browser\'s Back, not a bar', async () => {
+      const w = mountChart()
+      bars(w)[2].element.focus()
+      for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+        for (const key of ['ArrowLeft', 'ArrowRight', 'Home', 'End']) {
+          const event = new KeyboardEvent('keydown', { key, [modifier]: true, cancelable: true, bubbles: true })
+          bars(w)[2].element.dispatchEvent(event)
+          expect(event.defaultPrevented, `${modifier} ${key}`).toBe(false)
+          expect(active(w), `${modifier} ${key}`).toBe(2)
+        }
+      }
+      // Shift alone is not one of them.
+      const shifted = new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, cancelable: true, bubbles: true })
+      bars(w)[2].element.dispatchEvent(shifted)
+      expect(shifted.defaultPrevented).toBe(true)
     })
 
     it('is one tab stop: the hovered bar, or the first when none is', () => {

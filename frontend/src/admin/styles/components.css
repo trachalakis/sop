@@ -622,8 +622,11 @@
    must still be hovered, clicked and focused. Its padding is the 6px between bars, and part of the hit area. */
 .bo-hours__bar { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; height: 180px; padding: 0 3px; border: none; background: transparent; cursor: pointer; }
 .bo-hours__bar:focus-visible { outline: 2px solid var(--bo-accent); outline-offset: -2px; border-radius: 4px; }
-.bo-hours__value { font-size: 11px; font-weight: 700; white-space: nowrap; color: var(--bo-ink); }
-.bo-hours__fill { display: block; width: 100%; max-width: 24px; background: var(--bo-accent); border-radius: 4px 4px 0 0; }
+/* The fill and the label are `flex: none`: flex items shrink by default, and a 180px fill plus a 13px label in a 180px
+   column would give up 16px of the bar to make room, drawing the peak shorter than its value. The label overflows
+   upward into the chart's padding instead. */
+.bo-hours__value { flex: none; font-size: 11px; font-weight: 700; white-space: nowrap; color: var(--bo-ink); }
+.bo-hours__fill { flex: none; display: block; width: 100%; max-width: 24px; background: var(--bo-accent); border-radius: 4px 4px 0 0; }
 .bo-hours__bar--on .bo-hours__fill { background: var(--bo-accent-dark); }
 .bo-hours__ticks { display: flex; padding: 6px 2px 0; }
 .bo-hours__tick { display: flex; flex: 1; justify-content: center; min-width: 0; padding: 0 3px; font-size: 11px; line-height: 1.2; white-space: nowrap; color: var(--bo-muted); }

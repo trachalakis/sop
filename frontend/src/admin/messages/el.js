@@ -621,6 +621,10 @@ export default {
       span: '{from} έως {to}',
       // {tables} and {guests} are already counted out: plural('reports.unit.tables', n, { n: count(n) }).
       hover: '{sales} · {tables} · {guests}',
+      // The same line on the busiest hour: {line} is the hover string.
+      hoverPeak: '{line} · {peak}',
+      // A figure that is not zero but would print as zero: "<€1", "<0,1". {value} is the smallest figure shown.
+      lessThan: '<{value}',
       peak: 'η ώρα αιχμής',
       hint: 'Περάστε το ποντίκι πάνω από μια ώρα ή χρησιμοποιήστε τα βέλη',
       empty: 'Δεν υπάρχουν πωλήσεις ανά ώρα για αυτή την περίοδο',

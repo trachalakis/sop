@@ -209,6 +209,16 @@ describe('design system css', () => {
       expect(block, 'the phone block').not.toBeNull()
       return block[0]
     }
+    // The declarations of a rule as {property: value}, so a pin can ask for a value EXACTLY: `flex: 1 0 auto` must not
+    // pass for `flex: 1`, and `overflow: hidden` must not hide behind a regex that looks for something else.
+    const decls = (declarations) =>
+      Object.fromEntries(
+        declarations
+          .split(';')
+          .map((d) => d.trim())
+          .filter(Boolean)
+          .map((d) => [d.slice(0, d.indexOf(':')).trim(), d.slice(d.indexOf(':') + 1).trim()]),
+      )
     const px = (declarations, property) => {
       const match = declarations.match(new RegExp(`(?:^|[;\\s])${property}:\\s*(\\d+)px`))
       expect(match, property).not.toBeNull()
@@ -228,7 +238,9 @@ describe('design system css', () => {
     it('makes each bar a button the height of its column, so an hour with no sales can still be hovered, clicked and focused', () => {
       const bar = rule('.bo-hours__bar')
       expect(bar).toMatch(/height:\s*180px/)
-      expect(bar).toMatch(/flex:\s*1\b/)
+      // Exactly `1`: the columns share the plot equally and may shrink. `1 0 auto` would stop them shrinking below their
+      // content and push the plot wider than its card.
+      expect(decls(bar).flex).toBe('1')
       expect(bar).toMatch(/min-width:\s*0/)
       expect(bar).toMatch(/flex-direction:\s*column/)
       // The fill sits on the baseline, under its label.
@@ -238,6 +250,32 @@ describe('design system css', () => {
       expect(bar).not.toMatch(/max-height|\bheight:\s*0/)
       // The 0px fill is the component's inline style; the stylesheet gives it no floor that would turn it into a stub.
       expect(rule('.bo-hours__fill')).not.toMatch(/min-height/)
+    })
+
+    it('keeps a labelled bar as tall as its value: the fill and the label are flex: none, so neither gives up height to the other', () => {
+      // A flex item shrinks by default. In a 180px column a 171px fill, a 4px gap and a 13px label do not fit, and
+      // without `flex: none` the FILL gives up the difference: the peak is drawn shorter than the figure it carries,
+      // and a bar jumps shorter the moment it is hovered and gains a label. With it, the label overflows upward into
+      // the chart's 18px of padding instead.
+      expect(decls(rule('.bo-hours__fill')).flex).toBe('none')
+      expect(decls(rule('.bo-hours__value')).flex).toBe('none')
+      const bar = decls(rule('.bo-hours__bar'))
+      expect(bar['flex-direction']).toBe('column')
+      expect(bar['justify-content']).toBe('flex-end')
+      expect(bar['flex-shrink']).toBeUndefined()
+    })
+
+    it('clips nothing: the peak\'s label sits above the plot, so no box in the card may hide its overflow', () => {
+      const rules = [...css().matchAll(/\.bo-hours[^{]*\{([^}]*)\}/g)].map((m) => [m[0], decls(m[1])])
+      expect(rules.length).toBeGreaterThan(15)
+      for (const [text, d] of rules) {
+        for (const property of ['overflow', 'overflow-x', 'overflow-y', 'overflow-block', 'overflow-inline', 'clip-path', 'contain']) {
+          expect([undefined, 'visible'], `${property} in ${text.split('{')[0].trim()}`).toContain(d[property])
+        }
+      }
+      // And named, because these are the boxes the label has to leave: the plot and the button.
+      expect(decls(rule('.bo-hours__plot')).overflow).toBeUndefined()
+      expect(decls(rule('.bo-hours__bar')).overflow).toBeUndefined()
     })
 
     it('draws the bar to the mark spec: at most 24px thick, a 4px round data end, square on the baseline', () => {

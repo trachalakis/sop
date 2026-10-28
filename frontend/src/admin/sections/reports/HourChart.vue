@@ -2,11 +2,11 @@
 import { computed, ref } from 'vue'
 import { BoEmpty } from '../../components/index.js'
 import { t, plural } from '../../lib/i18n.js'
-import { axisLabel, barHeights, count, money0 } from './reports.js'
+import { axisLabel, barHeights, count, decimal, money, money0 } from './reports.js'
 
 // The sales-by-hour card. `buckets` arrive RAW: `{hour, sales, tables, guests, days}` are totals plus the number of
-// days the bucket covers (a trading day crosses midnight, so one period holds hours of 2 days and of 1), and the
-// chart shows a per-day average, so it divides here. The other components receive formatted strings because they only
+// days the bucket covers (a trading day crosses midnight, so a single day holds hours of 2 days and of 1; a week's
+// buckets carry about 7 and a month's 30 or 31), and the chart shows a per-day average, so it divides here. The other components receive formatted strings because they only
 // display; this one needs the numbers to scale the bars, so it formats with Task 9's helpers.
 //
 // `hovered` is an HOUR (a bucket's `hour`, 0-23), not a position: the list is a trading day (05:00 to 02:00) and
@@ -36,6 +36,29 @@ const span = (h, key) => t(key, { from: hourText(h), to: hourText((h + 1) % 24) 
 
 const perDay = (n, days) => (Number(n) || 0) / (Number(days) > 0 ? Number(days) : 1)
 
+// A non-zero average must never print as a flat zero beside a figure that is not zero: one late table in a month is
+// 1/31 of a table a day, and one 9-euro hour is under 30 cents. `lessThan` carries the marker so no `<` is glued on here.
+//
+// On the chart (a width-constrained label) money is whole euros, and a figure under half a euro says "<€1".
+const chartMoney = (v) => (v > 0 && money0(v) === '€0' ? t('reports.hours.lessThan', { value: '€1' }) : money0(v))
+
+// A count of tables or guests per day: under 0,05 it is "<0,1", under 1 one decimal, otherwise a whole number. It
+// returns the text AND the number the noun must agree with, which is the printed figure and not the raw one: 0,5
+// prints "0,5" (plural), 1,4 prints "1" (singular), 0,96 prints "1" (singular, not "1,0").
+const perDayCount = (v) => {
+  if (!(v > 0)) return { text: '0', n: 0 }
+  if (v < 0.05) return { text: t('reports.hours.lessThan', { value: decimal(0.1) }), n: 0.1 }
+  if (v < 1) {
+    const printed = Number(v.toFixed(1))
+    return printed === 1 ? { text: '1', n: 1 } : { text: decimal(v), n: printed }
+  }
+  return { text: count(v), n: Math.round(v) }
+}
+const counted = (key, v) => {
+  const { text, n } = perDayCount(v)
+  return plural(key, n, { n: text })
+}
+
 const rows = computed(() =>
   props.buckets.map((b) => ({
     hour: b.hour,
@@ -64,8 +87,8 @@ const bars = computed(() =>
     height: scale.value.heights[i],
     on: i === current.value,
     // The tallest and the one under the pointer or the focus carry their figure; nothing else does.
-    label: i === peak.value || i === current.value ? money0(r.sales) : '',
-    aria: t('reports.hours.range', { from: hourText(r.hour), to: hourText((r.hour + 1) % 24), sales: money0(r.sales) }),
+    label: i === peak.value || i === current.value ? chartMoney(r.sales) : '',
+    aria: t('reports.hours.range', { from: hourText(r.hour), to: hourText((r.hour + 1) % 24), sales: money(r.sales) }),
     tick: hourText(r.hour),
     minor: i % 2 === 1,
     // One tab stop for the whole row: the hovered bar, else the first. The arrows do the rest.
@@ -76,14 +99,15 @@ const bars = computed(() =>
 const status = computed(() => {
   const r = rows.value[current.value]
   if (!r) return null
-  const text = [
-    money0(r.sales),
-    // Two nouns, so two plural() calls: one on the tables and one on the guests, on the figure as it is printed.
-    plural('reports.unit.tables', Math.round(r.tables), { n: count(r.tables) }),
-    plural('reports.unit.guests', Math.round(r.guests), { n: count(r.guests) }),
-  ]
-  if (current.value === peak.value) text.push(t('reports.hours.peak'))
-  return { title: span(r.hour, 'reports.hours.span'), text: text.join(' · ') }
+  // The status line is prose and has the room, so it says the real figure to the cent. Two nouns, so two plural()
+  // calls: one on the tables and one on the guests, each on the figure as it is printed.
+  const line = t('reports.hours.hover', {
+    sales: money(r.sales),
+    tables: counted('reports.unit.tables', r.tables),
+    guests: counted('reports.unit.guests', r.guests),
+  })
+  const text = current.value === peak.value ? t('reports.hours.hoverPeak', { line, peak: t('reports.hours.peak') }) : line
+  return { title: span(r.hour, 'reports.hours.span'), text }
 })
 
 const dense = computed(() => rows.value.length > DENSE_ABOVE)
@@ -98,6 +122,8 @@ const focusAt = (index) => {
   plot.value?.querySelectorAll('[data-test="bar"]')[index]?.focus()
 }
 const keyed = (event, index) => {
+  // Alt+Left is the browser's Back, and Ctrl/Cmd+Home and +End are the page's: not ours to swallow.
+  if (event.altKey || event.ctrlKey || event.metaKey) return
   const to = {
     ArrowRight: index + 1,
     ArrowLeft: index - 1,
