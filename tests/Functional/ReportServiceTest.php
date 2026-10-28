@@ -1622,6 +1622,21 @@ final class ReportServiceTest extends DatabaseTestCase
         $this->assertEqualsWithDelta(130.0 / 3, $team['perTable']['team'], self::EPSILON);
         $this->assertEqualsWithDelta(22.0, $team['perGuest']['team'], self::EPSILON);
         $this->assertEqualsWithDelta(110.0, $team['cancelledAmount']['team'], self::EPSILON);
+
+        // The top-level `team` block is what the list's `share` is divided by and what the serializer reads, and
+        // it is a different path from `selected.kpis.*.team` -- so it is held to the overview and to the
+        // literals itself. Each of its four is a different figure of a different kind (money, count, count,
+        // money), so a block that publishes one under another's name is not the same block.
+        $block = $this->waitersView('today')['team'];
+
+        $this->assertEqualsWithDelta($kpis['sales']['value'], $block['sales'], self::EPSILON);
+        $this->assertSame($kpis['tables']['value'], $block['tables']);
+        $this->assertSame($kpis['guests']['value'], $block['guests']);
+        $this->assertEqualsWithDelta($kpis['cancelledAmount']['value'], $block['cancelledAmount'], self::EPSILON);
+        $this->assertEqualsWithDelta(160.0, $block['sales'], self::EPSILON);
+        $this->assertSame(3, $block['tables']);
+        $this->assertSame(5, $block['guests']);
+        $this->assertEqualsWithDelta(110.0, $block['cancelledAmount'], self::EPSILON);
     }
 
     /**
@@ -1898,6 +1913,14 @@ final class ReportServiceTest extends DatabaseTestCase
         // are not the selected waiter's drinks.
         $this->seed(['at' => '2026-02-17 10:00', 'paidAt' => '2026-02-17 12:00', 'table' => true, 'adults' => 2,
             'waiter' => $nikos, 'lines' => [['unit' => 20.0], ['unit' => 5.0, 'drink' => true]]]);
+
+        // Nobody's table: no waiter, five hours from opening to paying, four covers and thirty items of food and
+        // drink. Every team figure below would move if it were counted -- the table time, the items per guest
+        // and the drinks share -- so the literals hold only while the team is the waiter-attributed team
+        // every other pass of the report uses.
+        $this->seed(['at' => '2026-02-17 09:00', 'paidAt' => '2026-02-17 14:00', 'table' => true, 'adults' => 4,
+            'waiter' => null,
+            'lines' => [['unit' => 40.0, 'quantity' => 20], ['unit' => 20.0, 'quantity' => 10, 'drink' => true]]]);
 
         $pace = $this->waitersView('today', $maria->getId())['selected']['pace'];
 
