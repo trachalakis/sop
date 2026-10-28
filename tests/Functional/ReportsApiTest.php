@@ -679,6 +679,8 @@ final class ReportsApiTest extends ApiTestCase
     // ---------------------------------------------------------------- the CSV export
 
     /** The header row, which is Greek: a literal in the action, as every user-visible string is. */
+    private const EXPORT_DELIMITER = ';';
+
     private const EXPORT_HEADER = ['Ώρα', 'Τραπέζι', 'Σερβιτόρος', 'Ενήλικες', 'Ανήλικοι', 'Είδη', 'Σύνολο'];
 
     /**
@@ -725,8 +727,17 @@ final class ReportsApiTest extends ApiTestCase
         ];
     }
 
-    /** @return list<list<string>> the table the body encodes, header row included */
-    private function csvRows(ResponseInterface $response): array
+    /**
+     * The table the body encodes, header row included.
+     *
+     * The number of orders is a required argument and is asserted FIRST, on its own, before a single row's
+     * contents can be compared by anything: a window predicate lost in a refactor would otherwise hand PHPUnit's
+     * differ 47,757 rows to compare against 4, which hangs the suite instead of naming the defect. Counted here,
+     * the same leak reds in under a second with "expected 4 rows, got 47757".
+     *
+     * @return list<list<string>>
+     */
+    private function csvRows(ResponseInterface $response, int $orders): array
     {
         $body = (string) $response->getBody();
         $this->assertSame("\xEF\xBB\xBF", substr($body, 0, 3), 'a UTF-8 BOM, or Greek is mojibake in Excel');
@@ -734,10 +745,11 @@ final class ReportsApiTest extends ApiTestCase
         fwrite($stream, substr($body, 3));
         rewind($stream);
         $rows = [];
-        while (($row = fgetcsv($stream, null, ',', '"', '')) !== false) {
+        while (($row = fgetcsv($stream, null, self::EXPORT_DELIMITER, '"', '')) !== false) {
             $rows[] = $row;
         }
         fclose($stream);
+        $this->assertSame($orders, count($rows) - 1, 'expected ' . $orders . ' rows, got ' . (count($rows) - 1));
 
         return $rows;
     }
@@ -752,15 +764,87 @@ final class ReportsApiTest extends ApiTestCase
         $this->assertSame([
             self::EXPORT_HEADER,
             // Two lines, quantities 2 and 3: items is 5, not 2; the total is 2 * 5.00 + 3 * 2.00.
-            ['2026-02-16 12:00', $this->tableName(), $mariaName, '2', '1', '5', '16.00'],
+            ['2026-02-16 12:00', $this->tableName(), $mariaName, '2', '1', '5', '16,00'],
             // The deleted waiter is written #id, so it is not the blank of an order nobody keyed.
-            ['2026-02-16 13:00', $this->tableName(), '#' . $f['gone'], '2', '0', '1', '12.00'],
+            ['2026-02-16 13:00', $this->tableName(), '#' . $f['gone'], '2', '0', '1', '12,00'],
             // Nobody keyed it and there is no table: an empty waiter, and the legacy page's word for take-away.
-            ['2026-02-16 15:00', 'Take Out', '', '3', '0', '1', '4.50'],
+            ['2026-02-16 15:00', 'Take Out', '', '3', '0', '1', '4,50'],
             // Past midnight: the date is the calendar date in Athens, not the trading day's.
-            ['2026-02-18 01:30', $this->tableName(), $f['nikos']->getFullName(), '1', '0', '1', '7.00'],
-        ], $this->csvRows($response));
+            ['2026-02-18 01:30', $this->tableName(), $f['nikos']->getFullName(), '1', '0', '1', '7,00'],
+        ], $this->csvRows($response, 4));
         $this->assertStringContainsString('"' . str_replace('"', '""', $mariaName) . '"', (string) $response->getBody(), 'the comma and quote are escaped, not split');
+    }
+
+    /**
+     * The delimiter is `;` and the decimal separator `,`, as a Greek-locale Excel has them (see the action's
+     * docblock): pinned on the raw bytes, because a parser told to expect `;` would also read a comma file back
+     * as one column per row and call that a pass.
+     */
+    public function test_the_delimiter_is_a_semicolon_and_money_has_a_decimal_comma(): void
+    {
+        $this->seed('2026-02-16 12:00', 8.0, $this->waiter('Maria'), true, 2);
+        $this->seed('2026-02-16 13:00', 16.0, null, true, 2);
+        $lines = explode("\r\n", substr((string) $this->export(self::RANGE)->getBody(), 3));
+
+        $this->assertSame(implode(';', self::EXPORT_HEADER), $lines[0], 'the header row is split by semicolons');
+        $this->assertSame('', $lines[3], 'two orders, each line CRLF-terminated');
+        foreach ([1 => '8,00', 2 => '16,00'] as $line => $money) {
+            $this->assertStringEndsWith(';' . $money, $lines[$line]);
+            $this->assertCount(7, explode(';', $lines[$line]), 'seven columns, and the decimal comma splits nothing');
+            $this->assertStringNotContainsString('.', substr($lines[$line], 17), 'no decimal point after the time');
+        }
+    }
+
+    /** A semicolon in a name is the delimiter, so it is quoted; a bare comma is not the delimiter, so it is not. */
+    public function test_a_field_holding_the_delimiter_is_quoted_and_one_holding_only_a_comma_is_not(): void
+    {
+        $this->seed('2026-02-16 12:00', 5.0, $this->waiter('Maria; Mimi'), true, 2);
+        $this->seed('2026-02-16 13:00', 5.0, $this->waiter('Nikos, Jr'), true, 2);
+        $body = (string) $this->export(self::RANGE)->getBody();
+
+        $this->assertMatchesRegularExpression('/;"Maria; Mimi [0-9a-f]{6}";/', $body);
+        $this->assertMatchesRegularExpression('/;Nikos, Jr [0-9a-f]{6};/', $body);
+        $rows = $this->csvRows($this->export(self::RANGE), 2);
+        $this->assertSame(7, count($rows[1]));
+        $this->assertSame(7, count($rows[2]));
+    }
+
+    /**
+     * A value beginning `=`, `+`, `-` or `@` is a formula to Excel, so in the two staff-entered columns it is
+     * written with a leading `'`, and in nothing else: a value that merely contains the character is untouched.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function formulaLeaders(): array
+    {
+        return ['equals' => ['='], 'plus' => ['+'], 'minus' => ['-'], 'at' => ['@']];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('formulaLeaders')]
+    public function test_a_table_or_waiter_name_that_starts_like_a_formula_is_written_as_text(string $leader): void
+    {
+        $waiter = $this->waiter($leader . 'SUM(A1)');
+        $this->table()->setName($leader . 'T1');
+        $this->seed('2026-02-16 12:00', 5.0, $waiter, true, 2);
+        $this->em->flush();
+        $this->em->clear();
+
+        $row = $this->csvRows($this->export(self::RANGE), 1)[1];
+        $this->assertSame("'" . $leader . 'T1', $row[1], 'the table');
+        $this->assertSame("'" . $leader . 'SUM(A1) ' . substr($waiter->getFullName(), -6), $row[2], 'the waiter');
+    }
+
+    public function test_a_name_that_only_contains_a_formula_character_is_left_alone(): void
+    {
+        $this->table()->setName('T=1+2-@');
+        $this->seed('2026-02-16 12:00', 5.0, $this->waiter('Ann-Marie @home'), true, 2);
+        $this->em->flush();
+        $this->em->clear();
+
+        $row = $this->csvRows($this->export(self::RANGE), 1)[1];
+        $this->assertSame('T=1+2-@', $row[1]);
+        $this->assertStringStartsWith('Ann-Marie @home ', $row[2]);
+        $this->assertSame('5,00', $row[6], 'a number is never quoted as text');
     }
 
     /**
@@ -773,13 +857,13 @@ final class ReportsApiTest extends ApiTestCase
         $this->seed('2026-02-16 12:00', 10.0, $this->waiter('Maria'), true, 2);
         $this->em->getConnection()->executeStatement("SET LOCAL TIME ZONE 'UTC'");
 
-        $this->assertSame('2026-02-16 12:00', $this->csvRows($this->export(self::RANGE))[1][0]);
+        $this->assertSame('2026-02-16 12:00', $this->csvRows($this->export(self::RANGE), 1)[1][0]);
     }
 
     public function test_a_deleted_waiter_is_a_hash_id_and_an_unkeyed_order_is_an_empty_cell_in_one_export(): void
     {
         $f = $this->exportFixture();
-        $waiters = array_column(array_slice($this->csvRows($this->export(self::RANGE)), 1), 2);
+        $waiters = array_column(array_slice($this->csvRows($this->export(self::RANGE), 4), 1), 2);
 
         $this->assertContains('#' . $f['gone'], $waiters);
         $this->assertContains('', $waiters);
@@ -805,10 +889,10 @@ final class ReportsApiTest extends ApiTestCase
         $f = $this->exportFixture();
         $times = static fn(array $rows): array => array_column(array_slice($rows, 1), 0);
 
-        $this->assertSame(['2026-02-18 01:30'], $times($this->csvRows($this->export(self::RANGE + ['menu' => (string) $f['menuB']]))));
+        $this->assertSame(['2026-02-18 01:30'], $times($this->csvRows($this->export(self::RANGE + ['menu' => (string) $f['menuB']]), 1)));
         $this->assertSame(
             ['2026-02-16 12:00', '2026-02-16 13:00', '2026-02-16 15:00'],
-            $times($this->csvRows($this->export(self::RANGE + ['menu' => (string) $f['menuA']])))
+            $times($this->csvRows($this->export(self::RANGE + ['menu' => (string) $f['menuA']]), 3))
         );
     }
 
@@ -817,15 +901,15 @@ final class ReportsApiTest extends ApiTestCase
         $f = $this->exportFixture();
         $times = static fn(array $rows): array => array_column(array_slice($rows, 1), 0);
 
-        $this->assertSame(['2026-02-16 12:00'], $times($this->csvRows($this->export(self::RANGE + ['waiter' => (string) $f['maria']->getId()]))));
-        $this->assertSame(['2026-02-18 01:30'], $times($this->csvRows($this->export(self::RANGE + ['waiter' => (string) $f['nikos']->getId()]))));
-        $gone = $this->csvRows($this->export(self::RANGE + ['waiter' => (string) $f['gone']]));
+        $this->assertSame(['2026-02-16 12:00'], $times($this->csvRows($this->export(self::RANGE + ['waiter' => (string) $f['maria']->getId()]), 1)));
+        $this->assertSame(['2026-02-18 01:30'], $times($this->csvRows($this->export(self::RANGE + ['waiter' => (string) $f['nikos']->getId()]), 1)));
+        $gone = $this->csvRows($this->export(self::RANGE + ['waiter' => (string) $f['gone']]), 1);
         $this->assertSame(['2026-02-16 13:00'], $times($gone));
         $this->assertSame('#' . $f['gone'], $gone[1][2]);
         // Both filters together intersect: Nikos has no order in menu A.
         $this->assertSame(
             [self::EXPORT_HEADER],
-            $this->csvRows($this->export(self::RANGE + ['waiter' => (string) $f['nikos']->getId(), 'menu' => (string) $f['menuA']]))
+            $this->csvRows($this->export(self::RANGE + ['waiter' => (string) $f['nikos']->getId(), 'menu' => (string) $f['menuA']]), 0)
         );
     }
 
@@ -834,7 +918,7 @@ final class ReportsApiTest extends ApiTestCase
         $f = $this->exportFixture();
         $nobodys = (int) $this->em->getConnection()->fetchOne('SELECT COALESCE(MAX(id), 0) + 1000 FROM menus');
 
-        $this->assertCount(5, $this->csvRows($this->export(self::RANGE + ['menu' => (string) $nobodys])), 'header and all four orders');
+        $this->assertCount(5, $this->csvRows($this->export(self::RANGE + ['menu' => (string) $nobodys]), 4), 'header and all four orders');
 
         $refused = $this->export(self::RANGE + ['waiter' => '999999', 'menu' => (string) $f['menuA']]);
         $this->assertSame(422, $refused->getStatusCode());
@@ -853,13 +937,13 @@ final class ReportsApiTest extends ApiTestCase
         $response = $this->export(['period' => 'custom', 'from' => '2023-08-01', 'to' => '2023-08-31']);
 
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertSame([self::EXPORT_HEADER], $this->csvRows($response));
+        $this->assertSame([self::EXPORT_HEADER], $this->csvRows($response, 0));
         $this->assertSame('attachment; filename="orders-2023-08-01_2023-08-31.csv"', $response->getHeaderLine('Content-Disposition'));
     }
 
     public function test_a_period_with_no_orders_exports_the_header_row_and_nothing_else(): void
     {
-        $this->assertSame([self::EXPORT_HEADER], $this->csvRows($this->export(self::RANGE)));
+        $this->assertSame([self::EXPORT_HEADER], $this->csvRows($this->export(self::RANGE), 0));
     }
 
     /** The export's money is the one expression: a row's total is what the entity prices the order at. */
@@ -872,11 +956,11 @@ final class ReportsApiTest extends ApiTestCase
         $entry->setWeight(750);
         $entry->setDiscount(0.35);
         $this->em->flush();
-        $expected = number_format($order->getPrice(), 2, '.', '');
-        $this->assertNotSame('24.90', $expected, 'precondition: weight and discount move the money');
+        $expected = number_format($order->getPrice(), 2, ',', '');
+        $this->assertNotSame('24,90', $expected, 'precondition: weight and discount move the money');
         $this->em->clear();
 
-        $rows = $this->csvRows($this->export(self::RANGE));
+        $rows = $this->csvRows($this->export(self::RANGE), 1);
         $this->assertSame($expected, $rows[1][6]);
     }
 
@@ -920,7 +1004,7 @@ final class ReportsApiTest extends ApiTestCase
 
         $this->assertSame($expected, $small, 'one order');
         $this->assertSame($expected, $large, 'fifty orders');
-        $this->assertCount(51, $this->csvRows($this->export(self::RANGE)));
+        $this->assertCount(51, $this->csvRows($this->export(self::RANGE), 50));
     }
 
     // ---------------------------------------------------------------- wiring

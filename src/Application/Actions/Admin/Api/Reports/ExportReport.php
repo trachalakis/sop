@@ -29,10 +29,24 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  *
  * The format, decided with Excel in mind:
  *  - UTF-8 **with a BOM**, because without one Excel reads Greek as Windows-1253 mojibake.
- *  - The delimiter is a comma, as RFC 4180 and `text/csv` have it, and money is written with a **point** and two
- *    decimals (`16.00`), so a field never contains the delimiter and nothing needs the decimal comma's quoting.
- *    The report is in 10-cent steps; two decimals is the shortest form that reads as money. Fields that do
- *    contain a comma, a quote or a line break (a waiter's name can) are quoted, with the quote doubled.
+ *  - The delimiter is `;` and the decimal separator is `,` (`16,00`), and the two are one decision. This is not
+ *    RFC 4180's comma and point, and it is deliberate: the BOM is there because the owner double-clicks the file
+ *    in Excel and Greek without it is mojibake, and the same reasoning decides the delimiter. A Greek-locale
+ *    Excel's list separator is `;`, so a comma file lands in a single column, which to the person opening it is
+ *    the same broken export the BOM exists to prevent. The decimal separator follows **Excel's locale and not
+ *    the delimiter**, which is why the pair must move together: `;` with a point decimal opens in columns but
+ *    types the money as text in a Greek Excel, and the reverse pair lands in one column. There is no `sep=;`
+ *    hint line, on purpose: it would make the file open in columns in any Excel locale, but the decimal
+ *    separator still follows the locale, so it buys columns and loses numeric money -- half a fix that reads
+ *    like a whole one. The report is in 10-cent steps; two decimals is the shortest form that reads as money.
+ *    Fields that contain the delimiter, a quote or a line break (a waiter's name can) are quoted, with the quote
+ *    doubled; a decimal comma needs no quoting, since the delimiter is not a comma.
+ *  - The two free-text columns, the table and the waiter, are staff-entered, and a value beginning `=`, `+`, `-`
+ *    or `@` is a formula to Excel, run for the owner opening their own export. Such a value is written with a
+ *    leading `'`, which is **visible in the cell**: that is the accepted cost of the mitigation, and it is why
+ *    the other five columns (numbers and a formatted date, none of which can start that way except a negative
+ *    total, which is a number and must stay one) do not get it. It fires on nothing in today's data: 0 of 59
+ *    table names and 0 of 57 user names begin with one of the four.
  *  - The time is `Y-m-d H:i` in Europe/Athens, the zone every figure in the report is computed in. It carries the
  *    date because a custom range, and a month, span days, and it is the calendar date: 01:30 after a Friday's
  *    service is Saturday's.
@@ -40,6 +54,9 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  *    keeps those apart as `''` and `null`, and in a spreadsheet two blank cells would be one thing.
  *  - A take-away order, which has no table, says `Take Out` as the legacy report does.
  *  - The header row is Greek, as every user-visible string is.
+ *
+ * Measured against the real data: a reportable-era export is 32,369 rows in 0.5 s at 5.6 MB, and its totals sum to
+ * the overview's sales exactly (2,336,187.50).
  */
 final class ExportReport
 {
@@ -48,6 +65,12 @@ final class ExportReport
     private const HEADER = ['Ώρα', 'Τραπέζι', 'Σερβιτόρος', 'Ενήλικες', 'Ανήλικοι', 'Είδη', 'Σύνολο'];
 
     private const TAKE_AWAY = 'Take Out';
+
+    /** The Greek-locale Excel list separator; see the format notes above for why it is not a comma. */
+    private const DELIMITER = ';';
+
+    /** The Greek-locale Excel decimal separator. It follows the locale, not the delimiter, so it moves with it. */
+    private const DECIMAL = ',';
 
     public function __construct(private ReportService $reports, private Connection $connection)
     {
@@ -65,18 +88,24 @@ final class ExportReport
         foreach ($this->reports->orderRows($query['period'], $query['menuId'], $query['waiterId']) as $row) {
             $body->write(self::line([
                 $row['at']->format('Y-m-d H:i'),
-                $row['table'] ?? self::TAKE_AWAY,
-                self::waiter($row['waiter'], $row['waiterId']),
+                self::text($row['table'] ?? self::TAKE_AWAY),
+                self::text(self::waiter($row['waiter'], $row['waiterId'])),
                 (string) $row['adults'],
                 (string) $row['minors'],
                 (string) $row['items'],
-                number_format($row['total'], 2, '.', ''),
+                number_format($row['total'], 2, self::DECIMAL, ''),
             ]));
         }
 
         return $response
             ->withHeader('Content-Type', 'text/csv; charset=utf-8')
             ->withHeader('Content-Disposition', 'attachment; filename="' . self::filename($query['period']) . '"');
+    }
+
+    /** A value Excel would run as a formula is written as text, with a visible leading quote. */
+    private static function text(string $value): string
+    {
+        return $value !== '' && strpbrk($value[0], '=+-@') !== false ? "'" . $value : $value;
     }
 
     /** `''` is a waiter who was deleted, `null` is nobody: written `#<id>` and empty respectively. */
@@ -105,8 +134,8 @@ final class ExportReport
     /** @param list<string> $fields */
     private static function line(array $fields): string
     {
-        return implode(',', array_map(
-            static fn(string $field): string => preg_match('/[",\r\n]/', $field) === 1
+        return implode(self::DELIMITER, array_map(
+            static fn(string $field): string => preg_match('/["' . self::DELIMITER . '\r\n]/', $field) === 1
                 ? '"' . str_replace('"', '""', $field) . '"'
                 : $field,
             $fields
