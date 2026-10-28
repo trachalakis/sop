@@ -422,7 +422,7 @@ final class ReportService
      * the same two answers the cancellation list gives: `orders.user_id` has no foreign key and 14,812 orders point
      * at a missing row, so the join to `users` is a LEFT one and an inner join would drop whole orders.
      *
-     * @return \Generator<int, array{at: DateTimeImmutable, table: ?string, waiterId: ?int, waiter: ?string,
+     * @return \Generator<int, array{id: int, at: DateTimeImmutable, table: ?string, waiterId: ?int, waiter: ?string,
      *     adults: int, minors: int, items: int, total: float}>
      */
     public function orderRows(ReportPeriod $period, ?int $menuId = null, ?int $waiterId = null): \Generator
@@ -452,6 +452,7 @@ final class ReportService
         $rows = $this->connection->executeQuery($sql, $this->parameters($sql, $period, $menuId, $waiterId));
         foreach ($rows->iterateAssociative() as $row) {
             yield [
+                'id' => (int) $row['id'],
                 'at' => (new DateTimeImmutable((string) $row['at']))->setTimezone($timezone),
                 'table' => $row['table_name'] === null ? null : (string) $row['table_name'],
                 'waiterId' => $row['waiter_id'] === null ? null : (int) $row['waiter_id'],

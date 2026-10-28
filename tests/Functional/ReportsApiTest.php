@@ -681,7 +681,7 @@ final class ReportsApiTest extends ApiTestCase
     /** The header row, which is Greek: a literal in the action, as every user-visible string is. */
     private const EXPORT_DELIMITER = ';';
 
-    private const EXPORT_HEADER = ['Ώρα', 'Τραπέζι', 'Σερβιτόρος', 'Ενήλικες', 'Ανήλικοι', 'Είδη', 'Σύνολο'];
+    private const EXPORT_HEADER = ['Αρ. παραγγελίας', 'Ώρα', 'Τραπέζι', 'Σερβιτόρος', 'Ενήλικες', 'Ανήλικοι', 'Είδη', 'Σύνολο'];
 
     /**
      * Every population the export has to tell apart, seeded out of chronological order so the sort is a thing the
@@ -691,22 +691,27 @@ final class ReportsApiTest extends ApiTestCase
      *    keyed (empty), and a second named waiter, so a waiter filter has somebody to exclude;
      *  - two menus, with the second menu's order owned by the second waiter, so a menu filter excludes orders
      *    that a waiter filter would keep and the reverse;
-     *  - a take-away order, an order of several lines and quantities (items is a sum of quantities, not a row
+     *  - two take-away orders, one nobody keyed and one with a waiter: "no table" and "no waiter" are different
+     *    populations (the real data holds thousands of the second and one of the first), and a fixture with
+     *    only the first cannot tell a table cell keyed off the table from one keyed off the waiter;
+     *  - an order of several lines and quantities (items is a sum of quantities, not a row
      *    count), an order on the far side of midnight (the time column carries the date), and one outside the
      *    window altogether.
      *
-     * @return array{maria: User, nikos: User, gone: int, menuA: int, menuB: int}
+     * @return array{maria: User, nikos: User, sofia: User, gone: int, menuA: int, menuB: int, ids: array<string, int>}
      */
     private function exportFixture(): array
     {
         $maria = $this->waiter('Maria, "Mimi"');
         $nikos = $this->waiter('Nikos');
         $gone = $this->waiter('Gone');
+        $sofia = $this->waiter('Sofia');
         $other = $this->otherMenuItem();
 
         // Seeded newest first.
         $late = $this->seed('2026-02-18 01:30', 7.0, $nikos, true, 1, $other);
-        $this->seed('2026-02-16 15:00', 4.5, null, false, 3);
+        $takeOutWaiter = $this->seed('2026-02-17 10:00', 6.0, $sofia, false, 1);
+        $takeOutNobody = $this->seed('2026-02-16 15:00', 4.5, null, false, 3);
         $deleted = $this->seed('2026-02-16 13:00', 12.0, $gone, true, 2);
         $many = $this->seed('2026-02-16 12:00', 5.0, $maria, true, 2);
         $many->getOrderEntries()[0]->setQuantity(2);
@@ -724,6 +729,14 @@ final class ReportsApiTest extends ApiTestCase
             'gone' => $gone->getId(),
             'menuA' => $many->getOrderEntries()[0]->getMenuItem()->getMenuSection()->getMenu()->getId(),
             'menuB' => $late->getOrderEntries()[0]->getMenuItem()->getMenuSection()->getMenu()->getId(),
+            'sofia' => $sofia,
+            'ids' => [
+                'many' => $many->getId(),
+                'deleted' => $deleted->getId(),
+                'takeOutNobody' => $takeOutNobody->getId(),
+                'takeOutWaiter' => $takeOutWaiter->getId(),
+                'late' => $late->getId(),
+            ],
         ];
     }
 
@@ -761,17 +774,20 @@ final class ReportsApiTest extends ApiTestCase
 
         $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
         $mariaName = $f['maria']->getFullName();
+        $ids = array_map('strval', $f['ids']);
         $this->assertSame([
             self::EXPORT_HEADER,
             // Two lines, quantities 2 and 3: items is 5, not 2; the total is 2 * 5.00 + 3 * 2.00.
-            ['2026-02-16 12:00', $this->tableName(), $mariaName, '2', '1', '5', '16,00'],
+            [$ids['many'], '2026-02-16 12:00', $this->tableName(), $mariaName, '2', '1', '5', '16,00'],
             // The deleted waiter is written #id, so it is not the blank of an order nobody keyed.
-            ['2026-02-16 13:00', $this->tableName(), '#' . $f['gone'], '2', '0', '1', '12,00'],
+            [$ids['deleted'], '2026-02-16 13:00', $this->tableName(), '#' . $f['gone'], '2', '0', '1', '12,00'],
             // Nobody keyed it and there is no table: an empty waiter, and the legacy page's word for take-away.
-            ['2026-02-16 15:00', 'Take Out', '', '3', '0', '1', '4,50'],
+            [$ids['takeOutNobody'], '2026-02-16 15:00', 'Take Out', '', '3', '0', '1', '4,50'],
+            // Take-away with a waiter: the table cell is "no table", whoever took the order.
+            [$ids['takeOutWaiter'], '2026-02-17 10:00', 'Take Out', $f['sofia']->getFullName(), '1', '0', '1', '6,00'],
             // Past midnight: the date is the calendar date in Athens, not the trading day's.
-            ['2026-02-18 01:30', $this->tableName(), $f['nikos']->getFullName(), '1', '0', '1', '7,00'],
-        ], $this->csvRows($response, 4));
+            [$ids['late'], '2026-02-18 01:30', $this->tableName(), $f['nikos']->getFullName(), '1', '0', '1', '7,00'],
+        ], $this->csvRows($response, 5));
         $this->assertStringContainsString('"' . str_replace('"', '""', $mariaName) . '"', (string) $response->getBody(), 'the comma and quote are escaped, not split');
     }
 
@@ -790,8 +806,8 @@ final class ReportsApiTest extends ApiTestCase
         $this->assertSame('', $lines[3], 'two orders, each line CRLF-terminated');
         foreach ([1 => '8,00', 2 => '16,00'] as $line => $money) {
             $this->assertStringEndsWith(';' . $money, $lines[$line]);
-            $this->assertCount(7, explode(';', $lines[$line]), 'seven columns, and the decimal comma splits nothing');
-            $this->assertStringNotContainsString('.', substr($lines[$line], 17), 'no decimal point after the time');
+            $this->assertCount(8, explode(';', $lines[$line]), 'eight columns, and the decimal comma splits nothing');
+            $this->assertStringNotContainsString('.', explode(';', $lines[$line], 3)[2], 'no decimal point after the time');
         }
     }
 
@@ -805,8 +821,8 @@ final class ReportsApiTest extends ApiTestCase
         $this->assertMatchesRegularExpression('/;"Maria; Mimi [0-9a-f]{6}";/', $body);
         $this->assertMatchesRegularExpression('/;Nikos, Jr [0-9a-f]{6};/', $body);
         $rows = $this->csvRows($this->export(self::RANGE), 2);
-        $this->assertSame(7, count($rows[1]));
-        $this->assertSame(7, count($rows[2]));
+        $this->assertSame(8, count($rows[1]));
+        $this->assertSame(8, count($rows[2]));
     }
 
     /**
@@ -830,8 +846,8 @@ final class ReportsApiTest extends ApiTestCase
         $this->em->clear();
 
         $row = $this->csvRows($this->export(self::RANGE), 1)[1];
-        $this->assertSame("'" . $leader . 'T1', $row[1], 'the table');
-        $this->assertSame("'" . $leader . 'SUM(A1) ' . substr($waiter->getFullName(), -6), $row[2], 'the waiter');
+        $this->assertSame("'" . $leader . 'T1', $row[2], 'the table');
+        $this->assertSame("'" . $leader . 'SUM(A1) ' . substr($waiter->getFullName(), -6), $row[3], 'the waiter');
     }
 
     public function test_a_name_that_only_contains_a_formula_character_is_left_alone(): void
@@ -842,9 +858,9 @@ final class ReportsApiTest extends ApiTestCase
         $this->em->clear();
 
         $row = $this->csvRows($this->export(self::RANGE), 1)[1];
-        $this->assertSame('T=1+2-@', $row[1]);
-        $this->assertStringStartsWith('Ann-Marie @home ', $row[2]);
-        $this->assertSame('5,00', $row[6], 'a number is never quoted as text');
+        $this->assertSame('T=1+2-@', $row[2]);
+        $this->assertStringStartsWith('Ann-Marie @home ', $row[3]);
+        $this->assertSame('5,00', $row[7], 'a number is never quoted as text');
     }
 
     /**
@@ -857,13 +873,53 @@ final class ReportsApiTest extends ApiTestCase
         $this->seed('2026-02-16 12:00', 10.0, $this->waiter('Maria'), true, 2);
         $this->em->getConnection()->executeStatement("SET LOCAL TIME ZONE 'UTC'");
 
-        $this->assertSame('2026-02-16 12:00', $this->csvRows($this->export(self::RANGE), 1)[1][0]);
+        $this->assertSame('2026-02-16 12:00', $this->csvRows($this->export(self::RANGE), 1)[1][1]);
+    }
+
+    /**
+     * Athens is the application's decision (`ReportPeriod::TIMEZONE`) and not whatever `date.timezone` the host has:
+     * nothing in the application sets PHP's default, so on a host that says UTC, an action that built its "now"
+     * from the default would open every trading day at 05:00 UTC and write every time cell two or three hours
+     * early. The orders are seeded with an explicit zone, so only the code under test reads the default; the
+     * 06:00 order is inside the Athens window and outside the UTC one.
+     */
+    public function test_the_export_is_athens_when_phps_default_zone_is_utc(): void
+    {
+        $this->seed('2026-02-16 06:00', 3.0, $this->waiter('Maria'), true, 2);
+        $this->seed('2026-02-16 12:00', 10.0, $this->waiter('Nikos'), true, 2);
+
+        $before = date_default_timezone_get();
+        date_default_timezone_set('UTC');
+        try {
+            $response = $this->export(self::RANGE);
+        } finally {
+            date_default_timezone_set($before);
+        }
+
+        $this->assertSame(['2026-02-16 06:00', '2026-02-16 12:00'], array_column(array_slice($this->csvRows($response, 2), 1), 1));
+    }
+
+    /** The same decision for the report itself, which shares the line: the window opens at 05:00 Athens. */
+    public function test_the_report_window_is_athens_when_phps_default_zone_is_utc(): void
+    {
+        $this->seed('2026-02-16 06:00', 3.0, $this->waiter('Maria'), true, 2);
+
+        $before = date_default_timezone_get();
+        date_default_timezone_set('UTC');
+        try {
+            $payload = $this->ok(self::RANGE);
+        } finally {
+            date_default_timezone_set($before);
+        }
+
+        $this->assertSame('2026-02-16T05:00:00+02:00', $payload['period']['start']);
+        $this->assertEqualsWithDelta(3.0, $payload['overview']['kpis']['sales']['value'], 1e-9);
     }
 
     public function test_a_deleted_waiter_is_a_hash_id_and_an_unkeyed_order_is_an_empty_cell_in_one_export(): void
     {
         $f = $this->exportFixture();
-        $waiters = array_column(array_slice($this->csvRows($this->export(self::RANGE), 4), 1), 2);
+        $waiters = array_column(array_slice($this->csvRows($this->export(self::RANGE), 5), 1), 3);
 
         $this->assertContains('#' . $f['gone'], $waiters);
         $this->assertContains('', $waiters);
@@ -887,25 +943,25 @@ final class ReportsApiTest extends ApiTestCase
     public function test_the_menu_filter_keeps_only_orders_with_a_line_in_that_menu(): void
     {
         $f = $this->exportFixture();
-        $times = static fn(array $rows): array => array_column(array_slice($rows, 1), 0);
+        $times = static fn(array $rows): array => array_column(array_slice($rows, 1), 1);
 
         $this->assertSame(['2026-02-18 01:30'], $times($this->csvRows($this->export(self::RANGE + ['menu' => (string) $f['menuB']]), 1)));
         $this->assertSame(
-            ['2026-02-16 12:00', '2026-02-16 13:00', '2026-02-16 15:00'],
-            $times($this->csvRows($this->export(self::RANGE + ['menu' => (string) $f['menuA']]), 3))
+            ['2026-02-16 12:00', '2026-02-16 13:00', '2026-02-16 15:00', '2026-02-17 10:00'],
+            $times($this->csvRows($this->export(self::RANGE + ['menu' => (string) $f['menuA']]), 4))
         );
     }
 
     public function test_the_waiter_filter_keeps_only_that_waiters_orders_and_a_deleted_one_still_filters(): void
     {
         $f = $this->exportFixture();
-        $times = static fn(array $rows): array => array_column(array_slice($rows, 1), 0);
+        $times = static fn(array $rows): array => array_column(array_slice($rows, 1), 1);
 
         $this->assertSame(['2026-02-16 12:00'], $times($this->csvRows($this->export(self::RANGE + ['waiter' => (string) $f['maria']->getId()]), 1)));
         $this->assertSame(['2026-02-18 01:30'], $times($this->csvRows($this->export(self::RANGE + ['waiter' => (string) $f['nikos']->getId()]), 1)));
         $gone = $this->csvRows($this->export(self::RANGE + ['waiter' => (string) $f['gone']]), 1);
         $this->assertSame(['2026-02-16 13:00'], $times($gone));
-        $this->assertSame('#' . $f['gone'], $gone[1][2]);
+        $this->assertSame('#' . $f['gone'], $gone[1][3]);
         // Both filters together intersect: Nikos has no order in menu A.
         $this->assertSame(
             [self::EXPORT_HEADER],
@@ -918,7 +974,7 @@ final class ReportsApiTest extends ApiTestCase
         $f = $this->exportFixture();
         $nobodys = (int) $this->em->getConnection()->fetchOne('SELECT COALESCE(MAX(id), 0) + 1000 FROM menus');
 
-        $this->assertCount(5, $this->csvRows($this->export(self::RANGE + ['menu' => (string) $nobodys]), 4), 'header and all four orders');
+        $this->assertCount(6, $this->csvRows($this->export(self::RANGE + ['menu' => (string) $nobodys]), 5), 'header and all five orders');
 
         $refused = $this->export(self::RANGE + ['waiter' => '999999', 'menu' => (string) $f['menuA']]);
         $this->assertSame(422, $refused->getStatusCode());
@@ -961,7 +1017,7 @@ final class ReportsApiTest extends ApiTestCase
         $this->em->clear();
 
         $rows = $this->csvRows($this->export(self::RANGE), 1);
-        $this->assertSame($expected, $rows[1][6]);
+        $this->assertSame($expected, $rows[1][7]);
     }
 
     /**

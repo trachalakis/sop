@@ -8,6 +8,7 @@ use Application\Http\JsonResponse;
 use Application\Services\ReportPeriod;
 use Application\Services\ReportService;
 use DateTimeImmutable;
+use DateTimeZone;
 use Doctrine\DBAL\Connection;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -48,7 +49,7 @@ final class ListReport
     {
         // Two ids are the database's to vouch for (`ReportScope`): an unknown waiter is a 422, an unknown menu is
         // "all menus".
-        $query = ReportScope::resolve(ReportQuery::parse($request->getQueryParams(), new DateTimeImmutable()), $this->connection);
+        $query = ReportScope::resolve(ReportQuery::parse($request->getQueryParams(), new DateTimeImmutable('now', new DateTimeZone(ReportPeriod::TIMEZONE))), $this->connection);
         $errors = $query['errors'];
 
         if ($errors !== []) {

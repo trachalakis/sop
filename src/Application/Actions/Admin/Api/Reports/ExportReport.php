@@ -8,13 +8,14 @@ use Application\Http\JsonResponse;
 use Application\Services\ReportPeriod;
 use Application\Services\ReportService;
 use DateTimeImmutable;
+use DateTimeZone;
 use Doctrine\DBAL\Connection;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
 /**
- * `GET /admin/api/reports/export`: the period's orders as CSV, one row each -- time, table, waiter, adults, minors,
- * items, total -- for the same query string as `GET /admin/api/reports` (spec 1.4, parsed by `ReportQuery` and
+ * `GET /admin/api/reports/export`: the period's orders as CSV, one row each -- order id, time, table, waiter, adults,
+ * minors, items, total -- for the same query string as `GET /admin/api/reports` (spec 1.4, parsed by `ReportQuery` and
  * vouched for by `ReportScope`, so the two cannot disagree about what a query means). The view is ignored: an
  * export has no views. A refused query is the same 422 JSON, never a CSV with an error in it.
  *
@@ -47,6 +48,9 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  *    the other five columns (numbers and a formatted date, none of which can start that way except a negative
  *    total, which is a number and must stay one) do not get it. It fires on nothing in today's data: 0 of 59
  *    table names and 0 of 57 user names begin with one of the four.
+ *  - The first column is the order's id, a plain integer: it is what ties a row back to the order on the page
+ *    this export sits beside, and the only thing that does -- two different orders can otherwise be
+ *    byte-identical rows (same minute, table, waiter, party, items and total, and the real data has such pairs).
  *  - The time is `Y-m-d H:i` in Europe/Athens, the zone every figure in the report is computed in. It carries the
  *    date because a custom range, and a month, span days, and it is the calendar date: 01:30 after a Friday's
  *    service is Saturday's.
@@ -62,7 +66,7 @@ final class ExportReport
 {
     private const BOM = "\xEF\xBB\xBF";
 
-    private const HEADER = ['Ώρα', 'Τραπέζι', 'Σερβιτόρος', 'Ενήλικες', 'Ανήλικοι', 'Είδη', 'Σύνολο'];
+    private const HEADER = ['Αρ. παραγγελίας', 'Ώρα', 'Τραπέζι', 'Σερβιτόρος', 'Ενήλικες', 'Ανήλικοι', 'Είδη', 'Σύνολο'];
 
     private const TAKE_AWAY = 'Take Out';
 
@@ -78,7 +82,7 @@ final class ExportReport
 
     public function __invoke(Request $request, Response $response): Response
     {
-        $query = ReportScope::resolve(ReportQuery::parse($request->getQueryParams(), new DateTimeImmutable()), $this->connection);
+        $query = ReportScope::resolve(ReportQuery::parse($request->getQueryParams(), new DateTimeImmutable('now', new DateTimeZone(ReportPeriod::TIMEZONE))), $this->connection);
         if ($query['errors'] !== []) {
             return JsonResponse::error($response, 422, 'validation', 'Μη έγκυρα στοιχεία', $query['errors']);
         }
@@ -87,6 +91,7 @@ final class ExportReport
         $body->write(self::BOM . self::line(self::HEADER));
         foreach ($this->reports->orderRows($query['period'], $query['menuId'], $query['waiterId']) as $row) {
             $body->write(self::line([
+                (string) $row['id'],
                 $row['at']->format('Y-m-d H:i'),
                 self::text($row['table'] ?? self::TAKE_AWAY),
                 self::text(self::waiter($row['waiter'], $row['waiterId'])),
@@ -119,14 +124,18 @@ final class ExportReport
     }
 
     /**
-     * `orders-2026-02-16_2026-02-17.csv`, or `orders-2026-02-16.csv` for a single day. The last day is the one the
-     * window's end belongs to: a trading day opens at 05:00, so five hours before the end is always inside it
-     * (a day's own end is 02:00 the next morning, which is not that morning's).
+     * `orders-2026-02-16_2026-02-17.csv`, or `orders-2026-02-16.csv` for a single day. The last day is the trading
+     * day the window's end belongs to, decided by {@see ReportPeriod::lastTradingDay()} -- the very call the
+     * period's label names its last day with, so the filename and the label are one decision and cannot drift
+     * apart. (The end is not always a day's own 02:00: for today, the week and the month it is "now", and a
+     * "now" before 05:00 belongs to the day before. Subtracting a fixed five hours would be a second copy of
+     * that rule, correct only while the subtraction happens to be wall-clock rather than elapsed time, which
+     * on the two DST Sundays differs by an hour.)
      */
     private static function filename(ReportPeriod $period): string
     {
         $first = $period->start->format('Y-m-d');
-        $last = $period->end->modify('-5 hours')->format('Y-m-d');
+        $last = ReportPeriod::lastTradingDay($period->end)->format('Y-m-d');
 
         return 'orders-' . ($first === $last ? $first : $first . '_' . $last) . '.csv';
     }
@@ -135,7 +144,7 @@ final class ExportReport
     private static function line(array $fields): string
     {
         return implode(self::DELIMITER, array_map(
-            static fn(string $field): string => preg_match('/["' . self::DELIMITER . '\r\n]/', $field) === 1
+            static fn(string $field): string => preg_match('/["' . preg_quote(self::DELIMITER, '/') . '\r\n]/', $field) === 1
                 ? '"' . str_replace('"', '""', $field) . '"'
                 : $field,
             $fields

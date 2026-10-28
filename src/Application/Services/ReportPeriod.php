@@ -19,10 +19,19 @@ use InvalidArgumentException;
  * 02:00 wall clock are the same instant. A week or a month, being many days, does straddle them, which is why
  * comparison windows are shifted by wall-clock days and not by a fixed number of seconds.
  *
- * Every date is built in the timezone of the `$now` that is passed in.
+ * Every date is built in the timezone of the `$now` that is passed in, and the callers that make one build it
+ * in {@see self::TIMEZONE}: a trading day is an Athens wall-clock notion, so it must not be whatever
+ * `date.timezone` the host happens to have.
  */
 final class ReportPeriod
 {
+    /**
+     * The zone every reporting figure is computed in: the trading day, the hour buckets, the export's time column.
+     * A caller builds its "now" from this -- `new DateTimeImmutable('now', new DateTimeZone(ReportPeriod::TIMEZONE))`
+     * -- and not from PHP's default zone, which nothing in the application sets.
+     */
+    public const TIMEZONE = 'Europe/Athens';
+
     /** Orders before this are in the old price format (spec 0.1.1) and cannot be reported. */
     public const FORMAT_CHANGED_AT = '2024-01-01';
 
@@ -162,8 +171,11 @@ final class ReportPeriod
         return $start->add(new \DateInterval('PT' . self::DAY_LENGTH_HOURS . 'H'));
     }
 
-    /** The trading day (05:00) an instant that closes a range belongs to. */
-    private static function lastTradingDay(DateTimeImmutable $end): DateTimeImmutable
+    /**
+     * The trading day (05:00) an instant that closes a range belongs to. The label and the export's filename both
+     * name a range's last day with this, so they cannot disagree about it.
+     */
+    public static function lastTradingDay(DateTimeImmutable $end): DateTimeImmutable
     {
         return self::tradingDayStart($end);
     }
