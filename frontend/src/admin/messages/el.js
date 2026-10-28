@@ -554,4 +554,130 @@ export default {
       defaultSet: 'Προεπιλογή · {name}',
     },
   },
+  reports: {
+    title: 'Αναφορές',
+    view: { aria: 'Προβολή', overview: 'Επισκόπηση', waiters: 'Ανά σερβιτόρο' },
+    period: {
+      aria: 'Περίοδος',
+      today: 'Σήμερα', yesterday: 'Χθες', week: 'Αυτή την εβδομάδα', month: 'Αυτόν τον μήνα', custom: 'Ημερομηνίες',
+      from: 'Από', to: 'Έως', apply: 'Εφαρμογή',
+      // {label} is the API's own text for the period, {date} the day the measured part begins (dd/mm/yyyy).
+      truncated: '{label} · μετρά από {date}',
+      truncatedNote: 'Τα στοιχεία πριν από τις {date} δεν περιλαμβάνονται: οι παλιότερες παραγγελίες έχουν άλλη μορφή τιμών και δεν μπορούν να υπολογιστούν αξιόπιστα.',
+    },
+    menus: { aria: 'Μενού', all: 'Όλα τα μενού' },
+    export: 'Εξαγωγή CSV',
+    print: 'Εκτύπωση αναφοράς ημέρας',
+    loading: 'Φόρτωση αναφοράς…',
+    failed: 'Δεν ήταν δυνατή η φόρτωση της αναφοράς',
+    live: 'ζωντανά',
+    empty: {
+      period: 'Καμία παραγγελία · {period}',
+      // A period before the cutoff answers zeroes by design, so "no orders" would be a lie about it.
+      unreportable: 'Η περίοδος είναι πριν από την αλλαγή στη μορφή των παραγγελιών (2024) και δεν έχει αξιόπιστα στοιχεία. Δεν σημαίνει ότι δεν έγιναν παραγγελίες.',
+    },
+    // What delta() answers when there is nothing to compare with: a custom range, or a period with no predecessor.
+    delta: { none: 'χωρίς σύγκριση' },
+    kpi: {
+      sales: 'Πωλήσεις',
+      tables: 'Τραπέζια',
+      avgPerTable: 'Μέσος όρος ανά τραπέζι',
+      perGuest: 'Πωλήσεις ανά πελάτη',
+      cancelled: 'Ακυρώσεις μετά την αποστολή',
+      // Each subtitle names the population its figure is over: they are three different ones.
+      sub: {
+        tables: 'παραγγελίες με τραπέζι',
+        avgPerTable: 'σε {tables} τραπέζια με παραγγελία',
+        perGuest: '{guests} πελάτες σε τραπέζια με φαγητό · {perTable} ανά τραπέζι',
+        cancelled: '{share} των πωλήσεων',
+        cancelledOwn: '{share} των δικών του πωλήσεων',
+      },
+      perGuestHint: 'Πωλήσεις των τραπεζιών που έφαγαν, δια των πελατών τους. Τα τραπέζια μόνο με ποτά δεν μετράνε, ούτε οι παραγγελίες χωρίς τραπέζι. Η παλιά αναφορά διαιρεί τις συνολικές πωλήσεις, για αυτό βγάζει άλλο νούμερο.',
+      items: { one: '{n} είδος', other: '{n} είδη' },
+    },
+    hours: {
+      title: 'Πωλήσεις ανά ώρα',
+      // A bucket is a total for a day or two, and a per-day average for a week or a month.
+      noteTotal: 'Σύνολο ανά ώρα',
+      noteAverage: 'Μέσος όρος ανά ώρα και ημέρα',
+      hour: '{h}:00',
+      range: '{from} έως {to}, {sales}',
+      hover: '{sales} · {tables} τραπέζια · {guests} πελάτες',
+      peak: 'η πιο πολυάσχολη ώρα',
+      hint: 'Περάστε πάνω από μια ώρα ή χρησιμοποιήστε τα βέλη',
+      empty: 'Δεν υπάρχουν πωλήσεις ανά ώρα για αυτή την περίοδο',
+      axisZero: '0',
+      // The grid's guests follow the same covers rule as sales per guest.
+      guestsNote: 'Οι πελάτες μετράνε μόνο τραπέζια με φαγητό',
+    },
+    categories: {
+      title: 'Πωλήσεις ανά κατηγορία',
+      // The API publishes every section; the screen shows seven and gathers the rest under this label.
+      other: 'Όλα τα υπόλοιπα',
+      empty: 'Δεν υπάρχουν πωλήσεις ανά κατηγορία',
+    },
+    waiters: {
+      title: 'Σερβιτόροι',
+      open: 'Ανά σερβιτόρο →',
+      openAria: 'Άνοιγμα: {name}',
+      columns: { waiter: 'Σερβιτόρος', tables: 'Τραπέζια', sales: 'Πωλήσεις', perTable: 'Ανά τραπέζι', perGuest: 'Ανά πελάτη', cancelled: 'Ακυρώσεις' },
+      empty: 'Δεν υπάρχουν πωλήσεις σερβιτόρων για αυτή την περίοδο',
+      share: '{pct} των πωλήσεων',
+      sub: '{tables} τραπέζια · {guests} πελάτες',
+      pick: 'Επιλογή σερβιτόρου',
+    },
+    waiter: {
+      // The name column: '' (the users row is gone) with an id is shown as #id; null is an order nobody keyed.
+      deleted: 'Διαγραμμένος σερβιτόρος',
+      nobody: 'Χωρίς σερβιτόρο',
+      // A KPI of kind `share` is a share of the team; one of kind `average` is compared with the team's average.
+      share: '{pct} της ομάδας',
+      average: 'μέσος όρος ομάδας {value}',
+      shareOfWaiterSales: 'Μερίδιο επί των πωλήσεων των σερβιτόρων, όχι επί του συνόλου',
+      team: 'ομάδα {value}',
+      only: '{name} μόνο · {note}',
+      notOnShift: 'Εκτός βάρδιας',
+      hourShare: '{sales} · {tables} τραπέζια · {pct} της ομάδας αυτή την ώρα',
+      select: 'Επιλέξτε σερβιτόρο για να δείτε τα στοιχεία του',
+      kpi: { sales: 'Πωλήσεις', tables: 'Τραπέζια', guests: 'Πελάτες', perTable: 'Πωλήσεις ανά τραπέζι', perGuest: 'Πωλήσεις ανά πελάτη', cancelled: 'Ακυρώσεις μετά την αποστολή' },
+      sub: { guestsPerTable: '{n} ανά τραπέζι' },
+    },
+    pace: {
+      title: 'Ρυθμός εξυπηρέτησης',
+      tableMinutes: 'Μέσος χρόνος τραπεζιού',
+      itemsPerGuest: 'Είδη ανά πελάτη',
+      drinksShare: 'Ποτά στις πωλήσεις',
+      team: 'ομάδα {value}',
+      // Only the table time is a sample: orders with no payment time cannot be measured.
+      sample: { one: 'μετρήθηκε σε {n} τραπέζι', other: 'μετρήθηκε σε {n} τραπέζια' },
+      teamSample: { one: 'ομάδα: {n} τραπέζι', other: 'ομάδα: {n} τραπέζια' },
+      noSample: 'χωρίς μέτρηση',
+    },
+    cancellations: {
+      title: 'Ακυρώσεις μετά την αποστολή',
+      summary: '{count} · {amount}',
+      count: { one: '{n} είδος', other: '{n} είδη' },
+      // The group with an empty reason, which is a group like any other.
+      noReason: 'Χωρίς αιτιολογία',
+      other: 'Όλα τα υπόλοιπα',
+      // The API publishes the newest rows and the true total.
+      capped: 'Εμφανίζονται οι {shown} πιο πρόσφατες από {total}',
+      empty: 'Καμία ακύρωση σε αυτή την περίοδο',
+      noItem: 'Άγνωστο είδος',
+      noTable: 'Χωρίς τραπέζι',
+    },
+    openTables: {
+      title: 'Ανοιχτά τραπέζια τώρα',
+      open: 'Ανοιχτά',
+      onTables: 'Στα τραπέζια',
+      guests: 'Πελάτες',
+      count: { one: '{n} τραπέζι', other: '{n} τραπέζια' },
+      // The live head count is a different measure from the overview's guests, which follow the covers rule.
+      guestsNote: 'Όσοι κάθονται τώρα· δεν είναι το ίδιο μέτρο με τους πελάτες των πωλήσεων',
+      sub: '{guests} πελάτες · {waiter} · {elapsed}',
+      empty: 'Κανένα ανοιχτό τραπέζι αυτή τη στιγμή',
+      noTable: 'Χωρίς τραπέζι',
+    },
+    elapsed: { minutes: '{m} λ', hours: '{h}ω {m}λ', days: '{d} ημ. {h}ω' },
+  },
 }
