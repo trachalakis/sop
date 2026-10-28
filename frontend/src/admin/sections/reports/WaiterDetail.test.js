@@ -508,6 +508,20 @@ describe('WaiterDetail: a waiter with no sales', () => {
     noBrokenFigure(w.text())
   })
 
+  it('prints 0% rather than a share of nothing when the team total is zero but the waiter\'s figure is not', () => {
+    // Not a payload the API can send (a waiter's sales are part of the team's), and so the one place the guard is the
+    // only thing between a division by zero and the screen: 2 / 0 is Infinity, which the percentage formatter would
+    // turn into "<0,1%" if the guard did not hand it a zero first.
+    const odd = {
+      ...selected,
+      kpis: { ...selected.kpis, tables: { value: 2, team: 0, kind: 'share' }, cancelledAmount: { value: 5, team: 0, kind: 'share' } },
+    }
+    const w = mountDetail({ selected: odd })
+    expect(part(cards(w)[1], 'delta').text()).toBe('0% της ομάδας')
+    expect(part(cards(w)[5], 'delta').text()).toBe('0% της ομάδας')
+    noBrokenFigure(w.text())
+  })
+
   it('prints the same zeroes for a payload whose numbers arrive as strings or nulls, without a NaN', () => {
     const odd = {
       ...quiet,
