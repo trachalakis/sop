@@ -25,6 +25,11 @@ final class PrinterHealth
      * `poll_counting_since`, so the mean interval is `(now() - poll_counting_since) / poll_count`, readable with one
      * query after a day of data. Take 3x the slowest printer's mean. It is a mean, so it understates jitter, which is
      * why the multiplier is generous rather than tight.
+     *
+     * Two cautions on reading that mean. Elapsed time includes any downtime: a printer switched off for hours inflates
+     * its mean, which errs generous and so safe, but it is not the device's poll interval. And read it from several
+     * printers over at least a day, not one printer for an hour. The query is in the plan's "After deploying" section,
+     * docs/superpowers/plans/2026-10-29-printer-liveness.md.
      */
     public const FRESHNESS_SECONDS = 180;
 
@@ -38,53 +43,92 @@ final class PrinterHealth
      */
     public const STRANDED_AFTER_SECONDS = 48 * 3600;
 
+    /** The four states `of()` returns. This file is the one place these words are spelled; callers use the constants. */
+    public const SEEN = 'seen';
+    public const NOT_SEEN = 'notSeen';
+    public const NEVER_SEEN = 'neverSeen';
+    public const INACTIVE = 'inactive';
+
+    /**
+     * What `worstSeverity()` returns for a severity that is not a usable string (an absent XML attribute is null, a
+     * malformed one may be an array). It is a string so the function's null stays unambiguous: null means "no
+     * severities at all", never "a fault we could not read".
+     */
+    public const UNKNOWN_SEVERITY = 'UNKNOWN';
+
     /** Severity ranks; anything not listed ranks above all of them. */
     private const SEVERITY_RANK = ['INFO' => 0, 'WARNING' => 1, 'ERROR' => 2];
 
     /**
-     * 'inactive' | 'seen' | 'notSeen' | 'neverSeen'.
+     * The most recent time the device contacted us, by poll or by status report: the newer of `last_poll_at` and
+     * `last_seen_at`, or null if it never has. The one definition of "last seen", so the Printers page's "last seen 40
+     * seconds ago" and the badge below cannot disagree.
+     */
+    public static function lastContact(Printer $printer): ?DateTimeImmutable
+    {
+        $polled = $printer->getLastPollAt();
+        $seen = $printer->getLastSeenAt();
+
+        if ($polled === null || $seen === null) {
+            return $polled ?? $seen;
+        }
+
+        return $polled >= $seen ? $polled : $seen;
+    }
+
+    /**
+     * SEEN | NOT_SEEN | NEVER_SEEN | INACTIVE.
      *
-     * Inactive is checked first and derives no badge at all. Never seen (both timestamps null) is not offline: it is
-     * the absence of information. Otherwise the newer of the two timestamps is compared with the freshness window; a
-     * contact exactly on the window is still within it.
+     * Inactive is checked first and derives no badge at all. Never seen (no contact at all) is not offline: it is the
+     * absence of information. Otherwise the last contact is compared with the freshness window, to the microsecond
+     * so it agrees with SQL; a contact exactly on the window is still within it.
      */
     public static function of(Printer $printer, DateTimeImmutable $now): string
     {
         if (!$printer->getIsActive()) {
-            return 'inactive';
+            return self::INACTIVE;
         }
 
-        $polled = $printer->getLastPollAt();
-        $seen = $printer->getLastSeenAt();
-
-        if ($polled === null && $seen === null) {
-            return 'neverSeen';
+        $contact = self::lastContact($printer);
+        if ($contact === null) {
+            return self::NEVER_SEEN;
         }
 
-        $latest = max(array_filter([$polled, $seen]));
-
-        return $now->getTimestamp() - $latest->getTimestamp() <= self::FRESHNESS_SECONDS ? 'seen' : 'notSeen';
+        return $contact->modify('+' . self::FRESHNESS_SECONDS . ' seconds') >= $now ? self::SEEN : self::NOT_SEEN;
     }
 
-    /** A pending job created more than 48 hours ago. Completed and failed jobs are never stranded. */
+    /**
+     * A pending job created more than 48 hours ago, to the microsecond, as the migration's SQL has it
+     * (`created_at < now() - 48h`). Completed and failed jobs are never stranded.
+     */
     public static function isStranded(PrintJob $job, DateTimeImmutable $now): bool
     {
         return $job->getStatus() === PrintJobStatus::pending->value
-            && $now->getTimestamp() - $job->getCreatedAt()->getTimestamp() > self::STRANDED_AFTER_SECONDS;
+            && $job->getCreatedAt()->modify('+' . self::STRANDED_AFTER_SECONDS . ' seconds') < $now;
     }
 
     /**
      * The most severe of the given Epson severities: INFO < WARNING < ERROR < anything unrecognised. An unrecognised
-     * value outranks ERROR because it is something this code has never seen, and hiding it would understate. Null for
-     * an empty list. Among equally ranked values the first wins.
+     * value outranks ERROR because it is something this code has never seen, and hiding it would understate.
      *
-     * @param string[] $severities
+     * A severity that is not a string is unknown too, and is returned as UNKNOWN_SEVERITY, never as null: callers
+     * branch on null to mean "nothing to report" and clear the printer's recorded fault, so a device reporting a fault
+     * it cannot name must not read as all clear. A Stringable (a SimpleXML attribute) is read as its text. The return
+     * is null only for an empty list. Among equally ranked values the first wins.
+     *
+     * @param array<mixed> $severities
      */
     public static function worstSeverity(array $severities): ?string
     {
         $worst = null;
         $worstRank = -1;
         foreach ($severities as $severity) {
+            if ($severity instanceof \Stringable) {
+                $severity = (string) $severity;
+            }
+            if (!is_string($severity)) {
+                $severity = self::UNKNOWN_SEVERITY;
+            }
             $rank = self::SEVERITY_RANK[$severity] ?? PHP_INT_MAX;
             if ($rank > $worstRank) {
                 $worst = $severity;

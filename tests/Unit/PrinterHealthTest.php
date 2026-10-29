@@ -50,17 +50,55 @@ final class PrinterHealthTest extends TestCase
 
     public function test_a_printer_that_has_never_been_heard_from_is_never_seen(): void
     {
-        $this->assertSame('neverSeen', PrinterHealth::of($this->printer(null, null), $this->now()));
+        $this->assertSame(PrinterHealth::NEVER_SEEN, PrinterHealth::of($this->printer(null, null), $this->now()));
     }
 
     public function test_a_stale_timestamp_is_not_seen_and_a_fresh_one_is_seen(): void
     {
         $window = PrinterHealth::FRESHNESS_SECONDS;
 
-        $this->assertSame('notSeen', PrinterHealth::of($this->printer($this->ago($window + 1), null), $this->now()));
-        $this->assertSame('seen', PrinterHealth::of($this->printer($this->ago($window - 1), null), $this->now()));
+        $this->assertSame(PrinterHealth::NOT_SEEN, PrinterHealth::of($this->printer($this->ago($window + 1), null), $this->now()));
+        $this->assertSame(PrinterHealth::SEEN, PrinterHealth::of($this->printer($this->ago($window - 1), null), $this->now()));
         // Exactly on the window is still within it.
-        $this->assertSame('seen', PrinterHealth::of($this->printer($this->ago($window), null), $this->now()));
+        $this->assertSame(PrinterHealth::SEEN, PrinterHealth::of($this->printer($this->ago($window), null), $this->now()));
+    }
+
+    public function test_the_four_states_are_spelled_once_here(): void
+    {
+        $this->assertSame('seen', PrinterHealth::SEEN);
+        $this->assertSame('notSeen', PrinterHealth::NOT_SEEN);
+        $this->assertSame('neverSeen', PrinterHealth::NEVER_SEEN);
+        $this->assertSame('inactive', PrinterHealth::INACTIVE);
+    }
+
+    public function test_a_status_report_alone_that_is_stale_is_not_seen(): void
+    {
+        // lastPollAt null, lastSeenAt stale: a mutant reading a null poll as contact would say 'seen'.
+        $stale = $this->ago(PrinterHealth::FRESHNESS_SECONDS + 1);
+
+        $this->assertSame(PrinterHealth::NOT_SEEN, PrinterHealth::of($this->printer(null, $stale), $this->now()));
+        $this->assertSame(PrinterHealth::NOT_SEEN, PrinterHealth::of($this->printer($stale, null), $this->now()));
+    }
+
+    public function test_last_contact_is_the_newer_of_the_two_timestamps(): void
+    {
+        $older = $this->ago(500);
+        $newer = $this->ago(20);
+
+        $this->assertNull(PrinterHealth::lastContact($this->printer(null, null)));
+        $this->assertEquals($older, PrinterHealth::lastContact($this->printer($older, null)));
+        $this->assertEquals($older, PrinterHealth::lastContact($this->printer(null, $older)));
+        $this->assertEquals($newer, PrinterHealth::lastContact($this->printer($older, $newer)));
+        $this->assertEquals($newer, PrinterHealth::lastContact($this->printer($newer, $older)));
+    }
+
+    public function test_sub_second_age_does_not_move_the_freshness_boundary(): void
+    {
+        $contact = $this->now();
+        $printer = $this->printer($contact, null);
+
+        $this->assertSame(PrinterHealth::SEEN, PrinterHealth::of($printer, $contact->modify('+180 seconds')));
+        $this->assertSame(PrinterHealth::NOT_SEEN, PrinterHealth::of($printer, $contact->modify('+180 seconds +300 milliseconds')));
     }
 
     public function test_the_window_is_the_documented_provisional_180_seconds(): void
@@ -71,8 +109,8 @@ final class PrinterHealthTest extends TestCase
 
     public function test_either_timestamp_alone_counts_as_contact(): void
     {
-        $this->assertSame('seen', PrinterHealth::of($this->printer($this->ago(10), null), $this->now()));
-        $this->assertSame('seen', PrinterHealth::of($this->printer(null, $this->ago(10)), $this->now()));
+        $this->assertSame(PrinterHealth::SEEN, PrinterHealth::of($this->printer($this->ago(10), null), $this->now()));
+        $this->assertSame(PrinterHealth::SEEN, PrinterHealth::of($this->printer(null, $this->ago(10)), $this->now()));
     }
 
     public function test_the_newer_of_the_two_timestamps_decides(): void
@@ -80,18 +118,18 @@ final class PrinterHealthTest extends TestCase
         $stale = $this->ago(PrinterHealth::FRESHNESS_SECONDS + 600);
         $fresh = $this->ago(10);
 
-        $this->assertSame('seen', PrinterHealth::of($this->printer($stale, $fresh), $this->now()));
-        $this->assertSame('seen', PrinterHealth::of($this->printer($fresh, $stale), $this->now()));
-        $this->assertSame('notSeen', PrinterHealth::of($this->printer($stale, $stale->modify('-1 hour')), $this->now()));
+        $this->assertSame(PrinterHealth::SEEN, PrinterHealth::of($this->printer($stale, $fresh), $this->now()));
+        $this->assertSame(PrinterHealth::SEEN, PrinterHealth::of($this->printer($fresh, $stale), $this->now()));
+        $this->assertSame(PrinterHealth::NOT_SEEN, PrinterHealth::of($this->printer($stale, $stale->modify('-1 hour')), $this->now()));
     }
 
     public function test_an_inactive_printer_is_inactive_whatever_its_timestamps(): void
     {
         // A fresh poll: were inactive not checked first, this would read 'seen'. Never-heard-from, it would read
         // 'neverSeen' - so the two assertions together pin the order of the checks.
-        $this->assertSame('inactive', PrinterHealth::of($this->printer($this->ago(5), $this->ago(5), false), $this->now()));
-        $this->assertSame('inactive', PrinterHealth::of($this->printer(null, null, false), $this->now()));
-        $this->assertSame('inactive', PrinterHealth::of($this->printer($this->ago(86400), null, false), $this->now()));
+        $this->assertSame(PrinterHealth::INACTIVE, PrinterHealth::of($this->printer($this->ago(5), $this->ago(5), false), $this->now()));
+        $this->assertSame(PrinterHealth::INACTIVE, PrinterHealth::of($this->printer(null, null, false), $this->now()));
+        $this->assertSame(PrinterHealth::INACTIVE, PrinterHealth::of($this->printer($this->ago(86400), null, false), $this->now()));
     }
 
     public function test_the_worst_severity_wins_in_either_order(): void
@@ -109,6 +147,32 @@ final class PrinterHealthTest extends TestCase
         $this->assertSame('KABOOM', PrinterHealth::worstSeverity(['KABOOM', 'ERROR']));
     }
 
+    public function test_a_missing_severity_is_unknown_not_nothing_to_report(): void
+    {
+        // An absent XML attribute arrives as null. It must not come back as null, which means "all clear".
+        $this->assertSame(PrinterHealth::UNKNOWN_SEVERITY, PrinterHealth::worstSeverity(['ERROR', null]));
+        $this->assertSame(PrinterHealth::UNKNOWN_SEVERITY, PrinterHealth::worstSeverity([null, 'ERROR']));
+        $this->assertSame(PrinterHealth::UNKNOWN_SEVERITY, PrinterHealth::worstSeverity([null]));
+        $this->assertNotNull(PrinterHealth::worstSeverity(['INFO', null]));
+    }
+
+    public function test_a_non_string_severity_is_unknown_and_never_throws(): void
+    {
+        $this->assertSame(PrinterHealth::UNKNOWN_SEVERITY, PrinterHealth::worstSeverity(['ERROR', ['ERROR']]));
+        $this->assertSame(PrinterHealth::UNKNOWN_SEVERITY, PrinterHealth::worstSeverity([['x'], 'INFO']));
+        $this->assertSame(PrinterHealth::UNKNOWN_SEVERITY, PrinterHealth::worstSeverity([7, 'ERROR']));
+        $this->assertSame(PrinterHealth::UNKNOWN_SEVERITY, PrinterHealth::worstSeverity([new \stdClass(), 'ERROR']));
+    }
+
+    public function test_a_stringable_severity_is_read_as_its_text(): void
+    {
+        // SimpleXML attributes are objects, not strings.
+        $xml = simplexml_load_string('<s severity="WARNING" other="INFO"/>');
+
+        $this->assertSame('WARNING', PrinterHealth::worstSeverity([$xml['other'], $xml['severity']]));
+        $this->assertSame('INFO', PrinterHealth::worstSeverity([$xml['other']]));
+    }
+
     public function test_no_severities_have_no_worst(): void
     {
         $this->assertNull(PrinterHealth::worstSeverity([]));
@@ -118,8 +182,20 @@ final class PrinterHealthTest extends TestCase
     {
         $this->assertFalse(PrinterHealth::isStranded($this->job(PrintJobStatus::pending, $this->ago(47 * 3600)), $this->now()));
         $this->assertTrue(PrinterHealth::isStranded($this->job(PrintJobStatus::pending, $this->ago(49 * 3600)), $this->now()));
+        // One second over is stranded: this is what a window of 48h + 30 min would miss.
+        $this->assertTrue(PrinterHealth::isStranded($this->job(PrintJobStatus::pending, $this->ago(48 * 3600 + 1)), $this->now()));
         // The migration selects `created_at < now() - 48h`, strictly: exactly 48 hours is not yet stranded.
         $this->assertFalse(PrinterHealth::isStranded($this->job(PrintJobStatus::pending, $this->ago(48 * 3600)), $this->now()));
+    }
+
+    public function test_a_fraction_of_a_second_past_48_hours_is_stranded_as_the_sql_has_it(): void
+    {
+        // SQL: created_at < now() - 48h, to the microsecond. getTimestamp() would truncate 0.3 s away.
+        $created = new DateTimeImmutable('2026-10-27 12:00:00.000000');
+        $job = $this->job(PrintJobStatus::pending, $created);
+
+        $this->assertTrue(PrinterHealth::isStranded($job, new DateTimeImmutable('2026-10-29 12:00:00.300000')));
+        $this->assertFalse(PrinterHealth::isStranded($job, new DateTimeImmutable('2026-10-29 12:00:00.000000')));
     }
 
     public function test_a_completed_or_failed_job_is_never_stranded(): void
