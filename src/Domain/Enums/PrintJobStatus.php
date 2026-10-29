@@ -8,4 +8,5 @@ enum PrintJobStatus: string
 {
     case pending = 'pending';
     case completed = 'completed';
+    case failed = 'failed';
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Domain\Entities;
 
+use DateTimeImmutable;
 use Doctrine\ORM\Mapping as ORM;
 use Domain\Enums\PrinterType;
 use Domain\Repositories\PrintersRepository;
@@ -29,11 +30,38 @@ class Printer
     #[ORM\Column(type: 'string', name: 'printer_address')]
     private ?string $printerAddress;
 
-    #[ORM\Column(type: 'string', enumType: PrinterType::class, name: 'printer_type')]
+    #[ORM\Column(type: 'string', enumType: PrinterType::class, name: 'printer_type', nullable: false)]
     private PrinterType $printerType;
 
     #[ORM\Column(type: 'boolean', name: 'is_utility_printer')]
     private bool $isUtilityPrinter = false;
+
+    // Health (spec 2026-10-29-printer-liveness 1.2). All nullable: "we have never heard from this device" is a real
+    // and common state, so every one of them reads null until the device first polls.
+
+    /** The last GetRequest from this printer's device. */
+    #[ORM\Column(type: 'datetimetz_immutable', name: 'last_poll_at', nullable: true)]
+    private ?DateTimeImmutable $lastPollAt = null;
+
+    /** The last SetStatus from this printer's device. */
+    #[ORM\Column(type: 'datetimetz_immutable', name: 'last_seen_at', nullable: true)]
+    private ?DateTimeImmutable $lastSeenAt = null;
+
+    /** The worst severity in that payload, e.g. INFO, WARNING, ERROR. */
+    #[ORM\Column(type: 'string', length: 32, name: 'last_status', nullable: true)]
+    private ?string $lastStatus = null;
+
+    /** The device's own text for the worst non-INFO entry. */
+    #[ORM\Column(type: 'string', length: 255, name: 'last_error', nullable: true)]
+    private ?string $lastError = null;
+
+    /** Every GetRequest, for the poll-interval measurement of spec 1.1. */
+    #[ORM\Column(type: 'integer', name: 'poll_count', options: ['default' => 0])]
+    private int $pollCount = 0;
+
+    /** Set on the first poll and never updated: the measurement reads zero if this moves. */
+    #[ORM\Column(type: 'datetimetz_immutable', name: 'poll_counting_since', nullable: true)]
+    private ?DateTimeImmutable $pollCountingSince = null;
 
     public function getId(): int
     {
@@ -98,5 +126,65 @@ class Printer
     public function setIsUtilityPrinter(bool $isUtilityPrinter): void
     {
         $this->isUtilityPrinter = $isUtilityPrinter;
+    }
+
+    public function getLastPollAt(): ?DateTimeImmutable
+    {
+        return $this->lastPollAt;
+    }
+
+    public function setLastPollAt(?DateTimeImmutable $lastPollAt): void
+    {
+        $this->lastPollAt = $lastPollAt;
+    }
+
+    public function getLastSeenAt(): ?DateTimeImmutable
+    {
+        return $this->lastSeenAt;
+    }
+
+    public function setLastSeenAt(?DateTimeImmutable $lastSeenAt): void
+    {
+        $this->lastSeenAt = $lastSeenAt;
+    }
+
+    public function getLastStatus(): ?string
+    {
+        return $this->lastStatus;
+    }
+
+    public function setLastStatus(?string $lastStatus): void
+    {
+        $this->lastStatus = $lastStatus;
+    }
+
+    public function getLastError(): ?string
+    {
+        return $this->lastError;
+    }
+
+    public function setLastError(?string $lastError): void
+    {
+        $this->lastError = $lastError;
+    }
+
+    public function getPollCount(): int
+    {
+        return $this->pollCount;
+    }
+
+    public function setPollCount(int $pollCount): void
+    {
+        $this->pollCount = $pollCount;
+    }
+
+    public function getPollCountingSince(): ?DateTimeImmutable
+    {
+        return $this->pollCountingSince;
+    }
+
+    public function setPollCountingSince(?DateTimeImmutable $pollCountingSince): void
+    {
+        $this->pollCountingSince = $pollCountingSince;
     }
 }

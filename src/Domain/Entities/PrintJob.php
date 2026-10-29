@@ -30,6 +30,20 @@ class PrintJob
     #[ORM\Column(type: 'string', name: 'xml')]
     private string $xml;
 
+    // Retry bookkeeping (spec 2026-10-29-printer-liveness 1.2), adapted from the ECR jobs.
+
+    /** Incremented each time the job is handed to a device. */
+    #[ORM\Column(type: 'integer', name: 'attempts', options: ['default' => 0])]
+    private int $attempts = 0;
+
+    /** When the job was last handed out. */
+    #[ORM\Column(type: 'datetimetz_immutable', name: 'last_attempted_at', nullable: true)]
+    private ?DateTimeImmutable $lastAttemptedAt = null;
+
+    /** The device's own failure text. */
+    #[ORM\Column(type: 'string', length: 255, name: 'error', nullable: true)]
+    private ?string $error = null;
+
     public function getId()
     {
         return $this->id;
@@ -73,5 +87,35 @@ class PrintJob
     public function setXml(string $xml): void
     {
         $this->xml = $xml;
+    }
+
+    public function getAttempts(): int
+    {
+        return $this->attempts;
+    }
+
+    public function setAttempts(int $attempts): void
+    {
+        $this->attempts = $attempts;
+    }
+
+    public function getLastAttemptedAt(): ?DateTimeImmutable
+    {
+        return $this->lastAttemptedAt;
+    }
+
+    public function setLastAttemptedAt(?DateTimeImmutable $lastAttemptedAt): void
+    {
+        $this->lastAttemptedAt = $lastAttemptedAt;
+    }
+
+    public function getError(): ?string
+    {
+        return $this->error;
+    }
+
+    public function setError(?string $error): void
+    {
+        $this->error = $error;
     }
 }
