@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use Application\Actions\Admin\Homepage;
 use Application\Actions\Admin\Permissions;
 use Application\Actions\Admin\Roles;
 use Application\Actions\Admin\UpdateUser;
@@ -220,6 +221,23 @@ final class AdminRoutesTest extends TestCase
         $response = $action($request, new Response());
         $this->assertSame(302, $response->getStatusCode());
         return $response->getHeaderLine('Location');
+    }
+
+    /**
+     * The back office opens on Reports: `/admin/` is a redirect, not a second home for the section.
+     *
+     * It matters that this is a 302 and not a render. The Vue section keeps its state in the URL, so serving it
+     * from `/admin/` as well would let one period click mint `/admin/?period=week` — a second bookmarkable
+     * address for the same screen, and two URLs the owner could share that disagree about what "home" is.
+     *
+     * The house icon on every legacy admin page points at `/admin/` (`printers.twig`, `orders.twig`,
+     * `view_invoice.twig` and five more), so this is also what those links now reach.
+     */
+    public function test_the_back_office_root_redirects_to_the_reports_page(): void
+    {
+        $this->assertSame('/admin/reports', $this->redirectOf(new Homepage(), '/admin/'));
+        // No query is carried over: the root takes none, and Reports sanitises what it is given anyway.
+        $this->assertSame('/admin/reports', $this->redirectOf(new Homepage(), '/admin/', ['period' => 'week']));
     }
 
     public function test_the_legacy_staff_urls_redirect(): void

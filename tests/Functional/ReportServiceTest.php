@@ -1251,8 +1251,8 @@ final class ReportServiceTest extends DatabaseTestCase
     // ---------------------------------------------------------------- the open tables
 
     /**
-     * "Open" is `OrdersRepository::findActiveTableOrders()`'s definition, the one `Admin\Homepage` uses: status
-     * `OPEN` and a table. Take-away that is open is not a table, and a table that has been paid is not open.
+     * "Open" is `OrdersRepository::findActiveTableOrders()`'s definition, the one the retired `/admin/`
+     * dashboard used: status `OPEN` and a table. Take-away that is open is not a table, and a table that has been paid is not open.
      *
      * Every figure is checked against that repository -- count, guests and money -- over orders the test seeded
      * itself, with the install's own open orders set aside (see `quietLiveOpenOrders()`), so the agreement is
@@ -1260,7 +1260,7 @@ final class ReportServiceTest extends DatabaseTestCase
      * entity's `getPrice()`, and the lines carry a weight, a discount and an extra on purpose: a total that
      * summed `unit * quantity` would agree on a plain order and nothing else.
      */
-    public function test_open_means_open_with_a_table_and_agrees_with_the_dashboards_definition(): void
+    public function test_open_means_open_with_a_table_and_agrees_with_the_repositorys_definition(): void
     {
         $this->quietLiveOpenOrders();
         $a = $this->newTable('A');

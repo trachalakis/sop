@@ -155,8 +155,8 @@ use Doctrine\DBAL\Connection;
  * are open".
  *
  * "Open" is `OrdersRepository::findActiveTableOrders()`'s definition -- `status = 'OPEN'` and a table -- which
- * `Admin\Homepage` already uses, so the Reports page and the dashboard cannot disagree about how many tables
- * are open. Nothing finer exists: no bill request and no partial payment is recorded (spec 0.2), and no seating
+ * the retired `/admin/` dashboard used too, so this panel inherited a definition the back office already
+ * agreed on rather than inventing one. Nothing finer exists: no bill request and no partial payment is recorded (spec 0.2), and no seating
  * time (so a table with no order is not open as far as this database is concerned), which is why a row carries
  * a table, a waiter, guests, minutes and a total and no status.
  *
