@@ -362,7 +362,7 @@ describe('useReports', () => {
 
   it('reads the menu back from the answer: an unknown id the server turned into "all menus" is no longer the state', async () => {
     window.history.replaceState(null, '', '/admin/reports?menu=999')
-    api.get.mockResolvedValue(payload(5, { filters: { view: 'overview', menu: null, waiter: null, from: null, to: null } }))
+    api.get.mockResolvedValue(payload(5, { period: { period: 'week', reportable: true }, filters: { view: 'overview', menu: null, waiter: null, from: null, to: null } }))
     const m = useReports(props())
     m.period.value = 'week'
     await settle()
@@ -390,6 +390,97 @@ describe('useReports', () => {
     await settle()
     expect(params()).toEqual({})
     expect(api.get).not.toHaveBeenCalled()
+  })
+
+  describe('reads the rest of the question back too, so the URL is the truth about the figures on screen', () => {
+    const answerFor = (period, filters, over = {}) => payload(5, {
+      period: { period, reportable: true },
+      filters: { view: 'overview', menu: null, waiter: null, from: null, to: null, ...filters },
+      ...over,
+    })
+
+    it('a custom range the server dropped (a date it cannot read) leaves the state on today, with no range, and asks nothing', async () => {
+      window.history.replaceState(null, '', '/admin/reports?period=custom&from=junk&to=2026-02-17')
+      const m = useReports(props(answerFor('today', {})))
+      expect(m.period.value).toBe('today')
+      expect(m.from.value).toBeNull()
+      expect(m.to.value).toBeNull()
+      await settle()
+      expect(params()).toEqual({})
+      expect(api.get).not.toHaveBeenCalled()
+    })
+
+    it('a waiter the server dropped is no longer the state on the per-waiter view, and asks nothing', async () => {
+      window.history.replaceState(null, '', '/admin/reports?view=waiters&waiter=999')
+      const m = useReports(props(answerFor('today', { view: 'waiters' }, { overview: undefined, waiters: { list: [], selected: null } })))
+      expect(m.waiterId.value).toBeNull()
+      expect(m.view.value).toBe('waiters')
+      await settle()
+      expect(params()).toEqual({ view: 'waiters' })
+      expect(api.get).not.toHaveBeenCalled()
+    })
+
+    it('keeps a valid custom range and a valid waiter as they were given', async () => {
+      window.history.replaceState(null, '', '/admin/reports?view=waiters&waiter=7&period=custom&from=2026-02-16&to=2026-02-17')
+      const m = useReports(props(answerFor('custom', { view: 'waiters', waiter: 7, from: '2026-02-16', to: '2026-02-17' })))
+      expect(m.period.value).toBe('custom')
+      expect([m.from.value, m.to.value, m.waiterId.value]).toEqual(['2026-02-16', '2026-02-17', 7])
+      expect(params()).toEqual({ view: 'waiters', waiter: '7', period: 'custom', from: '2026-02-16', to: '2026-02-17' })
+    })
+
+    it('leaves alone a leftover waiter on the overview view and a leftover range under another period: the owner\'s, and not asked', async () => {
+      window.history.replaceState(null, '', '/admin/reports?waiter=7&period=week&from=2026-02-16&to=2026-02-17')
+      const m = useReports(props(answerFor('week', {})))
+      expect([m.waiterId.value, m.from.value, m.to.value]).toEqual([7, '2026-02-16', '2026-02-17'])
+    })
+
+    it('adopting an answer is not a new question: a fetched answer that corrects the period, the range and the waiter causes no second fetch', async () => {
+      window.history.replaceState(null, '', '/admin/reports?view=waiters&waiter=9&period=custom&from=2026-02-16&to=2026-02-17')
+      const m = useReports(props(answerFor('custom', { view: 'waiters', waiter: 9, from: '2026-02-16', to: '2026-02-17' })))
+      // the owner asks for another range; the answer (as the page route would give it) says: no range, today, no waiter
+      api.get.mockResolvedValue(answerFor('today', { view: 'waiters' }))
+      m.to.value = '2026-02-18'
+      await settle()
+      expect(api.get).toHaveBeenCalledTimes(1)
+      expect([m.period.value, m.from.value, m.to.value, m.waiterId.value]).toEqual(['today', null, null, null])
+      expect(params()).toEqual({ view: 'waiters' })
+      await settle()
+      await settle()
+      expect(api.get).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not swallow a period change made while the answer was in flight', async () => {
+      const d = deferred()
+      api.get.mockReturnValueOnce(d.promise).mockResolvedValueOnce(answerFor('month', {}))
+      const m = useReports(props())
+      m.period.value = 'week'
+      await settle()
+      // The answer lands in the same tick the owner moves on, before the watcher has turned that into a fetch: the case
+      // the guard in load() exists for, and the one a simple "later answer wins" cannot see.
+      d.resolve(answerFor('yesterday', {})) // an answer that disagrees with both
+      m.period.value = 'month'
+      await settle()
+      expect(m.period.value).toBe('month')
+      expect(api.get).toHaveBeenCalledTimes(2)
+      expect(queryOf(lastUrl()).period).toBe('month')
+    })
+
+    it('does not swallow a range or a waiter picked while the answer was in flight', async () => {
+      const d = deferred()
+      api.get.mockReturnValueOnce(d.promise).mockResolvedValueOnce(answerFor('custom', { view: 'waiters', waiter: 12, from: '2026-02-16', to: '2026-02-19' }))
+      window.history.replaceState(null, '', '/admin/reports?view=waiters&waiter=7&period=custom&from=2026-02-16&to=2026-02-17')
+      const m = useReports(props(answerFor('custom', { view: 'waiters', waiter: 7, from: '2026-02-16', to: '2026-02-17' })))
+      m.to.value = '2026-02-18'
+      await settle()
+      // the first answer dropped the range, the date and the waiter, and lands in the tick the owner picks again
+      d.resolve(answerFor('today', { view: 'waiters' }))
+      m.pickWaiter(12)
+      m.to.value = '2026-02-19'
+      await settle()
+      expect([m.period.value, m.to.value, m.waiterId.value]).toEqual(['custom', '2026-02-19', 12])
+      expect(api.get).toHaveBeenCalledTimes(2)
+      expect(queryOf(lastUrl())).toEqual({ view: 'waiters', period: 'custom', from: '2026-02-16', to: '2026-02-19', waiter: '12' })
+    })
   })
 
   it('tolerates an answer with no filters block', async () => {

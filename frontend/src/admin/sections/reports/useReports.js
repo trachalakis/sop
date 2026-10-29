@@ -90,15 +90,35 @@ export function useReports(props) {
   let seq = 0
 
   /**
-   * The server sanitises `menu` instead of refusing it: an unknown but well-formed id becomes "all menus" and comes
-   * back as `filters.menu: null`. So the menu is read back from the answer rather than assumed to be what was sent.
-   * (`view` and `period` are sanitised too, but they are only ever sent already valid, so they cannot come back
-   * different; `waiter`, `from` and `to` are refused, never altered.)
+   * The answer says which question it answered, and the state is made to say the same, so the URL is the truth about
+   * the figures on screen. Not everything is asked as it was given:
+   *  - `menu`: an unknown but well-formed id becomes "all menus" and comes back as `filters.menu: null`.
+   *  - `period`, `from`, `to`, `waiter`: the PAGE (not the endpoint) opens on something instead of refusing a
+   *    hand-edited URL, dropping the key the endpoint would have refused, and a custom range that loses a date falls
+   *    back to today. Without reading that back the screen is right and the state is not, and the page then raises a
+   *    "could not load" alert after zero fetches, whose retry only repeats the junk.
+   * `filters` carries no period (it is `payload.period.period`), and `from`/`to` are the echo of what was asked, so they
+   * are read only where they mean something: for a custom period, or where the state was custom and the answer is not
+   * (to forget the range that was dropped). A leftover range under another period is the owner's, and the query already
+   * ignores it. The same for `waiter`, which is only asked, and so only answered, on the per-waiter view.
+   * (`view` is sanitised too, but it is only ever sent already valid.)
+   *
+   * Reading an answer back is not a new question (`requested`), and it is only ever called for an answer that is still
+   * wanted: `load()` drops one whose question was changed meanwhile before it gets here, so a choice made while the
+   * answer was in flight is not overwritten.
    */
   function adopt(payload) {
     const filters = payload && payload.filters
     if (!filters || typeof filters !== 'object' || filters.menu === undefined) return
+    const answered = payload.period && typeof payload.period.period === 'string' ? payload.period.period : null
+    const wasCustom = period.value === 'custom'
     menuId.value = filters.menu
+    if (answered !== null) period.value = answered
+    if ((answered === 'custom' || wasCustom) && filters.from !== undefined && filters.to !== undefined) {
+      from.value = filters.from
+      to.value = filters.to
+    }
+    if (filters.view === 'waiters' && filters.waiter !== undefined) waiterId.value = filters.waiter
     // Reading the answer back is not a new question.
     requested = query.value
   }

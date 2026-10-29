@@ -441,6 +441,10 @@ describe('design system css', () => {
       expect(Number(decls(rule('.bo-rep-waiters__inner'))['min-width'].replace('px', ''))).toBeGreaterThanOrEqual(400)
     })
 
+    it('breaks a waiter\'s name between its words where it can, not inside a surname because the column is narrow', () => {
+      expect(decls(rule('.bo-rep-waiters__name'))['overflow-wrap']).toBe('break-word')
+    })
+
     it('makes a waiter row a tap-sized row whose name is a button stretched over all of it, with its focus ring drawn inside', () => {
       const row = decls(rule('.bo-rep-waiters__row'))
       expect(row.position).toBe('relative')
@@ -610,6 +614,8 @@ describe('design system css', () => {
         '.bo-rep-banner': { display: 'flex', 'align-items': 'center', 'flex-wrap': 'wrap' },
         '@print .bo-rep-body.is-loading': {},
         '@print .bo-rep-cancels__list': {},
+        '@print .bo-rep-pair': {},
+        '@print .bo-rep-waiters__table': {},
       })
     })
 
@@ -757,8 +763,8 @@ describe('design system css', () => {
     }
 
     it('puts two panels side by side from 320px each and stacks them below that, without overflowing a narrower container', () => {
-      expect(ruleIn(css(), '.bo-rep-pair')['grid-template-columns']).toBe('repeat(auto-fit, minmax(min(320px, 100%), 1fr))')
-      expect(ruleIn(css(), '.bo-rep-pair').gap).toBe('16px')
+      expect(ruleIn(screen(), '.bo-rep-pair')['grid-template-columns']).toBe('repeat(auto-fit, minmax(min(320px, 100%), 1fr))')
+      expect(ruleIn(screen(), '.bo-rep-pair').gap).toBe('16px')
     })
 
     it('dims the figures an answer is replacing, and neither hides nor blanks them', () => {
@@ -773,7 +779,7 @@ describe('design system css', () => {
       expect(banner.background).toBe('var(--bo-red-bg)')
       expect(banner.color).toBe('var(--bo-red-text)')
       for (const selector of ['.bo-rep-page', '.bo-rep-body', '.bo-rep-pair', '.bo-rep-note', '.bo-rep-banner']) {
-        for (const [property, value] of Object.entries(ruleIn(css(), selector))) expect(value, `${property} in ${selector}`).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i)
+        for (const [property, value] of Object.entries(ruleIn(screen(), selector))) expect(value, `${property} in ${selector}`).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i)
       }
     })
 
@@ -784,10 +790,10 @@ describe('design system css', () => {
         for (const selector of ['.bo-toast', '.bo-drawer', '.bo-modal']) expect(printRule(selector).display, selector).toBe('none !important')
       })
 
-      it('hides the view tabs, both header buttons, the period and menu rows, and the notices, and says nothing else is hidden', () => {
+      it('hides the view tabs, both header buttons, the period and menu rows, the failure and pending notices and the hour chart hover hint, and says nothing else is hidden', () => {
         const hidden = printRules().filter((r) => r.d.display === 'none !important').flatMap((r) => r.selectors).sort()
         expect(hidden).toEqual([
-          '.bo-drawer', '.bo-modal', '.bo-rep-banner', '.bo-reports-bar .bo-header__actions', '.bo-reports-bar__row:not(:first-child)', '.bo-reports-bar__views', '.bo-sidebar', '.bo-toast',
+          '.bo-drawer', '.bo-hours__status', '.bo-modal', '.bo-rep-banner', '.bo-rep-note--pending', '.bo-reports-bar .bo-header__actions', '.bo-reports-bar__row:not(:first-child)', '.bo-reports-bar__views', '.bo-sidebar', '.bo-toast',
         ])
       })
 
@@ -810,6 +816,21 @@ describe('design system css', () => {
         expect(list['max-height']).toBe('none')
         expect(list.overflow).toBe('visible')
         expect(printRule('.bo-rep-body.is-loading').opacity).toBe('1')
+      })
+
+      it('prints the waiter table whole: one column of panels, and no sideways scroll that paper cannot do', () => {
+        // On paper the two panel columns are ~350px, and the table is six columns over a 440px minimum: left scrolling it
+        // lost ANAPELATI and AKYROSEIS, printed a scrollbar track and broke a name mid-word.
+        expect(printRule('.bo-rep-pair')['grid-template-columns']).toBe('1fr')
+        expect(printRule('.bo-rep-waiters__table').overflow).toBe('visible')
+        expect(Number(ruleIn(screen(), '.bo-rep-waiters__inner')['min-width'].replace('px', ''))).toBeGreaterThan(350)
+      })
+
+      it('shows the menu as text on paper and nowhere on the screen, and names the pending notice and the hint it hides', () => {
+        expect(printRule('.bo-reports-bar__print-menu').display).toBe('inline')
+        expect(ruleIn(screen(), '.bo-reports-bar__print-menu').display).toBe('none')
+        // The truncation note shares `.bo-rep-note` and must keep printing: only the pending one is hidden.
+        expect(printRules().flatMap((r) => r.selectors)).not.toContain('.bo-rep-note')
       })
 
       it('lets the shell paginate: a flex row does not break across pages in every browser', () => {

@@ -10,6 +10,8 @@ import { t } from '../../lib/i18n.js'
 //    sanitise a menu away and the answer is read back;
 //  - `periodText` describes the FIGURES on screen, which can be a period behind the state after a failure or during a
 //    slow fetch. It is built by the page from `data.period` and rendered as given, never derived from `period` here.
+//    `menuText` is the same kind of truth: the menu the figures cover, as text for the PAPER (the chips that say it on the
+//    screen are hidden in print, and a printed report of one menu would not say which). The stylesheet shows it only there.
 const props = defineProps({
   view: { type: String, required: true },
   period: { type: String, required: true },
@@ -18,6 +20,7 @@ const props = defineProps({
   menus: { type: Array, default: () => [] },
   menuId: { type: Number, default: null },
   periodText: { type: String, default: '' },
+  menuText: { type: String, default: '' },
 })
 const emit = defineEmits(['update:view', 'update:period', 'update:range', 'update:menuId', 'export', 'print'])
 
@@ -49,6 +52,7 @@ function apply() {
     <div class="bo-header__row bo-reports-bar__row">
       <h1 class="bo-header__title">{{ t('reports.title') }}</h1>
       <span v-if="periodText" class="bo-header__summary" data-test="period-text">{{ periodText }}</span>
+      <span v-if="menuText" class="bo-header__summary bo-reports-bar__print-menu" data-test="print-menu">{{ menuText }}</span>
       <BoSegmented class="bo-reports-bar__views" :aria-label="t('reports.view.aria')" :options="views" :model-value="view" @update:model-value="emit('update:view', $event)" />
       <div class="bo-header__actions">
         <button type="button" class="bo-btn bo-btn--outline" data-test="export" @click="emit('export')">

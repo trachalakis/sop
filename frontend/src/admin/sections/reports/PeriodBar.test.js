@@ -183,6 +183,13 @@ describe('PeriodBar', () => {
     })
   })
 
+  describe('the menu as text', () => {
+    it('renders the menuText it is handed, once, and nothing when there is none', () => {
+      expect(mountBar({ menuText: 'Μενού: À la carte' }).find('[data-test="print-menu"]').text()).toBe('Μενού: À la carte')
+      expect(mountBar({ menuText: '' }).find('[data-test="print-menu"]').exists()).toBe(false)
+    })
+  })
+
   describe('menu chips', () => {
     it('renders "all menus" and one chip per menu, with exactly the chip of menuId pressed', () => {
       const w = mountBar({ menuId: 9 })

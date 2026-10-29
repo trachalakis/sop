@@ -672,7 +672,9 @@
 .bo-rep-waiters__header { padding: 6px 0; font-size: 11px; font-weight: 700; color: var(--bo-ink-3); text-transform: uppercase; letter-spacing: 0.4px; }
 .bo-rep-waiters__row { position: relative; box-sizing: border-box; min-height: var(--bo-tap); padding: 10px 0; border-top: 1px solid var(--bo-divider); color: var(--bo-ink); font-size: 14px; text-align: left; cursor: pointer; }
 .bo-rep-waiters__row:hover { background: var(--bo-bg); }
-.bo-rep-waiters__name { min-width: 0; overflow-wrap: anywhere; }
+/* `break-word`, not `anywhere`: a name breaks between its words where it can, and inside one only if it must (a surname
+   is not cut as "Παπαδοπού/λου" because the column happened to be narrow). */
+.bo-rep-waiters__name { min-width: 0; overflow-wrap: break-word; }
 .bo-rep-waiters__open { padding: 0; border: none; background: transparent; color: var(--bo-accent); font: inherit; font-weight: 700; text-align: inherit; cursor: pointer; }
 .bo-rep-waiters__open::after { content: ''; position: absolute; inset: 0; }
 .bo-rep-waiters__open:focus-visible { outline: none; }
@@ -761,15 +763,22 @@
    container narrower than one column cannot overflow it. */
 .bo-rep-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px; align-items: start; }
 .bo-rep-note { margin: 0; font-size: 13px; line-height: 1.4; color: var(--bo-ink-3); }
+/* The menu the figures cover, as text for the paper. The controls that say it on the screen are hidden in print. */
+.bo-reports-bar__print-menu { display: none; }
 .bo-rep-banner { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 12px; border-radius: var(--bo-radius-btn); background: var(--bo-red-bg); color: var(--bo-red-text); font-size: 13px; font-weight: 700; }
 /* Print: the browser's print dialog against this page (spec 1.6), so there is one layout and not two. The sidebar is
    hidden by the shell's own print rule above. What goes here is the controls (the view tabs, the period and menu rows,
-   Export and Print: the title and the period text stay, so the paper says what it is a report of), the pending and
-   failure notices, and what would cut a card in two or a scrolling list short. */
+   Export and Print: the title and the period text stay, and the menu is printed beside it as text, so the paper says
+   what it is a report of), the pending and failure notices, the hour chart's hover hint, and what would cut a card in two or a scrolling list short. */
 @media print {
   .bo-shell { display: block; }
-  .bo-reports-bar__views, .bo-reports-bar .bo-header__actions, .bo-reports-bar__row:not(:first-child), .bo-rep-banner { display: none !important; }
+  .bo-reports-bar__views, .bo-reports-bar .bo-header__actions, .bo-reports-bar__row:not(:first-child), .bo-rep-banner, .bo-rep-note--pending, .bo-hours__status { display: none !important; }
+  .bo-reports-bar__print-menu { display: inline; }
   .bo-kpi, .bo-hours, .bo-rep-panel { break-inside: avoid; }
   .bo-rep-body.is-loading { opacity: 1; }
   .bo-rep-cancels__list { max-height: none; overflow: visible; }
+  /* A printed page is ~350px per column, not the 320px minimum of two on a screen: one column, and the waiter table
+     (six columns over a 440px minimum) shows all of them instead of scrolling sideways, which paper cannot do. */
+  .bo-rep-pair { grid-template-columns: 1fr; }
+  .bo-rep-waiters__table { overflow: visible; }
 }

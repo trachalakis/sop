@@ -123,6 +123,7 @@ Reports (2026-10-28):
 
 ```bash
 ddev exec php migrations/add_api_permissions_for_reports.php   # grants /admin/api/reports (the CSV export matches it too) and /admin/reports to the roles allowed on /admin/report; on a fresh install that is nobody, so it adds the two rows with no roles and says so, and the page is webmaster-only until the Staff page's permission matrix grants it
+ddev exec php migrations/sync_po_strings.php                              # again: the sidebar's new `'Αναφορά ημέρας'` literal is not in `po_strings` until it runs, so it cannot be translated before (Greek installs read the fallback meanwhile)
 ```
 
 Shared helper: `migrations/lib/migration_bootstrap.php` (env, PDO, `--dry-run`).

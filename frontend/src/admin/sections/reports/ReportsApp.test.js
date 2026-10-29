@@ -213,6 +213,36 @@ describe('ReportsApp', () => {
     expect(cards[0].find('[data-test="vs"]').text()).toBe('')
   })
 
+  it('does not tell the Cancelled card it has nothing to compare with when it has a comparison and a +325% badge beside it', () => {
+    // An order whose every line was cancelled: sales of nothing, with cancellations. The comparison label is NOT empty
+    // here, on purpose: with '' the two halves of the join coincide and the contradiction cannot show.
+    const k = { ...kpis, sales: { value: 0, comparison: 100 }, cancelledAmount: { value: 42.5, comparison: 10 } }
+    mountApp(overviewPayload({ kpis: k }))
+    const card = wrapper.findAll('[data-test="kpi"]')[4]
+    expect(card.find('[data-test="delta"]').text()).toBe('+325%')
+    expect(card.find('[data-test="vs"]').text()).toBe('έναντι της προηγούμενης Τρίτης')
+    expect(card.text()).not.toContain('χωρίς σύγκριση')
+  })
+
+  it('names the menu the figures cover beside the period text, as text, for the paper that hides the chips', () => {
+    mountApp(overviewPayload({}, {}, { menu: 5 }), '/admin/reports?menu=5')
+    expect(wrapper.find('[data-test="print-menu"]').text()).toBe('Μενού: Take-away')
+    expect(wrapper.find('[data-test="print-menu"]').element.previousElementSibling).toBe(wrapper.find('[data-test="period-text"]').element)
+    expect(wrapper.find('[data-test="print-menu"]').element.tagName).toBe('SPAN')
+    wrapper.unmount()
+    mountApp()
+    expect(wrapper.find('[data-test="print-menu"]').text()).toBe('Μενού: Όλα τα μενού')
+  })
+
+  it('names the menu of the FIGURES, not of the chips, after a fetch for another menu failed', async () => {
+    api.get.mockRejectedValueOnce(new ApiError(500, 'error', 'boom'))
+    mountApp(overviewPayload({}, {}, { menu: 3 }), '/admin/reports?menu=3')
+    await wrapper.findAll('[data-test="menu-chips"] button')[2].trigger('click') // Take-away
+    await flushPromises()
+    expect(queryOf(lastUrl()).menu).toBe('5')
+    expect(wrapper.find('[data-test="print-menu"]').text()).toBe('Μενού: À la carte')
+  })
+
   it('says the hour chart is a total for a day and a per-day average for longer', () => {
     mountApp()
     expect(wrapper.find('.bo-hours [data-test="note"]').text()).toBe('Σύνολο ανά ώρα')
@@ -231,12 +261,22 @@ describe('ReportsApp', () => {
     mountApp(overviewPayload({}, { period: 'custom', truncatedAt: '2024-01-01T00:00:00+02:00', label: '1 Δεκ 2023 – 31 Ιαν 2024' }))
     expect(wrapper.find('[data-test="period-text"]').text()).toBe('1 Δεκ 2023 – 31 Ιαν 2024 · μετρά από 01/01/2024')
     expect(wrapper.find('[data-test="truncated"]').text()).toContain('Τα στοιχεία πριν από 01/01/2024 δεν περιλαμβάνονται')
+    expect(wrapper.find('[data-test="truncated"]').classes()).not.toContain('bo-rep-note--pending')
   })
 
   it('names the period, instead of drawing zeroes, when a reportable period has no order in it', () => {
     mountApp(overviewPayload({ kpis: EMPTY_KPIS, hours: [], categories: [], waiters: [], cancellations: { rows: [], reasons: [], otherCount: 0, totalCount: 0 } }))
     expect(wrapper.find('[data-test="no-orders"]').text()).toBe('Καμία παραγγελία · Τρί 20 Οκτ 2026 · μέχρι τώρα')
     expect(wrapper.find('[data-test="unreportable"]').exists()).toBe(false)
+  })
+
+  it('still draws the five KPI cards, at zero, beside the empty sentence: an empty period is a measurement, an unpriced one is not', () => {
+    mountApp(overviewPayload({ kpis: EMPTY_KPIS, hours: [], categories: [], waiters: [], cancellations: { rows: [], reasons: [], otherCount: 0, totalCount: 0 } }))
+    expect(wrapper.find('[data-test="no-orders"]').exists()).toBe(true)
+    const cards = wrapper.findAll('[data-test="kpi"]')
+    expect(cards).toHaveLength(5)
+    expect(cards.map((c) => c.find('[data-test="value"]').text())).toEqual(['€0,00', '0', '€0,00', '€0,00', '€0,00'])
+    for (const c of [HourChart, CategoryBars, WaiterTable, CancellationList]) expect(wrapper.findComponent(c).exists(), c.__name).toBe(true)
   })
 
   // ---- the obligation no component can meet for itself ----------------------------------------------------------------
@@ -254,6 +294,19 @@ describe('ReportsApp', () => {
       expect(text()).not.toContain('Δεν υπάρχουν πωλήσεις ανά ώρα')
       for (const c of [KpiRow, HourChart, CategoryBars, WaiterTable, CancellationList]) expect(wrapper.findComponent(c).exists(), c.__name).toBe(false)
       expect(wrapper.find('[data-test="no-orders"]').exists()).toBe(false)
+    })
+
+    it('names no year, rather than "( )", when the payload has no cutoff to name', () => {
+      for (const missing of [undefined, null, '']) {
+        const data = unreportablePayload()
+        if (missing === undefined) delete data.period.formatChangedAt
+        else data.period.formatChangedAt = missing
+        mountApp(data, '/admin/reports?period=custom&from=2023-05-05&to=2023-05-09')
+        const sentence = wrapper.find('[data-test="unreportable"]').text()
+        expect(sentence, String(missing)).toBe('Η περίοδος είναι πριν από την αλλαγή στη μορφή των παραγγελιών και δεν έχει αξιόπιστα στοιχεία. Δεν σημαίνει ότι δεν έγιναν παραγγελίες.')
+        expect(sentence).not.toContain('( )')
+        wrapper.unmount()
+      }
     })
 
     it('keeps the live open tables, which are not a figure of the period', () => {
@@ -457,6 +510,8 @@ describe('ReportsApp', () => {
       await tab('Χθες').trigger('click')
       expect(wrapper.find('[data-test="overview"]').classes()).toContain('is-loading')
       expect(wrapper.find('[data-test="loading"]').text()).toBe('Φόρτωση αναφοράς…')
+      // The one notice print hides by class: the truncation note shares `bo-rep-note` and must print.
+      expect(wrapper.find('[data-test="loading"]').classes()).toContain('bo-rep-note--pending')
       expect(salesOn()).toBe('€4.111,70')
       // The tabs move at once; the heading text is still the figures' own.
       expect(tab('Χθες').attributes('aria-selected')).toBe('true')
@@ -491,6 +546,26 @@ describe('ReportsApp', () => {
       expect(api.get.mock.calls[1][0]).toBe(api.get.mock.calls[0][0])
       expect(salesOn()).toBe('€222,00')
       expect(wrapper.find('[data-test="stale"]').exists()).toBe(false)
+    })
+
+    it('shows no failure for a URL the server corrected: the page loaded, and nothing was asked', async () => {
+      // /admin/reports?period=custom&from=junk&to=...: the server drops the range and answers today's figures.
+      mountApp(overviewPayload(), '/admin/reports?period=custom&from=junk&to=2026-02-17')
+      await flushPromises()
+      expect(api.get).not.toHaveBeenCalled()
+      expect(wrapper.find('[data-test="stale"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="retry"]').exists()).toBe(false)
+      expect(tab('Σήμερα').attributes('aria-selected')).toBe('true')
+      expect(window.location.search).toBe('')
+      expect(salesOn()).toBe('€4.111,70')
+    })
+
+    it('shows no failure for a waiter the server dropped', async () => {
+      mountApp(waitersPayload(null, {}, null), '/admin/reports?view=waiters&waiter=999')
+      await flushPromises()
+      expect(api.get).not.toHaveBeenCalled()
+      expect(wrapper.find('[data-test="stale"]').exists()).toBe(false)
+      expect(window.location.search).toBe('?view=waiters')
     })
 
     it('shows no banner for figures that are the ones asked for', () => {
@@ -598,7 +673,9 @@ describe('ReportsApp', () => {
 
     it('sends the waiter on the per-waiter view, and the custom range on a custom period', async () => {
       const open = vi.spyOn(window, 'open').mockReturnValue(null)
-      mountApp(waitersPayload(12, { period: 'custom' }), '/admin/reports?view=waiters&waiter=12&period=custom&from=2026-02-16&to=2026-02-17')
+      const answered = waitersPayload(12, { period: 'custom' })
+      answered.filters = { ...answered.filters, from: '2026-02-16', to: '2026-02-17' } // what the server echoes for this URL
+      mountApp(answered, '/admin/reports?view=waiters&waiter=12&period=custom&from=2026-02-16&to=2026-02-17')
       await wrapper.find('[data-test="export"]').trigger('click')
       expect(open.mock.calls[0][0]).toBe('/admin/api/reports/export?view=waiters&period=custom&from=2026-02-16&to=2026-02-17&waiter=12')
     })

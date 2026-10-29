@@ -45,13 +45,32 @@ const waiters = computed(() => (data.value && data.value.waiters) || null)
 
 const periodText = computed(() => periodLabel(shown.value))
 
+/**
+ * The menu the figures on screen cover, named for the paper: print hides the chips, so the report has to say it itself.
+ * Read off the payload's own filters (what was actually asked, after the server's sanitising), like the period text, and
+ * never off the chips' state, which after a failed fetch is another menu's. A menu the list does not know names nothing.
+ */
+const menuText = computed(() => {
+  const filters = data.value && data.value.filters
+  if (!filters) return ''
+  const id = filters.menu ?? null
+  if (id === null) return t('reports.menus.printed', { name: t('reports.menus.all') })
+  const menu = props.menus.find((m) => m.id === id)
+  return menu ? t('reports.menus.printed', { name: menu.name }) : ''
+})
+
 /** dd/mm/yyyy of the cutoff, for the note under a range that straddles it. */
 const cutoffDate = computed(() => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec((shown.value && shown.value.formatChangedAt) || '')
   return m ? `${m[3]}/${m[2]}/${m[1]}` : ''
 })
 const truncatedNote = computed(() => (shown.value && shown.value.truncatedAt && cutoffDate.value ? t('reports.period.truncatedNote', { date: cutoffDate.value }) : ''))
-const unreportable = computed(() => t('reports.empty.unreportable', { year: String((shown.value && shown.value.formatChangedAt) || '').slice(0, 4) }))
+// The year the cutoff names. Without a cutoff in the payload the sentence is the one that names no year, never "( )".
+const cutoffYear = computed(() => {
+  const m = /^(\d{4})/.exec(String((shown.value && shown.value.formatChangedAt) || ''))
+  return m ? m[1] : ''
+})
+const unreportable = computed(() => (cutoffYear.value ? t('reports.empty.unreportable', { year: cutoffYear.value }) : t('reports.empty.unreportableNoYear')))
 
 /**
  * A day (or less) is a total per hour; anything longer is a per-day average. Read off the period on screen: the chart
@@ -109,9 +128,11 @@ const kpis = computed(() => {
   const guests = value('guests')
   const perTable = ratio(value('tableSales'), tables)
   const perGuest = ratio(value('guestSales'), guests)
-  // Cancellations against sales of nothing is not "0,0%": that would say nothing was cancelled.
+  // Cancellations against sales of nothing is not "0,0%": that would say nothing was cancelled. It is no line at all, and
+  // not "no comparison" either: that phrase means there is nothing to compare WITH, and this card has a comparison (the
+  // badge beside it, and the period `vs` names after this line).
   const cancelledSub = sales === 0 && value('cancelledAmount') > 0
-    ? t('reports.delta.none')
+    ? ''
     : t('reports.kpi.sub.cancelled', { share: sharePercent1(ratio(value('cancelledAmount'), sales)) })
 
   return [
@@ -196,6 +217,7 @@ function onPrint() {
     :menus="menus"
     :menu-id="menuId"
     :period-text="periodText"
+    :menu-text="menuText"
     @update:view="view = $event"
     @update:period="period = $event"
     @update:range="onRange"
@@ -211,7 +233,7 @@ function onPrint() {
       <span>{{ t('reports.failed') }}</span>
       <button type="button" class="bo-btn bo-btn--outline bo-btn--sm" data-test="retry" @click="reload">{{ t('reports.retry') }}</button>
     </div>
-    <p v-else-if="loading" class="bo-rep-note" role="status" data-test="loading">{{ t('reports.loading') }}</p>
+    <p v-else-if="loading" class="bo-rep-note bo-rep-note--pending" role="status" data-test="loading">{{ t('reports.loading') }}</p>
 
     <!-- What is drawn follows the PAYLOAD, not the tab: while a view switch is in flight the old view stays, dimmed. -->
     <div v-if="overview" class="bo-rep-body" :class="{ 'is-loading': loading }" data-test="overview">
