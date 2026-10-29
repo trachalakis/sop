@@ -109,6 +109,10 @@ final class ListReport
             'comparisonLabel' => $period->comparisonLabel,
             'truncatedAt' => $at($period->truncatedAt),
             'reportable' => $period->reportable,
+            // Where the order format changed, as a date. `truncatedAt` cannot say it: it marks where a range that
+            // straddles the boundary was clipped, and is null for a period wholly before it -- the very period whose
+            // empty-state copy has to name the year.
+            'formatChangedAt' => ReportPeriod::FORMAT_CHANGED_AT,
         ];
     }
 
