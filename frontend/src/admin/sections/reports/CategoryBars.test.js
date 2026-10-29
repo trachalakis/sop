@@ -98,19 +98,16 @@ describe('CategoryBars', () => {
     expect(w.text()).not.toContain('NaN')
   })
 
-  it('never prints a share that sold something as "0%" beside its amount: a decimal under half a percent, "<0,1%" under 0,05%', () => {
+  it('writes each share through the shared graduated rule (its cases are pinned in reports.test.js), a flat zero only for no share', () => {
     const w = mountBars({
       rows: [
         { id: 1, name: 'Ψητά', sales: 9000, share: 0.9955 },
-        { id: 2, name: 'Μισό τοις εκατό', sales: 45, share: 0.0049 },
-        { id: 3, name: 'Δέκατο', sales: 9, share: 0.001 },
-        { id: 4, name: 'Σχεδόν τίποτα', sales: 0.4, share: 0.00004 },
-        { id: 5, name: 'Δωρεάν', sales: 0, share: 0 },
+        { id: 2, name: 'Δέκατο', sales: 9, share: 0.001 },
+        { id: 3, name: 'Σχεδόν τίποτα', sales: 0.4, share: 0.00004 },
+        { id: 4, name: 'Δωρεάν', sales: 0, share: 0 },
       ],
     })
-    expect(lines(w).map((r) => part(r, 'pct'))).toEqual(['100%', '0,5%', '0,1%', '<0,1%', '0%'])
-    // Only a section with NO share prints a flat zero.
-    expect(lines(w).filter((r) => part(r, 'pct') === '0%').map((r) => part(r, 'name'))).toEqual(['Δωρεάν'])
+    expect(lines(w).map((r) => part(r, 'pct'))).toEqual(['100%', '0,1%', '<0,1%', '0%'])
   })
 
   it('applies the same rule to the "everything else" row, whose share is a sum', () => {

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { BoEmpty } from '../../components/index.js'
 import { t, plural } from '../../lib/i18n.js'
-import { count, decimal, delta, elapsedText, money, money0, percent, shareWidth, waiterName } from './reports.js'
+import { averageMinutes, count, decimal, delta, money, money0, shareWidth, sharePercent, sharePercent1, waiterName } from './reports.js'
 import CancellationList from './CancellationList.vue'
 import CategoryBars from './CategoryBars.vue'
 import HourChart from './HourChart.vue'
@@ -37,20 +37,6 @@ const num = (n) => {
 // A ratio of two figures, and 0 where there is nothing to divide by: a share of nothing is nothing, never NaN.
 const ratio = (part, whole) => (num(whole) > 0 ? num(part) / num(whole) : 0)
 
-// A share that is not zero never prints as "0%" (the graduated rule the category shares use): one decimal from 0,05% to
-// 0,5%, and "<0,1%" below that, through the same `lessThan` marker. A true zero is "0%".
-const sharePct = (r) => {
-  const whole = percent(r)
-  if (!(r > 0) || whole !== '0%') return whole
-  const tenths = percent(r, 1)
-  return tenths === '0,0%' ? t('reports.hours.lessThan', { value: '0,1%' }) : tenths
-}
-// The same, always with its decimal, for a figure that is one percentage of another ("2,8% of the waiter's sales").
-const sharePct1 = (r) => {
-  const text = percent(r, 1)
-  return r > 0 && text === '0,0%' ? t('reports.hours.lessThan', { value: '0,1%' }) : text
-}
-
 const name = computed(() => (props.selected ? waiterName(props.selected.name, props.selected.id) : ''))
 
 // ---- the picker ----
@@ -67,7 +53,7 @@ const people = computed(() =>
       guests: plural('reports.unit.guests', num(r.guests), { n: count(r.guests) }),
     }),
     width: shareWidth(r.sales, top.value),
-    share: t('reports.waiter.share', { pct: sharePct(num(r.share)) }),
+    share: t('reports.waiter.share', { pct: sharePercent(num(r.share)) }),
     pressed: props.selected !== null && props.selected.id === r.id,
   })),
 )
@@ -102,13 +88,16 @@ const kpis = computed(() => {
       // team would say the waiter was bad at something they did not do.
       chip = card.over && own(card.over) === 0 ? { text: t('reports.delta.none'), tone: 'neutral' } : delta(value, team, card.key)
     } else {
-      chip = { text: t('reports.waiter.share', { pct: sharePct(ratio(value, team)) }), tone: 'neutral' }
+      chip = { text: t('reports.waiter.share', { pct: sharePercent(ratio(value, team)) }), tone: 'neutral' }
     }
 
     let vs
     if (average) vs = t('reports.waiter.average', { value: card.fmt(team) })
     else if (card.key === 'guests') vs = t('reports.waiter.sub.guestsPerTable', { n: decimal(ratio(value, own('tables'))) })
-    else if (card.key === 'cancelledAmount') vs = t('reports.kpi.sub.cancelledOwn', { share: sharePct1(ratio(value, own('sales'))) })
+    else if (card.key === 'cancelledAmount') {
+      // Cancellations against sales of nothing is not "0,0%": that would say they cancelled nothing.
+      vs = own('sales') === 0 && value > 0 ? t('reports.delta.none') : t('reports.kpi.sub.cancelledOwn', { share: sharePercent1(ratio(value, own('sales'))) })
+    }
     else vs = t('reports.waiter.team', { value: card.fmt(team) })
 
     return [{ label: t(`reports.waiter.kpi.${card.label}`), value: card.fmt(value), delta: chip, vs }]
@@ -122,8 +111,7 @@ const kpis = computed(() => {
 // are over every order, and no size is invented for them.
 const minutesText = (m, sample) => {
   if (!(sample > 0)) return t('reports.pace.noSample')
-  const v = num(m)
-  return v > 0 && v < 1 ? t('reports.hours.lessThan', { value: t('reports.elapsed.minutes', { m: 1 }) }) : elapsedText(v)
+  return averageMinutes(m)
 }
 const perGuestText = (v) => {
   const n = num(v)
@@ -158,9 +146,9 @@ const pace = computed(() => {
     {
       key: 'drinksShare',
       label: t('reports.pace.drinksShare'),
-      value: sharePct(num(p.drinksShare?.value)),
+      value: sharePercent(num(p.drinksShare?.value)),
       none: false,
-      team: t('reports.pace.team', { value: sharePct(num(p.drinksShare?.team)) }),
+      team: t('reports.pace.team', { value: sharePercent(num(p.drinksShare?.team)) }),
       sample: '',
       teamSample: '',
     },

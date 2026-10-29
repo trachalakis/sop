@@ -49,6 +49,24 @@ export function decimal(n, digits = 1) {
   return (Number(text) === 0 ? text.replace('-', '') : text).replace('.', ',')
 }
 
+/**
+ * A share of a whole that is never "0%" while it is not zero: whole percent, one decimal from 0,05% up to 0,5%, and
+ * "<0,1%" below that (the hour chart's own `lessThan` marker), so the figure printed is never smaller than the true
+ * one. A true zero, and anything not a positive number, is "0%".
+ */
+export function sharePercent(ratio) {
+  const whole = percent(ratio)
+  if (!(finite(ratio) > 0) || whole !== '0%') return whole
+  const tenths = percent(ratio, 1)
+  return tenths === '0,0%' ? t('reports.hours.lessThan', { value: '0,1%' }) : tenths
+}
+
+/** The same with its decimal always: "2,8%", and "<0,1%" for a positive share that one decimal would print as zero. */
+export function sharePercent1(ratio) {
+  const text = percent(ratio, 1)
+  return finite(ratio) > 0 && text === '0,0%' ? t('reports.hours.lessThan', { value: '0,1%' }) : text
+}
+
 // Which way is good. A delta is a comparison, not a colour: more sales is good, more cancellations is not.
 const BETTER = {
   sales: 'up',
@@ -160,6 +178,19 @@ export function elapsedText(minutes) {
   if (total < 60) return t('reports.elapsed.minutes', { m: total })
   if (total < 1440) return t('reports.elapsed.hours', { h: Math.floor(total / 60), m: String(total % 60).padStart(2, '0') })
   return t('reports.elapsed.days', { d: Math.floor(total / 1440), h: Math.floor((total % 1440) / 60) })
+}
+
+/**
+ * An AVERAGE duration in minutes: rounded to the nearest minute, then written as `elapsedText` writes it. (An elapsed
+ * time is floored, because it is how long something has been; an average is a statistic and rounds.) A measured figure
+ * that rounds to nothing is "<1 λ", never "0 λ". 0 itself (and anything not a positive number) is "0 λ": "no
+ * measurement" is the caller's to say.
+ */
+export function averageMinutes(minutes) {
+  const value = finite(minutes)
+  const rounded = Math.round(value)
+  if (value > 0 && rounded < 1) return t('reports.hours.lessThan', { value: t('reports.elapsed.minutes', { m: 1 }) })
+  return elapsedText(rounded)
 }
 
 /**

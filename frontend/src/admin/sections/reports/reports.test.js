@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { t, plural } from '../../lib/i18n.js'
 import {
   money, money0, percent, count, decimal, delta, axisStep, axisLabel, barHeights, shareWidth, periodLabel, elapsedText, waiterName,
+  sharePercent, sharePercent1, averageMinutes,
 } from './reports.js'
 
 describe('money', () => {
@@ -297,6 +298,55 @@ describe('elapsedText', () => {
   })
 })
 
+describe('sharePercent', () => {
+  // The fixtures of the category bars (a share beside an amount) and of the per-waiter picker, chips and pace rows.
+  it('is a whole percent from half a percent up, a decimal under it, and "<0,1%" under 0,05%', () => {
+    expect([0.9955, 0.0049, 0.001, 0.00004, 0].map(sharePercent)).toEqual(['100%', '0,5%', '0,1%', '<0,1%', '0%'])
+    expect([0.4329, 0.3212, 0.2456, 0.0003, 0.0002, 0.003].map(sharePercent)).toEqual(['43%', '32%', '25%', '<0,1%', '<0,1%', '0,3%'])
+  })
+
+  it('draws the edges where the graduation changes', () => {
+    expect(sharePercent(0.005)).toBe('1%')
+    expect(sharePercent(0.00499)).toBe('0,5%')
+    expect(sharePercent(0.0005)).toBe('0,1%')
+    expect(sharePercent(0.00049)).toBe('<0,1%')
+  })
+
+  it('only a true zero, or a figure that is not a positive number, is a flat 0%', () => {
+    expect([0, null, NaN, Infinity, -0.4].map(sharePercent)).toEqual(['0%', '0%', '0%', '0%', '-40%'])
+  })
+})
+
+describe('sharePercent1', () => {
+  it('always has its decimal, and a positive share too small for one is "<0,1%"', () => {
+    expect([0.028, 0.5, 1, 0.00004, 0.0004].map(sharePercent1)).toEqual(['2,8%', '50,0%', '100,0%', '<0,1%', '<0,1%'])
+    expect(sharePercent1(0)).toBe('0,0%')
+    expect([null, NaN, Infinity].map(sharePercent1)).toEqual(['0,0%', '0,0%', '0,0%'])
+  })
+})
+
+describe('averageMinutes', () => {
+  it('rounds to the nearest minute, where elapsedText floors', () => {
+    expect(averageMinutes(47.6)).toBe('48 λ')
+    expect(averageMinutes(47.4)).toBe('47 λ')
+    expect(averageMinutes(63.2)).toBe('1ω 03λ')
+    expect(averageMinutes(119.9)).toBe('2ω 00λ')
+    expect(averageMinutes(59.5)).toBe('1ω 00λ')
+    expect(elapsedText(47.6)).toBe('47 λ')
+  })
+
+  it('never prints a measured figure as zero: under half a minute is "<1 λ", and from half a minute it is 1 λ', () => {
+    expect(averageMinutes(0.4)).toBe('<1 λ')
+    expect(averageMinutes(0.49)).toBe('<1 λ')
+    expect(averageMinutes(0.5)).toBe('1 λ')
+    expect(averageMinutes(0.7)).toBe('1 λ')
+  })
+
+  it('writes an unmeasured or broken figure as 0 λ, without NaN', () => {
+    expect([0, null, NaN, -5].map(averageMinutes)).toEqual(['0 λ', '0 λ', '0 λ', '0 λ'])
+  })
+})
+
 describe('waiterName', () => {
   it('shows the name, and #id for a waiter whose user row is gone', () => {
     expect(waiterName('Μαρία', 3)).toBe('Μαρία')
@@ -349,10 +399,6 @@ describe('the reports copy', () => {
     expect(t('reports.hours.hover', { sales: '€120,00', tables: '1 τραπέζι', guests: '2 πελάτες' }))
       .toBe('€120,00 · 1 τραπέζι · 2 πελάτες')
     expect(t('reports.waiters.sub', { tables: '1 τραπέζι', guests: '1 πελάτης' })).toBe('1 τραπέζι · 1 πελάτης')
-    expect(plural('reports.waiter.hourShare', 1, { sales: '€40,00', tables: '1', pct: '10%' }))
-      .toBe('€40,00 · 1 τραπέζι · 10% της ομάδας αυτή την ώρα')
-    expect(plural('reports.waiter.hourShare', 2, { sales: '€80,00', tables: '2', pct: '20%' }))
-      .toBe('€80,00 · 2 τραπέζια · 20% της ομάδας αυτή την ώρα')
     expect(plural('reports.openTables.sub', 1, { guests: '1', waiter: 'Μαρία', elapsed: '34 λ' })).toBe('1 πελάτης · Μαρία · 34 λ')
     expect(plural('reports.openTables.sub', 4, { guests: '4', waiter: 'Μαρία', elapsed: '34 λ' })).toBe('4 πελάτες · Μαρία · 34 λ')
   })

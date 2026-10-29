@@ -151,6 +151,11 @@ describe('WaiterDetail: the picker', () => {
     expect(part(w, 'picker-note').text()).toBe('Μερίδιο επί των πωλήσεων των σερβιτόρων, όχι επί του συνόλου')
   })
 
+  it('has no note under a list with nobody in it: a denominator for no shares', () => {
+    const w = mountDetail({ list: [], selected: null })
+    expect(part(w, 'picker-note').exists()).toBe(false)
+  })
+
   it('marks exactly the selected waiter with aria-pressed, by id and not by position', () => {
     const w = mountDetail()
     expect(people(w).map((p) => p.attributes('aria-pressed'))).toEqual(['false', 'true', 'false', 'false'])
@@ -304,7 +309,8 @@ describe('WaiterDetail: service pace', () => {
 
   it('prints the waiter\'s own figure and, beneath it, the team\'s', () => {
     const w = mountDetail()
-    expect(paces(w).map((p) => part(p, 'pace-value').text())).toEqual(['47 λ', '4,3', '29%'])
+    expect(paces(w).map((p) => part(p, 'pace-value').text())).toEqual(['48 λ', '4,3', '29%'])
+    expect(paces(w).map((p) => part(p, 'pace-value').classes('bo-rep-wd__pace-value--none'))).toEqual([false, false, false])
     expect(paces(w).map((p) => part(p, 'pace-team').text())).toEqual(['ομάδα 1ω 03λ', 'ομάδα 3,8', 'ομάδα 34%'])
   })
 
@@ -335,10 +341,32 @@ describe('WaiterDetail: service pace', () => {
     expect(part(mountDetail({ selected: big }).findAll('[data-test="pace"]')[0], 'pace-sample').text()).toBe('μετρήθηκε σε 1.884 τραπέζια')
   })
 
+  it('ROUNDS an average table time rather than flooring it: 47,6 is 48 λ, and 119,9 is 2ω 00λ and not 1ω 59λ', () => {
+    const w = mountDetail({
+      selected: { ...selected, pace: { ...selected.pace, tableMinutes: { value: 119.9, team: 47.6, sampleSize: 14, teamSampleSize: 41 } } },
+    })
+    expect(part(paces(w)[0], 'pace-value').text()).toBe('2ω 00λ')
+    expect(part(paces(w)[0], 'pace-team').text()).toBe('ομάδα 48 λ')
+  })
+
+  it('agrees each sample\'s noun with ITS OWN number: a sample of 1 against a team of 5, and the other way round', () => {
+    // Both at 1 (or both large) cannot tell which count feeds which noun; only a pair that disagrees can.
+    const pair = (sampleSize, teamSampleSize) => ({ ...selected, pace: { ...selected.pace, tableMinutes: { value: 12, team: 30, sampleSize, teamSampleSize } } })
+    const a = mountDetail({ selected: pair(1, 5) })
+    expect(part(paces(a)[0], 'pace-sample').text()).toBe('μετρήθηκε σε 1 τραπέζι')
+    expect(part(paces(a)[0], 'pace-team-sample').text()).toBe('ομάδα: 5 τραπέζια')
+    a.unmount()
+    const b = mountDetail({ selected: pair(5, 1) })
+    expect(part(paces(b)[0], 'pace-sample').text()).toBe('μετρήθηκε σε 5 τραπέζια')
+    expect(part(paces(b)[0], 'pace-team-sample').text()).toBe('ομάδα: 1 τραπέζι')
+  })
+
   it('says "not measured" where no table of theirs could be timed, rather than printing a duration of zero', () => {
     const w = mountDetail({ selected: quiet })
     const first = paces(w)[0]
     expect(part(first, 'pace-value').text()).toBe('χωρίς μέτρηση')
+    // The words are marked, so they may wrap; no other row of this waiter is, and a measured one never is.
+    expect(paces(w).map((p) => part(p, 'pace-value').classes('bo-rep-wd__pace-value--none'))).toEqual([true, false, false])
     expect(part(first, 'pace-sample').exists()).toBe(false)
     // The team was measured, over 41 tables, and says so.
     expect(part(first, 'pace-team').text()).toBe('ομάδα 1ω 03λ')
@@ -355,7 +383,7 @@ describe('WaiterDetail: service pace', () => {
     const tiny = {
       ...selected,
       pace: {
-        tableMinutes: { value: 0.4, team: 0.7, sampleSize: 3, teamSampleSize: 9 },
+        tableMinutes: { value: 0.4, team: 0.3, sampleSize: 3, teamSampleSize: 9 },
         itemsPerGuest: { value: 0.03, team: 0.04 },
         drinksShare: { value: 0.0002, team: 0.003 },
       },
@@ -489,6 +517,19 @@ describe('WaiterDetail: a waiter with no sales', () => {
     // And nothing divides by a zero own-sales figure for the cancelled card.
     expect(part(cards(w)[5], 'vs').text()).toBe('0,0% των πωλήσεων του σερβιτόρου')
     expect(paces(w).map((p) => part(p, 'pace-value').text())).toEqual(['χωρίς μέτρηση', '0,0', '0%'])
+    noBrokenFigure(w.text())
+  })
+
+  it('does not call a waiter who sold nothing but cancelled something "0,0%" of their sales: there is nothing to compare with', () => {
+    const allCancelled = {
+      ...quiet,
+      kpis: { ...quiet.kpis, cancelledAmount: { value: 18, team: 210.4, kind: 'share' } },
+    }
+    const w = mountDetail({ selected: allCancelled })
+    expect(part(cards(w)[5], 'value').text()).toBe('€18,00')
+    expect(part(cards(w)[5], 'vs').text()).toBe('χωρίς σύγκριση')
+    expect(part(cards(w)[5], 'delta').text()).toBe('9% της ομάδας')
+    expect(w.text()).not.toContain('0,0% των πωλήσεων')
     noBrokenFigure(w.text())
   })
 

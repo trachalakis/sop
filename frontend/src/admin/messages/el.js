@@ -645,7 +645,6 @@ export default {
       openAria: 'Άνοιγμα: {name}',
       columns: { waiter: 'Σερβιτόρος', tables: 'Τραπέζια', sales: 'Πωλήσεις', perTable: 'Ανά τραπέζι', perGuest: 'Ανά πελάτη', cancelled: 'Ακυρώσεις' },
       empty: 'Δεν υπάρχουν πωλήσεις σερβιτόρων για αυτή την περίοδο',
-      share: '{pct} των πωλήσεων',
       // {tables} and {guests} are already counted out, as in hours.hover.
       sub: '{tables} · {guests}',
       pick: 'Επιλογή σερβιτόρου',
@@ -660,12 +659,6 @@ export default {
       shareOfWaiterSales: 'Μερίδιο επί των πωλήσεων των σερβιτόρων, όχι επί του συνόλου',
       team: 'ομάδα {value}',
       only: '{name} μόνο · {note}',
-      notOnShift: 'Εκτός βάρδιας',
-      // plural() on the raw count of tables; {tables} is the formatted one.
-      hourShare: {
-        one: '{sales} · {tables} τραπέζι · {pct} της ομάδας αυτή την ώρα',
-        other: '{sales} · {tables} τραπέζια · {pct} της ομάδας αυτή την ώρα',
-      },
       select: 'Επιλέξτε σερβιτόρο για να δείτε τα στοιχεία',
       // The categories panel's note in the per-waiter view: its percentages are of the waiter's own sales.
       categoriesNote: 'ποσοστό επί των πωλήσεων του σερβιτόρου',

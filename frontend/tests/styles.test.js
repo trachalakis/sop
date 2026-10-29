@@ -681,6 +681,19 @@ describe('design system css', () => {
         expect(own('.bo-rep-wd__who')['min-height']).toBe('var(--bo-tap)')
       })
 
+      it('gives an UNpressed waiter its own surface, ink and border from the tokens, so a button never falls back to the browser\'s grey', () => {
+        const who = own('.bo-rep-wd__who')
+        expect(who.background).toBe('var(--bo-surface)')
+        expect(who.color).toBe('var(--bo-ink)')
+        expect(who.border).toMatch(/var\(--bo-border\)/)
+        expect(who.font).toBe('inherit')
+        expect(own('.bo-rep-wd__note').color).toBe('var(--bo-ink-3)')
+        expect(own('.bo-rep-wd__sub').color).toBe('var(--bo-ink-3)')
+        expect(own('.bo-rep-wd__pct').color).toBe('var(--bo-ink-3)')
+        expect(own('.bo-rep-wd__track').background).toBe('var(--bo-divider)')
+        expect(own('.bo-rep-wd__fill').background).toBe('var(--bo-accent)')
+      })
+
       it('pushes the period to the right end of the heading line', () => {
         expect(own('.bo-rep-wd__period')['margin-left']).toBe('auto')
       })
