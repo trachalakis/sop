@@ -92,7 +92,12 @@ const kpis = computed(() => {
     }
 
     let vs
-    if (average) vs = t('reports.waiter.average', { value: card.fmt(team) })
+    if (average) {
+      const mean = t('reports.waiter.average', { value: card.fmt(team) })
+      // Sales per guest is over a population the legacy page does not use, and the overview's card says which: this card has
+      // the same label, so it names the same denominator (the waiter's own head count, by the covers rule).
+      vs = card.key === 'perGuest' ? `${plural('reports.waiter.sub.perGuest', own('guests'), { guests: count(own('guests')) })} · ${mean}` : mean
+    }
     else if (card.key === 'guests') vs = t('reports.waiter.sub.guestsPerTable', { n: decimal(ratio(value, own('tables'))) })
     else if (card.key === 'cancelledAmount') {
       // Cancellations against sales of nothing is not "0,0%": that would say they cancelled nothing.

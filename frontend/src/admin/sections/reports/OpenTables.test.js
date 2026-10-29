@@ -34,20 +34,33 @@ describe('OpenTables', () => {
     it('renders open, on the tables and guests, each with its own figure', () => {
       const w = mountOpen()
       expect(tiles(w)).toHaveLength(3)
-      expect(tiles(w).map((t) => part(t, 'tile-label'))).toEqual(['Ανοιχτά', 'Στα τραπέζια', 'Πελάτες'])
-      expect(tiles(w).map((t) => part(t, 'tile-value'))).toEqual(['5 παραγγελίες', '€12.619,50', '14'])
+      expect(tiles(w).map((t) => part(t, 'tile-label'))).toEqual(['Ανοιχτές παραγγελίες', 'Στα τραπέζια', 'Πελάτες'])
+      expect(tiles(w).map((t) => part(t, 'tile-value'))).toEqual(['5', '€12.619,50', '14'])
     })
 
-    it('counts a single open order in the singular', () => {
+    it('agrees in Greek: the label is the plural noun the tile counts, and the value is only the number', () => {
+      // "Ανοιχτά" (neuter, agreeing with τραπέζια) over "10 παραγγελίες" (feminine) disagreed with itself.
       const w = mountOpen({ data: { count: 1, total: 84, guests: 6, rows: [rows[0]] } })
-      expect(part(tiles(w)[0], 'tile-value')).toBe('1 παραγγελία')
+      expect(part(tiles(w)[0], 'tile-label')).toBe('Ανοιχτές παραγγελίες')
+      expect(part(tiles(w)[0], 'tile-value')).toBe('1')
+    })
+
+    it('reads its three tiles from the API\'s figures and never from the rows: a list that is capped must not change them', () => {
+      // Nothing here equals a sum over `rows` (two rows, 130 in total, 8 guests): a tile derived from them would say
+      // 2, €130,00 and 8, and the API's own 11, €4.321,50 and 37 would be lost.
+      const w = mountOpen({ data: { count: 11, total: 4321.5, guests: 37, rows: [rows[0], rows[1]] } })
+      expect(tiles(w).map((t) => part(t, 'tile-value'))).toEqual(['11', '€4.321,50', '37'])
+      expect(lines(w)).toHaveLength(2)
+      // And each is read on its own: a count is not the guests, and the total is not either.
+      const w2 = mountOpen({ data: { count: 0, total: 99.5, guests: 3, rows: [rows[0]] } })
+      expect(tiles(w2).map((t) => part(t, 'tile-value'))).toEqual(['0', '€99,50', '3'])
     })
 
     it('counts ORDERS and never calls them tables: two open orders share table 7, so five orders are on three named tables', () => {
       const w = mountOpen()
       expect(new Set(rows.filter((r) => r.table !== null).map((r) => r.table)).size).toBe(3)
-      expect(part(tiles(w)[0], 'tile-value')).toBe('5 παραγγελίες')
-      expect(part(tiles(w)[0], 'tile-value')).not.toContain('τραπέζ')
+      expect(part(tiles(w)[0], 'tile-label')).toBe('Ανοιχτές παραγγελίες')
+      expect(part(tiles(w)[0], 'tile-label')).not.toContain('τραπέζ')
       // The tile agrees with the list under it, which has a row per order.
       expect(lines(w)).toHaveLength(data.count)
     })
@@ -57,15 +70,15 @@ describe('OpenTables', () => {
       expect(w.find('[data-test="guests-note"]').text()).toBe('Όσοι κάθονται τώρα· δεν είναι το ίδιο μέτρο με τους πελάτες των πωλήσεων')
     })
 
-    it('says it is live', () => {
+    it('says it is live in its title, and adds nothing to it for the whole restaurant', () => {
       const w = mountOpen()
       expect(w.find('h2').text()).toBe('Ανοιχτά τραπέζια τώρα')
-      expect(w.find('[data-test="live"]').text()).toBe('ζωντανά')
+      expect(w.find('[data-test="live"]').exists()).toBe(false)
     })
 
     it('says whose tables they are when it is handed a waiter\'s name', () => {
       const w = mountOpen({ waiterName: 'Μαρία' })
-      expect(w.find('[data-test="live"]').text()).toBe('Μαρία μόνο · ζωντανά')
+      expect(w.find('[data-test="live"]').text()).toBe('Μόνο Μαρία')
     })
   })
 
@@ -80,14 +93,14 @@ describe('OpenTables', () => {
     it('says guests, waiter and how long on the second line, and agrees the noun with the head count', () => {
       const w = mountOpen()
       expect(part(lines(w)[0], 'sub')).toBe('6 πελάτες · Μαρία · 1ω 10λ')
-      expect(part(lines(w)[1], 'sub')).toBe('2 πελάτες · Νίκος · 34 λ')
+      expect(part(lines(w)[1], 'sub')).toBe('2 πελάτες · Νίκος · 34λ')
       expect(part(lines(w)[3], 'sub')).toContain('1 πελάτης ·')
       expect(part(lines(w)[2], 'sub')).toContain('0 πελάτες ·')
     })
 
     it('renders a stay of months as days, not as a number of minutes nobody reads', () => {
       const w = mountOpen()
-      expect(part(lines(w)[3], 'sub')).toBe('1 πελάτης · Διαγραμμένος σερβιτόρος · 159 ημ. 17ω')
+      expect(part(lines(w)[3], 'sub')).toBe('1 πελάτης · Διαγραμμένος σερβιτόρος · 159ημ 17ω')
       expect(part(lines(w)[3], 'sub')).not.toContain('230')
       // And a whole number of hours keeps its zero minutes.
       expect(part(lines(w)[4], 'sub')).toBe('5 πελάτες · Ελένη · 2ω 00λ')
@@ -95,7 +108,7 @@ describe('OpenTables', () => {
 
     it('keeps the two absent waiters apart, and prints neither an order id nor a made-up one', () => {
       const w = mountOpen()
-      expect(part(lines(w)[2], 'sub')).toBe('0 πελάτες · Χωρίς σερβιτόρο · 5 λ')
+      expect(part(lines(w)[2], 'sub')).toBe('0 πελάτες · Χωρίς σερβιτόρο · 5λ')
       expect(part(lines(w)[3], 'sub')).toContain('Διαγραμμένος σερβιτόρος')
       // 904 is the ORDER's id: it is nobody's waiter id, and must never read as one.
       expect(w.text()).not.toContain('#')
@@ -128,10 +141,10 @@ describe('OpenTables', () => {
       expect(w.find('[data-test="guests-note"]').exists()).toBe(false)
     })
 
-    it('still says what it is and that it is live', () => {
-      const w = mountOpen({ data: { count: 0, total: 0, guests: 0, rows: [] } })
+    it('still says what it is, and whose when it is one waiter\'s', () => {
+      const w = mountOpen({ data: { count: 0, total: 0, guests: 0, rows: [] }, waiterName: 'Μαρία' })
       expect(w.find('h2').text()).toBe('Ανοιχτά τραπέζια τώρα')
-      expect(w.find('[data-test="live"]').text()).toBe('ζωντανά')
+      expect(w.find('[data-test="live"]').text()).toBe('Μόνο Μαρία')
     })
   })
 })

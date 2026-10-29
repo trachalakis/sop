@@ -88,12 +88,16 @@ const hourNote = computed(() => {
 /**
  * True when nothing is pending and what is on screen answers a different question from the one the controls state:
  * the fetch failed (or was refused), or the page was opened on a URL the server corrected. Compared field by field,
- * on the fields that change the QUERY.
+ * on the fields that change the QUERY. (Not while a custom range is half-filled: see below.)
  */
 const stale = computed(() => {
   const d = data.value
   if (loading.value || !d || !d.period || !d.filters) return false
   const f = d.filters
+  // A custom period with a date missing is not a question yet (the composable asks nothing and says nothing), so the
+  // figures on screen are not "the wrong ones": nothing failed, and a retry would have nothing to fetch. Without this the
+  // custom button raised a failure alert, to a screen reader too, on the first click.
+  if (period.value === 'custom' && (from.value === null || to.value === null)) return false
   if (d.period.period !== period.value) return true
   if (period.value === 'custom' && (f.from !== from.value || f.to !== to.value)) return true
   if (f.view !== view.value) return true
@@ -136,7 +140,7 @@ const kpis = computed(() => {
     : t('reports.kpi.sub.cancelled', { share: sharePercent1(ratio(value('cancelledAmount'), sales)) })
 
   return [
-    { label: t('reports.kpi.sales'), value: money(sales), delta: delta(sales, before('sales'), 'sales'), vs: vs('', 'sales') },
+    { label: t('reports.kpi.sales'), value: money(sales), delta: delta(sales, before('sales'), 'sales'), vs: vs(t('reports.kpi.sub.sales'), 'sales') },
     { label: t('reports.kpi.tables'), value: count(tables), delta: delta(tables, before('tables'), 'tables'), vs: vs(t('reports.kpi.sub.tables'), 'tables') },
     {
       label: t('reports.kpi.avgPerTable'),

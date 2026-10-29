@@ -18,12 +18,24 @@ const cards = (w) => w.findAll('[data-test="kpi"]')
 const part = (card, name) => card.find(`[data-test="${name}"]`)
 
 describe('KpiRow', () => {
-  it('renders one card per KPI, in the order handed over, each a labelled region', () => {
+  it('renders one card per KPI, in the order handed over, each carrying its label as text', () => {
     const w = mountRow()
     expect(cards(w)).toHaveLength(5)
     expect(cards(w).map((c) => part(c, 'label').text())).toEqual(kpis.map((k) => k.label))
-    expect(cards(w).map((c) => c.attributes('aria-label'))).toEqual(kpis.map((k) => k.label))
-    expect(cards(w).every((c) => c.element.tagName === 'SECTION')).toBe(true)
+  })
+
+  it('is not five landmarks: a card is a figure with a label, and its name would repeat the panel of the same name', () => {
+    // "Ακυρώσεις μετά την αποστολή" is both a card and a panel, and as two regions of one name they cannot be told apart.
+    const w = mountRow()
+    expect(w.findAll('section, [role="region"], [aria-label]')).toHaveLength(0)
+  })
+
+  it('tells the stylesheet how long each figure is, so that a long one shrinks to its card instead of breaking inside itself', () => {
+    // "€269.322,80" broke as "€269.322," over "80" in a 158px box, and "€1.284,60" as "€1.284,6" over "0" on a phone.
+    // jsdom has no layout, so what can be pinned is the input of the rule in components.css that sizes the figure.
+    const w = mountRow()
+    expect(cards(w).map((c) => part(c, 'value').attributes('style'))).toEqual(kpis.map((k) => `--kpi-chars: ${k.value.length};`))
+    expect(part(cards(w)[0], 'value').attributes('style')).toBe('--kpi-chars: 11;')
   })
 
   it('prints each value exactly as given: the row formats nothing', () => {

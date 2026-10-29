@@ -31,6 +31,32 @@ describe('PeriodBar', () => {
     expect(w.find('[data-test="period-text"]').text()).toBe('Ό,τι μου δώσουν')
   })
 
+  it('keeps the title, the period and the menu in the FIRST row, and every control the paper hides in the rows after it', () => {
+    // The print stylesheet hides `.bo-reports-bar__row:not(:first-child)` and says nothing about which row is which. Swap
+    // the template's first two rows and the paper loses the title, the period and the menu and prints the tabs and chips
+    // instead, with every test that only looks at the selector string green. So the pin is on the template itself.
+    const w = mountBar({ period: 'custom', from: '2026-02-16', to: '2026-02-17', menuText: 'Μενού: Take-away' })
+    const rows = w.findAll('.bo-reports-bar__row')
+    expect(rows).toHaveLength(3)
+    const first = rows[0]
+    expect(first.find('h1').text()).toBe('Αναφορές')
+    expect(first.find('[data-test="period-text"]').exists()).toBe(true)
+    expect(first.find('[data-test="print-menu"]').text()).toBe('Μενού: Take-away')
+    // Nothing that is a choice is in the row that prints: the chips, the period tabs, the custom button and the range.
+    for (const control of ['[data-test="menu-chips"]', '[data-test="custom"]', '[data-test="apply"]', '[role="tablist"][aria-label="Περίοδος"]']) {
+      expect(first.find(control).exists(), `${control} in the printed row`).toBe(false)
+    }
+    // And each of them is in a row after it, so that the stylesheet really does hide it.
+    expect(rows[1].find('[data-test="menu-chips"]').exists()).toBe(true)
+    expect(rows[1].find('[data-test="custom"]').exists()).toBe(true)
+    expect(rows[1].find('[role="tablist"][aria-label="Περίοδος"]').exists()).toBe(true)
+    expect(rows[2].attributes('data-test')).toBe('range')
+    expect(rows[2].find('[data-test="apply"]').exists()).toBe(true)
+    // The two controls of the first row are hidden by a rule of their own, so the stylesheet can name them.
+    expect(first.find('.bo-reports-bar__views').exists()).toBe(true)
+    expect(first.find('.bo-header__actions').exists()).toBe(true)
+  })
+
   it('renders periodText as given and not as a function of the period prop', () => {
     // The state says month; the figures on screen are still today's. The text describes the figures.
     const w = mountBar({ period: 'month', periodText: 'Σήμερα, 15 Αυγ' })
@@ -242,7 +268,7 @@ describe('PeriodBar', () => {
       const w = mountBar()
       const button = w.find('[data-test="print"]')
       expect(button.element.tagName).toBe('BUTTON')
-      expect(button.text()).toBe('Εκτύπωση αναφοράς ημέρας')
+      expect(button.text()).toBe('Εκτύπωση')
       await button.trigger('click')
       expect(w.emitted('print')).toHaveLength(1)
       expect(w.emitted('export')).toBeUndefined()

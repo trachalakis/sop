@@ -181,6 +181,33 @@ describe('ReportsApp', () => {
     expect(wrapper.find('[data-test="waiters"]').exists()).toBe(true)
   })
 
+  it('gives every named region and group on the page a name of its own, in either view', () => {
+    // Found on the rendered page: "Ακυρώσεις μετά την αποστολή" twice (a KPI card and the panel), and "Σερβιτόροι" and
+    // "Πωλήσεις ανά ώρα" once as a panel and again as the table or the bars inside it.
+    const names = () => wrapper.find('.bo-rep-page').findAll('section[aria-label], [role="region"][aria-label], [role="group"][aria-label], [role="table"][aria-label]').map((e) => e.attributes('aria-label'))
+    mountApp()
+    expect(names().length).toBeGreaterThan(5)
+    expect(new Set(names()).size).toBe(names().length)
+    wrapper.unmount()
+    mountApp(waitersPayload(12), '/admin/reports?view=waiters&waiter=12')
+    expect(names().length).toBeGreaterThan(5)
+    expect(new Set(names()).size).toBe(names().length)
+  })
+
+  it('draws every bar inside the one element the print stylesheet turns background printing on for', () => {
+    // components.css sets `print-color-adjust: exact` on `.bo-rep-page`. A fill outside it prints as white space again,
+    // with Chrome's and Safari's default of "Background graphics" off. Every fill of both views is inside.
+    const fills = '.bo-hours__fill, .bo-rep-cats__bar'
+    mountApp()
+    expect(wrapper.findAll(fills).length).toBeGreaterThan(0)
+    expect(wrapper.find('.bo-rep-page').findAll(fills)).toHaveLength(wrapper.findAll(fills).length)
+    wrapper.unmount()
+    mountApp(waitersPayload(12), '/admin/reports?view=waiters&waiter=12')
+    const all = `${fills}, .bo-rep-wd__fill`
+    expect(wrapper.findAll('.bo-rep-wd__fill').length).toBeGreaterThan(0)
+    expect(wrapper.find('.bo-rep-page').findAll(all)).toHaveLength(wrapper.findAll(all).length)
+  })
+
   it('composes five cards, each delta naming the period it compares with and each figure its own population', () => {
     mountApp()
     const cards = wrapper.findAll('[data-test="kpi"]')
@@ -210,7 +237,10 @@ describe('ReportsApp', () => {
     mountApp(overviewPayload({ kpis: Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, { value: v.value, comparison: null }])) }, { period: 'custom', comparisonLabel: '' }))
     const cards = wrapper.findAll('[data-test="kpi"]')
     expect(cards.map((c) => c.find('[data-test="delta"]').text())).toEqual(Array(5).fill('χωρίς σύγκριση'))
-    expect(cards[0].find('[data-test="vs"]').text()).toBe('')
+    // No comparison does not empty the line: every card names the population of its figure, the sales card too, so the row
+    // is not four lines and a hole.
+    expect(cards[0].find('[data-test="vs"]').text()).toBe('όλες οι παραγγελίες')
+    expect(cards.map((c) => c.find('[data-test="vs"]').text())).not.toContain('')
   })
 
   it('does not tell the Cancelled card it has nothing to compare with when it has a comparison and a +325% badge beside it', () => {
@@ -329,7 +359,7 @@ describe('ReportsApp', () => {
       expect(wrapper.find('[data-test="unreportable"]').text()).toContain('(2024)')
       expect(wrapper.findComponent(WaiterDetail).exists()).toBe(false)
       expect(text()).not.toContain('Δεν υπάρχουν πωλήσεις σερβιτόρων')
-      expect(wrapper.find('.bo-rep-open [data-test="live"]').text()).toBe('Νίκος μόνο · ζωντανά')
+      expect(wrapper.find('.bo-rep-open [data-test="live"]').text()).toBe('Μόνο Νίκος')
     })
 
     it('and a reportable period with empty panels says what those panels say, never the unreportable sentence', () => {
@@ -558,6 +588,62 @@ describe('ReportsApp', () => {
       expect(tab('Σήμερα').attributes('aria-selected')).toBe('true')
       expect(window.location.search).toBe('')
       expect(salesOn()).toBe('€4.111,70')
+    })
+
+    it('shows no failure when the custom-dates button is pressed: half a range is not a question, and nothing failed', async () => {
+      // The most ordinary path on the screen. The tab moves, no date is chosen, nothing is asked, and the figures are
+      // today's: a "could not load" alert here is announced to a screen reader and its retry button fetches nothing.
+      mountApp()
+      await wrapper.find('[data-test="custom"]').trigger('click')
+      await flushPromises()
+      expect(window.location.search).toBe('?period=custom')
+      expect(api.get).not.toHaveBeenCalled()
+      expect(wrapper.find('[data-test="stale"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="retry"]').exists()).toBe(false)
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+      // One date is still not a question.
+      await wrapper.find('[data-test="from"]').setValue('2026-02-16')
+      await wrapper.find('[data-test="apply"]').trigger('click')
+      expect(api.get).not.toHaveBeenCalled()
+      expect(wrapper.find('[data-test="stale"]').exists()).toBe(false)
+    })
+
+    it('shows no failure on a bookmarked ?period=custom that is missing a date, with or without a date given', async () => {
+      for (const url of ['/admin/reports?period=custom', '/admin/reports?period=custom&from=2026-02-16']) {
+        mountApp(overviewPayload(), url)
+        await flushPromises()
+        expect(api.get).not.toHaveBeenCalled()
+        expect(wrapper.find('[data-test="stale"]').exists()).toBe(false)
+        expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+        wrapper.unmount()
+      }
+    })
+
+    it('does say so when a COMPLETE custom range fails: the exemption is for half a range only', async () => {
+      api.get.mockRejectedValueOnce(new ApiError(500, 'error', 'boom'))
+      mountApp()
+      await wrapper.find('[data-test="custom"]').trigger('click')
+      await wrapper.find('[data-test="from"]').setValue('2026-02-16')
+      await wrapper.find('[data-test="to"]').setValue('2026-02-17')
+      await wrapper.find('[data-test="apply"]').trigger('click')
+      await flushPromises()
+      expect(api.get).toHaveBeenCalledTimes(1)
+      expect(wrapper.find('[data-test="stale"]').exists()).toBe(true)
+    })
+
+    it('says so when a fetch for another menu fails: the chips moved and the figures are the previous menu\'s', async () => {
+      // The menu is part of the question. Without its clause in `stale`, another menu's figures stay on screen under the
+      // new chip with no banner and no retry.
+      api.get.mockRejectedValueOnce(new ApiError(500, 'error', 'boom')).mockResolvedValueOnce(overviewPayload({}, {}, { menu: 5 }))
+      mountApp()
+      const chip = () => wrapper.findAll('[data-test="menu-chips"] button').find((b) => b.text() === 'Take-away')
+      await chip().trigger('click')
+      await flushPromises()
+      expect(wrapper.find('[data-test="stale"]').exists()).toBe(true)
+      await wrapper.find('[data-test="retry"]').trigger('click')
+      await flushPromises()
+      expect(api.get).toHaveBeenCalledTimes(2)
+      expect(wrapper.find('[data-test="stale"]').exists()).toBe(false)
     })
 
     it('shows no failure for a waiter the server dropped', async () => {

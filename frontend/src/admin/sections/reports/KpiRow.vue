@@ -21,14 +21,14 @@ const tone = (delta) => (delta && TONES[delta.tone]) || 'default'
 <template>
   <div class="bo-kpis-wrap">
     <div class="bo-kpis">
-      <section v-for="(kpi, i) in kpis" :key="i" class="bo-kpi" data-test="kpi" :aria-label="kpi.label">
+      <div v-for="(kpi, i) in kpis" :key="i" class="bo-kpi" data-test="kpi">
         <span class="bo-kpi__label" data-test="label">{{ kpi.label }}</span>
-        <span class="bo-kpi__value" data-test="value">{{ kpi.value }}</span>
+        <span class="bo-kpi__value" data-test="value" :style="{ '--kpi-chars': String(kpi.value).length }">{{ kpi.value }}</span>
         <span class="bo-kpi__foot">
           <BoChip data-test="delta" :tone="tone(kpi.delta)">{{ kpi.delta ? kpi.delta.text : t('reports.delta.none') }}</BoChip>
           <span data-test="vs">{{ kpi.vs }}</span>
         </span>
-      </section>
+      </div>
     </div>
     <p v-if="note" class="bo-kpis__note" data-test="note">{{ note }}</p>
   </div>

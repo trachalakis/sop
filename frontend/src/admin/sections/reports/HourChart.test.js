@@ -325,6 +325,9 @@ describe('HourChart', () => {
       // Nothing inside a bar is hidden, and the ticks are not reachable through any other ancestor that is not.
       expect(bars(w).every((b) => b.attributes('aria-hidden') === undefined)).toBe(true)
       expect(w.find('[role="group"]').attributes('aria-hidden')).toBeUndefined()
+      // And it is not named like the card around it: two landmarks of one name cannot be told apart.
+      expect(w.find('[role="group"]').attributes('aria-label')).toBe('Ράβδοι ανά ώρα')
+      expect(w.find('[role="group"]').attributes('aria-label')).not.toBe(w.find('section').attributes('aria-label'))
     })
 
     it('renders the empty label and no chart when there are no buckets', () => {

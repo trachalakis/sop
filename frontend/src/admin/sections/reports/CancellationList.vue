@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { BoEmpty } from '../../components/index.js'
-import { t, plural } from '../../lib/i18n.js'
+import { t } from '../../lib/i18n.js'
 import { count, money, waiterName } from './reports.js'
 
 // Items cancelled after they were sent to the kitchen. Everything arrives RAW from the API and is formatted here:

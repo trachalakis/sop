@@ -226,11 +226,28 @@ describe('WaiterDetail: the six cards', () => {
       'ομάδα €4.111,70',
       'ομάδα 57',
       '3,1 ανά τραπέζι',
-      'μέσος όρος ομάδας €62,40',
-      'μέσος όρος ομάδας €24,00',
-      '2,8% των πωλήσεων του σερβιτόρου',
+      'μέσος όρος της ομάδας €62,40',
+      '52 πελάτες σε τραπέζια με φαγητό · μέσος όρος της ομάδας €24,00',
+      '2,8% των παραπάνω πωλήσεων',
     ])
     expect(w.text()).not.toContain('+13% της ομάδας')
+  })
+
+  it('names the denominator of sales per guest on its own card, as the overview does, and only there', () => {
+    // The overview's card says "N πελάτες σε τραπέζια με φαγητό" so that 28,23 is not read against the legacy page's 28,7.
+    // This card has the same label and said nothing: the population is the waiter's own head count, by the covers rule.
+    const one = { ...selected, kpis: { ...selected.kpis, guests: { value: 1, team: 166, kind: 'share' } } }
+    const vs = (w) => cards(w).map((c) => part(c, 'vs').text())
+    expect(vs(mountDetail({ selected: one }))[4]).toBe('1 πελάτης σε τραπέζι με φαγητό · μέσος όρος της ομάδας €24,00')
+    expect(vs(mountDetail())[4]).toBe('52 πελάτες σε τραπέζια με φαγητό · μέσος όρος της ομάδας €24,00')
+    // Not the per-table card, which is over tables.
+    expect(vs(mountDetail())[3]).toBe('μέσος όρος της ομάδας €62,40')
+  })
+
+  it('does not gender a person it is told nothing about: no card, and no note, says "του σερβιτόρου"', () => {
+    const w = mountDetail({ selected: { ...selected, name: 'Ελένη Κωνσταντινίδου' } })
+    expect(w.text()).not.toMatch(/του σερβιτόρου|της σερβιτόρας/)
+    expect(w.text()).toContain('των παραπάνω πωλήσεων')
   })
 
   it('decides share or average from the card\'s `kind`, not from which card it is', () => {
@@ -247,7 +264,7 @@ describe('WaiterDetail: the six cards', () => {
     // sales as an average is a comparison of 1.320,50 with 4.111,70: -68%; perTable as a share is 70,25 of 62,40 = 113%.
     expect(chips[0]).toBe('-68%')
     expect(chips[3]).toBe('113% της ομάδας')
-    expect(part(cards(w)[0], 'vs').text()).toBe('μέσος όρος ομάδας €4.111,70')
+    expect(part(cards(w)[0], 'vs').text()).toBe('μέσος όρος της ομάδας €4.111,70')
     expect(part(cards(w)[3], 'vs').text()).toBe('ομάδα €62,40')
   })
 
@@ -309,7 +326,7 @@ describe('WaiterDetail: service pace', () => {
 
   it('prints the waiter\'s own figure and, beneath it, the team\'s', () => {
     const w = mountDetail()
-    expect(paces(w).map((p) => part(p, 'pace-value').text())).toEqual(['48 λ', '4,3', '29%'])
+    expect(paces(w).map((p) => part(p, 'pace-value').text())).toEqual(['48λ', '4,3', '29%'])
     expect(paces(w).map((p) => part(p, 'pace-value').classes('bo-rep-wd__pace-value--none'))).toEqual([false, false, false])
     expect(paces(w).map((p) => part(p, 'pace-team').text())).toEqual(['ομάδα 1ω 03λ', 'ομάδα 3,8', 'ομάδα 34%'])
   })
@@ -318,7 +335,7 @@ describe('WaiterDetail: service pace', () => {
     const w = mountDetail()
     const first = paces(w)[0]
     expect(part(first, 'pace-sample').text()).toBe('μετρήθηκε σε 14 τραπέζια')
-    expect(part(first, 'pace-team-sample').text()).toBe('ομάδα: 41 τραπέζια')
+    expect(part(first, 'pace-team-sample').text()).toBe('ομάδα 41 τραπέζια')
     // 17 tables and 57 team tables are in the cards: the sample sizes are other numbers, and are the ones printed.
     expect(first.text()).not.toContain('17 τραπέζια')
     expect(first.text()).not.toContain('57 τραπέζια')
@@ -336,17 +353,17 @@ describe('WaiterDetail: service pace', () => {
     const one = { ...selected, pace: { ...selected.pace, tableMinutes: { value: 12, team: 30, sampleSize: 1, teamSampleSize: 1 } } }
     const w = mountDetail({ selected: one })
     expect(part(paces(w)[0], 'pace-sample').text()).toBe('μετρήθηκε σε 1 τραπέζι')
-    expect(part(paces(w)[0], 'pace-team-sample').text()).toBe('ομάδα: 1 τραπέζι')
+    expect(part(paces(w)[0], 'pace-team-sample').text()).toBe('ομάδα 1 τραπέζι')
     const big = { ...selected, pace: { ...selected.pace, tableMinutes: { value: 12, team: 30, sampleSize: 1884, teamSampleSize: 1884 } } }
     expect(part(mountDetail({ selected: big }).findAll('[data-test="pace"]')[0], 'pace-sample').text()).toBe('μετρήθηκε σε 1.884 τραπέζια')
   })
 
-  it('ROUNDS an average table time rather than flooring it: 47,6 is 48 λ, and 119,9 is 2ω 00λ and not 1ω 59λ', () => {
+  it('ROUNDS an average table time rather than flooring it: 47,6 is 48λ, and 119,9 is 2ω 00λ and not 1ω 59λ', () => {
     const w = mountDetail({
       selected: { ...selected, pace: { ...selected.pace, tableMinutes: { value: 119.9, team: 47.6, sampleSize: 14, teamSampleSize: 41 } } },
     })
     expect(part(paces(w)[0], 'pace-value').text()).toBe('2ω 00λ')
-    expect(part(paces(w)[0], 'pace-team').text()).toBe('ομάδα 48 λ')
+    expect(part(paces(w)[0], 'pace-team').text()).toBe('ομάδα 48λ')
   })
 
   it('agrees each sample\'s noun with ITS OWN number: a sample of 1 against a team of 5, and the other way round', () => {
@@ -354,11 +371,11 @@ describe('WaiterDetail: service pace', () => {
     const pair = (sampleSize, teamSampleSize) => ({ ...selected, pace: { ...selected.pace, tableMinutes: { value: 12, team: 30, sampleSize, teamSampleSize } } })
     const a = mountDetail({ selected: pair(1, 5) })
     expect(part(paces(a)[0], 'pace-sample').text()).toBe('μετρήθηκε σε 1 τραπέζι')
-    expect(part(paces(a)[0], 'pace-team-sample').text()).toBe('ομάδα: 5 τραπέζια')
+    expect(part(paces(a)[0], 'pace-team-sample').text()).toBe('ομάδα 5 τραπέζια')
     a.unmount()
     const b = mountDetail({ selected: pair(5, 1) })
     expect(part(paces(b)[0], 'pace-sample').text()).toBe('μετρήθηκε σε 5 τραπέζια')
-    expect(part(paces(b)[0], 'pace-team-sample').text()).toBe('ομάδα: 1 τραπέζι')
+    expect(part(paces(b)[0], 'pace-team-sample').text()).toBe('ομάδα 1 τραπέζι')
   })
 
   it('says "not measured" where no table of theirs could be timed, rather than printing a duration of zero', () => {
@@ -370,7 +387,7 @@ describe('WaiterDetail: service pace', () => {
     expect(part(first, 'pace-sample').exists()).toBe(false)
     // The team was measured, over 41 tables, and says so.
     expect(part(first, 'pace-team').text()).toBe('ομάδα 1ω 03λ')
-    expect(part(first, 'pace-team-sample').text()).toBe('ομάδα: 41 τραπέζια')
+    expect(part(first, 'pace-team-sample').text()).toBe('ομάδα 41 τραπέζια')
   })
 
   it('says "not measured" for a team with no timed table too', () => {
@@ -389,8 +406,8 @@ describe('WaiterDetail: service pace', () => {
       },
     }
     const w = mountDetail({ selected: tiny })
-    expect(paces(w).map((p) => part(p, 'pace-value').text())).toEqual(['<1 λ', '<0,1', '<0,1%'])
-    expect(paces(w).map((p) => part(p, 'pace-team').text())).toEqual(['ομάδα <1 λ', 'ομάδα <0,1', 'ομάδα 0,3%'])
+    expect(paces(w).map((p) => part(p, 'pace-value').text())).toEqual(['<1λ', '<0,1', '<0,1%'])
+    expect(paces(w).map((p) => part(p, 'pace-team').text())).toEqual(['ομάδα <1λ', 'ομάδα <0,1', 'ομάδα 0,3%'])
   })
 })
 
@@ -401,7 +418,7 @@ describe('WaiterDetail: the panels it reuses', () => {
     expect(chart).toHaveLength(1)
     expect(chart[0].props('buckets')).toEqual(hours)
     expect(chart[0].props('hovered')).toBe(13)
-    expect(chart[0].props('note')).toBe('Νίκος μόνο · Μέσος όρος ανά ώρα και ημέρα')
+    expect(chart[0].props('note')).toBe('Μόνο Νίκος · Μέσος όρος ανά ώρα και ημέρα')
     expect(chart[0].props('emptyLabel')).toBe('Δεν υπάρχουν πωλήσεις ανά ώρα για αυτή την περίοδο')
   })
 
@@ -418,7 +435,7 @@ describe('WaiterDetail: the panels it reuses', () => {
     expect(bars).toHaveLength(1)
     expect(bars[0].props('rows')).toEqual(categories)
     expect(bars[0].props('title')).toBe('Πωλήσεις ανά κατηγορία')
-    expect(bars[0].props('subtitle')).toBe('Νίκος μόνο · ποσοστό επί των πωλήσεων του σερβιτόρου')
+    expect(bars[0].props('subtitle')).toBe('Μόνο Νίκος · ποσοστό επί των παραπάνω πωλήσεων')
   })
 
   it('hands the cancellations to the shared list WITH the true total, because the cap applies here too', () => {
@@ -429,7 +446,7 @@ describe('WaiterDetail: the panels it reuses', () => {
     expect(list_[0].props('reasons')).toEqual(cancellations.reasons)
     expect(list_[0].props('otherCount')).toBe(1)
     expect(list_[0].props('totalCount')).toBe(3001)
-    expect(part(w, 'capped').text()).toBe('Εμφανίζονται οι 2 πιο πρόσφατες από 3.001')
+    expect(part(w, 'capped').text()).toBe('Εμφανίζονται τα 2 πιο πρόσφατα από 3.001')
     // The summary counts the true total, and the money is the card's.
     expect(list_[0].props('summary')).toBe('3.001 είδη · €36,50')
   })
@@ -446,7 +463,7 @@ describe('WaiterDetail: the panels it reuses', () => {
     expect(open).toHaveLength(1)
     expect(open[0].props('data')).toEqual(openTables)
     expect(open[0].props('waiterName')).toBe('Νίκος')
-    expect(part(w, 'live').text()).toBe('Νίκος μόνο · ζωντανά')
+    expect(part(w, 'live').text()).toBe('Μόνο Νίκος')
   })
 
   it('does not show a waiter with nothing open as "0 open orders"', () => {
@@ -468,9 +485,9 @@ describe('WaiterDetail: the heading', () => {
   it('prints a deleted waiter as #id, in the heading and in every panel that names them', () => {
     const w = mountDetail({ selected: { ...selected, id: 54, name: '' } })
     expect(part(w, 'title').text()).toBe('#54')
-    expect(w.findComponent(HourChart).props('note')).toBe('#54 μόνο · Μέσος όρος ανά ώρα και ημέρα')
-    expect(w.findComponent(CategoryBars).props('subtitle')).toBe('#54 μόνο · ποσοστό επί των πωλήσεων του σερβιτόρου')
-    expect(part(w, 'live').text()).toBe('#54 μόνο · ζωντανά')
+    expect(w.findComponent(HourChart).props('note')).toBe('Μόνο #54 · Μέσος όρος ανά ώρα και ημέρα')
+    expect(w.findComponent(CategoryBars).props('subtitle')).toBe('Μόνο #54 · ποσοστό επί των παραπάνω πωλήσεων')
+    expect(part(w, 'live').text()).toBe('Μόνο #54')
   })
 })
 
@@ -515,7 +532,7 @@ describe('WaiterDetail: a waiter with no sales', () => {
     // No tables, so no guests per table to divide: 0, not NaN.
     expect(part(cards(w)[2], 'vs').text()).toBe('0,0 ανά τραπέζι')
     // And nothing divides by a zero own-sales figure for the cancelled card.
-    expect(part(cards(w)[5], 'vs').text()).toBe('0,0% των πωλήσεων του σερβιτόρου')
+    expect(part(cards(w)[5], 'vs').text()).toBe('0,0% των παραπάνω πωλήσεων')
     expect(paces(w).map((p) => part(p, 'pace-value').text())).toEqual(['χωρίς μέτρηση', '0,0', '0%'])
     noBrokenFigure(w.text())
   })
@@ -541,9 +558,9 @@ describe('WaiterDetail: a waiter with no sales', () => {
       'ομάδα €0,00',
       'ομάδα 0',
       '0,0 ανά τραπέζι',
-      'μέσος όρος ομάδας €0,00',
-      'μέσος όρος ομάδας €0,00',
-      '0,0% των πωλήσεων του σερβιτόρου',
+      'μέσος όρος της ομάδας €0,00',
+      '0 πελάτες σε τραπέζια με φαγητό · μέσος όρος της ομάδας €0,00',
+      '0,0% των παραπάνω πωλήσεων',
     ])
     expect(paces(w).map((p) => part(p, 'pace-team').text())).toEqual(['ομάδα χωρίς μέτρηση', 'ομάδα 0,0', 'ομάδα 0%'])
     noBrokenFigure(w.text())

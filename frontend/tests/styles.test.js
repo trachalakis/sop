@@ -614,6 +614,7 @@ describe('design system css', () => {
         '.bo-rep-banner': { display: 'flex', 'align-items': 'center', 'flex-wrap': 'wrap' },
         '@print .bo-rep-body.is-loading': {},
         '@print .bo-rep-cancels__list': {},
+        '@print .bo-rep-page': {},
         '@print .bo-rep-pair': {},
         '@print .bo-rep-waiters__table': {},
       })
@@ -783,6 +784,25 @@ describe('design system css', () => {
       }
     })
 
+    describe('the headline figure', () => {
+      it('is never broken inside itself and never clipped: one line, sized to its card', () => {
+        // "€269.322,80" in a 158px box broke as "€269.322," / "80", and "€1.284,60" in a phone card as "€1.284,6" / "0",
+        // which a glance reads as €1.284,6. `overflow-wrap: anywhere` was the cause: nothing may allow a break in it.
+        const d = ruleIn(css(), '.bo-kpi__value')
+        expect(d['white-space']).toBe('nowrap')
+        expect(d).not.toHaveProperty('overflow-wrap')
+        expect(d).not.toHaveProperty('word-break')
+        for (const property of ['overflow', 'overflow-x', 'text-overflow']) expect(d, property).not.toHaveProperty(property)
+        // The size follows the card's width and the string's length, from the design's 30px down to a floor.
+        expect(d['font-size']).toBe('clamp(14px, calc(100cqi / (var(--kpi-chars, 8) * 0.58)), 30px)')
+        // The 30px before it is the fallback for a browser without container units.
+        expect(css()).toMatch(/\.bo-kpi__value \{[^}]*font-size: 30px; font-size: clamp\(/)
+        // `cqi` is the card's own width only if the card is the container.
+        expect(ruleIn(css(), '.bo-kpi')['container-type']).toBe('inline-size')
+        expect(ruleIn(css(), '.bo-kpi')['min-width']).toBe('0')
+      })
+    })
+
     describe('printing', () => {
       it('hides the sidebar, the toast and the overlays', () => {
         const d = printRule('.bo-sidebar')
@@ -790,10 +810,10 @@ describe('design system css', () => {
         for (const selector of ['.bo-toast', '.bo-drawer', '.bo-modal']) expect(printRule(selector).display, selector).toBe('none !important')
       })
 
-      it('hides the view tabs, both header buttons, the period and menu rows, the failure and pending notices and the hour chart hover hint, and says nothing else is hidden', () => {
+      it('hides the view tabs, both header buttons, the period and menu rows, the failure and pending notices, the waiter picker and the hour chart hover hint, and says nothing else is hidden', () => {
         const hidden = printRules().filter((r) => r.d.display === 'none !important').flatMap((r) => r.selectors).sort()
         expect(hidden).toEqual([
-          '.bo-drawer', '.bo-hours__status', '.bo-modal', '.bo-rep-banner', '.bo-rep-note--pending', '.bo-reports-bar .bo-header__actions', '.bo-reports-bar__row:not(:first-child)', '.bo-reports-bar__views', '.bo-sidebar', '.bo-toast',
+          '.bo-drawer', '.bo-hours__status', '.bo-modal', '.bo-rep-banner', '.bo-rep-note--pending', '.bo-rep-wd__picker', '.bo-reports-bar .bo-header__actions', '.bo-reports-bar__row:not(:first-child)', '.bo-reports-bar__views', '.bo-sidebar', '.bo-toast',
         ])
       })
 
@@ -803,6 +823,23 @@ describe('design system css', () => {
         }
         // The first row is the one with the h1, the period text and the view tabs (PeriodBar.vue's template order).
         expect(printRules().flatMap((r) => r.selectors)).toContain('.bo-reports-bar__row:not(:first-child)')
+      })
+
+      it('prints the backgrounds the charts are made of, because Chrome and Safari print with "Background graphics" off by default', () => {
+        // Every bar of the hour chart, the category share and the waiter share is an element with a background, and so is
+        // the mid gridline (a gradient). Without `exact` a printed report is a card with a y-axis, 21 ticks and a peak
+        // label over white space. The property is inherited, so it is set once on the page that holds every one of them.
+        const d = printRule('.bo-rep-page')
+        expect(d['print-color-adjust']).toBe('exact')
+        expect(d['-webkit-print-color-adjust']).toBe('exact')
+        // Not on the screen, where it would do nothing, and not conditional on anything.
+        expect(screen()).not.toMatch(/print-color-adjust/)
+        // Every fill that has to print is drawn by a rule with a background, so this stays about backgrounds.
+        for (const fill of ['.bo-hours__fill', '.bo-rep-cats__bar', '.bo-rep-wd__fill']) expect(ruleIn(screen(), fill).background, fill).toMatch(/var\(--bo-/)
+      })
+
+      it('hides the waiter picker on paper: it is a selection control, and a sheet of it ahead of the report is a wasted page', () => {
+        expect(printRule('.bo-rep-wd__picker').display).toBe('none !important')
       })
 
       it('does not break a card across two pages', () => {

@@ -151,7 +151,7 @@ const keyed = (event, index) => {
           <span v-for="(label, i) in axis" :key="i" data-test="y">{{ label }}</span>
         </div>
         <div class="bo-hours__main">
-          <div ref="plot" class="bo-hours__plot" role="group" :aria-label="t('reports.hours.title')">
+          <div ref="plot" class="bo-hours__plot" role="group" :aria-label="t('reports.hours.bars')">
             <button
               v-for="(bar, i) in bars"
               :key="bar.hour"

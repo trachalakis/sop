@@ -30,7 +30,7 @@ const columns = ['waiter', 'tables', 'sales', 'perTable', 'perGuest', 'cancelled
       <!-- A real table to a screen reader (roles, because the grid is CSS). A row cannot BE a button and also hold cells, so
            the waiter's name is the button and it is stretched over the whole row (components.css): the tap target is
            still the row, and the row is still six cells. -->
-      <div class="bo-rep-waiters__inner" role="table" :aria-label="t('reports.waiters.title')">
+      <div class="bo-rep-waiters__inner" role="table" :aria-label="t('reports.waiters.table')">
         <div class="bo-rep-waiters__grid bo-rep-waiters__header" role="row">
           <span v-for="column in columns" :key="column" role="columnheader" data-test="column" :class="{ 'bo-rep-waiters__num': column !== 'waiter' }">{{ t(`reports.waiters.columns.${column}`) }}</span>
         </div>

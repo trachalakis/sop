@@ -172,7 +172,7 @@ export function periodLabel(period) {
   return t('reports.period.truncated', { label, date: `${match[3]}/${match[2]}/${match[1]}` })
 }
 
-/** How long a table has been open: 34 λ, 1ω 05λ, or, for an order left open since May, 159 ημ. 17ω. */
+/** How long a table has been open: 34λ, 1ω 05λ, or, for an order left open since May, 159 ημ 17ω. */
 export function elapsedText(minutes) {
   const total = Math.max(0, Math.floor(finite(minutes)))
   if (total < 60) return t('reports.elapsed.minutes', { m: total })
@@ -183,7 +183,7 @@ export function elapsedText(minutes) {
 /**
  * An AVERAGE duration in minutes: rounded to the nearest minute, then written as `elapsedText` writes it. (An elapsed
  * time is floored, because it is how long something has been; an average is a statistic and rounds.) A measured figure
- * that rounds to nothing is "<1 λ", never "0 λ". 0 itself (and anything not a positive number) is "0 λ": "no
+ * that rounds to nothing is "<1λ", never "0λ". 0 itself (and anything not a positive number) is "0λ": "no
  * measurement" is the caller's to say.
  */
 export function averageMinutes(minutes) {

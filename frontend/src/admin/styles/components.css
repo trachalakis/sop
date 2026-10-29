@@ -601,9 +601,13 @@
 .bo-reports-bar .bo-btn.is-active { border-color: var(--bo-ink); background: var(--bo-ink); color: #FFFFFF; }
 .bo-kpis-wrap { display: flex; flex-direction: column; gap: 10px; }
 .bo-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
-.bo-kpi { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 16px; background: var(--bo-surface); border: 1px solid var(--bo-border); border-radius: var(--bo-radius-card); }
+.bo-kpi { container-type: inline-size; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 16px; background: var(--bo-surface); border: 1px solid var(--bo-border); border-radius: var(--bo-radius-card); }
 .bo-kpi__label { font-size: 13px; color: var(--bo-ink-3); }
-.bo-kpi__value { font-family: var(--bo-font-title); font-size: 30px; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+/* A money figure is read at a glance, so it is never broken: "€1.284,6" over "0" reads as €1.284,6. It stays on one line
+   and shrinks to fit instead, never past what its card can hold: KpiRow sets --kpi-chars to the length of the string, a
+   digit is about 0.56em wide (0.58 here, for air), and 100cqi is the card's content box (the card is an inline-size
+   container). A short figure keeps the design's 30px; "€269.322,80" in a 161px box draws at about 25px. */
+.bo-kpi__value { font-family: var(--bo-font-title); font-size: 30px; font-size: clamp(14px, calc(100cqi / (var(--kpi-chars, 8) * 0.58)), 30px); font-weight: 700; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bo-kpi__foot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--bo-ink-2); }
 .bo-kpi__foot .bo-chip { flex: none; height: 20px; }
 .bo-kpis__note { margin: 0; font-size: 13px; line-height: 1.4; color: var(--bo-ink-3); }
@@ -769,10 +773,13 @@
 /* Print: the browser's print dialog against this page (spec 1.6), so there is one layout and not two. The sidebar is
    hidden by the shell's own print rule above. What goes here is the controls (the view tabs, the period and menu rows,
    Export and Print: the title and the period text stay, and the menu is printed beside it as text, so the paper says
-   what it is a report of), the pending and failure notices, the hour chart's hover hint, and what would cut a card in two or a scrolling list short. */
+   what it is a report of), the pending and failure notices, the per-waiter picker (a sheet of buttons ahead of the report: the report names the waiter in its own heading), the hour chart's hover hint, and what would cut a card in two or a scrolling list short. */
 @media print {
   .bo-shell { display: block; }
-  .bo-reports-bar__views, .bo-reports-bar .bo-header__actions, .bo-reports-bar__row:not(:first-child), .bo-rep-banner, .bo-rep-note--pending, .bo-hours__status { display: none !important; }
+  /* Chrome and Safari print with "Background graphics" off by default, and every bar, the mid gridline and the delta
+     chips are backgrounds: without this a printed report has a chart-shaped hole where its charts were. Inherited. */
+  .bo-rep-page { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .bo-reports-bar__views, .bo-reports-bar .bo-header__actions, .bo-reports-bar__row:not(:first-child), .bo-rep-banner, .bo-rep-note--pending, .bo-hours__status, .bo-rep-wd__picker { display: none !important; }
   .bo-reports-bar__print-menu { display: inline; }
   .bo-kpi, .bo-hours, .bo-rep-panel { break-inside: avoid; }
   .bo-rep-body.is-loading { opacity: 1; }

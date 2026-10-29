@@ -166,7 +166,7 @@ describe('CancellationList', () => {
     it('says "200 of 3.001" when the API sent only the newest 200 of 3.001', () => {
       const w = mountList({ rows: bulk(200), totalCount: 3001 })
       expect(lines(w)).toHaveLength(200)
-      expect(w.find('[data-test="capped"]').text()).toBe('Εμφανίζονται οι 200 πιο πρόσφατες από 3.001')
+      expect(w.find('[data-test="capped"]').text()).toBe('Εμφανίζονται τα 200 πιο πρόσφατα από 3.001')
     })
 
     it('says nothing when the list is the whole story, at any length, including exactly 200', () => {
@@ -176,7 +176,7 @@ describe('CancellationList', () => {
 
     it('says so for a list one short of whole', () => {
       const w = mountList({ rows: bulk(5), totalCount: 6 })
-      expect(w.find('[data-test="capped"]').text()).toBe('Εμφανίζονται οι 5 πιο πρόσφατες από 6')
+      expect(w.find('[data-test="capped"]').text()).toBe('Εμφανίζονται τα 5 πιο πρόσφατα από 6')
     })
 
     it('is a visible line, not a tooltip', () => {

@@ -277,24 +277,24 @@ describe('periodLabel', () => {
 
 describe('elapsedText', () => {
   it('minutes, then hours and padded minutes, then days', () => {
-    expect(elapsedText(0)).toBe('0 λ')
-    expect(elapsedText(34)).toBe('34 λ')
-    expect(elapsedText(59)).toBe('59 λ')
+    expect(elapsedText(0)).toBe('0λ')
+    expect(elapsedText(34)).toBe('34λ')
+    expect(elapsedText(59)).toBe('59λ')
     expect(elapsedText(60)).toBe('1ω 00λ')
     expect(elapsedText(70)).toBe('1ω 10λ')
     expect(elapsedText(1439)).toBe('23ω 59λ')
-    expect(elapsedText(1440)).toBe('1 ημ. 0ω')
-    expect(elapsedText(1500)).toBe('1 ημ. 1ω')
+    expect(elapsedText(1440)).toBe('1ημ 0ω')
+    expect(elapsedText(1500)).toBe('1ημ 1ω')
   })
 
   it('an order left open since May is days, not 230000 minutes', () => {
-    expect(elapsedText(230000)).toBe('159 ημ. 17ω')
+    expect(elapsedText(230000)).toBe('159ημ 17ω')
   })
 
   it('does not choke on garbage', () => {
-    expect(elapsedText(NaN)).toBe('0 λ')
-    expect(elapsedText(-5)).toBe('0 λ')
-    expect(elapsedText(null)).toBe('0 λ')
+    expect(elapsedText(NaN)).toBe('0λ')
+    expect(elapsedText(-5)).toBe('0λ')
+    expect(elapsedText(null)).toBe('0λ')
   })
 })
 
@@ -327,23 +327,23 @@ describe('sharePercent1', () => {
 
 describe('averageMinutes', () => {
   it('rounds to the nearest minute, where elapsedText floors', () => {
-    expect(averageMinutes(47.6)).toBe('48 λ')
-    expect(averageMinutes(47.4)).toBe('47 λ')
+    expect(averageMinutes(47.6)).toBe('48λ')
+    expect(averageMinutes(47.4)).toBe('47λ')
     expect(averageMinutes(63.2)).toBe('1ω 03λ')
     expect(averageMinutes(119.9)).toBe('2ω 00λ')
     expect(averageMinutes(59.5)).toBe('1ω 00λ')
-    expect(elapsedText(47.6)).toBe('47 λ')
+    expect(elapsedText(47.6)).toBe('47λ')
   })
 
-  it('never prints a measured figure as zero: under half a minute is "<1 λ", and from half a minute it is 1 λ', () => {
-    expect(averageMinutes(0.4)).toBe('<1 λ')
-    expect(averageMinutes(0.49)).toBe('<1 λ')
-    expect(averageMinutes(0.5)).toBe('1 λ')
-    expect(averageMinutes(0.7)).toBe('1 λ')
+  it('never prints a measured figure as zero: under half a minute is "<1λ", and from half a minute it is 1λ', () => {
+    expect(averageMinutes(0.4)).toBe('<1λ')
+    expect(averageMinutes(0.49)).toBe('<1λ')
+    expect(averageMinutes(0.5)).toBe('1λ')
+    expect(averageMinutes(0.7)).toBe('1λ')
   })
 
-  it('writes an unmeasured or broken figure as 0 λ, without NaN', () => {
-    expect([0, null, NaN, -5].map(averageMinutes)).toEqual(['0 λ', '0 λ', '0 λ', '0 λ'])
+  it('writes an unmeasured or broken figure as 0λ, without NaN', () => {
+    expect([0, null, NaN, -5].map(averageMinutes)).toEqual(['0λ', '0λ', '0λ', '0λ'])
   })
 })
 
@@ -399,12 +399,12 @@ describe('the reports copy', () => {
     expect(t('reports.hours.hover', { sales: '€120,00', tables: '1 τραπέζι', guests: '2 πελάτες' }))
       .toBe('€120,00 · 1 τραπέζι · 2 πελάτες')
     expect(t('reports.waiters.sub', { tables: '1 τραπέζι', guests: '1 πελάτης' })).toBe('1 τραπέζι · 1 πελάτης')
-    expect(plural('reports.openTables.sub', 1, { guests: '1', waiter: 'Μαρία', elapsed: '34 λ' })).toBe('1 πελάτης · Μαρία · 34 λ')
-    expect(plural('reports.openTables.sub', 4, { guests: '4', waiter: 'Μαρία', elapsed: '34 λ' })).toBe('4 πελάτες · Μαρία · 34 λ')
+    expect(plural('reports.openTables.sub', 1, { guests: '1', waiter: 'Μαρία', elapsed: '34λ' })).toBe('1 πελάτης · Μαρία · 34λ')
+    expect(plural('reports.openTables.sub', 4, { guests: '4', waiter: 'Μαρία', elapsed: '34λ' })).toBe('4 πελάτες · Μαρία · 34λ')
   })
 
   it('the per-waiter cancellation subtitle is not gendered: half the staff are not "του"', () => {
-    expect(t('reports.kpi.sub.cancelledOwn', { share: '2,3%' })).toBe('2,3% των πωλήσεων του σερβιτόρου')
+    expect(t('reports.kpi.sub.cancelledOwn', { share: '2,3%' })).toBe('2,3% των παραπάνω πωλήσεων')
     expect(t('reports.waiter.select')).toBe('Επιλέξτε σερβιτόρο για να δείτε τα στοιχεία')
   })
 
@@ -416,24 +416,14 @@ describe('the reports copy', () => {
       .toBe('Τα στοιχεία πριν από 01/01/2024 δεν περιλαμβάνονται: οι παλιότερες παραγγελίες έχουν άλλη μορφή τιμών και δεν μπορούν να υπολογιστούν αξιόπιστα.')
   })
 
-  it('has the column headers of the cancellations list and the labels of the two money figures behind the ratios', () => {
-    expect(t('reports.cancellations.columns.item')).toBe('Είδος')
-    expect(t('reports.cancellations.columns.table')).toBe('Τραπέζι')
-    expect(t('reports.cancellations.columns.waiter')).toBe('Σερβιτόρος')
-    expect(t('reports.cancellations.columns.reason')).toBe('Αιτιολογία')
-    expect(t('reports.cancellations.columns.time')).toBe('Ώρα')
-    expect(t('reports.kpi.tableSales')).toBe('Πωλήσεις τραπεζιών')
-    expect(t('reports.kpi.guestSales')).toBe('Πωλήσεις τραπεζιών με φαγητό')
-  })
-
   it('a per-waiter KPI says whether it is a share of the team or a comparison with its average', () => {
     expect(t('reports.waiter.share', { pct: '41%' })).toBe('41% της ομάδας')
-    expect(t('reports.waiter.average', { value: '€49,50' })).toBe('μέσος όρος ομάδας €49,50')
+    expect(t('reports.waiter.average', { value: '€49,50' })).toBe('μέσος όρος της ομάδας €49,50')
     expect(t('reports.waiter.shareOfWaiterSales')).toBe('Μερίδιο επί των πωλήσεων των σερβιτόρων, όχι επί του συνόλου')
   })
 
   it('a capped list says how many of how many', () => {
-    expect(t('reports.cancellations.capped', { shown: '200', total: '3.001' })).toBe('Εμφανίζονται οι 200 πιο πρόσφατες από 3.001')
+    expect(t('reports.cancellations.capped', { shown: '200', total: '3.001' })).toBe('Εμφανίζονται τα 200 πιο πρόσφατα από 3.001')
   })
 
   it('open tables explain the head count, and a table time is a sample', () => {
@@ -451,8 +441,8 @@ describe('the reports copy', () => {
   })
 
   it('writes the elapsed-time forms', () => {
-    expect(t('reports.elapsed.minutes', { m: 34 })).toBe('34 λ')
+    expect(t('reports.elapsed.minutes', { m: 34 })).toBe('34λ')
     expect(t('reports.elapsed.hours', { h: 1, m: '05' })).toBe('1ω 05λ')
-    expect(t('reports.elapsed.days', { d: 2, h: 3 })).toBe('2 ημ. 3ω')
+    expect(t('reports.elapsed.days', { d: 2, h: 3 })).toBe('2ημ 3ω')
   })
 })

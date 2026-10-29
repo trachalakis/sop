@@ -13,16 +13,20 @@ import { count, elapsedText, money, waiterName as nameOf } from './reports.js'
 //  - `guests` is a HEAD COUNT of whoever is sitting there. The overview's guests follow the covers rule (tables that
 //    ate), so they are a different measure and the panel says so rather than leave the two to be compared.
 //  - `table` and `waiter` can both be null.
+//  - The tiles are the API's figures (`count`, `total`, `guests`) and are NEVER recomputed from `rows`: the list is the thing
+//    most likely to be capped one day, and a tile derived from it would then disagree with the API without a word.
+//    The first tile counts ORDERS (two open orders can share a table) and its label says so, so its value is a bare number.
 // `waiterName` is set when the panel is one waiter's (the per-waiter view): it says whose, beside "live".
 const props = defineProps({
   data: { type: Object, required: true },
   waiterName: { type: String, default: '' },
 })
 
-const live = computed(() => (props.waiterName ? t('reports.waiter.only', { name: props.waiterName, note: t('reports.live') }) : t('reports.live')))
+// The title already says "now", so the whole restaurant's panel has nothing to add; one waiter's says whose.
+const live = computed(() => (props.waiterName ? t('reports.openTables.only', { name: props.waiterName }) : ''))
 
 const tiles = computed(() => [
-  { key: 'open', label: t('reports.openTables.open'), value: plural('reports.openTables.orders', props.data.count, { n: count(props.data.count) }) },
+  { key: 'open', label: t('reports.openTables.open'), value: count(props.data.count) },
   { key: 'total', label: t('reports.openTables.onTables'), value: money(props.data.total) },
   { key: 'guests', label: t('reports.openTables.guests'), value: count(props.data.guests) },
 ])
@@ -41,7 +45,7 @@ const lines = computed(() =>
   <section class="bo-rep-panel bo-rep-open" :aria-label="t('reports.openTables.title')">
     <div class="bo-rep-panel__head">
       <h2 class="bo-rep-panel__title">{{ t('reports.openTables.title') }}</h2>
-      <span class="bo-rep-panel__note" data-test="live">{{ live }}</span>
+      <span v-if="live" class="bo-rep-panel__note" data-test="live">{{ live }}</span>
     </div>
 
     <BoEmpty v-if="!lines.length" data-test="empty">{{ t('reports.openTables.empty') }}</BoEmpty>
