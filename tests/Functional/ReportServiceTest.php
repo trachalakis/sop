@@ -183,6 +183,35 @@ final class ReportServiceTest extends DatabaseTestCase
     }
 
     /**
+     * The comparison half carries its own copy of every population predicate, and the test above cannot tell any
+     * of them apart: every row in its comparison window is a table that ate, so `TABLES` and `COVERS` select the
+     * same orders there. This is the window half's drinks-only table (see the guests test), in the comparison
+     * window: its money is table money and not covers money, and its two guests are nobody's covers.
+     *
+     * The ratio this protects is `guestSales.comparison / guests.comparison`, the sales-per-guest delta the screen
+     * prints. With the table in one half and out of the other, last week's figure reads high and nobody sees it.
+     */
+    public function test_a_drinks_only_table_in_the_comparison_window_is_a_table_and_not_covers(): void
+    {
+        $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 2, 'minors' => 0,
+            'lines' => [['unit' => 10.0]]]);
+        // Last Tuesday, inside the comparison window: a table that ate (4 covers, 20.00)...
+        $this->seed(['at' => '2026-02-10 11:00', 'table' => true, 'adults' => 3, 'minors' => 1,
+            'lines' => [['unit' => 20.0]]]);
+        // ...and a table that only drank (2 guests, 6.00): in the tables and their sales, in no covers.
+        $this->seed(['at' => '2026-02-10 12:00', 'table' => true, 'adults' => 2, 'minors' => 0,
+            'lines' => [['unit' => 6.0, 'drink' => true]]]);
+
+        $kpis = $this->overview('today')['kpis'];
+
+        $this->assertEqualsWithDelta(26.0, $kpis['sales']['comparison'], self::EPSILON);
+        $this->assertEqualsWithDelta(26.0, $kpis['tableSales']['comparison'], self::EPSILON);
+        $this->assertSame(2, $kpis['tables']['comparison']);
+        $this->assertSame(4, $kpis['guests']['comparison']);
+        $this->assertEqualsWithDelta(20.0, $kpis['guestSales']['comparison'], self::EPSILON);
+    }
+
+    /**
      * A comparison window with no orders answers `null`, not `0.0`, so the screen can say "no comparison"
      * instead of rendering a delta against a zero that only means "we were shut".
      */
@@ -1488,6 +1517,45 @@ final class ReportServiceTest extends DatabaseTestCase
 
         $this->assertSame([4, 3, 7, 2], array_column($panel['rows'], 'guests'));
         $this->assertSame(16, $panel['guests']);
+    }
+
+    /**
+     * `orders.adults` is nullable, and every pass that counts guests reads it the same way: a null is nobody, and
+     * the order's covers are its minors. Without that the order's money stays in a numerator while its covers
+     * fall out of the denominator (`sum()` skips a null), so sales per guest and items per guest read high with
+     * nothing to say why. The open-tables panel already guarded it (the test above); this pins the other five --
+     * the headline, the hours, the waiters' list and totals, and the pace -- each of which gives a different
+     * answer if its own `adults + minors` is the bare sum.
+     *
+     * The column is `NOT NULL` in the entity, so the state is built with an `UPDATE` inside the transaction.
+     */
+    public function test_a_null_adults_counts_as_nobody_in_every_pass_that_counts_guests(): void
+    {
+        $maria = $this->waiter('Maria');
+        $this->seed(['at' => '2026-02-17 12:00', 'table' => true, 'adults' => 2, 'minors' => 1, 'waiter' => $maria,
+            'lines' => [['unit' => 10.0]]]);
+        $nulled = $this->seed(['at' => '2026-02-17 12:30', 'table' => true, 'adults' => 5, 'minors' => 2,
+            'waiter' => $maria, 'lines' => [['unit' => 20.0, 'quantity' => 3]]]);
+        $this->em->getConnection()->executeStatement(
+            'UPDATE orders SET adults = NULL WHERE id = :id',
+            ['id' => $nulled->getId()]
+        );
+
+        $overview = $this->overview('today');
+        $waiters = $this->waitersView('today', $maria->getId());
+
+        // The headline: 3 + 2 covers over 70.00, not 3 covers over 70.00.
+        $this->assertSame(5, $overview['kpis']['guests']['value']);
+        $this->assertEqualsWithDelta(70.0, $overview['kpis']['guestSales']['value'], self::EPSILON);
+        // Hours: the 12:00 bucket holds both orders.
+        $this->assertSame(5, $this->hoursByHour($overview)[12]['guests']);
+        // The waiters' list and the team figure it is divided against.
+        $this->assertSame([5], array_column($waiters['list'], 'guests'));
+        $this->assertSame(5, $waiters['team']['guests']);
+        $this->assertSame(5, $waiters['selected']['kpis']['guests']['value']);
+        // Pace: four items over five covers, for her and for the team.
+        $this->assertEqualsWithDelta(0.8, $waiters['selected']['pace']['itemsPerGuest']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(0.8, $waiters['selected']['pace']['itemsPerGuest']['team'], self::EPSILON);
     }
 
     // There is deliberately no test of an open order whose `tables` row is missing: `orders.table_id` carries

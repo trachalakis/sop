@@ -128,6 +128,12 @@ use Doctrine\DBAL\Connection;
  *    divides by it, so the payload says what it divided by. The two totals are the same number whenever every
  *    order was keyed by somebody, which is the normal state of this database: exactly one order in 47,756 has
  *    no waiter at all.
+ *    "The same number" is the same to **float summation order** and no closer: the two are the sum of the same
+ *    orders added in a different order, and over the whole of 2025 they read 1266444.7000000090 against
+ *    1266444.6999999976 -- 1.14e-8 apart, 9e-15 in relative terms, with no waiter-less money in the period. A
+ *    test over that much money needs a **relative** tolerance, as the categories note above says; an
+ *    absolute epsilon such as the test file's 1e-9 is one a day or a month stays inside and a year does not,
+ *    and a red from it over a long period is not a defect.
  *  - Every ratio is the **pooled** one -- team sales over team tables -- because `waiterFigures()` is applied
  *    to a waiter's row and to the element-wise sum of every row. The mean of the waiters' own ratios is no
  *    figure the overview shows, and a second expression for the team is how it would get in.
@@ -575,7 +581,7 @@ final class ReportService
                     {$this->inWindow('o')} AS in_window,
                     {$this->inComparison('o')} AS in_comparison,
                     o.table_id,
-                    o.adults + o.minors AS guests,
+                    COALESCE(o.adults, 0) + COALESCE(o.minors, 0) AS guests,
                     {$this->drinksOnly('o')} AS drinks_only,
                     {$total} AS total
                 FROM orders o
@@ -761,7 +767,7 @@ final class ReportService
                 SELECT
                     wo.user_id AS waiter,
                     wo.table_id,
-                    wo.adults + wo.minors AS guests,
+                    COALESCE(wo.adults, 0) + COALESCE(wo.minors, 0) AS guests,
                     {$this->drinksOnly('wo')} AS drinks_only,
                     {$total} AS total,
                     (
@@ -899,7 +905,7 @@ final class ReportService
                 SELECT
                     po.user_id = CAST(:waiter AS int) AS mine,
                     po.table_id,
-                    po.adults + po.minors AS guests,
+                    COALESCE(po.adults, 0) + COALESCE(po.minors, 0) AS guests,
                     {$this->drinksOnly('po')} AS drinks_only,
                     {$minutes} AS minutes,
                     pa.items,
@@ -1160,7 +1166,7 @@ final class ReportService
                 SELECT
                     EXTRACT(HOUR FROM o.created_at AT TIME ZONE CAST(:timezone AS text))::int AS hour,
                     o.table_id,
-                    o.adults + o.minors AS guests,
+                    COALESCE(o.adults, 0) + COALESCE(o.minors, 0) AS guests,
                     {$this->drinksOnly('o')} AS drinks_only,
                     {$total} AS total
                 FROM orders o
