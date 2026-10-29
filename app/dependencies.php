@@ -297,7 +297,7 @@ return function (ContainerBuilder $containerBuilder) {
         ReportService::class => function (ContainerInterface $c) {
             // The Reports page's aggregates are SQL, so the service takes the connection rather than the
             // EntityManager: nothing it answers is a hydrated entity.
-            return new ReportService($c->get(EntityManager::class)->getConnection());
+            return new ReportService($c->get(Connection::class));
         },
         TakeOutOrderFactory::class => function (ContainerInterface $c) {
             return new TakeOutOrderFactory(

@@ -8,7 +8,6 @@ use Application\Http\JsonResponse;
 use Application\Services\ReportPeriod;
 use Application\Services\ReportService;
 use DateTimeImmutable;
-use DateTimeZone;
 use Doctrine\DBAL\Connection;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -21,6 +20,9 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * Cost is fixed whatever the period holds: the overview is 7 statements, the per-waiter view 6, and a requested
  * waiter and/or menu adds exactly one more -- a single statement that checks every id given, as two `EXISTS`
  * columns when both are. So the overview with a menu or a waiter is 8, and the per-waiter view with a waiter 7.
+ *
+ * `filters.waiter` is the waiter the figures are *about*: it is null on the overview, which reports everybody,
+ * whatever the query string carried (`ReportScope` drops it there, for this action and the CSV export alike).
  *
  * Two ids are checked against the database, by `ReportScope` (shared with the CSV export), and they are treated
  * differently on purpose. A `waiter` that nobody has ever been is a 422, because the figures would be attributed
@@ -49,7 +51,7 @@ final class ListReport
     {
         // Two ids are the database's to vouch for (`ReportScope`): an unknown waiter is a 422, an unknown menu is
         // "all menus".
-        $query = ReportScope::resolve(ReportQuery::parse($request->getQueryParams(), new DateTimeImmutable('now', new DateTimeZone(ReportPeriod::TIMEZONE))), $this->connection);
+        $query = ReportScope::ask($request->getQueryParams(), $this->connection);
         $errors = $query['errors'];
 
         if ($errors !== []) {

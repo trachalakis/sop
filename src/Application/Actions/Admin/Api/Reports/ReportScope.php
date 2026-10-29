@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Application\Actions\Admin\Api\Reports;
 
+use Application\Services\ReportPeriod;
+use DateTimeImmutable;
+use DateTimeZone;
 use Doctrine\DBAL\Connection;
 
 /**
@@ -17,14 +20,44 @@ use Doctrine\DBAL\Connection;
  *
  * At most one statement, however many of the two were given: two `EXISTS` columns in one SELECT. None when neither
  * was.
+ *
+ * It is also the one place a request becomes a question: {@see self::ask()} builds "now" in Athens, parses the
+ * query string and resolves it, so a caller cannot forget the zone (it was forgotten once, and commit 6e61137
+ * existed to fix it) or the resolution. Nothing else calls `ReportQuery::parse()`.
+ *
+ * And it is where a `waiter` that means nothing is dropped. The key is **validated** on every view (a typo is a
+ * 422 whatever the view), but only the per-waiter view *uses* it: the overview reports everybody, so on any other
+ * view `waiterId` comes back null. The CSV export has no view of its own and takes the same question as the page
+ * beside it, so a hand-typed `?view=overview&waiter=39` cannot make it export one person's orders under an
+ * overview that reports everybody's. That is spec 1.3's agreement requirement kept in the layer all three
+ * callers share, and not by the front end happening never to send the pair.
  */
 final class ReportScope
 {
+    /** "Now" in the zone every reporting figure is computed in; nothing in the application sets PHP's default. */
+    public static function now(): DateTimeImmutable
+    {
+        return new DateTimeImmutable('now', new DateTimeZone(ReportPeriod::TIMEZONE));
+    }
+
+    /**
+     * A request's query string as a resolved question: parsed against `$now`, then vouched for by the database.
+     * `$now` is the caller's only when it asks twice and must ask both times of the same instant.
+     *
+     * @param array<string, mixed> $params the raw query parameters
+     * @return array{period: ReportPeriod, view: string, menuId: ?int, waiterId: ?int, errors: array<string, string>}
+     */
+    public static function ask(array $params, Connection $connection, ?DateTimeImmutable $now = null): array
+    {
+        return self::resolve(ReportQuery::parse($params, $now ?? self::now()), $connection);
+    }
+
     /**
      * @param array{period: \Application\Services\ReportPeriod, view: string, menuId: ?int, waiterId: ?int, errors: array<string, string>} $query
      *        a `ReportQuery::parse()` result
      * @return array{period: \Application\Services\ReportPeriod, view: string, menuId: ?int, waiterId: ?int, errors: array<string, string>}
-     *         the same, with an unknown menu turned into `null` and an unknown waiter added to `errors`
+     *         the same, with an unknown menu turned into `null`, an unknown waiter added to `errors`, and any
+     *         waiter dropped on a view that has none
      */
     public static function resolve(array $query, Connection $connection): array
     {
@@ -38,6 +71,10 @@ final class ReportScope
         }
         if ($query['menuId'] !== null && !$known['menu']) {
             $query['menuId'] = null;
+        }
+        // Checked above whatever the view, used only where there is a waiter to select (see the class note).
+        if ($query['view'] !== 'waiters') {
+            $query['waiterId'] = null;
         }
 
         return $query;

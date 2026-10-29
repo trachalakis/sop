@@ -32,7 +32,12 @@ final class ReportPeriod
      */
     public const TIMEZONE = 'Europe/Athens';
 
-    /** Orders before this are in the old price format (spec 0.1.1) and cannot be reported. */
+    /**
+     * Orders before this are in the old price format (spec 0.1.1) and cannot be reported.
+     *
+     * Twin of `FORMAT_CHANGED_AT` in migrations/convert_2023_order_entries_to_current_price_format.php, which is
+     * standalone and cannot load this class: the same date, written twice. Change one and go and change the other.
+     */
     public const FORMAT_CHANGED_AT = '2024-01-01';
 
     public const PERIODS = ['today', 'yesterday', 'week', 'month', 'custom'];
@@ -178,6 +183,17 @@ final class ReportPeriod
     public static function lastTradingDay(DateTimeImmutable $end): DateTimeImmutable
     {
         return self::tradingDayStart($end);
+    }
+
+    /**
+     * The trading day (05:00) an instant falls in. The export's filename names a range's first day with this, from
+     * the **clipped** start: a range clipped to the format change starts at 00:00 on 2024-01-01, which is the tail
+     * of 2023-12-31's trading day, and a name that said "2024-01-01" would read backwards against a label whose
+     * last day is the 31st. A start is never after its end, so the day of one is never after the day of the other.
+     */
+    public static function tradingDayOf(DateTimeImmutable $instant): DateTimeImmutable
+    {
+        return self::tradingDayStart($instant);
     }
 
     /** 0 = Monday ... 6 = Sunday. */

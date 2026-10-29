@@ -279,11 +279,14 @@ final class ReportsApiTest extends ApiTestCase
         $top = $this->ok(self::RANGE + ['view' => 'waiters'])['waiters'];
         $this->assertSame($nikos->getId(), $top['selected']['id']);
 
-        // The overview takes no waiter: the key is checked and then not used.
+        // The overview takes no waiter: the key is checked and then not used, and the payload does not claim the
+        // figures are about her (`filters.waiter` is what the figures are about, and they are everybody's).
         $overview = $this->ok(self::RANGE + ['waiter' => (string) $maria->getId()]);
         $this->assertArrayNotHasKey('waiters', $overview);
         $this->assertEqualsWithDelta(100.0, $overview['overview']['kpis']['sales']['value'], 1e-9);
-        $this->assertSame($maria->getId(), $overview['filters']['waiter']);
+        $this->assertNull($overview['filters']['waiter']);
+        $this->assertSame($maria->getId(), $asked['selected']['id'], 'and on the per-waiter view it is the waiter');
+        $this->assertSame($maria->getId(), $this->ok(self::RANGE + ['view' => 'waiters', 'waiter' => (string) $maria->getId()])['filters']['waiter']);
     }
 
     // ---------------------------------------------------------------- cancellations: who keyed the order
@@ -949,6 +952,25 @@ final class ReportsApiTest extends ApiTestCase
         $this->assertSame('attachment; filename="orders-2026-02-16.csv"', $oneDay->getHeaderLine('Content-Disposition'));
     }
 
+    /**
+     * A range that starts before the format change is clipped to 2024-01-01 00:00, which is the tail of
+     * 2023-12-31's trading day. The name was built from the clipped start's calendar date and read
+     * `orders-2024-01-01_2023-12-31.csv`, backwards, beside a label that reads "20 - 31 Dec 2023". The first day is
+     * the clipped start's trading day, so a name can never read backwards.
+     */
+    public function test_a_clipped_range_is_named_forwards(): void
+    {
+        $clippedToOneDay = $this->export(['period' => 'custom', 'from' => '2023-12-20', 'to' => '2023-12-31']);
+        $this->assertSame('attachment; filename="orders-2023-12-31.csv"', $clippedToOneDay->getHeaderLine('Content-Disposition'));
+
+        $straddling = $this->export(['period' => 'custom', 'from' => '2023-12-20', 'to' => '2024-01-03']);
+        $this->assertSame('attachment; filename="orders-2023-12-31_2024-01-03.csv"', $straddling->getHeaderLine('Content-Disposition'));
+
+        // An unclipped start is its own trading day, as it always was.
+        $inside = $this->export(['period' => 'custom', 'from' => '2024-01-02', 'to' => '2024-01-03']);
+        $this->assertSame('attachment; filename="orders-2024-01-02_2024-01-03.csv"', $inside->getHeaderLine('Content-Disposition'));
+    }
+
     public function test_the_menu_filter_keeps_only_orders_with_a_line_in_that_menu(): void
     {
         $f = $this->exportFixture();
@@ -966,16 +988,46 @@ final class ReportsApiTest extends ApiTestCase
         $f = $this->exportFixture();
         $times = static fn(array $rows): array => array_column(array_slice($rows, 1), 1);
 
-        $this->assertSame(['2026-02-16 12:00'], $times($this->csvRows($this->export(self::RANGE + ['waiter' => (string) $f['maria']->getId()]), 1)));
-        $this->assertSame(['2026-02-18 01:30'], $times($this->csvRows($this->export(self::RANGE + ['waiter' => (string) $f['nikos']->getId()]), 1)));
-        $gone = $this->csvRows($this->export(self::RANGE + ['waiter' => (string) $f['gone']]), 1);
+        $waiters = self::RANGE + ['view' => 'waiters'];
+
+        $this->assertSame(['2026-02-16 12:00'], $times($this->csvRows($this->export($waiters + ['waiter' => (string) $f['maria']->getId()]), 1)));
+        $this->assertSame(['2026-02-18 01:30'], $times($this->csvRows($this->export($waiters + ['waiter' => (string) $f['nikos']->getId()]), 1)));
+        $gone = $this->csvRows($this->export($waiters + ['waiter' => (string) $f['gone']]), 1);
         $this->assertSame(['2026-02-16 13:00'], $times($gone));
         $this->assertSame('#' . $f['gone'], $gone[1][3]);
         // Both filters together intersect: Nikos has no order in menu A.
         $this->assertSame(
             [self::EXPORT_HEADER],
-            $this->csvRows($this->export(self::RANGE + ['waiter' => (string) $f['nikos']->getId(), 'menu' => (string) $f['menuA']]), 0)
+            $this->csvRows($this->export($waiters + ['waiter' => (string) $f['nikos']->getId(), 'menu' => (string) $f['menuA']]), 0)
         );
+    }
+
+    /**
+     * The export and the overview beside it must be the same orders (spec 1.3). `waiter` means something on the
+     * per-waiter view only, and the overview ignores it, so the export must too: a hand-typed
+     * `?view=overview&waiter=N` exported one waiter's orders under an overview that reported everybody's.
+     * The default view is the overview, so a bare `?waiter=N` is the same question.
+     */
+    public function test_a_waiter_on_the_overview_exports_everybody_as_the_overview_reports_everybody(): void
+    {
+        $f = $this->exportFixture();
+        $maria = (string) $f['maria']->getId();
+
+        foreach ([['view' => 'overview'], []] as $view) {
+            $rows = $this->csvRows($this->export(self::RANGE + $view + ['waiter' => $maria]), 5);
+            $this->assertCount(6, $rows, 'header and all five orders');
+        }
+        // The same question, answered by the overview, is everybody's: the two agree on the money, to the cent.
+        $overview = $this->ok(self::RANGE + ['view' => 'overview', 'waiter' => $maria])['overview']['kpis']['sales']['value'];
+        $exported = array_sum(array_map(
+            static fn(array $row): float => (float) str_replace(',', '.', $row[7]),
+            array_slice($this->csvRows($this->export(self::RANGE + ['view' => 'overview', 'waiter' => $maria]), 5), 1)
+        ));
+        $this->assertEqualsWithDelta($overview, $exported, 1e-9);
+        // The waiter is still checked on the overview, as the endpoint does: a typo is a 422 whatever the view.
+        $this->assertSame(422, $this->export(self::RANGE + ['view' => 'overview', 'waiter' => '999999'])->getStatusCode());
+        // And on the per-waiter view it is the one person's orders, which is what that screen shows.
+        $this->csvRows($this->export(self::RANGE + ['view' => 'waiters', 'waiter' => $maria]), 1);
     }
 
     public function test_an_unknown_menu_is_every_menu_and_an_unknown_waiter_is_a_422(): void

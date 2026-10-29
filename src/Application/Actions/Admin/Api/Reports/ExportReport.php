@@ -7,8 +7,6 @@ namespace Application\Actions\Admin\Api\Reports;
 use Application\Http\JsonResponse;
 use Application\Services\ReportPeriod;
 use Application\Services\ReportService;
-use DateTimeImmutable;
-use DateTimeZone;
 use Doctrine\DBAL\Connection;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -16,8 +14,10 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 /**
  * `GET /admin/api/reports/export`: the period's orders as CSV, one row each -- order id, time, table, waiter, adults,
  * minors, items, total -- for the same query string as `GET /admin/api/reports` (spec 1.4, parsed by `ReportQuery` and
- * vouched for by `ReportScope`, so the two cannot disagree about what a query means). The view is ignored: an
- * export has no views. A refused query is the same 422 JSON, never a CSV with an error in it.
+ * vouched for by `ReportScope`, so the two cannot disagree about what a query means). An export has no views of its
+ * own, but it follows the view's rule about `waiter`: on any view but the per-waiter one the key means nothing and
+ * `ReportScope` drops it, so the file is always the orders the overview beside it reports, never one person's.
+ * A refused query is the same 422 JSON, never a CSV with an error in it.
  *
  * Cost: one statement for the rows however many orders there are, plus the one existence check when a waiter
  * and/or a menu was asked for. A period before the cutoff exports the header row and nothing else, with no
@@ -82,7 +82,7 @@ final class ExportReport
 
     public function __invoke(Request $request, Response $response): Response
     {
-        $query = ReportScope::resolve(ReportQuery::parse($request->getQueryParams(), new DateTimeImmutable('now', new DateTimeZone(ReportPeriod::TIMEZONE))), $this->connection);
+        $query = ReportScope::ask($request->getQueryParams(), $this->connection);
         if ($query['errors'] !== []) {
             return JsonResponse::error($response, 422, 'validation', 'Μη έγκυρα στοιχεία', $query['errors']);
         }
@@ -124,8 +124,10 @@ final class ExportReport
     }
 
     /**
-     * `orders-2026-02-16_2026-02-17.csv`, or `orders-2026-02-16.csv` for a single day. The last day is the trading
-     * day the window's end belongs to, decided by {@see ReportPeriod::lastTradingDay()} -- the very call the
+     * `orders-2026-02-16_2026-02-17.csv`, or `orders-2026-02-16.csv` for a single day. Each end is the trading day
+     * the window's edge belongs to -- the first from the **clipped** start, so a range clipped to the format change
+     * (00:00 on 2024-01-01, the tail of 2023-12-31's day) cannot be named backwards -- the last being the day the
+     * window's end belongs to, decided by {@see ReportPeriod::lastTradingDay()} -- the very call the
      * period's label names its last day with, so the filename and the label are one decision and cannot drift
      * apart. (The end is not always a day's own 02:00: for today, the week and the month it is "now", and a
      * "now" before 05:00 belongs to the day before. Subtracting a fixed five hours would be a second copy of
@@ -134,7 +136,7 @@ final class ExportReport
      */
     private static function filename(ReportPeriod $period): string
     {
-        $first = $period->start->format('Y-m-d');
+        $first = ReportPeriod::tradingDayOf($period->start)->format('Y-m-d');
         $last = ReportPeriod::lastTradingDay($period->end)->format('Y-m-d');
 
         return 'orders-' . ($first === $last ? $first : $first . '_' . $last) . '.csv';

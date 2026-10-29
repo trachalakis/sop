@@ -5,11 +5,7 @@ declare(strict_types=1);
 namespace Application\Actions\Admin;
 
 use Application\Actions\Admin\Api\Reports\ListReport;
-use Application\Actions\Admin\Api\Reports\ReportQuery;
 use Application\Actions\Admin\Api\Reports\ReportScope;
-use Application\Services\ReportPeriod;
-use DateTimeImmutable;
-use DateTimeZone;
 use Doctrine\DBAL\Connection;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -19,8 +15,9 @@ use Slim\Views\Twig;
  * The Reports page: the API's own payload for the URL's question, and the menus the filter offers, embedded as Vue
  * props (`{data, menus}`; `data` already carries `filters`, so there is no second copy of them to disagree).
  *
- * The question is `ReportQuery::parse()` and `ReportScope::resolve()`, the same two the endpoint and the CSV export
- * ask, and the payload is `ListReport::payload()`, so the first paint and every later read serve one shape.
+ * The question is `ReportScope::ask()` (which is `ReportQuery::parse()` and `ReportScope::resolve()`), the same call
+ * the endpoint and the CSV export make, and the payload is `ListReport::payload()`, so the first paint and every
+ * later read serve one shape.
  *
  * What differs from the endpoint is what a refusal does. An endpoint answers 422 to a date it cannot read; a page is
  * reached by a bookmark and by hand-edited URLs, and opens on something instead (spec 1.4, and the Languages page
@@ -29,9 +26,9 @@ use Slim\Views\Twig;
  * `period`, `view` and `menu` are sanitised by the parser itself, which also reads an array where a string belongs
  * (`?period[]=x`) as no value at all. Nothing refused or malformed is ever handed to a query.
  *
- * "Now" is built with the explicit zone: nothing in this application sets PHP's default timezone, and a bare
- * `new DateTimeImmutable()` would shift every trading day on a host whose php.ini differs (`ListReport` and
- * `ExportReport` do the same).
+ * "Now" comes from `ReportScope::now()`, which builds it in the explicit zone: nothing in this application sets
+ * PHP's default timezone, and a bare `new DateTimeImmutable()` would shift every trading day on a host whose
+ * php.ini differs. It is the one place the zone is chosen, for this page, `ListReport` and `ExportReport` alike.
  *
  * A period before the format cutoff is not an error: it renders, with `period.reportable` false, and the screen says
  * why instead of printing zeroes.
@@ -47,8 +44,7 @@ final class Reports
 
     public function __invoke(Request $request, Response $response): Response
     {
-        $now = new DateTimeImmutable('now', new DateTimeZone(ReportPeriod::TIMEZONE));
-        [$query, $raw] = $this->question($request->getQueryParams(), $now);
+        [$query, $raw] = $this->question($request->getQueryParams());
 
         return $this->twig->render($response, 'admin/bo_skeleton.twig', [
             'section' => 'reports',
@@ -70,16 +66,18 @@ final class Reports
      * @param array<string, mixed> $raw
      * @return array{0: array, 1: array<string, mixed>}
      */
-    private function question(array $raw, DateTimeImmutable $now): array
+    private function question(array $raw): array
     {
-        $query = ReportScope::resolve(ReportQuery::parse($raw, $now), $this->connection);
+        // One instant for both asks, so a refused question and its repair cannot straddle a trading-day boundary.
+        $now = ReportScope::now();
+        $query = ReportScope::ask($raw, $this->connection, $now);
         if ($query['errors'] === []) {
             return [$query, $raw];
         }
 
         $raw = self::without($raw, array_keys($query['errors']));
 
-        return [ReportScope::resolve(ReportQuery::parse($raw, $now), $this->connection), $raw];
+        return [ReportScope::ask($raw, $this->connection, $now), $raw];
     }
 
     /**
