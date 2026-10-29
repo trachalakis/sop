@@ -96,6 +96,7 @@ use Application\Actions\Admin\PrinterRequestsData;
 use Application\Actions\Admin\PrintJobs;
 use Application\Actions\Admin\PrintMenu;
 use Application\Actions\Admin\Report;
+use Application\Actions\Admin\Reports;
 use Application\Actions\Admin\Scans;
 use Application\Actions\Admin\PrintRecipe;
 use Application\Actions\Admin\Recipes;
@@ -324,6 +325,7 @@ return function (App $app, $container) {
         $group->map(['GET', 'POST'], '/print-jobs/delete', DeletePrintJob::class);
 
         $group->get('/report', Report::class);
+        $group->get('/reports', Reports::class);
         $group->get('/predict', Predict::class);
 
         $group->post('/graph-ql', GraphQl::class);

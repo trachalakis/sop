@@ -59,6 +59,7 @@ Output goes to `public/assets/admin/dist/` (gitignored). Twig reads the manifest
 - Recipes page: `/admin/recipes?recipe=&item=` is the Vue section `frontend/src/admin/sections/recipes/`; costs come from `Domain\Services\RecipeCostService` (quantities are base units — g/ml/pc — converted through `supplies.base_quantity`); the print view stays legacy.
 - Staff page: `/admin/staff?tab=&person=&role=&q=` is the Vue section `frontend/src/admin/sections/staff/`; roles are many per person and double as work-schedule slots, the PIN is the password (`User::setPassword()`), and the permission matrix edits `user_permissions.allowed_roles` (`webmaster` bypasses it entirely). `/admin/users`, `/admin/roles` and `/admin/permissions` redirect here.
 - Languages page: `/admin/languages?tab=&q=&only=&page=` is the Vue section `frontend/src/admin/sections/languages/`; a language's identity is its row, not its two-letter code, so variants like `pt_PT`/`pt_BR` are separate languages; interface strings live in `po_strings` and resolve through `Application\Services\Translator`, falling back to the label, which is the Greek source text; `|_` takes a literal only.
+- Reports page: `/admin/reports?view=&period=&from=&to=&menu=&waiter=` is the Vue section `frontend/src/admin/sections/reports/` (action `Application\Actions\Admin\Reports`, props `{data, menus}`; `data` is the `GET /admin/api/reports` payload, built by `Api\Reports\ListReport::payload()`, and a query the endpoint would 422 opens on today instead); figures come from `Application\Services\ReportService` over `ReportPeriod`, whose trading day runs 05:00 to 02:00 in `Europe/Athens` (build every "now" with that zone, since nothing sets PHP's default) and which does not report before `ReportPeriod::FORMAT_CHANGED_AT` (orders from before it cannot be priced: the screen says so with `period.reportable`/`formatChangedAt` instead of drawing zeroes; the live open-tables panel is the one thing it still shows). `/admin/api/reports/export` is the CSV (`ExportReport`), Print is `window.print()` against the `@media print` rules in `components.css`, and `/admin/report` stays as the legacy single-day page, linked from the sidebar as "Αναφορά ημέρας".
 
 ## Environment Configuration
 
@@ -116,6 +117,12 @@ Languages (2026-10-25) — run in this order:
 ddev exec php migrations/add_language_default_position_and_translation_keys.php   # first: the Language entity maps the new columns, so every page that loads a language fails without it
 ddev exec php migrations/sync_po_strings.php                                      # fills the string store from the catalogue; the |_ filter reads it
 ddev exec php migrations/add_api_permissions_for_languages.php                    # grants the languages and strings API paths to the roles allowed on /admin/languages
+```
+
+Reports (2026-10-28):
+
+```bash
+ddev exec php migrations/add_api_permissions_for_reports.php   # grants /admin/api/reports (the CSV export matches it too) and /admin/reports to the roles allowed on /admin/report; on a fresh install that is nobody, so it adds the two rows with no roles and says so, and the page is webmaster-only until the Staff page's permission matrix grants it
 ```
 
 Shared helper: `migrations/lib/migration_bootstrap.php` (env, PDO, `--dry-run`).

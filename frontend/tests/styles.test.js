@@ -502,12 +502,19 @@ describe('design system css', () => {
     it('pins every flow, wrap, alignment and positioning declaration of the panels exactly', () => {
       const LAYOUT = ['display', 'flex-direction', 'flex-wrap', 'align-items', 'justify-content', 'text-align', 'direction', 'position', 'order', 'float', 'writing-mode', 'align-self', 'justify-self', 'grid-auto-flow', 'inset']
       const found = {}
-      for (const m of css().matchAll(/(?:^|\n)([ \t]*)(\.bo-rep-[^{]*)\{([^}]*)\}/g)) {
-        const key = (m[1] ? '@phone ' : '') + m[2].trim()
-        expect(found[key], `${key} is declared twice`).toBeUndefined()
-        const d = decls(m[3])
-        found[key] = Object.fromEntries(LAYOUT.filter((p) => p in d).map((p) => [p, d[p]]))
+      // `@media print` blocks are read apart from the screen rules: their rules are indented like the phone block's, and
+      // a print rule must neither pass for a phone rule nor collide with the screen rule of the same selector.
+      const PRINT = /@media print \{[\s\S]*?\n\}/g
+      const scan = (text, indented) => {
+        for (const m of text.matchAll(/(?:^|\n)([ \t]*)(\.bo-rep-[^{]*)\{([^}]*)\}/g)) {
+          const key = (indented ? '@print ' : m[1] ? '@phone ' : '') + m[2].trim()
+          expect(found[key], `${key} is declared twice`).toBeUndefined()
+          const d = decls(m[3])
+          found[key] = Object.fromEntries(LAYOUT.filter((p) => p in d).map((p) => [p, d[p]]))
+        }
       }
+      scan(css().replace(PRINT, ''), false)
+      for (const block of css().match(PRINT) || []) scan(block, true)
       const column = { display: 'flex', 'flex-direction': 'column' }
       expect(found).toEqual({
         '.bo-rep-panel': column,
@@ -594,6 +601,15 @@ describe('design system css', () => {
         '@phone .bo-rep-wd__split--panels': {},
         '@phone .bo-rep-cats__list': {},
         '@phone .bo-rep-open__row': {},
+        // The page itself.
+        '.bo-rep-page': column,
+        '.bo-rep-body': column,
+        '.bo-rep-body.is-loading': {},
+        '.bo-rep-pair': { display: 'grid', 'align-items': 'start' },
+        '.bo-rep-note': {},
+        '.bo-rep-banner': { display: 'flex', 'align-items': 'center', 'flex-wrap': 'wrap' },
+        '@print .bo-rep-body.is-loading': {},
+        '@print .bo-rep-cancels__list': {},
       })
     })
 
@@ -707,6 +723,105 @@ describe('design system css', () => {
           for (const [property, value] of Object.entries(d)) expect(value, `${property} in ${selector}`).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i)
         }
         expect(wd().length).toBeGreaterThan(25)
+      })
+    })
+  })
+
+  // The page that composes the panels (ReportsApp.vue). jsdom applies no stylesheet, so what the page does when it is
+  // PRINTED, and how it dims what it is replacing, can only be read here.
+  describe('the reports page', () => {
+    const css = () => read('components.css')
+    const PRINT = /@media print \{[\s\S]*?\n\}/g
+    const decls = (declarations) =>
+      Object.fromEntries(
+        declarations.split(';').map((d) => d.trim()).filter(Boolean).map((d) => [d.slice(0, d.indexOf(':')).trim(), d.slice(d.indexOf(':') + 1).trim()]),
+      )
+    const screen = () => css().replace(PRINT, '')
+    const ruleIn = (text, selector) => {
+      const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const found = [...text.matchAll(new RegExp(`(?:^|\\n)[ \\t]*${escaped}\\s*\\{([^}]*)\\}`, 'g'))].map((m) => decls(m[1]))
+      expect(found.length, selector).toBe(1)
+      return found[0]
+    }
+    const printRules = () => {
+      const out = []
+      for (const block of css().match(PRINT) || []) {
+        for (const m of block.matchAll(/(?:^|\n)[ \t]+([^{\n]+)\{([^}]*)\}/g)) out.push({ selectors: m[1].split(',').map((x) => x.trim()), d: decls(m[2]) })
+      }
+      return out
+    }
+    const printRule = (selector) => {
+      const found = printRules().filter((r) => r.selectors.includes(selector))
+      expect(found.length, `${selector} in a print block`).toBe(1)
+      return found[0].d
+    }
+
+    it('puts two panels side by side from 320px each and stacks them below that, without overflowing a narrower container', () => {
+      expect(ruleIn(css(), '.bo-rep-pair')['grid-template-columns']).toBe('repeat(auto-fit, minmax(min(320px, 100%), 1fr))')
+      expect(ruleIn(css(), '.bo-rep-pair').gap).toBe('16px')
+    })
+
+    it('dims the figures an answer is replacing, and neither hides nor blanks them', () => {
+      const d = ruleIn(screen(), '.bo-rep-body.is-loading')
+      expect(Number(d.opacity)).toBeGreaterThan(0.3)
+      expect(Number(d.opacity)).toBeLessThan(1)
+      for (const property of ['display', 'visibility', 'height', 'max-height', 'overflow', 'pointer-events']) expect(d, property).not.toHaveProperty(property)
+    })
+
+    it('draws the failure notice from the tokens and writes no raw colour in the page\'s own rules', () => {
+      const banner = ruleIn(css(), '.bo-rep-banner')
+      expect(banner.background).toBe('var(--bo-red-bg)')
+      expect(banner.color).toBe('var(--bo-red-text)')
+      for (const selector of ['.bo-rep-page', '.bo-rep-body', '.bo-rep-pair', '.bo-rep-note', '.bo-rep-banner']) {
+        for (const [property, value] of Object.entries(ruleIn(css(), selector))) expect(value, `${property} in ${selector}`).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i)
+      }
+    })
+
+    describe('printing', () => {
+      it('hides the sidebar, the toast and the overlays', () => {
+        const d = printRule('.bo-sidebar')
+        expect(d.display).toBe('none !important')
+        for (const selector of ['.bo-toast', '.bo-drawer', '.bo-modal']) expect(printRule(selector).display, selector).toBe('none !important')
+      })
+
+      it('hides the view tabs, both header buttons, the period and menu rows, and the notices, and says nothing else is hidden', () => {
+        const hidden = printRules().filter((r) => r.d.display === 'none !important').flatMap((r) => r.selectors).sort()
+        expect(hidden).toEqual([
+          '.bo-drawer', '.bo-modal', '.bo-rep-banner', '.bo-reports-bar .bo-header__actions', '.bo-reports-bar__row:not(:first-child)', '.bo-reports-bar__views', '.bo-sidebar', '.bo-toast',
+        ])
+      })
+
+      it('keeps the title and the period text on the paper: only the rows after the first are hidden, never the bar or its heading', () => {
+        for (const selector of ['.bo-reports-bar', '.bo-header', '.bo-header__title', '.bo-header__summary', '.bo-reports-bar__row']) {
+          expect(printRules().flatMap((r) => r.selectors), selector).not.toContain(selector)
+        }
+        // The first row is the one with the h1, the period text and the view tabs (PeriodBar.vue's template order).
+        expect(printRules().flatMap((r) => r.selectors)).toContain('.bo-reports-bar__row:not(:first-child)')
+      })
+
+      it('does not break a card across two pages', () => {
+        const rule = printRules().find((r) => r.selectors.includes('.bo-kpi'))
+        expect(rule.selectors.sort()).toEqual(['.bo-hours', '.bo-kpi', '.bo-rep-panel'])
+        expect(rule.d['break-inside']).toBe('avoid')
+      })
+
+      it('prints the whole cancellation list, not the first 520px of it, and prints no dimming', () => {
+        const list = printRule('.bo-rep-cancels__list')
+        expect(list['max-height']).toBe('none')
+        expect(list.overflow).toBe('visible')
+        expect(printRule('.bo-rep-body.is-loading').opacity).toBe('1')
+      })
+
+      it('lets the shell paginate: a flex row does not break across pages in every browser', () => {
+        expect(printRule('.bo-shell').display).toBe('block')
+      })
+
+      it('puts every one of those rules inside a print block and none of them on the screen', () => {
+        const on = screen()
+        expect(on).not.toMatch(/\.bo-reports-bar__views[^{]*\{[^}]*display:\s*none/)
+        expect(on).not.toMatch(/\.bo-rep-banner[^{]*\{[^}]*display:\s*none/)
+        expect(on).not.toMatch(/break-inside/)
+        expect(ruleIn(on, '.bo-rep-cancels__list')['max-height']).toBe('520px')
       })
     })
   })

@@ -570,6 +570,8 @@ export default {
     print: 'Εκτύπωση αναφοράς ημέρας',
     loading: 'Φόρτωση αναφοράς…',
     failed: 'Δεν ήταν δυνατή η φόρτωση της αναφοράς',
+    // The button beside `failed`: the owner's only way to ask again, since pressing the selected tab asks nothing.
+    retry: 'Δοκιμάστε ξανά',
     live: 'ζωντανά',
     empty: {
       period: 'Καμία παραγγελία · {period}',
