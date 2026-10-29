@@ -13,8 +13,13 @@ declare(strict_types=1);
  * This migration backfills `menu_item_price` from `price` so the current code reads the old era correctly.
  * `migrations/lib/old_price_format.php` holds the arithmetic and explains why the conversion is possible.
  *
- *   ddev exec php migrations/convert_2023_order_entries_to_current_price_format.php --dry-run
+ *   ddev exec php migrations/convert_2023_order_entries_to_current_price_format.php --dry-run --force
  *   ddev exec php migrations/convert_2023_order_entries_to_current_price_format.php
+ *
+ * The rehearsal is `--dry-run --force`, not `--dry-run` alone. On this install `--dry-run` by itself exits 1: the two
+ * quantity-0 rows below block before the verification step, so a rehearsal without `--force` never reaches the
+ * thing it exists to check. With `--force` it runs every step, reports the counts and rolls back (101,900 rows,
+ * 100,289 converted, 101,898 reproducing their stored total).
  *
  * What it does NOT do:
  *
@@ -38,6 +43,9 @@ require __DIR__ . '/lib/old_price_format.php';
 
 $force = in_array('--force', $argv, true);
 
+// Twin of `ReportPeriod::FORMAT_CHANGED_AT` (src/Application/Services/ReportPeriod.php): two definitions of the one
+// date that decides what is reportable, because this script is standalone and does not load the application's
+// autoloader. Change one and go and change the other.
 // The spec's constant (docs/superpowers/specs/2026-10-27-reports-page-design.md §0.1.1). Any date inside the
 // six-month hole is equivalent, and a constant is used rather than detecting `menu_item_price = 0`, which would
 // silently change behaviour the day a row is backfilled by hand.
