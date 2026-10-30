@@ -27,10 +27,10 @@ use Tests\Support\DatabaseTestCase;
  * hand-set failure with no `failed_at` would be invisible on `/admin/print-jobs` the moment it was saved, which is
  * exactly the bug the column exists to fix, so it is covered here instead.
  *
- * Putting a job back to pending goes through `PrintJob::requeue()`, which resets what the retry ceiling rests on. Before
- * it did, a job re-pended with `attempts` still at the ceiling was re-failed by the very next poll, and the button did
- * nothing: `test_a_requeued_job_survives_the_next_poll` is the assertion that would have caught it, because it looks
- * AFTER a poll rather than straight after the save.
+ * Putting a job back to pending from any other status goes through `PrintJob::requeue()`, which resets what the retry
+ * ceiling rests on; a job that is already pending is left as it is. Before it did, a job re-pended with `attempts` still
+ * at the ceiling was re-failed by the very next poll, and the button did nothing: the two `..._survives_the_next_poll`
+ * tests are the assertions that would have caught it, because they look AFTER a poll rather than straight after the save.
  */
 final class UpdatePrintJobTest extends DatabaseTestCase
 {
@@ -104,16 +104,40 @@ final class UpdatePrintJobTest extends DatabaseTestCase
 
     public function test_a_requeued_job_survives_the_next_poll(): void
     {
-        // Shaped like the failure this fixes: out of attempts, last handed out hours ago, failed by the retry ceiling.
-        // Created 47 hours ago on purpose: nextFor() refuses anything older than 48, so an older fixture (the live
-        // queue's 37 are all months old) would be re-failed by strandedFor() whether or not requeue() worked.
+        // Out of attempts, handed out ten seconds ago, hand-set to failed: the shape a failure must survive being
+        // re-pended from (a job failed by Sdp itself always has a last attempt at least a minute old, which the
+        // completed case below covers). Created 47 hours ago on purpose: nextFor() refuses anything older than 48, so an
+        // older fixture (the live queue's 37 are all months old) would be re-failed by strandedFor() whether or not
+        // requeue() worked.
         $printer = 'label-' . bin2hex(random_bytes(4));
         $job = $this->job(PrintJobStatus::pending, null, '-47 hours', $printer);
         $job->setAttempts(PrintJobRetry::MAX_ATTEMPTS);
-        $job->setLastAttemptedAt(new DateTimeImmutable('-3 hours', new DateTimeZone('Europe/Athens')));
+        $job->setLastAttemptedAt(new DateTimeImmutable('-10 seconds', new DateTimeZone('Europe/Athens')));
         $job->setError('device offline');
-        $job->markFailed(new DateTimeImmutable('-2 hours', new DateTimeZone('Europe/Athens')));
+        $job->markFailed(new DateTimeImmutable('-5 seconds', new DateTimeZone('Europe/Athens')));
         $this->em->flush();
+
+        $this->assertRepended($job, $printer, 'failed');
+    }
+
+    public function test_a_completed_job_re_pended_for_a_reprint_survives_the_next_poll(): void
+    {
+        // A job that printed on its fifth hand-out is `completed` with attempts at the ceiling. Re-pending it to reprint
+        // must reset them too, or exhaustedFor() fails it on the next poll and the button does nothing: so the gate in
+        // the action is "not already pending", not "was failed".
+        $printer = 'label-' . bin2hex(random_bytes(4));
+        $job = $this->job(PrintJobStatus::completed, null, '-1 hour', $printer);
+        $job->setAttempts(PrintJobRetry::MAX_ATTEMPTS);
+        $job->setLastAttemptedAt(new DateTimeImmutable('-3 hours', new DateTimeZone('Europe/Athens')));
+        $this->em->flush();
+
+        $this->assertRepended($job, $printer, 'completed');
+    }
+
+    /** Re-pend `$job` through the action, poll its printer, and assert the poll handed it out rather than failing it. */
+    private function assertRepended(PrintJob $job, string $printer, string $was): void
+    {
+        $this->assertSame($was, $job->getStatus(), 'the fixture starts in the status the test names');
         $id = $job->getId();
 
         $this->save($job, 'pending');
