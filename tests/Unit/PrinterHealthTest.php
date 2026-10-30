@@ -106,14 +106,16 @@ final class PrinterHealthTest extends TestCase
     }
 
     /**
-     * The ONE test that may red when the owner carries out the measurement, and it is meant to: 180 is provisional,
-     * and replacing it is a decision that should be made deliberately and recorded, not slipped in. Change the number
-     * here when you change the constant, and say in its comment what the measurement was.
+     * Both numbers are settled, so this test is a gate rather than a tripwire.
      *
-     * STRANDED_AFTER_SECONDS is a different matter: it is not provisional, it is the same 48 hours the migration's SQL
-     * hard-codes, and it is the age bound on hand-out. The two definitions cannot be allowed to drift.
+     * 180 shipped marked provisional, to be replaced by 3x a measured poll interval. The owner cannot run that
+     * measurement on the production server, so 180 is now the accepted value and changing it is a decision to make
+     * deliberately and record -- which is what this assertion is for.
+     *
+     * STRANDED_AFTER_SECONDS was never provisional: it is the same 48 hours the migration's SQL hard-codes and the age
+     * bound on hand-out, and the two definitions cannot be allowed to drift.
      */
-    public function test_the_window_is_the_documented_provisional_180_seconds(): void
+    public function test_the_window_and_the_stranding_age_are_the_documented_values(): void
     {
         $this->assertSame(180, PrinterHealth::FRESHNESS_SECONDS);
         $this->assertSame(48 * 3600, PrinterHealth::STRANDED_AFTER_SECONDS);

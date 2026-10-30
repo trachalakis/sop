@@ -174,10 +174,18 @@ nothing in this repo knows it. So:
 
 - `last_poll_at` is recorded from the first deployment, and the **primary thing the page later shows is "last
   seen 40 seconds ago"** — a fact, not a judgement.
-- The derived badge uses `PrinterHealth::FRESHNESS_SECONDS`, a single named constant with a **documented
-  provisional default of 180**, chosen only because Epson's own default poll is commonly 30–60 s and three
-  missed polls is a conventional threshold.
-- **The constant carries a comment saying it is provisional and how to measure it.**
+- The derived badge uses `PrinterHealth::FRESHNESS_SECONDS`, a single named constant with a **documented default
+  of 180**, chosen only because Epson's own default poll is commonly 30–60 s and three missed polls is a
+  conventional threshold.
+- **The constant carries a comment saying where the number came from and how to measure a better one.**
+
+> **Settled, 2026-10-30.** This section shipped 180 marked PROVISIONAL, to be replaced by 3× a measured mean once
+> there was a day of poll data. The owner cannot run the migrations — and therefore the measurement — on the
+> production server, so **180 is now the accepted value**, and the test that pins it is a deliberate gate rather
+> than the tripwire the final review flagged. The counters below still collect the data, and the query is still in
+> the plan, if a measurement is ever wanted. What makes a default tolerable here is that the constant feeds
+> **nothing but a display**: it is read only by `of()`, whose result is a badge shown beside the "last seen"
+> timestamp, and no retry, routing, alert or write depends on it.
 
 **How the interval is measured — corrected after the builder check.** An earlier draft said to take
 `percentile(0.95, diff(last_poll_at))`. That is impossible: `last_poll_at` is overwritten on every poll, so it

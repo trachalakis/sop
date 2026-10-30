@@ -19,17 +19,22 @@ final class PrinterHealth
     /**
      * How recent a poll or status report must be for a printer to count as seen, in seconds.
      *
-     * PROVISIONAL. 180 is a guess, not a measurement: the devices' poll interval is configured on the hardware and
-     * appears nowhere in this codebase. It was chosen only because Epson's default poll is commonly 30-60 s and three
-     * missed polls is a conventional threshold. Replace it with a measurement: each printer records `poll_count` and
-     * `poll_counting_since`, so the mean interval is `(now() - poll_counting_since) / poll_count`, readable with one
-     * query after a day of data. Take 3x the slowest printer's mean. It is a mean, so it understates jitter, which is
-     * why the multiplier is generous rather than tight.
+     * 180 is the accepted value, and it is a reasoned default rather than a measurement: the devices' poll interval is
+     * configured on the hardware and appears nowhere in this codebase. It was chosen because Epson's default poll is
+     * commonly 30-60 s and three missed polls is a conventional threshold. The liveness spec shipped it marked
+     * PROVISIONAL, to be replaced by 3x a measured mean; the owner cannot run that measurement on the production
+     * server, so **180 stands and the tests that pin it are deliberate, not a tripwire.**
      *
-     * Two cautions on reading that mean. Elapsed time includes any downtime: a printer switched off for hours inflates
-     * its mean, which errs generous and so safe, but it is not the device's poll interval. And read it from several
-     * printers over at least a day, not one printer for an hour. The query is in the plan's "After deploying" section,
-     * docs/superpowers/plans/2026-10-29-printer-liveness.md.
+     * If you ever do want the measurement, the data is already being collected: each printer records `poll_count` and
+     * `poll_counting_since`, so the mean interval is `(now() - poll_counting_since) / poll_count`, and the query is in
+     * the "After deploying" section of docs/superpowers/plans/2026-10-29-printer-liveness.md. Two cautions if you read
+     * it: elapsed time includes downtime, so a printer switched off for hours inflates its mean (which errs generous,
+     * and so safe, but is not the device's poll interval); and read several printers over at least a day.
+     *
+     * What being wrong costs, which is why a default is tolerable: this constant feeds nothing but a display. It is
+     * read only by `of()`, whose result is shown as a badge. No retry, no routing, no alert and no write depends on it,
+     * so too small means the page cries wolf and too large means a dead printer reads as seen for three minutes --
+     * and both sit next to the "last seen" timestamp, which is a fact rather than a judgement.
      */
     public const FRESHNESS_SECONDS = 180;
 
