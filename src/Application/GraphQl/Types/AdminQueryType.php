@@ -76,7 +76,7 @@ class AdminQueryType extends ObjectType
                     'resolve' => function ($rootValue, $args, $context, $info) {
                         return $context
                         	->get(PrintJobsRepository::class)
-                        	->findSince(new DateTimeImmutable('-1 hour'));
+                        	->findSince(new DateTimeImmutable('-24 hours'));
                     }
                 ],
                 'order' => [

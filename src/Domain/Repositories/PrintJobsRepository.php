@@ -13,6 +13,9 @@ use Domain\Services\PrintJobRetry;
 
 class PrintJobsRepository extends EntityRepository
 {
+	/** How long a failed job stays on the page. */
+	public const FAILED_VISIBLE_DAYS = 7;
+
 	public function persist(PrintJob $printJob)
 	{
         $this->getEntityManager()->persist($printJob);
@@ -25,11 +28,30 @@ class PrintJobsRepository extends EntityRepository
        	$this->getEntityManager()->flush();
 	}
 
+	/**
+	 * What `/admin/print-jobs` lists (spec 2026-10-29-printer-liveness 1.5): everything created since `$since`, plus every
+	 * pending job whatever its age, plus the failed jobs of the last FAILED_VISIBLE_DAYS days.
+	 *
+	 * Pending is unbounded because an old pending row is the jam. Failed is bounded because otherwise the page would open
+	 * on the migration's strandings forever, which is the permanent noise that hid the jam in the first place.
+	 *
+	 * Both cutoffs are bound as timestamptz, as nextFor() binds its own, so the comparison is between instants whatever
+	 * zone PHP or the database session runs in.
+	 */
 	public function findSince(DateTimeImmutable $since): array
 	{
-		return $this->createQueryBuilder('p')
-			->where('p.createdAt >= :since')
-			->setParameter('since', $since)
+		$query = $this->createQueryBuilder('p');
+
+		return $query
+			->where($query->expr()->orX(
+				'p.createdAt >= :since',
+				'p.status = :pending',
+				'(p.status = :failed AND p.createdAt >= :failedSince)',
+			))
+			->setParameter('since', $since, Types::DATETIMETZ_IMMUTABLE)
+			->setParameter('pending', PrintJobStatus::pending)
+			->setParameter('failed', PrintJobStatus::failed)
+			->setParameter('failedSince', new DateTimeImmutable('-' . self::FAILED_VISIBLE_DAYS . ' days'), Types::DATETIMETZ_IMMUTABLE)
 			->orderBy('p.createdAt', 'desc')
 			->getQuery()
 			->getResult();

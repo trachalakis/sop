@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Application\GraphQl\Types;
 
 use Application\GraphQl\Resolvers\FieldResolver;
+use DateTimeImmutable;
 use Domain\Repositories\PrintersRepository;
+use Domain\Services\PrinterHealth;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
 
@@ -22,7 +24,19 @@ class PrinterType extends ObjectType
                     'printerAddress' => Type::string(),
                     'isActive' => Type::boolean(),
                     'isReceiptPrinter' => Type::boolean(),
-                    'isUtilityPrinter' => Type::boolean()
+                    'isUtilityPrinter' => Type::boolean(),
+                    'lastPollAt' => Types::date(),
+                    'lastSeenAt' => Types::date(),
+                    'lastStatus' => Type::string(),
+                    'lastError' => Type::string(),
+                    // Derived, not a column: a field-level resolve keeps the clock and the rule out of the entity,
+                    // and PrinterHealth stays the one place that says what "seen" means.
+                    'health' => [
+                        'type' => Type::string(),
+                        'resolve' => function ($object) {
+                            return PrinterHealth::of($object, new DateTimeImmutable());
+                        }
+                    ]
                 ];
             },
             'resolveField' => function ($object, $args, $context, $info) {

@@ -1,0 +1,238 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Functional;
+
+use Application\GraphQl\Types\AdminQueryType;
+use DateTimeImmutable;
+use DateTimeZone;
+use Domain\Entities\PrintJob;
+use Domain\Entities\Printer;
+use Domain\Enums\PrinterType;
+use Domain\Enums\PrintJobStatus;
+use Domain\Services\PrinterHealth;
+use GraphQL\GraphQL;
+use GraphQL\Type\Schema;
+use ReflectionProperty;
+use Tests\Support\DatabaseTestCase;
+
+/**
+ * What the owner can reach (spec 2026-10-29-printer-liveness 1.5): which print jobs `/admin/print-jobs` lists, and the
+ * liveness facts the GraphQL types publish. Every query goes through the real `AdminQueryType`, so the age the resolver
+ * passes to `findSince()` is part of what is tested. The install's own printers and jobs are live data and appear in
+ * those answers; every assertion looks only at rows this test seeds under a `label-` name no real printer has.
+ */
+final class PrintJobsViewTest extends DatabaseTestCase
+{
+    private function printer(bool $active = true): Printer
+    {
+        $printer = new Printer();
+        $printer->setName('label-' . bin2hex(random_bytes(4)));
+        $printer->setIsActive($active);
+        $printer->setPrinterAddress('10.0.0.1');
+        $printer->setPrinterType(PrinterType::SDP);
+        // Printer::setHasReceiptPrinter() assigns a dynamic property, not isReceiptPrinter, so no setter can initialise
+        // it, and a flush reads every column and would throw on the uninitialised one.
+        (new ReflectionProperty(Printer::class, 'isReceiptPrinter'))->setValue($printer, false);
+        $this->em->persist($printer);
+        $this->em->flush();
+
+        return $printer;
+    }
+
+    private function at(string $modify): DateTimeImmutable
+    {
+        return new DateTimeImmutable($modify, new DateTimeZone('Europe/Athens'));
+    }
+
+    private function job(string $printer, PrintJobStatus $status, string $createdAt, int $attempts = 0, ?string $error = null): PrintJob
+    {
+        $job = new PrintJob();
+        $job->setPrinter($printer);
+        $job->setXml('<epos-print/>');
+        $job->setStatus($status);
+        $job->setCreatedAt($this->at($createdAt));
+        $job->setAttempts($attempts);
+        $job->setError($error);
+        $this->em->persist($job);
+        $this->em->flush();
+
+        return $job;
+    }
+
+    private function gql(string $query): array
+    {
+        $this->em->clear();
+        $result = GraphQL::executeQuery(new Schema(['query' => new AdminQueryType()]), $query, null, $this->container)->toArray();
+        $this->assertArrayNotHasKey('errors', $result, json_encode($result));
+
+        return $result['data'];
+    }
+
+    /** @return list<array<string, mixed>> the published print jobs of one test printer */
+    private function publishedJobs(string $printer, string $fields = 'id'): array
+    {
+        return array_values(array_filter(
+            $this->gql('{ printJobs { printer ' . $fields . ' } }')['printJobs'],
+            fn(array $row) => $row['printer'] === $printer,
+        ));
+    }
+
+    /**
+     * One job per rule boundary, so a rule that is dropped, widened or narrowed changes the answer. Five months and
+     * eight days are far outside every window; 23 and 25 hours straddle the day; 6 and 8 days straddle the week.
+     *
+     * @return array<string, int> label => job id
+     */
+    private function seedAges(string $printer): array
+    {
+        $ids = [];
+        foreach ([
+            'pending 5 months' => [PrintJobStatus::pending, '-5 months'],
+            'pending 1 hour' => [PrintJobStatus::pending, '-1 hour'],
+            'failed 2 hours' => [PrintJobStatus::failed, '-2 hours'],
+            'failed 6 days' => [PrintJobStatus::failed, '-6 days'],
+            'failed 8 days' => [PrintJobStatus::failed, '-8 days'],
+            'completed 23 hours' => [PrintJobStatus::completed, '-23 hours'],
+            'completed 25 hours' => [PrintJobStatus::completed, '-25 hours'],
+            'completed 5 months' => [PrintJobStatus::completed, '-5 months'],
+        ] as $label => [$status, $age]) {
+            $ids[$label] = $this->job($printer, $status, $age)->getId();
+        }
+
+        return $ids;
+    }
+
+    /** @return list<string> the labels, in the order seedAges() made them, of the seeded jobs the page lists */
+    private function listedLabels(string $printer, array $ids): array
+    {
+        $listed = array_column($this->publishedJobs($printer), 'id');
+
+        return array_keys(array_filter($ids, fn(int $id) => in_array((string) $id, $listed, true)));
+    }
+
+    public function test_a_pending_job_of_any_age_is_visible(): void
+    {
+        $printer = 'label-' . bin2hex(random_bytes(4));
+        $ids = $this->seedAges($printer);
+
+        $listed = $this->listedLabels($printer, $ids);
+
+        $this->assertContains('pending 5 months', $listed, 'an unbounded pending row is the jam');
+        $this->assertContains('pending 1 hour', $listed);
+    }
+
+    public function test_a_failed_job_within_seven_days_is_visible(): void
+    {
+        $printer = 'label-' . bin2hex(random_bytes(4));
+        $ids = $this->seedAges($printer);
+
+        $listed = $this->listedLabels($printer, $ids);
+
+        // Six days old is outside the 24 hours and not pending, so only the failed rule can show it.
+        $this->assertContains('failed 6 days', $listed);
+        $this->assertContains('failed 2 hours', $listed);
+    }
+
+    public function test_a_failed_job_older_than_seven_days_is_not(): void
+    {
+        $printer = 'label-' . bin2hex(random_bytes(4));
+        $ids = $this->seedAges($printer);
+
+        $this->assertNotContains('failed 8 days', $this->listedLabels($printer, $ids), 'failed is bounded, or the page opens on old strandings forever');
+    }
+
+    public function test_a_completed_job_older_than_a_day_is_not(): void
+    {
+        $printer = 'label-' . bin2hex(random_bytes(4));
+        $ids = $this->seedAges($printer);
+
+        $listed = $this->listedLabels($printer, $ids);
+
+        $this->assertNotContains('completed 25 hours', $listed);
+        $this->assertNotContains('completed 5 months', $listed);
+        // The window is the last 24 hours, not the last hour: a completed job from 23 hours ago is still listed.
+        $this->assertContains('completed 23 hours', $listed);
+    }
+
+    public function test_the_page_lists_exactly_the_rule_and_nothing_else(): void
+    {
+        $printer = 'label-' . bin2hex(random_bytes(4));
+        $ids = $this->seedAges($printer);
+
+        $this->assertSame(
+            ['pending 5 months', 'pending 1 hour', 'failed 2 hours', 'failed 6 days', 'completed 23 hours'],
+            $this->listedLabels($printer, $ids),
+        );
+    }
+
+    public function test_the_graphql_printer_type_publishes_health(): void
+    {
+        $fresh = $this->printer();
+        $polled = $this->printer();
+        $polled->setLastPollAt($this->at('-30 seconds'));
+        $reported = $this->printer();
+        $reported->setLastSeenAt($this->at('-30 seconds'));
+        $reported->setLastStatus('ERROR');
+        $reported->setLastError('Paper out');
+        $stale = $this->printer();
+        $stale->setLastPollAt($this->at('-1 hour'));
+        $this->em->flush();
+
+        $rows = [];
+        foreach ($this->gql('{ printers { name lastPollAt lastSeenAt lastStatus lastError health } }')['printers'] as $row) {
+            $rows[$row['name']] = $row;
+        }
+
+        $this->assertSame(PrinterHealth::NEVER_SEEN, $rows[$fresh->getName()]['health'], 'an active printer that never contacted us is the absence of information');
+        $this->assertSame(
+            [null, null, null, null],
+            [$rows[$fresh->getName()]['lastPollAt'], $rows[$fresh->getName()]['lastSeenAt'], $rows[$fresh->getName()]['lastStatus'], $rows[$fresh->getName()]['lastError']],
+        );
+        $this->assertSame(PrinterHealth::SEEN, $rows[$polled->getName()]['health']);
+        $this->assertNotNull($rows[$polled->getName()]['lastPollAt']);
+        $this->assertNull($rows[$polled->getName()]['lastSeenAt']);
+        $this->assertSame(PrinterHealth::SEEN, $rows[$reported->getName()]['health'], 'a status report counts as contact as much as a poll');
+        $this->assertNotNull($rows[$reported->getName()]['lastSeenAt']);
+        $this->assertSame('ERROR', $rows[$reported->getName()]['lastStatus']);
+        $this->assertSame('Paper out', $rows[$reported->getName()]['lastError']);
+        $this->assertSame(PrinterHealth::NOT_SEEN, $rows[$stale->getName()]['health']);
+    }
+
+    public function test_a_pending_job_past_the_threshold_is_published_as_stranded(): void
+    {
+        $printer = 'label-' . bin2hex(random_bytes(4));
+        $young = $this->job($printer, PrintJobStatus::pending, '-47 hours')->getId();
+        $old = $this->job($printer, PrintJobStatus::pending, '-49 hours', 2, 'No answer from the device')->getId();
+        $failed = $this->job($printer, PrintJobStatus::failed, '-49 hours', 5, 'Gave up')->getId();
+
+        $rows = [];
+        foreach ($this->publishedJobs($printer, 'id attempts error isStranded') as $row) {
+            $rows[$row['id']] = $row;
+        }
+
+        $this->assertFalse($rows[(string) $young]['isStranded'], '47 hours is inside the 48 hour threshold');
+        $this->assertTrue($rows[(string) $old]['isStranded'], '49 hours is past it');
+        $this->assertFalse($rows[(string) $failed]['isStranded'], 'only a pending job can be stranded');
+        $this->assertSame([0, null], [$rows[(string) $young]['attempts'], $rows[(string) $young]['error']]);
+        $this->assertSame([2, 'No answer from the device'], [$rows[(string) $old]['attempts'], $rows[(string) $old]['error']]);
+        $this->assertSame([5, 'Gave up'], [$rows[(string) $failed]['attempts'], $rows[(string) $failed]['error']]);
+    }
+
+    public function test_the_legacy_page_asks_for_the_new_fields_and_not_for_the_xml(): void
+    {
+        $template = (string) file_get_contents(dirname(__DIR__, 2) . '/src/templates/admin/print_jobs.twig');
+        $this->assertSame(1, preg_match('/printJobs\s*\{([^}]*)\}/', $template, $match), 'the page carries one inline printJobs query');
+
+        $fields = preg_split('/[\s,]+/', trim($match[1]));
+        // The page re-sends this every 1.5 seconds and never shows the payload; the widened list would be every pending
+        // job ever, so a requested xml would be the whole backlog of print payloads forty times a minute.
+        $this->assertNotContains('xml', $fields);
+        foreach (['id', 'createdAt', 'printer', 'status', 'attempts', 'error', 'isStranded'] as $field) {
+            $this->assertContains($field, $fields);
+        }
+        $this->assertStringContainsString('της τελευταίας ημέρας', $template);
+        $this->assertStringNotContainsString('της τελευταίας ώρας', $template);
+    }
+}

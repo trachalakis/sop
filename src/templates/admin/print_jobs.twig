@@ -16,7 +16,7 @@
 <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pb-1 mb-3 border-bottom">
     <div>
         <h1 class="mb-0">Εκτυπώσεις</h1>
-        <small class="text-muted">της τελευταίας ώρας</small>
+        <small class="text-muted">της τελευταίας ημέρας</small>
     </div>
 </div>
 <div id="app">
@@ -38,8 +38,12 @@
                 </td>
                 <td>{{printJob.printer}}</td>
                 <td>
-                    <span v-if="printJob.status == 'pending'" class="badge rounded-pill text-bg-warning">Αναμονή</span>
+                    <span v-if="printJob.status == 'pending' && !printJob.isStranded" class="badge rounded-pill text-bg-warning">Αναμονή</span>
                     <span v-if="printJob.status == 'completed'" class="badge rounded-pill text-bg-success">Ολοκληρώθηκε</span>
+                    <span v-if="printJob.status == 'failed'" class="badge rounded-pill text-bg-danger">Απέτυχε</span>
+                    <span v-if="printJob.status == 'pending' && printJob.isStranded" class="badge rounded-pill text-bg-danger">Κόλλησε</span>
+                    <div v-if="printJob.attempts > 0" class="small text-muted">Προσπάθειες: {{printJob.attempts}}</div>
+                    <div v-if="printJob.error" class="small text-danger">{{printJob.error}}</div>
                 </td>
                 <td>{{printJob.createdAt}}</td>
             </tr>
@@ -73,7 +77,7 @@
                         method: 'post',
                         data: `{
                             printJobs {
-                                id, createdAt, printer, status, xml
+                                id, createdAt, printer, status, attempts, error, isStranded
                             }
                         }`
                     }).then(response => {
