@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Application\Actions\Admin;
 
+use DateTimeImmutable;
+use DateTimeZone;
 use Domain\Enums\PrintJobStatus;
 use Domain\Repositories\PrintersRepository;
 use Domain\Repositories\PrintJobsRepository;
@@ -27,7 +29,15 @@ final class UpdatePrintJob
 		if ($request->getMethod() == 'POST') {
             $requestData = $request->getParsedBody();
 
-            $printJob->setStatus(PrintJobStatus::from($requestData['status']));
+            $status = PrintJobStatus::from($requestData['status']);
+            if ($status === PrintJobStatus::failed && $printJob->getStatus() !== PrintJobStatus::failed->value) {
+                // A hand-settable `failed` is a failure too, and `/admin/print-jobs` shows a failure for seven days
+                // after it failed, so the stamp is taken here rather than left null by a writer that only remembered
+                // the status. Re-saving a row that is already failed keeps the original stamp: the job failed once.
+                $printJob->markFailed(new DateTimeImmutable('now', new DateTimeZone('Europe/Athens')));
+            } else {
+                $printJob->setStatus($status);
+            }
             $printJob->setPrinter($requestData['printer']);
 
             $this->printJobsRepository->persist($printJob);

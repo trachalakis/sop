@@ -100,10 +100,19 @@ final class PrinterHealth
     /**
      * A pending job created more than 48 hours ago, to the microsecond, as the migration's SQL has it
      * (`created_at < now() - 48h`). Completed and failed jobs are never stranded.
+     *
+     * `print_jobs.created_at` is nullable in the database although the entity types it non-nullable, and
+     * `/admin/print-jobs` now publishes every pending job ever, so one NULL row would be a PERMANENT 500 on that page
+     * rather than an hour of one. A job whose age is unknown is not claimed to be stranded; it still lists, with the
+     * plain pending badge, which is the honest answer and not a hidden row.
      */
     public static function isStranded(PrintJob $job, DateTimeImmutable $now): bool
     {
-        return $job->getStatus() === PrintJobStatus::pending->value
+        if ($job->getStatus() !== PrintJobStatus::pending->value) {
+            return false;
+        }
+
+        return $job->hasCreatedAt()
             && $job->getCreatedAt()->modify('+' . self::STRANDED_AFTER_SECONDS . ' seconds') < $now;
     }
 

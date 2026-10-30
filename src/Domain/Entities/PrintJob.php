@@ -44,6 +44,15 @@ class PrintJob
     #[ORM\Column(type: 'string', length: 255, name: 'error', nullable: true)]
     private ?string $error = null;
 
+    /**
+     * When this job became `failed`, which is NOT when it was created: a job that sat pending through a long outage is
+     * failed weeks after it was queued, and `/admin/print-jobs` shows a failure for a week after it FAILED
+     * (PrintJobsRepository::findSince). Null on every row that was failed before this column existed — the migration
+     * that failed them recorded no time, and a guess written here would be a fiction the window then displays.
+     */
+    #[ORM\Column(type: 'datetimetz_immutable', name: 'failed_at', nullable: true)]
+    private ?DateTimeImmutable $failedAt = null;
+
     public function getId()
     {
         return $this->id;
@@ -52,6 +61,18 @@ class PrintJob
     public function getCreatedAt(): DateTimeImmutable
     {
         return $this->createdAt;
+    }
+
+    /**
+     * Whether this job knows when it was created. `print_jobs.created_at` is NULLABLE in the database although this
+     * property is typed non-nullable, and Doctrine hydrates a NULL into a typed property by leaving it uninitialised
+     * rather than by throwing - so `getCreatedAt()` on such a row is an Error, and a caller that cannot afford one
+     * asks this first. None exist today; `/admin/print-jobs` now lists every pending job ever, which turns one such
+     * row from an hour of 500s into a permanent one.
+     */
+    public function hasCreatedAt(): bool
+    {
+        return isset($this->createdAt);
     }
 
     public function getPrinter(): string
@@ -117,5 +138,24 @@ class PrintJob
     public function setError(?string $error): void
     {
         $this->error = $error;
+    }
+
+    public function getFailedAt(): ?DateTimeImmutable
+    {
+        return $this->failedAt;
+    }
+
+    /**
+     * Fail this job at `$at`: the ONE transition that may set `status = failed`, so `failed_at` cannot be forgotten by
+     * a caller that only remembers the status. Passing the failed case to the plain `setStatus()` is therefore
+     * something no production code does, and PrintJobFailureStampTest reads the source to keep it that way.
+     *
+     * The clock is the caller's, not this entity's: the rest of this programme keeps "now" out of the entities and
+     * builds it in Europe/Athens at the edge (CLAUDE.md), and a test needs to fail a job at a time it chooses.
+     */
+    public function markFailed(DateTimeImmutable $at): void
+    {
+        $this->status = PrintJobStatus::failed;
+        $this->failedAt = $at;
     }
 }

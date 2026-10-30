@@ -8,9 +8,11 @@ use Application\Services\LogThrottle;
 use Application\Services\PrinterEndpointAccess;
 use Application\Services\PrinterEndpointKey;
 use DateTimeImmutable;
+use DateTimeZone;
 use Domain\Entities\Printer;
 use Domain\Repositories\PrintersRepository;
 use Domain\Services\PrinterHealth;
+use Domain\Services\PrinterName;
 use Monolog\Level;
 use Monolog\Logger;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -36,13 +38,26 @@ final class PrinterStatus
     /** `printers.last_error` is varchar(255). */
     private const ERROR_LENGTH = 255;
 
-    /** Each value in a logged body is cut to this, so the line scales with the cap and not with the request. */
-    private const LOGGED_VALUE_LENGTH = 4000;
+    /** Each field of a captured body is cut to this, so the line scales with the cap and not with the request. */
+    private const CAPTURE_FIELD_LENGTH = 4000;
 
-    private const LOGGED_BODY_LENGTH = 8000;
+    /** And the whole captured body to this. */
+    private const CAPTURE_TOTAL_LENGTH = 8000;
+
     private const LOGGED_FIELDS = 30;
 
     private const LOG_WINDOW_SECONDS = 3600;
+
+    /**
+     * Whether THIS PROCESS has already said the endpoint is unguarded.
+     *
+     * The line is a standing fact about configuration, not an event, so it needs no per-request state - and with no key
+     * set, which is the shipped state, it is reached on every request to this endpoint. Through the throttle that cost
+     * a blocking flock(LOCK_EX) and a read-modify-write of the whole key table per request, on the happy path, with
+     * legitimate device polls queueing behind any flood. A static flag reports the fact once a worker and writes
+     * nothing. Tests reset it by reflection; nothing in production does.
+     */
+    private static bool $unauthenticatedReported = false;
 
     /** How many throttle keys anything the device sent may be spread over. A device must not be able to mint keys. */
     private const BUCKETS = 8;
@@ -68,7 +83,8 @@ final class PrinterStatus
             return $response->withStatus(403);
         }
 
-        if ($access === PrinterEndpointAccess::Unguarded && $this->throttle->allow('status:unauthenticated', self::LOG_WINDOW_SECONDS)) {
+        if ($access === PrinterEndpointAccess::Unguarded && !self::$unauthenticatedReported) {
+            self::$unauthenticatedReported = true;
             $this->logger->warning('printer status endpoint is unauthenticated: PRINTER_ENDPOINT_KEY is not set');
         }
 
@@ -108,8 +124,9 @@ final class PrinterStatus
             return;
         }
 
-        // Whatever the body says, the device is talking to us.
-        $printer->setLastSeenAt(new DateTimeImmutable());
+        // Whatever the body says, the device is talking to us. Europe/Athens, because nothing sets PHP's default
+        // zone and CLAUDE.md's standing rule for this repo is to build every "now" in it, as Sdp does.
+        $printer->setLastSeenAt(new DateTimeImmutable('now', new DateTimeZone('Europe/Athens')));
 
         $problem = null;
         $entries = $this->entries($params['Status'] ?? null, $problem);
@@ -143,9 +160,9 @@ final class PrinterStatus
 
     private function resolve(mixed $id): ?Printer
     {
-        // A string Postgres cannot hold as text would throw out of the query, or (a NUL byte, which libpq reads as the
-        // end of the string) would match the name before it. Neither is a printer.
-        if (!is_string($id) || $id === '' || str_contains($id, "\0") || !mb_check_encoding($id, 'UTF-8')) {
+        // Not a name Postgres can hold, and compare, as text: see PrinterName::isAddressable(), which is this rule's
+        // one copy, shared with /printers/sdp.
+        if (!PrinterName::isAddressable($id)) {
             return null;
         }
 
@@ -301,9 +318,9 @@ final class PrinterStatus
         $cut = [];
         foreach ($ordered as $name => $value) {
             $text = is_string($value) ? $value : (string) json_encode($value, $flags);
-            $cut[substr((string) $name, 0, 100)] = substr($text, 0, self::LOGGED_VALUE_LENGTH);
+            $cut[substr((string) $name, 0, 100)] = substr($text, 0, self::CAPTURE_FIELD_LENGTH);
         }
 
-        return mb_substr((string) json_encode($cut, $flags), 0, self::LOGGED_BODY_LENGTH);
+        return mb_substr((string) json_encode($cut, $flags), 0, self::CAPTURE_TOTAL_LENGTH);
     }
 }

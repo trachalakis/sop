@@ -41,6 +41,11 @@ final class PrinterStatusTest extends DatabaseTestCase
         $this->originalKey = $_ENV['PRINTER_ENDPOINT_KEY'] ?? null;
         unset($_ENV['PRINTER_ENDPOINT_KEY']);
 
+        // The "this endpoint is unauthenticated" line is taken once per PROCESS, not once per hour through the
+        // throttle, so by the second test of a run it would never be taken again. Each test gets a process that has
+        // not said it yet.
+        $this->forgetThatTheWarningWasTaken();
+
         $this->logs = new TestHandler();
         $logger = new Logger('test');
         $logger->pushHandler($this->logs);
@@ -52,6 +57,11 @@ final class PrinterStatusTest extends DatabaseTestCase
             $logger,
             new LogThrottle($this->throttleDir),
         );
+    }
+
+    private function forgetThatTheWarningWasTaken(): void
+    {
+        (new ReflectionProperty(PrinterStatus::class, 'unauthenticatedReported'))->setValue(null, false);
     }
 
     protected function tearDown(): void
@@ -511,7 +521,7 @@ final class PrinterStatusTest extends DatabaseTestCase
         $this->assertSame(realpath(__DIR__ . '/../../logs'), realpath(dirname($file)));
     }
 
-    public function test_an_endpoint_with_no_key_configured_says_so_once_per_hour(): void
+    public function test_an_endpoint_with_no_key_configured_says_so_once_per_process(): void
     {
         $printer = $this->printer('open');
         $unauthenticated = fn () => array_values(array_filter(
@@ -519,10 +529,11 @@ final class PrinterStatusTest extends DatabaseTestCase
             static fn ($r) => $r->level->value === Logger::WARNING && str_contains($r->message, 'unauthenticated'),
         ));
 
-        // Unset, empty (which is what .env.example ships) and non-string all mean "not configured".
+        // Unset, empty (which is what .env.example ships) and non-string all mean "not configured". Each case gets a
+        // process that has not reported the fact yet, because that is now what bounds the line.
         foreach ([null, '', ['x']] as $i => $value) {
             $this->logs->clear();
-            $this->throttleReset();
+            $this->forgetThatTheWarningWasTaken();
             if ($value === null) {
                 unset($_ENV['PRINTER_ENDPOINT_KEY']);
             } else {
@@ -537,11 +548,41 @@ final class PrinterStatusTest extends DatabaseTestCase
 
         // Keyed requests, accepted or refused, are not "unauthenticated".
         $this->logs->clear();
-        $this->throttleReset();
+        $this->forgetThatTheWarningWasTaken();
         $_ENV['PRINTER_ENDPOINT_KEY'] = 'sekret123';
         $this->post(['ConnectionType' => 'SetStatus', 'ID' => $printer->getName(), 'Status' => $this->xml([['INFO', 'ok']])], ['k' => 'sekret123']);
         $this->post(['ConnectionType' => 'SetStatus', 'ID' => $printer->getName(), 'Status' => $this->xml([['INFO', 'ok']])], ['k' => 'wrong']);
         $this->assertCount(0, $unauthenticated());
+    }
+
+    /**
+     * Why that line is no longer taken through the throttle. With no key set - the shipped state - the unauthenticated
+     * branch is reached on EVERY request, and the throttle wrote the file on both of its branches: a blocking
+     * flock(LOCK_EX) with no LOCK_NB plus a read-modify-write of the whole key table, per cheap POST, with legitimate
+     * device polls queueing behind any flood of them. An understood report must now write nothing.
+     */
+    public function test_the_unauthenticated_fact_costs_no_throttle_state(): void
+    {
+        unset($_ENV['PRINTER_ENDPOINT_KEY']);
+        $printer = $this->printer('quiet');
+
+        // Twice, so the second request is one that would have found an existing table to read, rewrite and relock.
+        $this->report($printer, [['INFO', 'ok']]);
+        $this->report($printer, [['INFO', 'ok']]);
+
+        $this->assertCount(1, array_filter(
+            $this->logs->getRecords(),
+            static fn ($r) => str_contains($r->message, 'unauthenticated'),
+        ), 'the fact was reported');
+
+        // The sample line is throttled by design, so the file exists and holds its key. What must no longer be there
+        // is a key for the standing configuration fact: that one was claimed on EVERY request, in the state this
+        // install ships in, and every claim is a blocking flock plus a rewrite of the whole table.
+        $keys = array_keys((array) json_decode((string) @file_get_contents($this->throttleFile()), true));
+        $this->assertNotSame([], $keys, 'the throttle file is being read, so the assertion below means something');
+        foreach ($keys as $key) {
+            $this->assertStringNotContainsString('unauthenticated', (string) $key);
+        }
     }
 
     public function test_a_successful_parse_is_sampled_once_per_printer_per_hour(): void

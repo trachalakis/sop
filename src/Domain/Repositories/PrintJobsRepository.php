@@ -10,6 +10,7 @@ use Doctrine\ORM\EntityRepository;
 use Domain\Entities\PrintJob;
 use Domain\Enums\PrintJobStatus;
 use Domain\Services\PrintJobRetry;
+use Domain\Services\PrinterHealth;
 
 class PrintJobsRepository extends EntityRepository
 {
@@ -22,6 +23,17 @@ class PrintJobsRepository extends EntityRepository
        	$this->getEntityManager()->flush();
 	}
 
+	/**
+	 * Write out every change held in the unit of work.
+	 *
+	 * For a caller that changed several jobs at once and wants ONE transaction rather than one each: `persist()`
+	 * flushes, so calling it per job on the hot poll path costs a round trip per job.
+	 */
+	public function flush(): void
+	{
+		$this->getEntityManager()->flush();
+	}
+
 	public function delete(PrintJob $printJob)
 	{
         $this->getEntityManager()->remove($printJob);
@@ -30,10 +42,20 @@ class PrintJobsRepository extends EntityRepository
 
 	/**
 	 * What `/admin/print-jobs` lists (spec 2026-10-29-printer-liveness 1.5): everything created since `$since`, plus every
-	 * pending job whatever its age, plus the failed jobs of the last FAILED_VISIBLE_DAYS days.
+	 * pending job whatever its age, plus the jobs that FAILED in the last FAILED_VISIBLE_DAYS days.
 	 *
 	 * Pending is unbounded because an old pending row is the jam. Failed is bounded because otherwise the page would open
 	 * on the migration's strandings forever, which is the permanent noise that hid the jam in the first place.
+	 *
+	 * The failed window counts from `failed_at`, not from `created_at`, and that is the whole point of the column. A job
+	 * that sat pending through a three-week outage and is then failed - by the retry ceiling once the device comes back,
+	 * or for being stranded - was created three weeks ago, so a window keyed on creation dropped it from the page at the
+	 * exact moment it stopped being recoverable, and its content exists nowhere else. Keying on failure also covers the
+	 * stranded-on-contact failure, which never handed the job out and so has `last_attempted_at` NULL.
+	 *
+	 * Rows failed before the column existed have `failed_at` NULL, and NULL fails the `>=` naturally, so the 37 the
+	 * previous migration stranded stay off the page - the outcome spec 1.5 argues for, reached without a backfilled
+	 * guess at a time nothing recorded.
 	 *
 	 * Both cutoffs are bound as timestamptz, as nextFor() binds its own, so the comparison is between instants whatever
 	 * zone PHP or the database session runs in.
@@ -46,21 +68,36 @@ class PrintJobsRepository extends EntityRepository
 			->where($query->expr()->orX(
 				'p.createdAt >= :since',
 				'p.status = :pending',
-				'(p.status = :failed AND p.createdAt >= :failedSince)',
+				'(p.status = :failed AND p.failedAt >= :failedSince)',
 			))
 			->setParameter('since', $since, Types::DATETIMETZ_IMMUTABLE)
 			->setParameter('pending', PrintJobStatus::pending)
 			->setParameter('failed', PrintJobStatus::failed)
 			->setParameter('failedSince', new DateTimeImmutable('-' . self::FAILED_VISIBLE_DAYS . ' days'), Types::DATETIMETZ_IMMUTABLE)
+			// Newest first, and the page has no limit, so the whole answer is sent. If a limit is ever added it would
+			// discard the OLDEST rows under this ordering - which are the stranded ones, the only rows on the page
+			// nobody can see anywhere else. A test pins the direction so that trade-off cannot be changed silently.
 			->orderBy('p.createdAt', 'desc')
 			->getQuery()
 			->getResult();
 	}
 
 	/**
-	 * The job to hand this printer next: the oldest pending one that is not in flight and has tries left.
+	 * The job to hand this printer next: the oldest pending one that is not in flight, has tries left, and is not
+	 * stranded.
 	 *
-	 * "In flight" is a job handed out within IN_FLIGHT_SECONDS of `$now` (see PrintJobRetry). The cutoff is bound as a
+	 * The age bound is what keeps the queue from spraying paper (spec 0.3's anti-goal: "Printing five-month-old bills.
+	 * Resolving the backlog must not spray paper"). Without it a printer dead for three weeks, once repaired, is
+	 * answered with the OLDEST job and drains three weeks of bills and kitchen tickets chronologically at one a minute.
+	 * The cutoff is PrinterHealth::STRANDED_AFTER_SECONDS, the same instant that makes the page call a job stranded, so
+	 * the queue and the word it publishes agree: a job this query refuses is one the page has already given up on, and
+	 * `strandedFor()` is what then fails it rather than leaving it pending for ever.
+	 *
+	 * It is the exact complement of PrinterHealth::isStranded() - that asks `createdAt + STRANDED < now`, this asks
+	 * `createdAt >= now - STRANDED` - so every pending job is either handed out or stranded, never both and never
+	 * neither.
+	 *
+	 * "In flight" is a job handed out within IN_FLIGHT_SECONDS of `$now` (see PrintJobRetry). Both cutoffs are bound as
 	 * timestamptz so the comparison is between instants whatever zone PHP or the database session runs in; a plain
 	 * DateTimeImmutable parameter is sent as a wall-clock string with no offset, and would shift the window by the zone
 	 * difference.
@@ -71,10 +108,12 @@ class PrintJobsRepository extends EntityRepository
 			->where('p.printer = :printer')
 			->andWhere('p.status = :status')
 			->andWhere('p.attempts < :max')
+			->andWhere('p.createdAt >= :notBefore')
 			->andWhere('p.lastAttemptedAt IS NULL OR p.lastAttemptedAt < :cutoff')
 			->setParameter('printer', $printer)
 			->setParameter('status', PrintJobStatus::pending)
 			->setParameter('max', PrintJobRetry::MAX_ATTEMPTS)
+			->setParameter('notBefore', $this->strandedCutoff($now), Types::DATETIMETZ_IMMUTABLE)
 			->setParameter('cutoff', $this->inFlightCutoff($now), Types::DATETIMETZ_IMMUTABLE)
 			->orderBy('p.createdAt', 'ASC')
 			->addOrderBy('p.id', 'ASC')
@@ -100,6 +139,31 @@ class PrintJobsRepository extends EntityRepository
 			->setParameter('status', PrintJobStatus::pending)
 			->setParameter('max', PrintJobRetry::MAX_ATTEMPTS)
 			->setParameter('cutoff', $this->inFlightCutoff($now), Types::DATETIMETZ_IMMUTABLE)
+			->orderBy('p.createdAt', 'ASC')
+			->addOrderBy('p.id', 'ASC')
+			->getQuery()
+			->getResult();
+	}
+
+	/**
+	 * Pending jobs too old to be real: ones `nextFor()` will never hand out again because they are past
+	 * PrinterHealth::STRANDED_AFTER_SECONDS. The caller fails them, so the age bound on hand-out does not simply leave
+	 * them pending for ever.
+	 *
+	 * Strictly older than the cutoff, which is what PrinterHealth::isStranded() asks and the exact complement of
+	 * `nextFor()`'s bound: a job on the boundary is handed out, not failed.
+	 *
+	 * @return list<PrintJob>
+	 */
+	public function strandedFor(string $printer, DateTimeImmutable $now): array
+	{
+		return $this->createQueryBuilder('p')
+			->where('p.printer = :printer')
+			->andWhere('p.status = :status')
+			->andWhere('p.createdAt < :notBefore')
+			->setParameter('printer', $printer)
+			->setParameter('status', PrintJobStatus::pending)
+			->setParameter('notBefore', $this->strandedCutoff($now), Types::DATETIMETZ_IMMUTABLE)
 			->orderBy('p.createdAt', 'ASC')
 			->addOrderBy('p.id', 'ASC')
 			->getQuery()
@@ -164,5 +228,11 @@ class PrintJobsRepository extends EntityRepository
 	private function inFlightCutoff(DateTimeImmutable $now): DateTimeImmutable
 	{
 		return $now->modify('-' . PrintJobRetry::IN_FLIGHT_SECONDS . ' seconds');
+	}
+
+	/** The instant a pending job older than which is stranded: the one meaning, read from PrinterHealth. */
+	private function strandedCutoff(DateTimeImmutable $now): DateTimeImmutable
+	{
+		return $now->modify('-' . PrinterHealth::STRANDED_AFTER_SECONDS . ' seconds');
 	}
 }

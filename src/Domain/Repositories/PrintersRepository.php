@@ -43,7 +43,10 @@ class PrintersRepository extends EntityRepository
 			['now' => Types::DATETIMETZ_IMMUTABLE, 'id' => Types::INTEGER],
 		);
 
-		// The UPDATE bypassed the identity map, which still holds the old values.
+		// The UPDATE bypassed the identity map, which still holds the old values. Nothing in production reads the
+		// printer again after a poll, so this SELECT is not needed by any caller today: it is here so that "the entity
+		// you passed holds what was written" is part of this method's contract rather than an accident of who calls
+		// it, and a test holds that contract. One SELECT per poll per device is the price.
 		$this->getEntityManager()->refresh($printer);
 	}
 }

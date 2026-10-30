@@ -33,6 +33,9 @@ declare(strict_types=1);
 // age past which a pending job is treated as stranded, because this script is standalone, its bootstrap hands over
 // a bare PDO and no autoloader is loaded, so the constant is not reachable from here. Change one and go and change
 // the other. (Same resolution as `FORMAT_CHANGED_AT`, which lives in ReportPeriod and in a migration.)
+//
+// THIS is the unguarded half of that pair. A unit test asserts the value of the constant in PrinterHealth, so editing
+// that one and forgetting this file goes red; nothing tests this script, so editing this one alone ships green.
 const STRANDED_AFTER_SECONDS = 48 * 3600;
 const STRANDED_ERROR = 'stranded: queued before printer health was recorded';
 
@@ -125,7 +128,9 @@ try {
         throw new RuntimeException(sprintf('Marked %d jobs failed but counted %d beforehand', $failed, array_sum($before)));
     }
     $printCounts('Pending jobs older than the threshold, after', $strandedByPrinter());
-    $printCounts('Jobs now failed as stranded', $failedByPrinter());
+    // The standing total of rows carrying this reason, not this run's work: on a second run it is the same number
+    // again, which must not read as "it just failed 37 more".
+    $printCounts('Jobs failed as stranded in total (this run and any before it)', $failedByPrinter());
 
     if ($dryRun) {
         $pdo->rollBack();

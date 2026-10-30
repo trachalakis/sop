@@ -96,11 +96,23 @@ final class PrinterHealthTest extends TestCase
     {
         $contact = $this->now();
         $printer = $this->printer($contact, null);
+        $window = '+' . PrinterHealth::FRESHNESS_SECONDS . ' seconds';
 
-        $this->assertSame(PrinterHealth::SEEN, PrinterHealth::of($printer, $contact->modify('+180 seconds')));
-        $this->assertSame(PrinterHealth::NOT_SEEN, PrinterHealth::of($printer, $contact->modify('+180 seconds +300 milliseconds')));
+        // The window, not 180: spec 1.1 and 3 both order the owner to replace FRESHNESS_SECONDS with 3x the measured
+        // mean poll interval, and a test that spelled the number out would go red on the one action the deploy notes
+        // demand. What is asserted is the shape of the boundary - on it is in, a fraction of a second past it is out.
+        $this->assertSame(PrinterHealth::SEEN, PrinterHealth::of($printer, $contact->modify($window)));
+        $this->assertSame(PrinterHealth::NOT_SEEN, PrinterHealth::of($printer, $contact->modify($window . ' +300 milliseconds')));
     }
 
+    /**
+     * The ONE test that may red when the owner carries out the measurement, and it is meant to: 180 is provisional,
+     * and replacing it is a decision that should be made deliberately and recorded, not slipped in. Change the number
+     * here when you change the constant, and say in its comment what the measurement was.
+     *
+     * STRANDED_AFTER_SECONDS is a different matter: it is not provisional, it is the same 48 hours the migration's SQL
+     * hard-codes, and it is the age bound on hand-out. The two definitions cannot be allowed to drift.
+     */
     public function test_the_window_is_the_documented_provisional_180_seconds(): void
     {
         $this->assertSame(180, PrinterHealth::FRESHNESS_SECONDS);
@@ -204,5 +216,17 @@ final class PrinterHealthTest extends TestCase
 
         $this->assertFalse(PrinterHealth::isStranded($this->job(PrintJobStatus::completed, $old), $this->now()));
         $this->assertFalse(PrinterHealth::isStranded($this->job(PrintJobStatus::failed, $old), $this->now()));
+    }
+
+    public function test_a_job_whose_age_is_unknown_is_not_stranded_and_does_not_throw(): void
+    {
+        // print_jobs.created_at is nullable in the database although the entity types it non-nullable, so Doctrine
+        // hydrates such a row with the property uninitialised. /admin/print-jobs publishes isStranded for every
+        // pending job ever, so one such row would be a permanent 500 on that page rather than an hour of one.
+        $job = new PrintJob();
+        $job->setStatus(PrintJobStatus::pending);
+
+        $this->assertFalse($job->hasCreatedAt());
+        $this->assertFalse(PrinterHealth::isStranded($job, $this->now()));
     }
 }

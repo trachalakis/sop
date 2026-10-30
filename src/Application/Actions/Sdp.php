@@ -10,10 +10,11 @@ use Application\Services\PrinterEndpointKey;
 use DateTimeImmutable;
 use DateTimeZone;
 use Domain\Entities\PrintJob;
-use Domain\Entities\Printer;
 use Domain\Enums\PrintJobStatus;
 use Domain\Repositories\PrintJobsRepository;
 use Domain\Repositories\PrintersRepository;
+use Domain\Services\PrinterHealth;
+use Domain\Services\PrinterName;
 use Domain\Services\PrintJobRetry;
 use Monolog\Logger;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -35,6 +36,11 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  *   not increment, so MAX_ATTEMPTS means that many real tries.
  * - A job out of attempts is failed, so one bad job cannot wedge the queue. A job whose last hand-out is still in
  *   flight is not failed yet: its answer may yet arrive.
+ * - A job too old to be real is NEVER handed out, and is failed on the first poll that arrives instead. Spec 0.3's
+ *   anti-goals say "Printing five-month-old bills. Resolving the backlog must not spray paper", and without the age
+ *   bound a printer dead for three weeks would, once repaired, be answered with the oldest job and drain three weeks
+ *   of bills chronologically at one a minute. The bound is PrinterHealth::STRANDED_AFTER_SECONDS, the same instant
+ *   that makes the page call a job stranded, so the queue agrees with the word it publishes.
  *
  * A job is claimed with one conditional UPDATE that takes the row and counts the attempt together
  * (PrintJobsRepository::claim). Selecting a job and handing it out are separate steps, so two devices polling under one
@@ -54,21 +60,39 @@ final class Sdp
     /** `print_jobs.error` is varchar(255). */
     private const ERROR_LENGTH = 255;
 
-    /** What a logged identifier from the device (a job id, a printer name) is cut to. */
-    private const LOGGED_VALUE_LENGTH = 100;
+    /** What a logged identifier from the device (a job id, a printer name, a ConnectionType) is cut to. */
+    private const LOGGED_IDENTIFIER_LENGTH = 100;
 
-    /**
-     * What a logged document from the device (a whole ResponseFile) is cut to. Not a divergence from the limit above:
-     * one cuts a short identifier and the other an XML body, whose interesting part (the `response` element) sits near
-     * the end. (PrinterStatus cuts a whole body at 8000 and each value in it at 4000; this is a single document, so it
-     * takes the figure of a value, not of a body.)
-     */
-    private const LOGGED_BODY_LENGTH = 4000;
+    /** What a logged document from the device (a whole ResponseFile, a whole captured request) is cut to. */
+    private const LOGGED_DOCUMENT_LENGTH = 4000;
+
+    /** How many fields of a captured request are logged, so a line scales with the cap and not with the request. */
+    private const LOGGED_FIELDS = 30;
 
     /** `print_jobs.id` is an integer column; anything above it cannot be a job and must not reach the query. */
     private const MAX_JOB_ID = 2147483647;
 
+    /**
+     * Why a job was failed, in `print_jobs.error`. Three reasons can put a job in `failed`, and the column is the only
+     * place the owner can tell them apart, so each says which happened: the device was asked and never answered; the
+     * job was never asked for in time; or (the third, in migrations/add_printer_health_and_job_attempts.php) it was
+     * already old when any of this was built.
+     */
+    public const EXHAUSTED_ERROR = 'gave up after ' . PrintJobRetry::MAX_ATTEMPTS . ' hand-outs with no successful answer';
+    public const STRANDED_ERROR = 'stranded: still queued ' . (PrinterHealth::STRANDED_AFTER_SECONDS / 3600) . ' hours after it was created, so it was never printed';
+
     private const LOG_WINDOW_SECONDS = 3600;
+
+    /**
+     * Whether THIS PROCESS has already said the endpoint is unguarded.
+     *
+     * The line is a standing fact about configuration, not an event, so it needs no per-request state - and with no key
+     * set, which is the shipped state, it is reached on every request to this endpoint. Through the throttle that cost
+     * a blocking flock(LOCK_EX) and a read-modify-write of the whole key table per request, on the happy path, with
+     * legitimate device polls queueing behind any flood. A static flag reports the fact once a worker and writes
+     * nothing. Tests reset it by reflection; nothing in production does.
+     */
+    private static bool $unauthenticatedReported = false;
 
     public function __construct(
         private PrintJobsRepository $printJobsRepository,
@@ -87,7 +111,8 @@ final class Sdp
             return $response->withStatus(403);
         }
 
-        if ($access === PrinterEndpointAccess::Unguarded && $this->throttle->allow('sdp:unauthenticated', self::LOG_WINDOW_SECONDS)) {
+        if ($access === PrinterEndpointAccess::Unguarded && !self::$unauthenticatedReported) {
+            self::$unauthenticatedReported = true;
             $this->logger->warning('printer sdp endpoint is unauthenticated: PRINTER_ENDPOINT_KEY is not set');
         }
 
@@ -96,40 +121,66 @@ final class Sdp
             $params = [];
         }
 
+        // Every "now" in this request is this one, built in Europe/Athens because nothing sets PHP's default zone.
+        $now = new DateTimeImmutable('now', new DateTimeZone('Europe/Athens'));
+
         $type = $params['ConnectionType'] ?? null;
         if ($type === 'SetResponse') {
-            $this->setResponse($params['ResponseFile'] ?? null, $params['ID'] ?? null);
+            $this->setResponse($params['ResponseFile'] ?? null, $params['ID'] ?? null, $now);
         } elseif ($type === 'GetRequest') {
-            $xml = $this->getRequest($params['ID'] ?? null);
+            $xml = $this->getRequest($params['ID'] ?? null, $now);
             if ($xml !== null) {
                 $response->getBody()->write($xml);
             }
+        } else {
+            // `GetRequest` and `SetResponse` are GUESSES, read off the code this replaced; nobody has seen a real
+            // device talk to this endpoint. Without this branch a wrong value is answered 200 with an empty body and
+            // written nowhere, and the measurement spec 3 mandates ("poll_count is 0 on every printer") would have two
+            // causes nothing could separate: nothing reaches the endpoint, or something does and the shape is not the
+            // one we guessed. Its sibling has had this line since Task 4. Two keys, not one, so a bodyless health
+            // check cannot hold the hour and hide a real device's wrong ConnectionType.
+            $this->warnOnce(
+                $type === null ? 'sdp:no-connection-type' : 'sdp:unexpected-connection-type',
+                'printer sdp: unexpected ConnectionType',
+                [
+                    'connectionType' => is_string($type) ? $this->label($type, self::LOGGED_IDENTIFIER_LENGTH) : ($type === null ? '(no ConnectionType)' : '(non-string ConnectionType)'),
+                    'body' => $this->capture($params),
+                ],
+            );
         }
 
         return $response;
     }
 
     /** The answer to a poll: one job's request XML, or null for "nothing for you". */
-    private function getRequest(mixed $id): ?string
+    private function getRequest(mixed $id, DateTimeImmutable $now): ?string
     {
-        // Not a name Postgres can hold as text. A NUL byte in particular would be read by libpq as the end of the
-        // string, so "Bar\0junk" would match the queue of the printer called "Bar".
-        if (!is_string($id) || $id === '' || str_contains($id, "\0") || !mb_check_encoding($id, 'UTF-8')) {
+        // Not a name Postgres can hold as text, so not a printer and not a queue: see PrinterName::isAddressable(),
+        // which is this rule's one copy, shared with /printers/status. That the device's ID IS the printer's name is
+        // the other guess this endpoint rests on, so the four shapes that cannot be one are logged rather than
+        // refused in silence - the same four its sibling logs.
+        if (!PrinterName::isAddressable($id)) {
+            [$key, $label] = $this->unaddressable($id);
+            $this->warnOnce($key, 'printer sdp poll not understood: the ID is not a usable printer name', [
+                'id' => $label,
+            ]);
+
             return null;
         }
 
         // The poll is stamped before any job is looked for: the common poll is the one with no work. An unknown name
         // has no row to stamp, but is still served, as it was before there was anything to stamp.
-        $now = new DateTimeImmutable('now', new DateTimeZone('Europe/Athens'));
         $printer = $this->printersRepository->findOneBy(['name' => $id]);
         if ($printer !== null) {
             // Atomic, and `poll_counting_since` is set only while null: see PrintersRepository::recordPoll().
             $this->printersRepository->recordPoll($printer, $now);
         }
 
-        foreach ($this->printJobsRepository->exhaustedFor($id, $now) as $exhausted) {
-            $this->fail($exhausted, 'gave up after ' . PrintJobRetry::MAX_ATTEMPTS . ' hand-outs with no successful answer');
-        }
+        // Out of attempts: the device was asked five times and never answered. Then: too old to be real. The second
+        // query runs after the first has been written, so a job that is both is failed once, as exhausted, which is
+        // the more specific of the two reasons.
+        $this->failAll($this->printJobsRepository->exhaustedFor($id, $now), self::EXHAUSTED_ERROR, $now);
+        $this->failAll($this->printJobsRepository->strandedFor($id, $now), self::STRANDED_ERROR, $now);
 
         $job = $this->printJobsRepository->nextFor($id, $now);
         if ($job === null) {
@@ -158,7 +209,7 @@ final class Sdp
                             </PrintRequestInfo>';
     }
 
-    private function setResponse(mixed $responseFile, mixed $deviceId): void
+    private function setResponse(mixed $responseFile, mixed $deviceId, DateTimeImmutable $now): void
     {
         if (!is_string($responseFile) || trim($responseFile) === '') {
             $this->warnOnce('sdp:unreadable-response', 'printer sdp response not understood: ResponseFile is missing or empty');
@@ -175,7 +226,7 @@ final class Sdp
         }
         if ($xml === false) {
             $this->warnOnce('sdp:unreadable-response', 'printer sdp response not understood: ResponseFile is not parseable XML', [
-                'body' => $this->label($responseFile, self::LOGGED_BODY_LENGTH),
+                'body' => $this->label($responseFile, self::LOGGED_DOCUMENT_LENGTH),
             ]);
 
             return;
@@ -188,7 +239,7 @@ final class Sdp
         $success = $element === null ? '' : (string) $element['success'];
         if ($success !== 'true' && $success !== 'false') {
             $this->warnOnce('sdp:unreadable-response', 'printer sdp response not understood: no success attribute', [
-                'body' => $this->label($responseFile, self::LOGGED_BODY_LENGTH),
+                'body' => $this->label($responseFile, self::LOGGED_DOCUMENT_LENGTH),
             ]);
 
             return;
@@ -200,7 +251,7 @@ final class Sdp
         }
         if ($job === null) {
             $this->warnOnce('sdp:unknown-job', 'printer sdp response names a print job that does not exist', [
-                'printjobid' => $this->label($jobId, self::LOGGED_VALUE_LENGTH),
+                'printjobid' => $this->label($jobId, self::LOGGED_IDENTIFIER_LENGTH),
             ]);
 
             return;
@@ -211,7 +262,7 @@ final class Sdp
         // refusing would turn a successful print into a job that never completes. The endpoint key is the real guard.
         if (is_string($deviceId) && $deviceId !== '' && $deviceId !== $job->getPrinter()) {
             $this->warnOnce('sdp:printer-mismatch', 'printer sdp response for a job that belongs to another printer', [
-                'reportedBy' => $this->label($deviceId, self::LOGGED_VALUE_LENGTH),
+                'reportedBy' => $this->label($deviceId, self::LOGGED_IDENTIFIER_LENGTH),
                 'jobPrinter' => $job->getPrinter(),
             ]);
         }
@@ -239,12 +290,12 @@ final class Sdp
             // else: no control flow reads this text, only the error column. So say so, with the body, and the first real
             // failure shows what the device sends.
             $this->warnOnce('sdp:no-detail', 'printer sdp failure response carried no detail: the failure shape may differ from the one assumed', [
-                'body' => $this->label($responseFile, self::LOGGED_BODY_LENGTH),
+                'body' => $this->label($responseFile, self::LOGGED_DOCUMENT_LENGTH),
             ]);
             $text = 'the device reported failure with no detail';
         }
 
-        $this->recordFailure($job, $text);
+        $this->recordFailure($job, $text, $now);
     }
 
     /**
@@ -262,23 +313,82 @@ final class Sdp
         return null;
     }
 
-    private function recordFailure(PrintJob $job, string $text): void
+    private function recordFailure(PrintJob $job, string $text, DateTimeImmutable $now): void
     {
         $job->setError(mb_substr($text, 0, self::ERROR_LENGTH));
         if ($job->getAttempts() >= PrintJobRetry::MAX_ATTEMPTS) {
-            $job->setStatus(PrintJobStatus::failed);
+            $job->markFailed($now);
         }
         $this->printJobsRepository->persist($job);
     }
 
-    /** Fail a job outright, keeping the device's own error if it gave one. */
-    private function fail(PrintJob $job, string $fallbackText): void
+    /**
+     * Fail these jobs for `$reason`, keeping each device's own error where it gave one, in ONE transaction.
+     *
+     * One flush after the loop, not one per job: this is the hot poll path, and a drained backlog would otherwise cost
+     * a round trip per job per poll per printer. The flush is what lets the caller's next query see these rows as
+     * failed.
+     *
+     * @param list<PrintJob> $jobs
+     */
+    private function failAll(array $jobs, string $reason, DateTimeImmutable $now): void
     {
-        $job->setStatus(PrintJobStatus::failed);
-        if ($job->getError() === null) {
-            $job->setError($fallbackText);
+        if ($jobs === []) {
+            return;
         }
-        $this->printJobsRepository->persist($job);
+
+        foreach ($jobs as $job) {
+            $job->markFailed($now);
+            if ($job->getError() === null) {
+                $job->setError($reason);
+            }
+        }
+
+        $this->printJobsRepository->flush();
+    }
+
+    /**
+     * The throttle key and the log label for an `ID` that cannot be a printer's name. Every key is a compile-time
+     * constant: a key built from what the device sent could be minted at will, and the throttle's table is capped and
+     * evicts oldest-first, so that would push the real keys out. The device's own string goes in the label, cut, and
+     * hex-encoded when it is not printable.
+     *
+     * @return array{string, string}
+     */
+    private function unaddressable(mixed $id): array
+    {
+        if ($id === null) {
+            return ['sdp:no-id', '(no ID)'];
+        }
+        if (!is_string($id)) {
+            return ['sdp:non-string-id', '(non-string ID)'];
+        }
+        if ($id === '') {
+            return ['sdp:empty-id', '(empty ID)'];
+        }
+
+        return ['sdp:unusable-id', $this->label($id, self::LOGGED_IDENTIFIER_LENGTH)];
+    }
+
+    /**
+     * The request, as JSON, with every value and the whole line cut and the field count capped, so the line is bounded
+     * by the caps and not by the request. This is how the shape of a payload nobody has seen gets learned.
+     *
+     * @param array<mixed> $params
+     */
+    private function capture(array $params): string
+    {
+        $flags = JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR;
+        $cut = [];
+        foreach ($params as $name => $value) {
+            if (count($cut) >= self::LOGGED_FIELDS) {
+                break;
+            }
+            $text = is_string($value) ? $value : (string) json_encode($value, $flags);
+            $cut[substr((string) $name, 0, self::LOGGED_IDENTIFIER_LENGTH)] = substr($text, 0, self::LOGGED_DOCUMENT_LENGTH);
+        }
+
+        return mb_substr((string) json_encode($cut, $flags), 0, self::LOGGED_DOCUMENT_LENGTH);
     }
 
     /** A printable form of something the device sent, cut to `$limit`, for a log line. */

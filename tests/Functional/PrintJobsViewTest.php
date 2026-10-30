@@ -25,11 +25,15 @@ use Tests\Support\DatabaseTestCase;
  */
 final class PrintJobsViewTest extends DatabaseTestCase
 {
-    private function printer(bool $active = true): Printer
+    /**
+     * Always active. There is no fixture for an inactive printer because the resolver filters to active rows, so
+     * `health = inactive` is not reachable through GraphQL at all; PrinterHealthTest covers that state directly.
+     */
+    private function printer(): Printer
     {
         $printer = new Printer();
         $printer->setName('label-' . bin2hex(random_bytes(4)));
-        $printer->setIsActive($active);
+        $printer->setIsActive(true);
         $printer->setPrinterAddress('10.0.0.1');
         $printer->setPrinterType(PrinterType::SDP);
         // Printer::setHasReceiptPrinter() assigns a dynamic property, not isReceiptPrinter, so no setter can initialise
@@ -46,8 +50,20 @@ final class PrintJobsViewTest extends DatabaseTestCase
         return new DateTimeImmutable($modify, new DateTimeZone('Europe/Athens'));
     }
 
-    private function job(string $printer, PrintJobStatus $status, string $createdAt, int $attempts = 0, ?string $error = null): PrintJob
-    {
+    /**
+     * `$failedAt` is deliberately separate from `$createdAt`, and separately omittable, because the three classes of
+     * failed row differ in exactly that: a device failure is failed minutes after it was created, a job that sat
+     * through an outage is failed weeks after, and the rows the first migration stranded have no failure time at all.
+     * A fixture that stamped them all from `$createdAt` could not tell the three apart.
+     */
+    private function job(
+        string $printer,
+        PrintJobStatus $status,
+        string $createdAt,
+        int $attempts = 0,
+        ?string $error = null,
+        ?string $failedAt = null,
+    ): PrintJob {
         $job = new PrintJob();
         $job->setPrinter($printer);
         $job->setXml('<epos-print/>');
@@ -55,6 +71,9 @@ final class PrintJobsViewTest extends DatabaseTestCase
         $job->setCreatedAt($this->at($createdAt));
         $job->setAttempts($attempts);
         $job->setError($error);
+        if ($failedAt !== null) {
+            $job->markFailed($this->at($failedAt));
+        }
         $this->em->persist($job);
         $this->em->flush();
 
@@ -81,7 +100,9 @@ final class PrintJobsViewTest extends DatabaseTestCase
 
     /**
      * One job per rule boundary, so a rule that is dropped, widened or narrowed changes the answer. Five months and
-     * eight days are far outside every window; 23 and 25 hours straddle the day; 6 and 8 days straddle the week.
+     * eight days are far outside every window; 23 and 25 hours straddle the day; 6 and 8 days straddle the week. The
+     * failed rows here were failed when they were created, which is the device-failure shape; the rows whose failure
+     * came long after their creation, and the rows with no failure time at all, are seeded by their own tests below.
      *
      * @return array<string, int> label => job id
      */
@@ -91,14 +112,14 @@ final class PrintJobsViewTest extends DatabaseTestCase
         foreach ([
             'pending 5 months' => [PrintJobStatus::pending, '-5 months'],
             'pending 1 hour' => [PrintJobStatus::pending, '-1 hour'],
-            'failed 2 hours' => [PrintJobStatus::failed, '-2 hours'],
-            'failed 6 days' => [PrintJobStatus::failed, '-6 days'],
-            'failed 8 days' => [PrintJobStatus::failed, '-8 days'],
+            'failed 2 hours' => [PrintJobStatus::failed, '-2 hours', '-2 hours'],
+            'failed 6 days' => [PrintJobStatus::failed, '-6 days', '-6 days'],
+            'failed 8 days' => [PrintJobStatus::failed, '-8 days', '-8 days'],
             'completed 23 hours' => [PrintJobStatus::completed, '-23 hours'],
             'completed 25 hours' => [PrintJobStatus::completed, '-25 hours'],
             'completed 5 months' => [PrintJobStatus::completed, '-5 months'],
         ] as $label => [$status, $age]) {
-            $ids[$label] = $this->job($printer, $status, $age)->getId();
+            $ids[$label] = $this->job($printer, $status, $age, 0, null, $status === PrintJobStatus::failed ? $age : null)->getId();
         }
 
         return $ids;
@@ -143,6 +164,68 @@ final class PrintJobsViewTest extends DatabaseTestCase
         $this->assertNotContains('failed 8 days', $this->listedLabels($printer, $ids), 'failed is bounded, or the page opens on old strandings forever');
     }
 
+    /**
+     * The window counts from the FAILURE, not from the creation, and this is the row that proves it: a job queued five
+     * months ago that sat pending through the whole outage and was failed a minute ago. Under a window keyed on
+     * `created_at` it matched none of the three clauses - not the day, not pending any more, not the week - so it
+     * disappeared from the page at the exact moment it stopped being recoverable, and its content exists nowhere else.
+     */
+    public function test_a_job_failed_now_is_listed_however_old_it_is(): void
+    {
+        $printer = 'label-' . bin2hex(random_bytes(4));
+        $old = $this->job($printer, PrintJobStatus::failed, '-5 months', 5, 'gave up', '-1 minute')->getId();
+
+        $this->assertSame([(string) $old], array_column($this->publishedJobs($printer), 'id'));
+    }
+
+    /** And the other side of it: the window still closes, counted from the failure. */
+    public function test_a_job_failed_eight_days_ago_is_not_listed_however_recently_it_was_created(): void
+    {
+        $printer = 'label-' . bin2hex(random_bytes(4));
+        $this->job($printer, PrintJobStatus::failed, '-8 days 1 hour', 5, 'gave up', '-8 days');
+
+        $this->assertSame([], $this->publishedJobs($printer));
+    }
+
+    /**
+     * The 37 rows the first migration failed. Nothing recorded when they were failed, so `failed_at` is NULL on every
+     * one of them and no value was backfilled - writing `created_at` into a column meaning "when this failed" to get a
+     * display outcome would be a fiction the page then shows as a fact. NULL fails the `>=` naturally, so they stay
+     * off the page, which is the outcome spec 1.5 argues for: the owner has their content from the migration output,
+     * and listing them would be the permanent noise that hid the jam in the first place.
+     */
+    public function test_a_failed_job_with_no_failure_time_is_not_listed_whatever_its_age(): void
+    {
+        $printer = 'label-' . bin2hex(random_bytes(4));
+        // Outside the 24-hour clause too, because that one ignores status: the 37 are between five months and three
+        // weeks old, and a row young enough to be caught by the day is listed for being young, not for having failed.
+        foreach (['-5 months', '-8 days', '-25 hours'] as $age) {
+            $job = $this->job($printer, PrintJobStatus::failed, $age, 5, 'stranded: queued before printer health was recorded');
+            $this->assertNull($job->getFailedAt());
+        }
+
+        $this->assertSame([], $this->publishedJobs($printer), 'a failure with no date is not a recent failure');
+    }
+
+    /**
+     * m3: the ordering carried no assertion, so flipping it to ASC left the whole file green - and the argument for
+     * the page having no LIMIT rests on it, because under DESC a LIMIT would discard the OLDEST rows, which are the
+     * stranded ones, the only rows here nobody can see anywhere else.
+     */
+    public function test_the_page_lists_the_newest_first(): void
+    {
+        $printer = 'label-' . bin2hex(random_bytes(4));
+        $middle = $this->job($printer, PrintJobStatus::pending, '-2 hours')->getId();
+        $oldest = $this->job($printer, PrintJobStatus::pending, '-5 months')->getId();
+        $newest = $this->job($printer, PrintJobStatus::pending, '-1 minute')->getId();
+
+        // Inserted middle, oldest, newest, so neither insertion order nor id order is the answer.
+        $this->assertSame(
+            [(string) $newest, (string) $middle, (string) $oldest],
+            array_column($this->publishedJobs($printer), 'id'),
+        );
+    }
+
     public function test_a_completed_job_older_than_a_day_is_not(): void
     {
         $printer = 'label-' . bin2hex(random_bytes(4));
@@ -165,6 +248,31 @@ final class PrintJobsViewTest extends DatabaseTestCase
             ['pending 5 months', 'pending 1 hour', 'failed 2 hours', 'failed 6 days', 'completed 23 hours'],
             $this->listedLabels($printer, $ids),
         );
+    }
+
+    /**
+     * The measurement spec 1.1 and 3 mandate - set FRESHNESS_SECONDS to 3x the slowest printer's mean poll interval -
+     * divides these two numbers, and they were published on no API at all, so the deliverable measurement of this
+     * sub-project needed psql.
+     */
+    public function test_the_graphql_printer_type_publishes_the_poll_count_and_when_counting_started(): void
+    {
+        $counted = $this->printer();
+        $counted->setPollCount(41);
+        $counted->setPollCountingSince($this->at('-1 day'));
+        $never = $this->printer();
+        $this->em->flush();
+
+        $rows = [];
+        foreach ($this->gql('{ printers { name pollCount pollCountingSince } }')['printers'] as $row) {
+            $rows[$row['name']] = $row;
+        }
+
+        $this->assertSame(41, $rows[$counted->getName()]['pollCount']);
+        $this->assertNotNull($rows[$counted->getName()]['pollCountingSince']);
+        // A printer no device has ever contacted: zero and null, which is the finding, not an error.
+        $this->assertSame(0, $rows[$never->getName()]['pollCount']);
+        $this->assertNull($rows[$never->getName()]['pollCountingSince']);
     }
 
     public function test_the_graphql_printer_type_publishes_health(): void
@@ -205,7 +313,9 @@ final class PrintJobsViewTest extends DatabaseTestCase
         $printer = 'label-' . bin2hex(random_bytes(4));
         $young = $this->job($printer, PrintJobStatus::pending, '-47 hours')->getId();
         $old = $this->job($printer, PrintJobStatus::pending, '-49 hours', 2, 'No answer from the device')->getId();
-        $failed = $this->job($printer, PrintJobStatus::failed, '-49 hours', 5, 'Gave up')->getId();
+        // Failed a minute ago although it was created 49 hours ago - the shape of a job that sat through an outage.
+        // Without a failure time it would not be listed at all, which is the point of the column.
+        $failed = $this->job($printer, PrintJobStatus::failed, '-49 hours', 5, 'Gave up', '-1 minute')->getId();
 
         $rows = [];
         foreach ($this->publishedJobs($printer, 'id attempts error isStranded') as $row) {
@@ -218,6 +328,27 @@ final class PrintJobsViewTest extends DatabaseTestCase
         $this->assertSame([0, null], [$rows[(string) $young]['attempts'], $rows[(string) $young]['error']]);
         $this->assertSame([2, 'No answer from the device'], [$rows[(string) $old]['attempts'], $rows[(string) $old]['error']]);
         $this->assertSame([5, 'Gave up'], [$rows[(string) $failed]['attempts'], $rows[(string) $failed]['error']]);
+    }
+
+    /**
+     * m12: `created_at` is NULLABLE in the database although the entity types it non-nullable, and the page now
+     * publishes every pending job ever, so one such row would be a PERMANENT 500 on `/admin/print-jobs` rather than an
+     * hour of one. None exist; this is what it costs for there never to be one. Inserted by raw SQL because no setter
+     * can produce the state.
+     */
+    public function test_a_job_with_no_created_at_does_not_break_the_page(): void
+    {
+        $printer = 'label-' . bin2hex(random_bytes(4));
+        $this->em->getConnection()->executeStatement(
+            "INSERT INTO print_jobs (created_at, printer, status, xml) VALUES (NULL, ?, 'pending', '<epos-print/>')",
+            [$printer],
+        );
+
+        $rows = $this->publishedJobs($printer, 'createdAt status isStranded');
+
+        $this->assertCount(1, $rows, 'the row is listed, not hidden');
+        $this->assertNull($rows[0]['createdAt']);
+        $this->assertFalse($rows[0]['isStranded'], 'a job whose age is unknown is not claimed to be stranded');
     }
 
     public function test_the_legacy_page_asks_for_the_new_fields_and_not_for_the_xml(): void

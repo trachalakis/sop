@@ -14,6 +14,7 @@ use Domain\Enums\PrinterType;
 use Domain\Enums\PrintJobStatus;
 use Domain\Repositories\PrintJobsRepository;
 use Domain\Repositories\PrintersRepository;
+use Domain\Services\PrinterHealth;
 use Domain\Services\PrintJobRetry;
 use Monolog\Handler\TestHandler;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -36,6 +37,7 @@ final class SdpQueueTest extends DatabaseTestCase
     private TestHandler $logs;
     private string $throttleDir;
     private Sdp $action;
+    private Logger $logger;
     private string $timezone;
 
     protected function setUp(): void
@@ -49,17 +51,33 @@ final class SdpQueueTest extends DatabaseTestCase
 
         $this->timezone = date_default_timezone_get();
 
+        // The "this endpoint is unauthenticated" line is taken once per PROCESS, not once per hour through the
+        // throttle, so by the second test of a run it would never be taken again. Each test gets a process that has
+        // not said it yet.
+        $this->forgetThatTheWarningWasTaken();
+
         $this->logs = new TestHandler();
-        $logger = new Logger('test');
-        $logger->pushHandler($this->logs);
+        $this->logger = new Logger('test');
+        $this->logger->pushHandler($this->logs);
 
         $this->throttleDir = sys_get_temp_dir() . '/sop-throttle-test-' . bin2hex(random_bytes(6));
+        $this->freshAction();
+    }
+
+    /** A new instance over the same logger and throttle file, as a later request in the same worker would build. */
+    private function freshAction(): void
+    {
         $this->action = new Sdp(
             $this->container->get(PrintJobsRepository::class),
             $this->container->get(PrintersRepository::class),
-            $logger,
+            $this->logger,
             new LogThrottle($this->throttleDir),
         );
+    }
+
+    private function forgetThatTheWarningWasTaken(): void
+    {
+        (new ReflectionProperty(Sdp::class, 'unauthenticatedReported'))->setValue(null, false);
     }
 
     protected function tearDown(): void
@@ -634,7 +652,16 @@ final class SdpQueueTest extends DatabaseTestCase
         $this->assertSame('bill', $this->handedOut($response));
     }
 
-    public function test_the_unauthenticated_warning_is_once_per_hour_under_its_own_key(): void
+    /** @return list<\Monolog\LogRecord> */
+    private function unauthenticatedLines(): array
+    {
+        return array_values(array_filter(
+            $this->logs->getRecords(),
+            static fn ($r) => str_contains($r->message, 'unauthenticated'),
+        ));
+    }
+
+    public function test_the_unauthenticated_warning_is_taken_once_per_process(): void
     {
         $printer = $this->printer();
 
@@ -642,9 +669,38 @@ final class SdpQueueTest extends DatabaseTestCase
         $this->poll($printer);
         $this->poll($printer);
 
-        $lines = array_filter($this->logs->getRecords(), static fn ($r) => str_contains($r->message, 'unauthenticated'));
-        $this->assertCount(1, $lines);
-        $this->assertStringContainsString('sdp', array_values($lines)[0]->message);
+        $this->assertCount(1, $this->unauthenticatedLines(), 'a standing fact is reported once, not on every poll');
+        $this->assertStringContainsString('sdp', $this->unauthenticatedLines()[0]->message);
+        $this->assertStringContainsString('PRINTER_ENDPOINT_KEY', $this->unauthenticatedLines()[0]->message);
+
+        // Per process, not per instance: a second worker request builds the action again and must stay silent.
+        $this->freshAction();
+        $this->poll($printer);
+        $this->assertCount(1, $this->unauthenticatedLines());
+
+        // And it comes back once the process does.
+        $this->forgetThatTheWarningWasTaken();
+        $this->poll($printer);
+        $this->assertCount(2, $this->unauthenticatedLines(), 'the fact is still reported, it is not simply dropped');
+    }
+
+    /**
+     * The point of taking that line once per process. With no key set - the shipped state - the unauthenticated branch
+     * is reached on EVERY request, and going through the throttle cost a blocking flock(LOCK_EX) with no LOCK_NB plus
+     * a read-modify-write of the whole key table, on both of its branches, for every cheap POST. Device polls queued
+     * behind any flood of them. A clean poll must now write nothing at all.
+     */
+    public function test_a_clean_poll_writes_no_throttle_state(): void
+    {
+        $printer = $this->printer();
+        $this->job($printer, 'bill');
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->poll($printer);
+        }
+
+        $this->assertCount(1, $this->unauthenticatedLines(), 'the fact was reported');
+        $this->assertFileDoesNotExist($this->throttleDir . '/printer-log-throttle.log', 'and it cost no file lock');
     }
 
     public function test_a_refusal_log_cannot_be_flooded_by_varying_the_request(): void
@@ -998,6 +1054,341 @@ final class SdpQueueTest extends DatabaseTestCase
 
         $this->respond($job->getId(), false, ' code="EPTR_COVER_OPEN"');
 
+        $this->assertSame([], $this->warnings());
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // The age bound on hand-out, and the failure it produces instead (spec 0.3's anti-goal: "Printing five-month-old
+    // bills. Resolving the backlog must not spray paper.")
+    //
+    // The populations below are kept deliberately apart: one job is a few seconds UNDER the stranding threshold and
+    // one a few seconds OVER it, so a fixture cannot pass by accident and the predicates can be told apart. A test
+    // whose stranded job were also out of attempts, or also outside the day, would pass with the age bound removed.
+
+    /** A job old enough that the page already calls it stranded, with every other reason to be served intact. */
+    private function strandedJob(Printer|string $printer, string $marker): PrintJob
+    {
+        return $this->job($printer, $marker, '-' . (PrinterHealth::STRANDED_AFTER_SECONDS + 60) . ' seconds');
+    }
+
+    /**
+     * The anti-goal, end to end: a printer dead for three weeks is repaired, polls, and does NOT print three weeks of
+     * bills. Two separate things make this true - the queue refuses a stranded job, and the poll fails it - so this
+     * test passes with either one of them in place. The test below is the one that isolates the first.
+     */
+    public function test_a_stranded_job_is_never_handed_out(): void
+    {
+        $printer = $this->printer();
+        $job = $this->strandedJob($printer, 'five-month-old bill');
+
+        // It has attempts left, it is not in flight and it is the head of the queue: age is the only thing stopping
+        // it. Without that, this poll answers with it and the queue drains chronologically at one a minute.
+        $this->assertNull($this->handedOut($this->poll($printer)), 'a repaired printer must not spray paper');
+        $this->assertSame(0, $this->reload($job)->getAttempts(), 'and it was never handed out');
+    }
+
+    /**
+     * The age bound on the QUERY, asserted on the query, because the action masks it: the poll sweeps the stranded
+     * rows into `failed` before it asks for a job, so an action-level test stays green with the bound removed. The
+     * bound still has to be there. It is what makes the queue agree with the word the page publishes for any caller -
+     * the Printers page's "print this now", a future retry button - and it is what keeps the refusal true if the sweep
+     * has not run yet, which is the state of every concurrent poll that loses the race to write.
+     */
+    public function test_next_for_never_hands_out_a_stranded_job(): void
+    {
+        $printer = $this->printer();
+        $repository = $this->container->get(PrintJobsRepository::class);
+        $stranded = $this->strandedJob($printer, 'five-month-old bill');
+
+        $this->assertNull($repository->nextFor($printer->getName(), $this->now()));
+        $this->assertSame(
+            [$stranded->getId()],
+            array_map(static fn (PrintJob $j) => $j->getId(), $repository->strandedFor($printer->getName(), $this->now())),
+            'and it is the row the sweep then fails, so nothing is left pending for ever',
+        );
+
+        // The complement: one second younger and the same query hands it out, so the bound is a bound and not a ban.
+        $young = $this->job($printer, 'yesterday', '-' . (PrinterHealth::STRANDED_AFTER_SECONDS - 1) . ' seconds');
+        $this->assertSame($young->getId(), $repository->nextFor($printer->getName(), $this->now())?->getId());
+    }
+
+    public function test_a_job_just_under_the_threshold_is_still_handed_out(): void
+    {
+        $printer = $this->printer();
+        $this->job($printer, 'yesterday', '-' . (PrinterHealth::STRANDED_AFTER_SECONDS - 60) . ' seconds');
+
+        // The bounded half. A bound of "nothing older than an hour" would pass the test above and fail this one.
+        $this->assertSame('yesterday', $this->handedOut($this->poll($printer)));
+    }
+
+    public function test_a_stranded_job_is_failed_on_the_first_poll_that_arrives(): void
+    {
+        $printer = $this->printer();
+        $job = $this->strandedJob($printer, 'five-month-old bill');
+
+        $this->poll($printer);
+
+        $job = $this->reload($job);
+        $this->assertSame('failed', $job->getStatus(), 'or the age bound would leave it pending for ever');
+        $this->assertSame(Sdp::STRANDED_ERROR, $job->getError());
+        $this->assertSame(0, $job->getAttempts(), 'it was never asked for, so nothing was tried');
+        $this->assertNotNull($job->getFailedAt(), 'and it is a failure the page can date');
+    }
+
+    public function test_a_printer_that_never_polls_leaves_its_stranded_jobs_pending(): void
+    {
+        $printer = $this->printer();
+        $job = $this->strandedJob($printer, 'nobody is listening');
+        $other = $this->printer();
+
+        // Nothing sweeps the queue on a schedule and spec 1.5 refuses to add one: the write happens on a device poll,
+        // which already writes. A printer no device ever contacts keeps its jobs pending - which is correct, because
+        // the pending clause is unbounded, so they stay visible as stranded until a device actually appears.
+        $this->poll($other);
+
+        $this->assertSame('pending', $this->reload($job)->getStatus());
+    }
+
+    public function test_the_three_failure_reasons_are_told_apart_in_the_column(): void
+    {
+        $printer = $this->printer();
+        $exhausted = $this->job($printer, 'asked five times', '-2 hours', PrintJobRetry::MAX_ATTEMPTS, '-5 minutes');
+        $stranded = $this->strandedJob($printer, 'never asked for');
+
+        $this->poll($printer);
+
+        // Two of the three reasons; the third is the migration's, which is a different string again
+        // (migrations/add_printer_health_and_job_attempts.php). The column is where the owner tells them apart.
+        $this->assertSame(Sdp::EXHAUSTED_ERROR, $this->reload($exhausted)->getError());
+        $this->assertSame(Sdp::STRANDED_ERROR, $this->reload($stranded)->getError());
+        $this->assertNotSame(Sdp::EXHAUSTED_ERROR, Sdp::STRANDED_ERROR);
+        $this->assertStringNotContainsString('hand-out', Sdp::STRANDED_ERROR, 'the stranded job was never handed out');
+    }
+
+    public function test_a_job_that_is_both_exhausted_and_stranded_is_failed_once_as_exhausted(): void
+    {
+        $printer = $this->printer();
+        $job = $this->job(
+            $printer,
+            'old and spent',
+            '-' . (PrinterHealth::STRANDED_AFTER_SECONDS + 3600) . ' seconds',
+            PrintJobRetry::MAX_ATTEMPTS,
+            '-5 minutes',
+        );
+
+        $this->poll($printer);
+
+        // The more specific reason wins: the device WAS asked, five times, which is a different story from a job
+        // nobody ever came for. The second sweep sees it already failed because the first one was written first.
+        $this->assertSame(Sdp::EXHAUSTED_ERROR, $this->reload($job)->getError());
+    }
+
+    public function test_a_stranded_job_keeps_the_devices_own_error_if_it_gave_one(): void
+    {
+        $printer = $this->printer();
+        $job = $this->strandedJob($printer, 'old');
+        $job->setError('EPTR_COVER_OPEN');
+        $this->em->flush();
+
+        $this->poll($printer);
+
+        $this->assertSame('EPTR_COVER_OPEN', $this->reload($job)->getError(), 'the device said something more useful');
+        $this->assertSame('failed', $this->reload($job)->getStatus());
+    }
+
+    public function test_every_stranded_job_of_a_printer_is_failed_by_one_poll(): void
+    {
+        $printer = $this->printer();
+        $jobs = [];
+        for ($i = 0; $i < 4; $i++) {
+            $jobs[] = $this->strandedJob($printer, 'old ' . $i);
+        }
+        $fresh = $this->job($printer, 'today', '-10 minutes');
+
+        // One flush for the lot, not one transaction per job on the hot poll path, and the poll still answers with the
+        // job that is actually printable.
+        $this->assertSame('today', $this->handedOut($this->poll($printer)));
+
+        foreach ($jobs as $job) {
+            $this->assertSame('failed', $this->reload($job)->getStatus());
+        }
+        $this->assertSame('pending', $this->reload($fresh)->getStatus());
+    }
+
+    public function test_another_printers_stranded_job_is_left_alone(): void
+    {
+        $mine = $this->printer();
+        $theirs = $this->printer();
+        $job = $this->strandedJob($theirs, 'theirs');
+
+        $this->poll($mine);
+
+        $this->assertSame('pending', $this->reload($job)->getStatus());
+    }
+
+    #[DataProvider('nowZones')]
+    public function test_the_age_bound_compares_instants_whatever_zone_now_carries(string $zone): void
+    {
+        $printer = $this->printer();
+        $repository = $this->container->get(PrintJobsRepository::class);
+        $under = $this->job($printer, 'under', '-' . (PrinterHealth::STRANDED_AFTER_SECONDS - 900) . ' seconds');
+        $over = $this->strandedJob($printer, 'over');
+        $now = new DateTimeImmutable('now', new \DateTimeZone($zone));
+
+        // A plain DateTimeImmutable parameter is sent as a wall-clock string with no offset, which would shift the
+        // 48-hour boundary by the zone difference and hand out, or strand, the wrong job.
+        $this->assertSame($under->getId(), $repository->nextFor($printer->getName(), $now)?->getId());
+        $this->assertSame(
+            [$over->getId()],
+            array_map(static fn (PrintJob $j) => $j->getId(), $repository->strandedFor($printer->getName(), $now)),
+        );
+    }
+
+    public function test_hand_out_and_stranded_are_exact_complements_on_the_boundary(): void
+    {
+        $printer = $this->printer();
+        $repository = $this->container->get(PrintJobsRepository::class);
+        $now = $this->now();
+        $job = $this->job($printer, 'on the boundary', '-' . PrinterHealth::STRANDED_AFTER_SECONDS . ' seconds');
+
+        // PrinterHealth::isStranded asks createdAt + 48h < now; the queue asks createdAt >= now - 48h. On the
+        // boundary the job is not stranded and IS handed out, so no pending job can fall between the two rules.
+        $this->assertFalse(PrinterHealth::isStranded($job, $now));
+        $this->assertSame($job->getId(), $repository->nextFor($printer->getName(), $now)?->getId());
+        $this->assertSame([], $repository->strandedFor($printer->getName(), $now));
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // The diagnostics for the two guesses this endpoint is built on. Nobody has seen a real device talk to it, and the
+    // measurement spec 3 mandates reads poll_count: a zero there has two causes, and without these lines nothing can
+    // separate "nothing reaches the endpoint" from "something does and the shape is not the one we guessed".
+
+    /** @return list<\Monolog\LogRecord> */
+    private function warningsSaying(string $needle): array
+    {
+        return array_values(array_filter($this->warnings(), static fn ($r) => str_contains($r->message, $needle)));
+    }
+
+    public function test_an_unexpected_connection_type_is_logged_with_the_body(): void
+    {
+        $response = $this->pollBody(['ConnectionType' => 'GetRequst', 'ID' => 'Bar', 'Extra' => 'something']);
+
+        $this->assertSame(200, $response->getStatusCode(), 'the device still gets a normal answer');
+        $this->assertSame('', (string) $response->getBody());
+
+        $lines = $this->warningsSaying('unexpected ConnectionType');
+        $this->assertCount(1, $lines);
+        $this->assertSame('GetRequst', $lines[0]->context['connectionType']);
+        $this->assertStringContainsString('GetRequst', $lines[0]->context['body'], 'the body is how the real shape gets learned');
+        $this->assertStringContainsString('Extra', $lines[0]->context['body']);
+    }
+
+    public function test_an_absent_connection_type_is_logged_under_its_own_key(): void
+    {
+        // Its own key, so a bodyless health check cannot hold the hour and hide a real device's wrong ConnectionType.
+        $this->pollBody([]);
+        $this->pollBody(['ConnectionType' => 'Whatever']);
+
+        $this->assertCount(2, $this->warningsSaying('unexpected ConnectionType'));
+        $this->assertSame('(no ConnectionType)', $this->warningsSaying('unexpected ConnectionType')[0]->context['connectionType']);
+        $this->assertSame('Whatever', $this->warningsSaying('unexpected ConnectionType')[1]->context['connectionType']);
+    }
+
+    public function test_an_unexpected_connection_type_cannot_flood_the_log(): void
+    {
+        for ($i = 0; $i < 30; $i++) {
+            $this->pollBody(['ConnectionType' => 'Guess' . $i, 'Body' => str_repeat('x', 100)]);
+        }
+
+        $this->assertCount(1, $this->warningsSaying('unexpected ConnectionType'), 'the key is a constant, not the value');
+    }
+
+    public function test_a_non_string_connection_type_is_labelled_not_coerced(): void
+    {
+        $this->pollBody(['ConnectionType' => ['GetRequest']]);
+
+        $this->assertSame('(non-string ConnectionType)', $this->warningsSaying('unexpected ConnectionType')[0]->context['connectionType']);
+    }
+
+    public function test_a_logged_connection_type_and_body_are_cut_to_the_caps(): void
+    {
+        $this->pollBody(['ConnectionType' => str_repeat('T', 5000), 'Blob' => str_repeat('y', 50000)]);
+
+        $line = $this->warningsSaying('unexpected ConnectionType')[0];
+        $this->assertSame(100, mb_strlen($line->context['connectionType']), 'an identifier is cut to 100');
+        $this->assertLessThanOrEqual(4000, mb_strlen($line->context['body']), 'and a captured document to 4000');
+    }
+
+    /** @return iterable<string, array{mixed, string}> */
+    public static function unusableIds(): iterable
+    {
+        yield 'missing' => [null, '(no ID)'];
+        yield 'empty' => ['', '(empty ID)'];
+        yield 'an array' => [['Bar'], '(non-string ID)'];
+        yield 'an integer' => [5, '(non-string ID)'];
+    }
+
+    #[DataProvider('unusableIds')]
+    public function test_an_id_that_cannot_be_a_printer_name_is_logged(mixed $id, string $label): void
+    {
+        $body = ['ConnectionType' => 'GetRequest'];
+        if ($id !== null) {
+            $body['ID'] = $id;
+        }
+
+        $response = $this->pollBody($body);
+
+        $this->assertSame('', (string) $response->getBody());
+        $lines = $this->warningsSaying('the ID is not a usable printer name');
+        $this->assertCount(1, $lines);
+        $this->assertSame($label, $lines[0]->context['id']);
+    }
+
+    public function test_an_unprintable_id_is_logged_as_hex_not_raw(): void
+    {
+        $this->pollBody(['ConnectionType' => 'GetRequest', 'ID' => "Bar\0junk"]);
+
+        $lines = $this->warningsSaying('the ID is not a usable printer name');
+        $this->assertCount(1, $lines);
+        $this->assertSame(bin2hex("Bar\0junk"), $lines[0]->context['id']);
+    }
+
+    public function test_the_four_unusable_id_shapes_do_not_suppress_each_other(): void
+    {
+        // Four constant keys, so the first shape to arrive cannot hold the hour against the other three - and none of
+        // them is built from what the device sent, which could otherwise be varied to evict the real keys.
+        $this->pollBody(['ConnectionType' => 'GetRequest']);
+        $this->pollBody(['ConnectionType' => 'GetRequest', 'ID' => '']);
+        $this->pollBody(['ConnectionType' => 'GetRequest', 'ID' => ['Bar']]);
+        $this->pollBody(['ConnectionType' => 'GetRequest', 'ID' => "Bar\xff"]);
+
+        $this->assertCount(4, $this->warningsSaying('the ID is not a usable printer name'));
+
+        // And a second round of all four is suppressed.
+        $this->pollBody(['ConnectionType' => 'GetRequest']);
+        $this->pollBody(['ConnectionType' => 'GetRequest', 'ID' => '']);
+        $this->pollBody(['ConnectionType' => 'GetRequest', 'ID' => ['Bar']]);
+        $this->pollBody(['ConnectionType' => 'GetRequest', 'ID' => "Bar\xee"]);
+        $this->assertCount(4, $this->warningsSaying('the ID is not a usable printer name'));
+    }
+
+    public function test_an_unusable_id_log_cannot_be_flooded_by_varying_the_name(): void
+    {
+        for ($i = 0; $i < 30; $i++) {
+            $this->pollBody(['ConnectionType' => 'GetRequest', 'ID' => "name-{$i}\0junk"]);
+        }
+
+        $this->assertCount(1, $this->warningsSaying('the ID is not a usable printer name'));
+    }
+
+    public function test_a_usable_name_that_names_no_printer_is_not_a_diagnostic(): void
+    {
+        // A name with no printers row is served its jobs, and always was: only the poll stamp needs a row. It is not a
+        // mistake and must not be logged, or the one line that means "our guess is wrong" is drowned.
+        $name = 'label-orphan-' . bin2hex(random_bytes(4));
+        $this->job($name, 'bill');
+
+        $this->assertSame('bill', $this->handedOut($this->poll($name)));
         $this->assertSame([], $this->warnings());
     }
 }

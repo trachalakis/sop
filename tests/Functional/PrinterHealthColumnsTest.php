@@ -90,15 +90,16 @@ final class PrinterHealthColumnsTest extends DatabaseTestCase
     public function test_a_print_job_round_trips_attempts_error_and_the_failed_status(): void
     {
         $attempted = new DateTimeImmutable('2026-10-29 12:01:00+00:00');
+        $failed = new DateTimeImmutable('2026-10-29 12:02:00+00:00');
 
         $job = new PrintJob();
         $job->setCreatedAt(new DateTimeImmutable('2026-10-29 12:00:00+00:00'));
         $job->setPrinter('health-round-trip');
         $job->setXml('<xml/>');
-        $job->setStatus(PrintJobStatus::failed);
         $job->setAttempts(5);
         $job->setLastAttemptedAt($attempted);
         $job->setError('Paper out');
+        $job->markFailed($failed);
         $this->em->persist($job);
         $this->em->flush();
 
@@ -108,9 +109,48 @@ final class PrinterHealthColumnsTest extends DatabaseTestCase
         $this->assertSame(5, $back->getAttempts());
         $this->assertEquals($attempted, $back->getLastAttemptedAt());
         $this->assertSame('Paper out', $back->getError());
+        // The column the failed window on /admin/print-jobs counts from: a job failed weeks after it was created is
+        // listed for a week after it FAILED, so a lost write here would hide it at the moment it stopped being
+        // recoverable.
+        $this->assertEquals($failed, $back->getFailedAt());
     }
 
-    public function test_a_fresh_print_job_has_no_attempts_and_no_error(): void
+    public function test_a_failed_print_job_can_have_no_failure_time(): void
+    {
+        // The state of the 37 rows the first migration failed: nothing recorded when they were failed and nothing was
+        // backfilled, so the column must accept NULL on a failed row rather than the entity insisting on a value.
+        $job = new PrintJob();
+        $job->setCreatedAt(new DateTimeImmutable('2026-05-14 12:00:00+00:00'));
+        $job->setPrinter('health-round-trip');
+        $job->setXml('<xml/>');
+        $job->setStatus(PrintJobStatus::failed);
+        $job->setError('stranded: queued before printer health was recorded');
+        $this->em->persist($job);
+        $this->em->flush();
+
+        $back = $this->reload(PrintJob::class, $job->getId());
+
+        $this->assertSame('failed', $back->getStatus());
+        $this->assertNull($back->getFailedAt());
+    }
+
+    public function test_a_job_with_no_created_at_hydrates_without_throwing(): void
+    {
+        // print_jobs.created_at is nullable in the database although the entity types it non-nullable. Doctrine leaves
+        // such a property uninitialised rather than throwing, and this is where that assumption is checked: every
+        // guard built on hasCreatedAt() is worthless if hydration itself fails.
+        $connection = $this->em->getConnection();
+        $connection->executeStatement(
+            "INSERT INTO print_jobs (created_at, printer, status, xml) VALUES (NULL, 'health-no-created-at', 'pending', '<xml/>')"
+        );
+        $id = (int) $connection->fetchOne("SELECT id FROM print_jobs WHERE printer = 'health-no-created-at'");
+
+        $back = $this->reload(PrintJob::class, $id);
+
+        $this->assertFalse($back->hasCreatedAt());
+    }
+
+    public function test_a_fresh_print_job_has_no_attempts_no_error_and_no_failure_time(): void
     {
         $job = new PrintJob();
         $job->setCreatedAt(new DateTimeImmutable('2026-10-29 12:00:00+00:00'));
@@ -126,6 +166,7 @@ final class PrinterHealthColumnsTest extends DatabaseTestCase
         $this->assertSame(0, $back->getAttempts());
         $this->assertNull($back->getLastAttemptedAt());
         $this->assertNull($back->getError());
+        $this->assertNull($back->getFailedAt());
     }
 
     public function test_poll_counting_since_survives_a_second_poll_untouched(): void

@@ -16,7 +16,7 @@
 <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pb-1 mb-3 border-bottom">
     <div>
         <h1 class="mb-0">Εκτυπώσεις</h1>
-        <small class="text-muted">της τελευταίας ημέρας</small>
+        <small class="text-muted">σε αναμονή, από την τελευταία ημέρα ή πρόσφατα αποτυχημένες</small>
     </div>
 </div>
 <div id="app">
@@ -48,7 +48,7 @@
                 <td>{{printJob.createdAt}}</td>
             </tr>
             <tr v-if="loaded && printJobs.length === 0">
-                <td colspan="4" class="text-center text-muted py-4">Καμία εκτύπωση σε αναμονή ή από την τελευταία ημέρα.</td>
+                <td colspan="4" class="text-center text-muted py-4">Καμία εκτύπωση σε αναμονή, από την τελευταία ημέρα ή πρόσφατα αποτυχημένη.</td>
             </tr>
     	</tbody>
     </table>
