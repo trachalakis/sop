@@ -110,7 +110,7 @@ class Printer
      * The role this printer reports. `bill` iff `is_receipt_printer`, in both directions, enforced HERE so that no
      * caller can see an illegal pair: a receipt printer is `bill` whatever `role` holds (a legacy page can change the
      * boolean without touching the column), and a stored `bill` on a printer that is not a receipt printer is
-     * reported as `kitchen`. Consequently setRole(bill) on a non-receipt printer does not round-trip, deliberately.
+     * reported as `kitchen`. setRole() normalises the same way on write, so a row loaded from a database that legacy pages edited is the only way to meet a disagreeing pair, and this accessor still reports the legal one.
      */
     public function getRole(): PrinterRole
     {
@@ -121,10 +121,21 @@ class Printer
         return $this->role === PrinterRole::bill ? PrinterRole::kitchen : $this->role;
     }
 
-    /** Stores the label. Writes neither `is_receipt_printer` nor `is_utility_printer`; see PrinterRole. */
+    /**
+     * Stores the label, normalised toward `is_receipt_printer` so the column, DQL, GROUP BY and getRole() all agree:
+     * `bill` when this is a receipt printer whatever was asked for, and `kitchen` in place of a `bill` asked for on a
+     * printer that is not one. The normalisation only ever moves `role` toward the boolean. It writes neither
+     * `is_receipt_printer` nor `is_utility_printer`; see PrinterRole.
+     */
     public function setRole(PrinterRole $role): void
     {
-        $this->role = $role;
+        if ($this->isReceiptPrinter) {
+            $this->role = PrinterRole::bill;
+
+            return;
+        }
+
+        $this->role = $role === PrinterRole::bill ? PrinterRole::kitchen : $role;
     }
 
     public function setName(string $name): void

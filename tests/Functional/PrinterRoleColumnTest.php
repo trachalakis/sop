@@ -63,6 +63,12 @@ final class PrinterRoleColumnTest extends DatabaseTestCase
 
         $found = $this->reload($printer);
 
+        // The raw column, not getRole(): for a receipt printer getRole() says bill whatever was persisted.
+        $this->assertSame(
+            $role->value,
+            $this->em->getConnection()->fetchOne('SELECT role FROM printers WHERE id = ?', [$found->getId()]),
+            'the column holds the role that was set'
+        );
         $this->assertSame($role, $found->getRole());
         $this->assertSame($receipt, $found->getIsReceiptPrinter(), 'is_receipt_printer is stored as it was');
         $this->assertTrue($found->getIsUtilityPrinter(), 'is_utility_printer is stored as it was');
@@ -97,6 +103,22 @@ final class PrinterRoleColumnTest extends DatabaseTestCase
 
         $this->assertSame(PrinterRole::kitchen, $this->em->find(Printer::class, $plainId)->getRole());
         $this->assertSame(PrinterRole::bill, $this->em->find(Printer::class, $receiptId)->getRole());
+    }
+
+    /** Normalised on write: the column, not just getRole(), holds the legal role, so DQL and GROUP BY agree. */
+    public function test_the_column_holds_the_normalised_role(): void
+    {
+        $receipt = $this->printer(true, false);
+        $receipt->setRole(PrinterRole::kitchen);
+        $plain = $this->printer(false, false);
+        $plain->setRole(PrinterRole::bill);
+        $this->em->persist($receipt);
+        $this->em->persist($plain);
+        $this->em->flush();
+
+        $connection = $this->em->getConnection();
+        $this->assertSame('bill', $connection->fetchOne('SELECT role FROM printers WHERE id = ?', [$receipt->getId()]));
+        $this->assertSame('kitchen', $connection->fetchOne('SELECT role FROM printers WHERE id = ?', [$plain->getId()]));
     }
 
     public function test_the_column_is_not_null_with_the_documented_default(): void

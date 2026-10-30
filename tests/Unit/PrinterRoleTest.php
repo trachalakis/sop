@@ -17,6 +17,12 @@ use ReflectionProperty;
  */
 final class PrinterRoleTest extends TestCase
 {
+    /** What setRole() put in the column, bypassing getRole()'s projection. */
+    private function stored(Printer $printer): PrinterRole
+    {
+        return (new ReflectionProperty(Printer::class, 'role'))->getValue($printer);
+    }
+
     private function printer(bool $receipt, bool $utility, PrinterRole $stored = PrinterRole::kitchen): Printer
     {
         $printer = new Printer();
@@ -132,6 +138,36 @@ final class PrinterRoleTest extends TestCase
     {
         foreach (PrinterRole::cases() as $stored) {
             $this->assertSame(PrinterRole::bill, $this->printer(true, false, $stored)->getRole(), $stored->value);
+        }
+    }
+
+    /**
+     * The stored value, not the projection, so the column, DQL and GROUP BY agree with getRole(): setRole() normalises
+     * toward the boolean on write, and never the other way.
+     */
+    public function test_setting_a_role_stores_the_value_getRole_would_report(): void
+    {
+        $cases = [
+            // receipt, asked for, stored
+            [true, PrinterRole::kitchen, PrinterRole::bill],
+            [true, PrinterRole::bar, PrinterRole::bill],
+            [true, PrinterRole::bill, PrinterRole::bill],
+            [false, PrinterRole::bill, PrinterRole::kitchen],
+            [false, PrinterRole::bar, PrinterRole::bar],
+            [false, PrinterRole::kitchen, PrinterRole::kitchen],
+        ];
+        foreach ($cases as [$receipt, $asked, $expected]) {
+            foreach ([false, true] as $utility) {
+                $printer = $this->printer($receipt, $utility);
+
+                $printer->setRole($asked);
+
+                $label = sprintf('receipt=%s asked=%s', var_export($receipt, true), $asked->value);
+                $this->assertSame($expected, $this->stored($printer), "stored: $label");
+                $this->assertSame($expected, $printer->getRole(), "reported: $label");
+                $this->assertSame($receipt, $printer->getIsReceiptPrinter(), "is_receipt_printer untouched: $label");
+                $this->assertSame($utility, $printer->getIsUtilityPrinter(), "is_utility_printer untouched: $label");
+            }
         }
     }
 }
