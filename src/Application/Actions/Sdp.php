@@ -137,8 +137,9 @@ final class Sdp
             // device talk to this endpoint. Without this branch a wrong value is answered 200 with an empty body and
             // written nowhere, and the measurement spec 3 mandates ("poll_count is 0 on every printer") would have two
             // causes nothing could separate: nothing reaches the endpoint, or something does and the shape is not the
-            // one we guessed. Its sibling has had this line since Task 4. Two keys, not one, so a bodyless health
-            // check cannot hold the hour and hide a real device's wrong ConnectionType.
+            // one we guessed. Its sibling has logged a wrong value since Task 4, but not an absent one, so this branch
+            // is wider than that one, not a mirror of it. Two keys, not one, so a bodyless health check cannot hold
+            // the hour and hide a real device's wrong ConnectionType.
             $this->warnOnce(
                 $type === null ? 'sdp:no-connection-type' : 'sdp:unexpected-connection-type',
                 'printer sdp: unexpected ConnectionType',

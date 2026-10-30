@@ -6,7 +6,10 @@ namespace Tests\Unit;
 
 use Application\Services\PrinterEndpointAccess;
 use Application\Services\PrinterEndpointKey;
+use Application\Actions\PrinterStatus;
+use Application\Actions\Sdp;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\Psr7\Factory\ServerRequestFactory;
 
@@ -109,5 +112,22 @@ final class PrinterEndpointKeyTest extends TestCase
         $this->assertSame(PrinterEndpointAccess::Refused, PrinterEndpointKey::check($this->request('?k=nope')), 'wrong');
         $this->assertSame(PrinterEndpointAccess::Refused, PrinterEndpointKey::check($this->request('')), 'absent');
         $this->assertSame(PrinterEndpointAccess::Refused, PrinterEndpointKey::check($this->request('?k[]=s3cret')), 'array');
+    }
+
+    /**
+     * Both actions report "unauthenticated" once per process behind a static flag, so the warning does not put a
+     * blocking file lock on the happy path of every poll. Every test that exercises that path resets the flag in its
+     * own `setUp`, which means the **shipped** initial value is the one thing those tests cannot see: flip it to true
+     * and they all stay green while production never logs the single line saying the guard is inert -- and that line
+     * is the only mechanism spec 1.6 has for making the inert state visible. This reads the declared default, so it is
+     * unaffected by whatever any other test has already done to the flag.
+     */
+    public function test_both_printer_endpoints_ship_ready_to_report_being_unauthenticated(): void
+    {
+        foreach ([Sdp::class, PrinterStatus::class] as $action) {
+            $property = new ReflectionProperty($action, 'unauthenticatedReported');
+
+            $this->assertFalse($property->getDefaultValue(), $action . ' must start out not having reported');
+        }
     }
 }
