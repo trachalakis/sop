@@ -31,6 +31,8 @@ class PrinterType extends ObjectType
                     'lastError' => Type::string(),
                     // Derived, not a column: a field-level resolve keeps the clock and the rule out of the entity,
                     // and PrinterHealth stays the one place that says what "seen" means.
+                    // A string, not a GraphQL enum although the spec says "enum": the values are PrinterHealth's constants, which stay
+                    // the single source, and a second list of them here would be a second copy. Deliberate, not an oversight.
                     'health' => [
                         'type' => Type::string(),
                         'resolve' => function ($object) {

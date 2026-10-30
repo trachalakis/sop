@@ -346,8 +346,21 @@ decision rather than an oversight.
 age, plus `failed` jobs from the last 7 days**, so a jam is visible. That is a small change to
 `PrintJobsRepository::findSince` and the single most useful thing the owner gets on day one. Pending is
 unbounded because an unbounded pending row *is* the jam; failed is bounded because otherwise the view opens
-with the 37 strandings forever, which is the kind of permanent noise that hid the jam in the first place — they
-are failed on the day of the migration, so they stay visible for a week and then stop shouting.
+with old strandings forever, which is the kind of permanent noise that hid the jam in the first place.
+
+**What this does and does not show on the owner's data (corrected after checking the live database).** The failed
+window keys on `created_at`, and the 37 migration-failed jobs were created between 2026-05-14 and 2026-10-09 with
+`last_attempted_at` NULL on every one (the migration failed them without ever handing them out), so there is no
+other anchor and **none of the 37 appear on `/admin/print-jobs`**. An earlier draft of this paragraph said they
+"stay visible for a week"; that was wrong, because the window counts from creation, not from the day they were
+failed. That is the right outcome rather than a gap: every jam the system can produce from now on *is* visible. A
+job whose printer never polls stays `pending`, the pending clause is unbounded, and it shows with a stranded badge
+once it is 48 hours old; a job whose device fails is failed by the retry ceiling minutes after it is created, so
+the 7-day window covers it fully. The only rows the window misses are the 37 retro-failed ones, up to five months
+old, which nobody is waiting for, and listing them would be the permanent noise this section argues against. The
+owner already has their content from the migration output and the audit. No `failed_at` column is added for this.
+On the day the owner opens the page it can legitimately be empty, so the template says so in a line instead of
+rendering a bare table.
 
 **A `pending` job that is never handed out is reported as stranded, and nothing writes to make that true.**
 `attempts` only moves when a device polls, so the exact condition that produced the 37 rows — a printer that

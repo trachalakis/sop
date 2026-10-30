@@ -232,7 +232,34 @@ final class PrintJobsViewTest extends DatabaseTestCase
         foreach (['id', 'createdAt', 'printer', 'status', 'attempts', 'error', 'isStranded'] as $field) {
             $this->assertContains($field, $fields);
         }
-        $this->assertStringContainsString('της τελευταίας ημέρας', $template);
-        $this->assertStringNotContainsString('της τελευταίας ώρας', $template);
+    }
+
+    /**
+     * The status cell's badges are Vue conditions inside a Twig verbatim block, and there is no JS harness for that, so
+     * this reads the source. The conditions are what matter, not the wording: a failed row with no badge is a blank
+     * status cell, which is the reason this template was touched at all, and a stranded row that also matches the plain
+     * pending badge renders two.
+     */
+    public function test_the_status_cell_has_a_badge_for_every_state_and_never_two_for_one_row(): void
+    {
+        $template = (string) file_get_contents(dirname(__DIR__, 2) . '/src/templates/admin/print_jobs.twig');
+        $this->assertGreaterThan(0, preg_match_all('/<span\s+v-if="([^"]*)"\s+class="badge[^"]*"/', $template, $matches), 'no status badges found');
+        $conditions = array_map(fn(string $c) => preg_replace('/\s+/', ' ', trim($c)), $matches[1]);
+
+        $this->assertContains("printJob.status == 'completed'", $conditions);
+        $this->assertContains("printJob.status == 'failed'", $conditions, 'a failed row would show a blank status cell');
+        $this->assertContains("printJob.status == 'pending' && !printJob.isStranded", $conditions, 'the plain pending badge must exclude a stranded row');
+        $this->assertContains("printJob.status == 'pending' && printJob.isStranded", $conditions);
+        $this->assertCount(4, $conditions, 'a fifth badge has no test saying when it shows');
+    }
+
+    public function test_an_empty_list_says_so_once_loaded(): void
+    {
+        $template = (string) file_get_contents(dirname(__DIR__, 2) . '/src/templates/admin/print_jobs.twig');
+
+        // Guarded by `loaded` so the line does not flash before the first answer; without any such row the table is bare.
+        $this->assertSame(1, preg_match('/<tr\s+v-if="([^"]*)"/', $template, $match), 'no empty-state row');
+        $this->assertSame('loaded && printJobs.length === 0', preg_replace('/\s+/', ' ', trim($match[1])));
+        $this->assertStringContainsString('this.loaded = true', $template);
     }
 }
