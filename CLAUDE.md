@@ -63,7 +63,7 @@ Output goes to `public/assets/admin/dist/` (gitignored). Twig reads the manifest
 
 ## Environment Configuration
 
-Copy `app/.env.example` to `app/.env`. DDEV sets the DB credentials automatically (`db/db/db`). The key variable is `APP_MODE=development|production` — Twig template caching is only enabled in production.
+Copy `app/.env.example` to `app/.env`. DDEV sets the DB credentials automatically (`db/db/db`). The key variable is `APP_MODE=development|production` — Twig template caching is only enabled in production. `PRINTER_ENDPOINT_KEY` guards the two printer endpoints and is inert while empty — see **Printers and the print queue** before setting it.
 
 ## Running Migrations
 
@@ -126,7 +126,32 @@ ddev exec php migrations/add_api_permissions_for_reports.php   # grants /admin/a
 ddev exec php migrations/sync_po_strings.php                              # again: the sidebar's new `'Αναφορά ημέρας'` literal is not in `po_strings` until it runs, so it cannot be translated before (Greek installs read the fallback meanwhile)
 ```
 
+Printers (2026-10-29) — supports `--dry-run` (prints the stranding counts by printer and rolls back); it is idempotent, so a second run changes nothing:
+
+```bash
+ddev exec php migrations/add_printer_health_and_job_attempts.php
+```
+
+It adds the health columns to `printers` and the attempt columns to `print_jobs`, makes `printer_type` NOT NULL, puts a unique index on `printers.name` (the entity declared `unique: true` and the database had no index), and marks every `pending` job older than 48 hours as `failed` with a reason. On this install that was **37 jobs** spanning five months — the whole queue, because nothing had ever retried, expired or reported a failure.
+
 Shared helper: `migrations/lib/migration_bootstrap.php` (env, PDO, `--dry-run`).
+
+## Printers and the print queue
+
+Two endpoints serve the Epson devices and live **outside** the `/admin` group, so no middleware runs on them (`app/routes.php:175-178` against the admin middleware at `:333-335` — that is how they came to be unauthenticated in the first place):
+
+- `POST /printers/sdp` — Server Direct Print. Devices poll it with `ConnectionType=GetRequest&ID=<printer name>`; the **`ID` must equal the printer's `name`**, and nothing enforces that, so printing breaks silently if a name drifts. The action stamps the poll, hands out the oldest job that is not in flight and has tries left, and records the device's `SetResponse`.
+- `POST /printers/status` — devices post `ConnectionType=SetStatus` with a `Status` XML of `servicestatus` entries; the action records the health it already received.
+
+`Domain\Services\PrinterHealth` is the **one place** that says what `seen | notSeen | neverSeen | inactive` means, whether a job is stranded, and which severity is worst — use it rather than writing a second copy of any of those rules. `FRESHNESS_SECONDS` is **provisional at 180**: set it to 3x the measured mean poll interval once there is a day of `poll_count`/`poll_counting_since` data (the query is in `docs/superpowers/plans/2026-10-29-printer-liveness.md`). `migrations/add_printer_health_and_job_attempts.php` carries its own copy of the 48-hour stranding constant because migrations get a bare PDO with no autoloader; both comments name the other.
+
+The queue retries: `PrintJobRetry` caps hand-outs at 5 and withholds a job for 60 seconds after each one. `PrintJobsRepository::claim()` is a raw-SQL compare-and-set that increments `attempts` in the same `UPDATE` and serves the job only if it changed exactly one row — a read-modify-write through the ORM loses the count the cap rests on, and a duplicate kitchen ticket gets a dish cooked twice. `PrintersRepository::recordPoll()` has the same shape.
+
+`PRINTER_ENDPOINT_KEY` guards both endpoints and is **inert while unset** — they behave exactly as before and log once an hour that they are unauthenticated. Set it **only after both of every device's URLs carry `?k=<key>`**; the SDP and status URLs are configured separately on the hardware, and a set key stops all printing or makes a working printer report as dead. See `app/.env.example`.
+
+`/admin/print-jobs` lists the last 24 hours, plus every `pending` job regardless of age, plus `failed` jobs from the last 7 days. The failed window counts from `created_at`, so the 37 jobs the migration failed do **not** appear — they are weeks to months old. Every future jam does: a never-polled printer's job stays `pending` for ever and that clause is unbounded (shown as stranded past 48 hours), and a device failure is failed about five minutes after the job is created. GraphQL publishes `lastPollAt`, `lastSeenAt`, `lastStatus`, `lastError` and a derived `health` on `Printer`, and `attempts`, `error` and `isStranded` on `PrintJob`.
+
+**Known broken, not fixed by this work:** `/admin/printers/create` 500s — `CreatePrinter.php:29` calls `setHasReceiptPrinter()`, which assigns a **dynamic property**, so `is_receipt_printer` is never set. `MenuApiSupport.php:61,70` excludes utility printers, so the 286 menu items routed to `Pass` cannot be saved from the Menus page (422 `Άγνωστος εκτυπωτής`). `UpdatePrintJob` can re-pend a job without resetting `attempts`, so the next poll fails it again.
 
 ## Architecture
 
