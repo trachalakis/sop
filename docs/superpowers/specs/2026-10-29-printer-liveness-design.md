@@ -198,8 +198,9 @@ A printer with `is_active = false` is reported as **inactive** and no badge is d
 
 ### 1.2 Schema
 
-One migration, `migrations/add_printer_health_and_job_attempts.php`, supporting `--dry-run` like every migration
-in this repo (`migrations/lib/migration_bootstrap.php`).
+Two migrations, `migrations/add_printer_health_and_job_attempts.php` and `migrations/add_print_job_failed_at.php`,
+both supporting `--dry-run` like every migration in this repo (`migrations/lib/migration_bootstrap.php`). The
+second was added after the whole-branch review; §1.5 says why the column it adds turned out to be unavoidable.
 
 **On `printers`** — all nullable, because "we have never heard from this device" is a real and common state:
 
@@ -219,8 +220,13 @@ in this repo (`migrations/lib/migration_bootstrap.php`).
 | `attempts` | `integer` | no | `0` | incremented each time the job is handed to a device |
 | `last_attempted_at` | `timestamptz` | yes | — | when it was last handed out |
 | `error` | `varchar(255)` | yes | — | the device's own failure text |
+| `failed_at` | `timestamptz` | yes | — | when the job became `failed` — **not** when it was created (§1.5) |
 
 And `PrintJobStatus` gains a third case, **`failed`**.
+
+`failed_at` is nullable and **nothing backfills it**: the rows failed before it existed have no recorded failure
+time, and NULL is the honest value for them. `PrintJob::markFailed()` is the only transition into `failed`, so no
+writer can set the status and forget the time; a unit test reads `src/` to keep it that way.
 
 **The retry model is adapted from `Api/AckEcrJob.php:32-44`, not copied** — an earlier draft of this document
 said "copied, not invented" and that was wrong. ECR increments `attempts` on the **ack**, because for ECR the
@@ -314,6 +320,18 @@ to say it without looking broken.
    **not** increment, so one real attempt costs exactly one. Had both paths incremented, `MAX_ATTEMPTS = 5`
    would have meant two or three real tries — a ceiling that does not mean what it says.
 6. **A job at or past `MAX_ATTEMPTS` is marked `failed`** and skipped, so one bad job cannot wedge the queue.
+6b. **A job too old to be real is never handed out, and is `failed` on the first poll that arrives instead.** The
+   selection carries `created_at >= now - PrinterHealth::STRANDED_AFTER_SECONDS`, the exact complement of
+   `isStranded()`, and a sibling query (`strandedFor`) hands the rows past it to the same failure path with a
+   reason of their own. Without this, §0.3's anti-goal — "**Printing five-month-old bills.** Resolving the backlog
+   must not spray paper" — was answered for *reporting* and not for *printing*: a printer dead for three weeks,
+   once repaired, was answered with the **oldest** job and drained three weeks of bills and kitchen tickets
+   chronologically at one every sixty seconds. The branch had built and named the predicate that prevents this and
+   used it only to colour a badge. **This is the one deploy-day surprise in this sub-project**: reconnecting a
+   long-dead printer now prints nothing and marks the backlog failed, which is the intended behaviour.
+   The write happens on a **device poll**, which already writes, so it is not the write-on-read §1.5 refuses; and a
+   printer no device ever contacts keeps its jobs `pending`, which is correct, because the pending clause is
+   unbounded and they stay visible as stranded until a device actually appears.
 7. **`SetResponse` with `success="false"` is recorded** — `error` from the device's own text, and `failed` once
    the ceiling is reached. This branch does not exist today at all.
 8. **`SetResponse` guards its lookup.** `Sdp.php:29-34` calls `find()` on a `printjobid` from the request and
@@ -348,19 +366,28 @@ age, plus `failed` jobs from the last 7 days**, so a jam is visible. That is a s
 unbounded because an unbounded pending row *is* the jam; failed is bounded because otherwise the view opens
 with old strandings forever, which is the kind of permanent noise that hid the jam in the first place.
 
-**What this does and does not show on the owner's data (corrected after checking the live database).** The failed
-window keys on `created_at`, and the 37 migration-failed jobs were created between 2026-05-14 and 2026-10-09 with
-`last_attempted_at` NULL on every one (the migration failed them without ever handing them out), so there is no
-other anchor and **none of the 37 appear on `/admin/print-jobs`**. An earlier draft of this paragraph said they
-"stay visible for a week"; that was wrong, because the window counts from creation, not from the day they were
-failed. That is the right outcome rather than a gap: every jam the system can produce from now on *is* visible. A
-job whose printer never polls stays `pending`, the pending clause is unbounded, and it shows with a stranded badge
-once it is 48 hours old; a job whose device fails is failed by the retry ceiling minutes after it is created, so
-the 7-day window covers it fully. The only rows the window misses are the 37 retro-failed ones, up to five months
-old, which nobody is waiting for, and listing them would be the permanent noise this section argues against. The
-owner already has their content from the migration output and the audit. No `failed_at` column is added for this.
-On the day the owner opens the page it can legitimately be empty, so the template says so in a line instead of
-rendering a bare table.
+**The failed window counts from the failure, which is why `print_jobs.failed_at` exists after all.** An earlier
+ruling declined the column and keyed the 7-day window on `created_at`, on the premise that every failure this
+system can produce happens minutes after the job is created. That premise is false for the one case that matters
+most. A job that sat `pending` through a three-week outage and is then failed — by the retry ceiling once the
+device comes back, or by §1.4's stranded-on-contact sweep — was created three weeks ago, so it matched none of the
+three clauses and **disappeared from the page at the exact moment it stopped being recoverable**, with no record
+anywhere else of what was lost and no window in which the owner could have seen the transition. Keying the window
+on `last_attempted_at` instead would have fixed only half of it: a job failed for being stranded was never handed
+out, so that column is NULL on it too, and it would have been invisible again by the same bug through a different
+door. So: a nullable `failed_at timestamptz`, written by **every** transition into `failed` — the entity names that
+transition `markFailed()` and nothing else may perform it — and the third clause becomes `status = failed AND
+failed_at >= now - 7 days`. The rule now says what this section always meant: **a failure is visible for seven
+days after it failed**, whatever it was about the job that failed.
+
+**The 37 keep NULL, and that is not a gap.** The 37 migration-failed jobs were created between 2026-05-14 and
+2026-10-09; nothing recorded when they were failed, so `migrations/add_print_job_failed_at.php` backfills nothing
+and NULL fails the `>=` comparison naturally. Writing `created_at` into a column meaning "when this failed" to
+reach a display outcome would be a fiction the page then shows as a fact. They stay off `/admin/print-jobs`, which
+is the outcome this section argues for: nobody is waiting for them, the owner has their content from the migration
+output and the audit, and listing them would be the permanent noise that hid the jam in the first place. On the day
+the owner opens the page it can legitimately be empty, so the template says so in a line instead of rendering a
+bare table.
 
 **A `pending` job that is never handed out is reported as stranded, and nothing writes to make that true.**
 `attempts` only moves when a device polls, so the exact condition that produced the 37 rows — a printer that
@@ -462,16 +489,39 @@ ddev exec php migrations/add_printer_health_and_job_attempts.php --dry-run
 # 2. apply
 ddev exec php migrations/add_printer_health_and_job_attempts.php
 
-# 3. composer, if dependencies moved
+# 3. rehearse — prints the failed counts and confirms nothing is backfilled
+ddev exec php migrations/add_print_job_failed_at.php --dry-run
+
+# 4. apply
+ddev exec php migrations/add_print_job_failed_at.php
+
+# 5. composer, if dependencies moved
 composer install
 ```
 
-No front-end build: this sub-project ships no Vue.
+Step 4 is not optional and not deferrable: the `PrintJob` entity maps `failed_at`, so until the column exists
+**every page and every query that touches a print job fails** (486 of the suite's tests error out on a database
+without it). No front-end build: this sub-project ships no Vue.
 
 **After deploying, before setting any key:** watch `last_poll_at` for a day. It answers the question §0.2 could
 not — whether `Bar` polls and the other two do not — and it supplies the real poll interval for
 `FRESHNESS_SECONDS`. **That measurement is part of the work, not an afterthought**, and the constant's comment
 says so.
+
+**The measurement has to run on the host the devices actually point at.** A day of `poll_count = 0` proves
+"no device has ever contacted us" only there; on any other host it proves nothing whatsoever. This is a live
+ambiguity and not a hypothetical: the DDEV install holds the owner's real `printers` and `print_jobs` rows, so
+which host the hardware is configured against cannot be read off the data. Confirm it before reading the zeroes —
+and if the answer is genuinely zero, `/printers/sdp` now logs a throttled line under `sdp:unexpected-connection-type`
+or `sdp:no-connection-type` the first time anything reaches it with a shape we did not guess, which is how the two
+causes of that zero are told apart.
+
+**One sentence on the guard, because it changes the severity of leaving it inert.** `UpdatePrintJob` re-pends a job
+without resetting `attempts` or `last_attempted_at`, so a device-failed job put back to pending is re-failed on the
+next poll: the owner's "try this again" does nothing. The fix belongs to the Printers page sub-project (§4), but
+until it lands, an unauthenticated caller on the LAN who fails the queue has not delayed the printing, they have
+destroyed it. That is a reason to set `PRINTER_ENDPOINT_KEY` sooner rather than later, once every device's URL
+carries it.
 
 ---
 

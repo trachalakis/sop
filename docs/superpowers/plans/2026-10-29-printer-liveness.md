@@ -245,8 +245,21 @@ The stranded case is what stops `PrinterHealth::isStranded()` being dead code �
 
 1. `ddev exec php migrations/add_printer_health_and_job_attempts.php --dry-run` — read the stranding counts.
 2. `ddev exec php migrations/add_printer_health_and_job_attempts.php`.
-3. `composer install` if dependencies moved. **No front-end build** — this ships no Vue.
-4. **Leave `PRINTER_ENDPOINT_KEY` unset.** Set it only after every device's server URL carries `?k=<key>`.
+3. `ddev exec php migrations/add_print_job_failed_at.php --dry-run` — adds one nullable column and backfills
+   nothing; the rehearsal prints how many `failed` rows carry a failure time (0 of 37 today) and says so.
+4. `ddev exec php migrations/add_print_job_failed_at.php`. **Not deferrable**: the `PrintJob` entity maps
+   `failed_at`, so until the column exists every page and every query that touches a print job fails — 486 of the
+   suite's tests error out on a database without it.
+5. `composer install` if dependencies moved. **No front-end build** — this ships no Vue.
+6. **Leave `PRINTER_ENDPOINT_KEY` unset.** Set it only after every device's server URL carries `?k=<key>`. Set it
+   **sooner rather than later**, though, and here is the reason that was missed first time round: `UpdatePrintJob`
+   re-pends a job without resetting `attempts` or `last_attempted_at`, so a device-failed job put back to pending
+   is re-failed on the next poll and the owner's "try this again" does nothing. The fix belongs to the Printers
+   page sub-project. Until it lands, an unauthenticated caller on the LAN who fails your queue has not delayed
+   your printing, they have destroyed it. Note also that once the key IS set it travels in the query string and
+   the web server writes it in cleartext to its access log on every poll — see `app/.env.example`, which now says
+   that, and which also warns that the guard reads `$_ENV` only, so the key must be set in `app/.env` and not
+   exported in the process environment.
 
 ## After deploying — the measurement that is part of the work
 
@@ -260,8 +273,16 @@ from printers where poll_count > 0;
 
 This answers what the audit could not: whether `Bar` polls and `Receipts`/`Pass` do not, and what the real poll interval is. Set `FRESHNESS_SECONDS` to **3× the slowest mean** and say so in its comment. **If every row has `poll_count = 0`, the finding is that no device has ever contacted the server** — which is the single most valuable thing this sub-project can tell the owner, and the page must be able to say it without looking broken.
 
+Two things to settle before trusting that reading:
+
+- **Run it on the host the devices actually point at.** A day of zeroes proves "no device has ever contacted us" only there; anywhere else it proves nothing at all. This is not hypothetical — the DDEV install holds the owner's live `printers` and `print_jobs` rows, so which host the hardware is configured against cannot be read off the data. Confirm it first.
+- **A zero now has a second instrument.** `/printers/sdp` logs one throttled line under `sdp:unexpected-connection-type` or `sdp:no-connection-type` the first time anything reaches it with a shape we did not guess, and four more for an `ID` that cannot be a printer's name. So "nothing reaches the endpoint" and "something reaches it and `ConnectionType` or `ID` is not what we guessed" are now distinguishable — check the application log alongside the query. `pollCount` and `pollCountingSince` are also published on the GraphQL `Printer` type, so the measurement no longer needs `psql`.
+
+The same two numbers are on GraphQL now, so this query is a convenience rather than the only route.
+
 ## Manual checklist (owner)
 
-- [ ] `/admin/print-jobs` now lists the stranded jobs instead of an empty table, each with a `failed` badge and the stranding reason.
+- [ ] `/admin/print-jobs` lists what is pending, what happened in the last day, and anything that failed in the last week. The 37 rows the first migration failed are **not** there, deliberately: nothing recorded when they were failed, nothing was backfilled, and their content is in that migration's output. An empty table on day one is a legitimate answer and the page says so in a line.
+- [ ] **If you reconnect a printer that has been dead for days, expect no paper.** Jobs older than 48 hours are never handed out; the first poll from the repaired device marks them `failed` with a reason saying they were never printed, and they stay listed for seven days from that moment so you can see what was lost. This is deliberate — spec §0.3 forbids spraying five months of bills — but it is the opposite of what reconnecting a printer used to do, so it is the one thing on this list likely to surprise you.
 - [ ] Print something from the orders app. A new job appears, and within a poll interval it either completes or accumulates attempts.
 - [ ] Run the measurement query above after a day and tell me the numbers.
