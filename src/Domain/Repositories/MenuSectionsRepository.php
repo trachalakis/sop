@@ -22,6 +22,22 @@ class MenuSectionsRepository extends EntityRepository
 	   	$this->getEntityManager()->flush();
 	}
 
+	/**
+	 * Loads the item-printer collections of ONE section, for an endpoint that answers with a single section and so
+	 * does not prime the whole menu.
+	 *
+	 * MenuSectionSerializer reads the section's real routes from its items (spec 2026-10-30 1.5), and
+	 * MenuItem::$printers is lazy: without this, serializing the largest live section initialises 55 collections,
+	 * one SELECT each, so a category rename cost about 56 queries where it used to cost 2. One query instead,
+	 * whatever the section holds.
+	 */
+	public function primePrintersForSection(MenuSection $section): void
+	{
+		$this->getEntityManager()->createQuery(
+			'SELECT i, p FROM Domain\Entities\MenuItem i LEFT JOIN i.printers p WHERE i.menuSection = :section'
+		)->setParameter('section', $section)->getResult();
+	}
+
 	/** Loads every collection MenuSerializer::detail reads, in four fetch-joined queries, so serializing triggers no lazy loads. */
 	public function primeForMenu(Menu $menu): void
 	{

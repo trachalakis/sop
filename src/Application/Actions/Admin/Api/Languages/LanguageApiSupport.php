@@ -11,6 +11,7 @@ use Doctrine\ORM\EntityManager;
 use Domain\Entities\Language;
 use Domain\Repositories\LanguagesRepository;
 use Domain\Repositories\PoStringsRepository;
+use Domain\Services\ApcuCache;
 
 /**
  * Repositories, the measurements and the flush+cache-clear step shared by the languages API actions.
@@ -31,7 +32,8 @@ final class LanguageApiSupport
     public function __construct(
         private LanguagesRepository $languages,
         private PoStringsRepository $strings,
-        private EntityManager $em
+        private EntityManager $em,
+        private ApcuCache $cache
     ) {
     }
 
@@ -53,13 +55,15 @@ final class LanguageApiSupport
     /**
      * Every write ends here: `/admin/graph-ql` caches for 12 hours and `AdminQueryType` exposes `languages`, so a
      * change that reached the database but not that cache would show the old list on the next screen that reads it.
+     *
+     * Through ApcuCache, as MenuApiSupport::flush() does: this used to call the global function behind a
+     * function_exists() guard, and the test that proved it was reached was a shadow of that function declared in
+     * this namespace - which would have stopped counting, silently and green, if this class ever moved namespace.
      */
     public function flush(): void
     {
         $this->em->flush();
-        if (function_exists('apcu_clear_cache')) {
-            apcu_clear_cache();
-        }
+        $this->cache->clear();
     }
 
     /**

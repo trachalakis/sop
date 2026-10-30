@@ -9,7 +9,11 @@ use Application\Actions\Admin\Api\Menus\MenuApiSupport;
 use Application\Actions\Admin\Api\Sections\SectionWriter;
 use Application\Actions\Admin\Api\Sections\UpdateSection;
 use Application\Serializers\MenuSectionSerializer;
+use Domain\Repositories\MenuSectionsRepository;
 use Domain\Services\ApcuCache;
+use Slim\Psr7\Factory\ServerRequestFactory;
+use Slim\Psr7\Response;
+use Tests\Support\QueryLog;
 use Domain\Services\MenuCopyService;
 use Doctrine\Common\Collections\ArrayCollection;
 use Domain\Entities\Menu;
@@ -314,6 +318,16 @@ final class CategoryRoutingTest extends ApiTestCase
         foreach ($items as $item) {
             $this->assertSame([$f['kitchen']->getId()], $this->itemRoutes($item), 'nothing was written');
         }
+
+        // A malformed value too: the parser used to answer "Αναμενόταν λίστα εκτυπωτών" and UpdateSection merges
+        // the parser's errors first, so the client was told to fix the shape of a field that no longer exists.
+        $malformed = $this->call(UpdateSection::class, 'PUT', '/admin/api/sections/' . $id, [
+            'translations' => [$this->defaultLanguageId() => ['name' => 'Σαλάτες']],
+            'printerIds' => 'x',
+        ], ['id' => (string) $id]);
+
+        $this->assertSame(422, $malformed->getStatusCode());
+        $this->assertSame(SectionWriter::ROUTING_MOVED, $this->json($malformed)['error']['fields']['printerIds'], 'the refusal wins over the shape complaint');
     }
 
     /** The payload a read-only control needs: the real routes, and which of them only some items hold. */
@@ -510,29 +524,121 @@ final class CategoryRoutingTest extends ApiTestCase
     }
 
     /**
+     * A category's payload must not cost a query per item (N2).
+     *
+     * The serializer reads the section's real routes from its items and MenuItem::$printers is lazy, so without
+     * priming, serializing the largest live section - 55 non-archived items, not the 285 that figure is sometimes
+     * quoted as - ran about 56 SELECTs where the old code ran 2. Both arms are measured here: primed, six times
+     * the items cost the same statements; unprimed, they do not. The second arm is what shows the first is not
+     * measuring nothing.
+     */
+    public function test_the_section_payload_costs_the_same_whatever_the_category_holds(): void
+    {
+        $kitchen = $this->printer();
+        $bar = $this->printer(role: PrinterRole::bar);
+        $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
+        $small = MenuEntitiesTest::makeSection($this->em, $menu, 'Small', 1);
+        $large = MenuEntitiesTest::makeSection($this->em, $menu, 'Large', 2);
+        foreach (range(1, 2) as $i) {
+            $this->item($small, 'S' . $i, printers: [$kitchen]);
+        }
+        foreach (range(1, 12) as $i) {
+            // Routed differently on purpose: every collection is non-empty and the printers differ, so a reader
+            // that answered once for the whole section would be caught by the payload assertions below.
+            $this->item($large, 'L' . $i, printers: $i % 2 === 0 ? [$kitchen] : [$kitchen, $bar]);
+        }
+        $this->em->flush();
+        $languages = $this->container->get(MenuApiSupport::class)->languages();
+
+        // A fresh EntityManager per measurement, so nothing is already in an identity map. It reads only: an
+        // action's flush cannot run on it, since it shares the test transaction's PDO handle.
+        $cost = function (int $id, bool $prime) use ($languages): array {
+            $log = new QueryLog($this->em);
+            $sections = $log->em()->getRepository(MenuSection::class);
+            $section = $sections->find($id);
+            if ($prime) {
+                $sections->primePrintersForSection($section);
+            }
+            $payload = MenuSectionSerializer::toArray($section, $languages);
+
+            return [count($log->selects()), $log->dump(), $payload];
+        };
+
+        [$smallCount, $smallDump, $smallPayload] = $cost($small->getId(), true);
+        [$largeCount, $largeDump, $largePayload] = $cost($large->getId(), true);
+        [, , $unprimedSmallPayload] = $cost($small->getId(), false);
+        [$unprimedLarge, $unprimedDump] = $cost($large->getId(), false);
+
+        $this->assertSame([$kitchen->getId()], $smallPayload['printerIds']);
+        $sorted = $largePayload['printerIds'];
+        sort($sorted);   // the payload is ordered by printer name, and these two have random ones
+        $this->assertSame($this->ids([$kitchen, $bar]), $sorted, 'the 12 items really do route to two printers');
+        $this->assertSame([$bar->getId()], $largePayload['partialPrinterIds'], 'and only half of them to the second');
+        $this->assertSame($smallPayload, $unprimedSmallPayload, 'priming changes the cost and nothing else');
+
+        $this->assertSame(
+            $smallCount,
+            $largeCount,
+            sprintf("primed: 2 items cost %d selects, 12 cost %d\n--- 2 ---\n%s\n--- 12 ---\n%s", $smallCount, $largeCount, $smallDump, $largeDump)
+        );
+        $this->assertGreaterThan($largeCount, $unprimedLarge, 'unprimed, the same payload costs a query per item: ' . $unprimedDump);
+    }
+
+    /**
+     * And that the endpoint primes, which the measurement above cannot say: its EntityManager shares the test
+     * transaction's PDO handle, so an action's flush cannot run on it.
+     */
+    public function test_the_section_endpoint_primes_before_serializing(): void
+    {
+        $kitchen = $this->printer();
+        $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
+        $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
+        $this->item($section, 'Souvlaki', printers: [$kitchen]);
+        $this->em->flush();
+        $id = $section->getId();
+
+        $counting = new class ($this->em, $this->em->getClassMetadata(MenuSection::class)) extends MenuSectionsRepository {
+            public int $primed = 0;
+
+            public function primePrintersForSection(MenuSection $section): void
+            {
+                $this->primed++;
+                parent::primePrintersForSection($section);
+            }
+        };
+        $support = $this->container->get(MenuApiSupport::class);
+        $action = new UpdateSection($counting, $this->container->get(SectionWriter::class), $support);
+
+        $response = $action(
+            (new ServerRequestFactory())->createServerRequest('PUT', '/admin/api/sections/' . $id)
+                ->withParsedBody(['translations' => [$this->defaultLanguageId() => ['name' => 'Μετονομασία']]]),
+            new Response(),
+            ['id' => (string) $id]
+        );
+
+        $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertSame(1, $counting->primed, 'a rename serializes the section, and that reads every item\'s printers');
+        $this->assertSame([$kitchen->getId()], json_decode((string) $response->getBody(), true)['section']['printerIds']);
+    }
+
+    /**
      * The cache clear, where it now lives. setForSection() does not flush and does not clear: the clear belongs
      * with the commit, after it and never before, or a reader in the window between them refills the cache from
      * uncommitted state. MenuApiSupport::flush() is that commit, and every menu write already ends with it.
      *
-     * This is the reachability half - the spy proves the flush reaches ApcuCache - which a search of the source
-     * for `apcu_clear_cache` cannot give: `if (false && function_exists(...))` would satisfy such a search.
+     * This is the reachability half - that the flush reaches ApcuCache - which a search of the source for
+     * `apcu_clear_cache` cannot give: `if (false && function_exists(...))` would satisfy such a search. The
+     * container shares one ApcuCache with every support class, so counting on it needs no double and no rebinding,
+     * and it is the one mechanism for this assertion across menus, languages and strings.
      */
     public function test_the_flush_a_routing_write_must_use_clears_the_cache(): void
     {
-        $spy = new class extends ApcuCache {
-            public int $calls = 0;
+        $cache = $this->container->get(ApcuCache::class);
+        $before = $cache->clears;
 
-            public function clear(): bool
-            {
-                $this->calls++;
+        $this->container->get(MenuApiSupport::class)->flush();
 
-                return true;
-            }
-        };
-
-        $this->container->make(MenuApiSupport::class, ['cache' => $spy])->flush();
-
-        $this->assertSame(1, $spy->calls, 'every menu and routing write clears APCu, or the floor keeps the old routing for 12 hours');
+        $this->assertSame($before + 1, $cache->clears, 'every menu and routing write clears APCu, or the floor keeps the old routing for 12 hours');
     }
 
     /**

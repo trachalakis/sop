@@ -66,8 +66,8 @@ const priceLabel = computed(() => t(draft.value.priceUnit === 'kg' ? 'menus.item
 const translationErrors = computed(() => ({ name: fieldErrors.value.name || '', translations: fieldErrors.value.translations || '' }))
 
 function onPrinters(ids) {
+  // No sameAsCategory to keep in step: an item with no printers prints nowhere, not "same as the category".
   draft.value.printerIds = ids
-  draft.value.sameAsCategory = ids.length === 0
 }
 
 async function save() {
@@ -122,7 +122,7 @@ async function remove() {
       <BoToggleRow v-model="draft.isActive" :title="t('menus.item.active')" :description="t('menus.item.activeHint')" data-test="active" />
       <BoToggleRow v-model="draft.inStock" :title="t('menus.item.inStock')" :description="t('menus.item.inStockHint')" data-test="in-stock" />
 
-      <PrinterChips :model-value="draft.printerIds" :printers="printers" same-as :category-printer-ids="section ? section.printerIds : []" :hint="fieldErrors.printerIds || t('menus.printers.itemHint')" @update:model-value="onPrinters" />
+      <PrinterChips :model-value="draft.printerIds" :printers="printers" :hint="fieldErrors.printerIds || t('menus.printers.itemHint')" @update:model-value="onPrinters" />
 
       <OptionGroupsEditor v-model="draft.optionGroups" :title="t('menus.groups.title')" />
       <span v-if="fieldErrors.optionGroups" class="bo-field__hint" style="color: var(--bo-red-text)" data-test="groups-error">{{ fieldErrors.optionGroups }}</span>

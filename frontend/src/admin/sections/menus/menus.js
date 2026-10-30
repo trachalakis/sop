@@ -206,13 +206,13 @@ export function itemDraft(item, { sectionId, languages }) {
   if (!item) {
     return {
       id: null, sectionId, translations: translationsDraft(null, languages, true), price: '', priceUnit: 'item',
-      isActive: true, inStock: true, sameAsCategory: true, printerIds: [], optionGroups: [],
+      isActive: true, inStock: true, printerIds: [], optionGroups: [],
     }
   }
   return {
     id: item.id, sectionId: item.sectionId, translations: translationsDraft(item, languages, true), price: priceText(item.price),
     priceUnit: item.priceUnit || 'item', isActive: !!item.isActive, inStock: !!item.inStock,
-    sameAsCategory: !item.printerIds || item.printerIds.length === 0, printerIds: [...(item.printerIds || [])],
+    printerIds: [...(item.printerIds || [])],
     optionGroups: groupsFromApi(item.optionGroups),
   }
 }
@@ -239,7 +239,9 @@ export function itemInput(draft) {
     priceUnit: draft.priceUnit,
     isActive: !!draft.isActive,
     inStock: !!draft.inStock,
-    printerIds: draft.sameAsCategory ? [] : [...draft.printerIds],
+    // The item's own printers, full stop. The inheritance flag is gone: inheritance is not real at print time
+    // (ruling 17), and a flag that blanked this list on save would have been that fiction in the data.
+    printerIds: [...draft.printerIds],
     optionGroups: groupsToInput(draft.optionGroups),
   }
 }

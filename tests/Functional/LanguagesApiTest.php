@@ -8,6 +8,7 @@ use Application\Actions\Admin\Api\Languages\CreateLanguage;
 use Application\Actions\Admin\Api\Languages\DeleteLanguage;
 use Application\Actions\Admin\Api\Languages\Input\LanguageInput;
 use Application\Actions\Admin\Api\Languages\LanguageApiSupport;
+use Domain\Services\ApcuCache;
 use Application\Actions\Admin\Api\Languages\LanguageGuards;
 use Application\Actions\Admin\Api\Languages\ListLanguages;
 use Application\Actions\Admin\Api\Languages\SetDefaultLanguage;
@@ -20,7 +21,6 @@ use Slim\Factory\AppFactory;
 use Tests\Support\ApiTestCase;
 use Tests\Support\QueryLog;
 
-require_once __DIR__ . '/../Support/apcu_clear_cache_spy.php';
 
 /**
  * The read side of the Languages page. The live install is the fixture for the catalogue-sized numbers (it is
@@ -548,7 +548,8 @@ final class LanguagesApiTest extends ApiTestCase
         $support = new LanguageApiSupport(
             $em->getRepository(Language::class),
             $em->getRepository(PoString::class),
-            $em
+            $em,
+            new ApcuCache()
         );
 
         return (new ListLanguages($support))->payload();
@@ -590,18 +591,16 @@ final class LanguagesApiTest extends ApiTestCase
 
     public function test_flush_clears_the_shared_cache(): void
     {
-        // apc.enable_cli is PHP_INI_SYSTEM, so the CLI cannot turn APCu on from phpunit.xml. The support class
-        // calls apcu_clear_cache() unqualified, which PHP resolves in ITS namespace first, so a spy declared there
-        // by tests/Support/apcu_clear_cache_spy.php sees the call with no change to production code.
-        //
-        // The spy only fires where the extension is loaded: production's guard is function_exists() with a STRING,
-        // which checks the global name. Asserted first, so a bare CLI reads "no apcu" instead of "flush() is broken".
-        $this->assertTrue(extension_loaded('apcu'), 'this test needs the apcu extension (DDEV has it)');
-        $before = \Tests\Support\ApcuSpy::$clears;
+        // apc.enable_cli is PHP_INI_SYSTEM, so the CLI cannot turn APCu on from phpunit.xml and the clear has no
+        // observable effect here. flush() goes through Domain\Services\ApcuCache, which counts its calls, and the
+        // container shares one instance with the support class - so this counts the real call site, with no double
+        // and no rebinding. It replaced a function shadow that worked only through PHP's namespace fallback.
+        $cache = $this->container->get(ApcuCache::class);
+        $before = $cache->clears;
 
         $this->support()->flush();
 
-        $this->assertSame($before + 1, \Tests\Support\ApcuSpy::$clears, '/admin/graph-ql caches `languages` for 12 hours');
+        $this->assertSame($before + 1, $cache->clears, '/admin/graph-ql caches `languages` for 12 hours');
     }
 
     public function test_the_support_exposes_its_repositories_and_entity_manager(): void

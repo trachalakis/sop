@@ -38,6 +38,9 @@ describe('ItemDrawer', () => {
     expect(w.find('[data-test="hint"]').text()).toBe('Δώστε τιμή.')
     await w.find('.bo-drawer [data-test="price"]').setValue('14,90')
     expect(w.find('[data-test="hint"]').text()).toBe('Χωρίς υποχρεωτικές επιλογές: προστίθεται με ένα πάτημα.')
+    // A new item routes nowhere until a printer is picked. Section 10 routes to Κουζίνα, and the drawer must not
+    // claim the item inherits it (ruling 17): nothing honours that inheritance at print time.
+    expect(w.find('[data-test="prints-nowhere"]').text()).toContain('δεν εκτυπώνεται πουθενά')
     expect(save.attributes('disabled')).toBeUndefined()
     await w.find('[data-test="add-group"]').trigger('click')
     expect(w.find('[data-test="hint"]').text()).toBe('Κάθε ομάδα επιλογών χρειάζεται όνομα και τουλάχιστον μία επιλογή.')
@@ -74,8 +77,9 @@ describe('ItemDrawer', () => {
     expect(w.find('.bo-drawer__kicker').text()).toBe('Επεξεργασία προϊόντος · À la carte · Σαλάτες')
     expect(w.find('[data-test="price"]').element.value).toBe('8,50')
     expect(w.find('[data-test="in-stock"]').attributes('aria-checked')).toBe('false')
-    expect(w.find('[data-test="same-as"]').attributes('aria-pressed')).toBe('false')
     expect(w.find('[data-test="printer-2"]').attributes('aria-pressed')).toBe('true')
+    expect(w.find('[data-test="same-as"]').exists()).toBe(false)
+    expect(w.find('[data-test="prints-nowhere"]').exists()).toBe(false)
     expect(w.find('[data-test="save"]').text()).toBe('Αποθήκευση')
     expect(w.find('[data-test="hint"]').text()).toBe('Έχει υποχρεωτικές επιλογές: ο σερβιτόρος πρέπει να διαλέξει.')
     expect(w.find('a[href="/admin/menu-items/statistics?id=1"]').text()).toBe('Στατιστικά')

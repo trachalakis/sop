@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Functional;
 
 use Application\Actions\Admin\Api\Languages\LanguageApiSupport;
+use Domain\Services\ApcuCache;
 use Application\Actions\Admin\Api\Strings\ListStrings;
 use Application\Actions\Admin\Api\Strings\SetTranslation;
 use Application\Services\Translator;
@@ -12,11 +13,9 @@ use Domain\Entities\Language;
 use Domain\Entities\PoString;
 use Psr\Http\Message\ResponseInterface;
 use Slim\Factory\AppFactory;
-use Tests\Support\ApcuSpy;
 use Tests\Support\ApiTestCase;
 use Tests\Support\QueryLog;
 
-require_once __DIR__ . '/../Support/apcu_clear_cache_spy.php';
 
 /**
  * The Κείμενα tab's API. The live install is the fixture for the catalogue-sized numbers, and it is never assumed
@@ -581,21 +580,24 @@ final class StringsApiTest extends ApiTestCase
     {
         $language = $this->zz('zz_ZZ', true, 900);
         $string = $this->str('zz.cache.' . $this->suffix());
-        $before = ApcuSpy::$clears;
+        // The container's ApcuCache is the one LanguageApiSupport holds, so this counts the write's own clear.
+        $cache = $this->container->get(ApcuCache::class);
+        $before = $cache->clears;
 
         $this->put($string->getId(), ['languageId' => $language->getId(), 'translation' => 'Γεια']);
 
-        $this->assertSame($before + 1, ApcuSpy::$clears, '/admin/graph-ql caches for 12 hours');
+        $this->assertSame($before + 1, $cache->clears, '/admin/graph-ql caches for 12 hours');
     }
 
     public function test_a_refused_write_clears_nothing(): void
     {
         $string = $this->str('zz.nocache.' . $this->suffix());
-        $before = ApcuSpy::$clears;
+        $cache = $this->container->get(ApcuCache::class);
+        $before = $cache->clears;
 
         $this->assertSame(422, $this->put($string->getId(), ['languageId' => 999999, 'translation' => 'Γεια'])->getStatusCode());
 
-        $this->assertSame($before, ApcuSpy::$clears, 'nothing was written, so nothing is stale');
+        $this->assertSame($before, $cache->clears, 'nothing was written, so nothing is stale');
     }
 
     // ---- refusals ---------------------------------------------------------------------------------------------
@@ -730,7 +732,8 @@ final class StringsApiTest extends ApiTestCase
         $support = new LanguageApiSupport(
             $em->getRepository(Language::class),
             $em->getRepository(PoString::class),
-            $em
+            $em,
+            new ApcuCache()
         );
 
         return (new ListStrings($support))->payload($q, $only, $page);

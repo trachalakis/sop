@@ -38,6 +38,9 @@ final class UpdateSection
             return JsonResponse::error($response, 422, 'validation', 'Μη έγκυρα στοιχεία', $errors);
         }
         $this->support->flush();
+        // The serializer reads this section's routes from its items, and MenuItem::$printers is lazy: one query
+        // here instead of one per item - 55 of them for the largest live section.
+        $this->sections->primePrintersForSection($section);
         return JsonResponse::ok($response, ['section' => MenuSectionSerializer::toArray($section, $this->support->languages())]);
     }
 }

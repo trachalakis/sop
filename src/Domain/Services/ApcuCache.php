@@ -9,16 +9,25 @@ namespace Domain\Services;
  * `useCachedResults=true` result for 43,200 seconds and every waiter app reads the floor's menu through it, so a
  * routing or menu write that does not clear it takes up to 12 hours to reach the floor.
  *
- * It is a class with one method so that a test can prove a write path **reaches** the clear, which a search of the
- * source for `apcu_clear_cache` cannot: `if (false && function_exists(...))` would satisfy that search. For the same
- * reason clear() reports whether it ran - the clear itself has no observable effect under PHPUnit, because
- * `apc.enable_cli` is 0, but the return value distinguishes "called it" from "skipped it".
+ * **The one mechanism for this assertion.** It replaced a function shadow in the test support that worked only
+ * through PHP's namespace fallback, and so would have stopped counting - silently, with the test still green - the
+ * day the production code it shadowed changed namespace. An injected collaborator cannot miss that way.
+ *
+ * Two things make it observable, because the clear itself is not: `apc.enable_cli` is 0 under PHPUnit, so nothing
+ * stored survives to be seen cleared.
  */
-class ApcuCache
+final class ApcuCache
 {
+    /**
+     * How many times clear() has run on this instance. The container shares one instance with every support class,
+     * so a test reads this before and after a write and needs no double and no rebinding; production ignores it.
+     */
+    public int $clears = 0;
+
     /** True when the store was cleared, false when the extension is not loaded. */
     public function clear(): bool
     {
+        $this->clears++;
         if (!function_exists('apcu_clear_cache')) {
             return false;
         }

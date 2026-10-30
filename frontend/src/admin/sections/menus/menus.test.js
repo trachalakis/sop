@@ -141,10 +141,11 @@ describe('drafts', () => {
 
   it('itemDraft starts new items from the category and copies existing ones', () => {
     const fresh = itemDraft(null, { sectionId: 20, languages, defaultLanguageId: 2 })
-    expect(fresh).toMatchObject({ id: null, sectionId: 20, price: '', priceUnit: 'item', isActive: true, inStock: true, sameAsCategory: true, printerIds: [], optionGroups: [] })
+    expect(fresh).toMatchObject({ id: null, sectionId: 20, price: '', priceUnit: 'item', isActive: true, inStock: true, printerIds: [], optionGroups: [] })
+    expect(fresh.sameAsCategory).toBeUndefined()
     expect(fresh.translations).toEqual({ 2: { name: '', description: '' }, 1: { name: '', description: '' } })
     const existing = itemDraft(item({ price: 11, printerIds: [2], optionGroups: [{ id: 7, title: 'Μέγεθος', isRequired: true, maxChoices: 1, position: 1, choices: [{ id: 70, name: 'Μεγάλο', price: 1.5, position: 1 }] }] }), { sectionId: 10, languages, defaultLanguageId: 2 })
-    expect(existing).toMatchObject({ id: 1, price: '11,00', sameAsCategory: false, printerIds: [2] })
+    expect(existing).toMatchObject({ id: 1, price: '11,00', printerIds: [2] })
     expect(existing.translations[1]).toEqual({ name: 'Greek salad', description: '' })
     expect(existing.optionGroups[0]).toMatchObject({ title: 'Μέγεθος', isRequired: true, maxChoices: 1 })
     expect(existing.optionGroups[0].choices[0]).toMatchObject({ name: 'Μεγάλο', price: '1,50' })
@@ -162,7 +163,6 @@ describe('drafts', () => {
     draft.optionGroups[0].choices[0].name = ''
     expect(itemDraftProblem(draft, 2)).toBe('group')
     draft.optionGroups[0].choices[0].name = 'Τζατζίκι'
-    draft.sameAsCategory = false
     draft.printerIds = [1]
     expect(itemInput(draft)).toEqual({
       sectionId: 20,
@@ -174,7 +174,8 @@ describe('drafts', () => {
       printerIds: [1],
       optionGroups: [{ title: 'Σως', isRequired: false, maxChoices: 2, choices: [{ name: 'Τζατζίκι', price: 0 }] }],
     })
-    draft.sameAsCategory = true
+    // No flag can blank this list any more: an empty list means "prints nowhere", and only the chips set it.
+    draft.printerIds = []
     expect(itemInput(draft).printerIds).toEqual([])
     expect(Object.keys(itemInput(draft))).not.toContain('barcode')
   })
