@@ -41,8 +41,14 @@ final class CategoryRouting
      * Route this category to exactly these printers, and report what it did.
      *
      * The write set is the section's **non-archived** items - inactive ones included, because an inactive item can
-     * be reactivated and should keep its routing - plus the section mirror. One flush, so Doctrine writes both
-     * tables in one transaction or neither.
+     * be reactivated and should keep its routing - plus the section mirror.
+     *
+     * **It does not flush, and the caller owns both the flush and the cache clear.** Flushing here committed the
+     * routing while the rest of the caller's request - translations, option groups - was still pending, so a later
+     * failure (duplicate translation pairs are a live shape: see migrations/dedupe_menu_item_translations.php) left
+     * routing written and APCu cleared with everything else lost. Call MenuApiSupport::flush(), which flushes and
+     * then clears APCu through ApcuCache: without that clear a routing change takes up to 12 hours to reach the
+     * floor, because every waiter app reads /admin/graph-ql?useCachedResults=true with a 43,200-second TTL.
      *
      * **It governs only what the caller says it governs, and preserves the rest.** The new set on each item is
      * $printers plus every printer already on that item that is **not in $governed**. A plain replace would
@@ -68,23 +74,15 @@ final class CategoryRouting
      */
     public function setForSection(MenuSection $section, array $printers, array $governed): array
     {
-        $wanted = $this->byId($printers);
-        $decidedHere = $this->byId($governed);
-        $writable = $this->writableItems($section);
+        $wanted = self::byId($printers);
+        $decidedHere = self::byId($governed);
+        $writable = self::writableItems($section);
         $archivedSkipped = count($section->getMenuItems()) - count($writable);
 
         foreach ($writable as $item) {
-            $item->setPrinters(new ArrayCollection(array_values($wanted + $this->ungoverned($item, $decidedHere))));
+            $item->setPrinters(new ArrayCollection(array_values($wanted + self::ungoverned($item, $decidedHere))));
         }
         $section->setPrinters(new ArrayCollection(array_values($wanted)));
-
-        $this->em->flush();
-
-        // Every waiter app reads /admin/graph-ql?useCachedResults=true, cached for 43,200 seconds, so without this
-        // a routing change takes up to 12 hours to reach the floor. Follows MenuApiSupport::flush().
-        if (function_exists('apcu_clear_cache')) {
-            apcu_clear_cache();
-        }
 
         return ['items' => count($writable), 'archivedSkipped' => $archivedSkipped];
     }
@@ -101,14 +99,27 @@ final class CategoryRouting
      */
     public function stateFor(MenuSection $section, Printer $printer): string
     {
-        $writable = $this->writableItems($section);
+        return self::stateOf($section, $printer);
+    }
+
+    /**
+     * stateFor() as a function of the loaded graph, for a serializer that has no service to inject: the read side of
+     * routing needs no EntityManager, and the point of the single owner is that this code exists once, not that it
+     * is reached through an instance. The write side and the inverse lookup stay instance methods, because they do
+     * need one.
+     *
+     * @return self::STATE_*
+     */
+    public static function stateOf(MenuSection $section, Printer $printer): string
+    {
+        $writable = self::writableItems($section);
         if ($writable === []) {
             return self::STATE_EMPTY;
         }
 
         $routed = 0;
         foreach ($writable as $item) {
-            if ($this->routes($item, $printer)) {
+            if (self::routes($item, $printer)) {
                 $routed++;
             }
         }
@@ -129,8 +140,14 @@ final class CategoryRouting
      */
     public function printersForSection(MenuSection $section): array
     {
+        return self::routesOf($section);
+    }
+
+    /** printersForSection() as a function of the loaded graph; see stateOf(). @return Printer[] */
+    public static function routesOf(MenuSection $section): array
+    {
         $printers = [];
-        foreach ($this->writableItems($section) as $item) {
+        foreach (self::writableItems($section) as $item) {
             foreach ($item->getPrinters() as $printer) {
                 $printers[$printer->getId()] = $printer;
             }
@@ -149,6 +166,9 @@ final class CategoryRouting
      */
     public function sectionsForPrinter(Printer $printer): array
     {
+        // DISTINCT narrows the rows the database sends for a section with several routed items; it is not what
+        // makes the result unique, since Doctrine's object hydrator dedupes root entities on its own - so no test
+        // can pin it, and none claims to.
         return $this->em->createQuery(
             'SELECT DISTINCT ms FROM ' . MenuSection::class . ' ms
                JOIN ms.menuItems mi
@@ -168,7 +188,7 @@ final class CategoryRouting
      *
      * @return MenuItem[]
      */
-    private function writableItems(MenuSection $section): array
+    private static function writableItems(MenuSection $section): array
     {
         return array_values($section->getMenuItems()->filter(fn (MenuItem $item) => !$item->getIsArchived())->toArray());
     }
@@ -181,7 +201,7 @@ final class CategoryRouting
      * @param array<int, Printer> $governed keyed by id
      * @return array<int, Printer> keyed by id
      */
-    private function ungoverned(MenuItem $item, array $governed): array
+    private static function ungoverned(MenuItem $item, array $governed): array
     {
         $keep = [];
         foreach ($item->getPrinters() as $printer) {
@@ -193,7 +213,7 @@ final class CategoryRouting
         return $keep;
     }
 
-    private function routes(MenuItem $item, Printer $printer): bool
+    private static function routes(MenuItem $item, Printer $printer): bool
     {
         foreach ($item->getPrinters() as $on) {
             if ($on->getId() === $printer->getId()) {
@@ -205,7 +225,7 @@ final class CategoryRouting
     }
 
     /** @param Printer[] $printers @return array<int, Printer> keyed by id, so a repeated printer is one route */
-    private function byId(array $printers): array
+    private static function byId(array $printers): array
     {
         $out = [];
         foreach ($printers as $printer) {

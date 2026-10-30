@@ -9,6 +9,7 @@ use Domain\Entities\Language;
 use Domain\Entities\Printer;
 use Domain\Repositories\LanguagesRepository;
 use Domain\Repositories\PrintersRepository;
+use Domain\Services\ApcuCache;
 use Domain\Services\DefaultLanguage;
 
 /** Lookups and the flush+cache-clear step shared by the menu API actions. */
@@ -18,7 +19,8 @@ final class MenuApiSupport
         private LanguagesRepository $languages,
         private PrintersRepository $printers,
         private DefaultLanguage $defaultLanguage,
-        private EntityManager $em
+        private EntityManager $em,
+        private ApcuCache $cache
     ) {
     }
 
@@ -83,11 +85,15 @@ final class MenuApiSupport
         return $this->em;
     }
 
+    /**
+     * The flush every menu write ends with - and the one a routing write must use, since CategoryRouting
+     * deliberately does not flush: the cache clear belongs with the commit, after it and never before, or a reader
+     * in the window between them refills the cache from uncommitted state and the floor keeps the old routing for
+     * up to 12 hours. ApcuCache is a collaborator rather than a bare call so a test can prove this reaches it.
+     */
     public function flush(): void
     {
         $this->em->flush();
-        if (function_exists('apcu_clear_cache')) {
-            apcu_clear_cache();
-        }
+        $this->cache->clear();
     }
 }

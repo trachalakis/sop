@@ -182,11 +182,14 @@ describe('drafts', () => {
   it('sectionDraft / sectionInput and itemsMissingGroups', () => {
     const draft = sectionDraft({ ...sections[0], printerIds: [1], optionGroups: [{ title: 'Μέγεθος', isRequired: true, maxChoices: 1, choices: [{ name: 'Μικρό', price: 0 }] }] }, languages)
     expect(draft.translations).toEqual({ 2: { name: 'Σαλάτες' }, 1: { name: 'Salads' } })
+    expect(draft.printerIds).toBeUndefined()
+    // No printerIds, even though the section payload carries them: they are read-only in the drawer, and resending
+    // them is what would have wiped the section's routing on a rename.
     expect(sectionInput(draft)).toEqual({
       translations: { 2: { name: 'Σαλάτες' }, 1: { name: 'Salads' } },
-      printerIds: [1],
       optionGroups: [{ title: 'Μέγεθος', isRequired: true, maxChoices: 1, choices: [{ name: 'Μικρό', price: 0 }] }],
     })
+    expect(Object.keys(sectionInput(draft))).not.toContain('printerIds')
     const items = [item({ optionGroups: [{ title: 'μέγεθος' }] }), item({ id: 2, optionGroups: [] }), item({ id: 3, isArchived: true, optionGroups: [] })]
     expect(itemsMissingGroups(['Μέγεθος'], items)).toBe(1)
     expect(itemsMissingGroups([], items)).toBe(0)

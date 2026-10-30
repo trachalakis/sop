@@ -249,14 +249,21 @@ export function itemInput(draft) {
 export function sectionDraft(section, languages) {
   return {
     id: section.id, translations: translationsDraft(section, languages, false),
-    printerIds: [...(section.printerIds || [])], optionGroups: groupsFromApi(section.optionGroups),
+    optionGroups: groupsFromApi(section.optionGroups),
   }
 }
 
+/**
+ * No printerIds. A category's routing is per item and three-state - `all`, `some` or `none` of its items route to a
+ * printer - and a binary checkbox cannot edit that: this draft used to prefill from section.printerIds, which was
+ * the empty section mirror, and resend it on every save, so fixing a typo in a name would have cleared the whole
+ * section's routing once the API started writing items. The Printers page's matrix edits it; the API refuses the
+ * field rather than accepting one it cannot honour.
+ */
 export function sectionInput(draft) {
   const translations = {}
   for (const [languageId, tr] of Object.entries(draft.translations)) translations[languageId] = { name: tr.name.trim() }
-  return { translations, printerIds: [...draft.printerIds], optionGroups: groupsToInput(draft.optionGroups) }
+  return { translations, optionGroups: groupsToInput(draft.optionGroups) }
 }
 
 /** How many non-archived items lack at least one of the given group titles (case- and accent-insensitive). */

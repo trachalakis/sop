@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Domain\Services;
 
-use Doctrine\Common\Collections\ArrayCollection;
 use Domain\Entities\Language;
 use Domain\Entities\Menu;
 use Domain\Entities\MenuItem;
@@ -115,7 +114,14 @@ final class MenuCopyService
         $existing->setInStock($source->getInStock());
         $existing->setIsDrink($source->getIsDrink());
         $existing->setTrackAvailableQuantity($source->getTrackAvailableQuantity());
-        $existing->setPrinters(new ArrayCollection($source->getPrinters()->toArray()));
+
+        // Routing is deliberately NOT copied onto an item that already exists. It is not menu content - it says
+        // which physical station cooks the thing - and it is owned by CategoryRouting and edited on the Printers
+        // page (spec 1.5). Replacing it here, which is what this used to do, dropped every route the target had
+        // and the source lacked: copying a section into a menu that already had it silently removed that menu's
+        // `Pass` and `Receipts` routes, reachable from CopySection, CopyItems and CreateMenu, and left the target
+        // section's mirror describing routing that no longer existed. A brand-new item still inherits the source's
+        // routes, through CloneMenuItem; what the owner already routed by hand is left alone.
 
         // Keyed by language id: pt_PT and pt_BR are two languages, and a copy must carry both.
         $translations = [];

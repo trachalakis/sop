@@ -5,7 +5,12 @@ declare(strict_types=1);
 namespace Tests\Functional;
 
 use Application\Actions\Admin\Api\Items\UpdateItem;
+use Application\Actions\Admin\Api\Menus\MenuApiSupport;
 use Application\Actions\Admin\Api\Sections\SectionWriter;
+use Application\Actions\Admin\Api\Sections\UpdateSection;
+use Application\Serializers\MenuSectionSerializer;
+use Domain\Services\ApcuCache;
+use Domain\Services\MenuCopyService;
 use Doctrine\Common\Collections\ArrayCollection;
 use Domain\Entities\Menu;
 use Domain\Entities\MenuItem;
@@ -32,6 +37,21 @@ final class CategoryRoutingTest extends ApiTestCase
     private function routing(): CategoryRouting
     {
         return $this->container->get(CategoryRouting::class);
+    }
+
+    /**
+     * A routing write as a caller performs it: the service mutates, the caller commits. setForSection() does not
+     * flush, so a later failure in the same request cannot leave routing committed and the rest lost, and the cache
+     * clear stays with the commit (MenuApiSupport::flush()).
+     *
+     * @param Printer[] $printers @param Printer[] $governed @return array{items:int, archivedSkipped:int}
+     */
+    private function write(MenuSection $section, array $printers, array $governed): array
+    {
+        $counts = $this->routing()->setForSection($section, $printers, $governed);
+        $this->em->flush();
+
+        return $counts;
     }
 
     /**
@@ -162,7 +182,7 @@ final class CategoryRoutingTest extends ApiTestCase
         $gone = $this->item($section, 'Archived', archived: true);
         $this->em->flush();
 
-        $counts = $this->routing()->setForSection($section, [$kitchen, $bar], [$kitchen, $bar]);
+        $counts = $this->write($section, [$kitchen, $bar], [$kitchen, $bar]);
 
         $this->assertSame(['items' => 2, 'archivedSkipped' => 1], $counts, 'the write reports what it did');
         $expected = $this->ids([$kitchen, $bar]);
@@ -180,7 +200,7 @@ final class CategoryRoutingTest extends ApiTestCase
         $this->item($section, 'Active');
         $this->em->flush();
 
-        $counts = $this->routing()->setForSection($section, [$kitchen], [$kitchen]);
+        $counts = $this->write($section, [$kitchen], [$kitchen]);
 
         $this->assertSame(1, $counts['archivedSkipped']);
         $this->assertSame([], $this->itemRoutes($gone), 'set-all must not mint rows for archived items');
@@ -193,7 +213,7 @@ final class CategoryRoutingTest extends ApiTestCase
         $neighbour = $f['all'];
         $neighbourItems = $neighbour->getMenuItems()->toArray();
 
-        $this->routing()->setForSection($f['some'], [], [$kitchen, $f['bar']]);
+        $this->write($f['some'], [], [$kitchen, $f['bar']]);
 
         $this->assertSame('all', $this->routing()->stateFor($neighbour, $kitchen));
         foreach ($neighbourItems as $item) {
@@ -204,49 +224,115 @@ final class CategoryRoutingTest extends ApiTestCase
         }
     }
 
-    public function test_both_routing_tables_agree_after_a_write(): void
+    /**
+     * What the two tables hold after a write, in the only fixture that can tell the strong reading from the weak
+     * one: the governed set is wider than the printer list, and the items already hold a route outside it. So the
+     * mirror holds **exactly what was sent** while the items hold that **plus their ungoverned routes** - the two
+     * tables agree about the write, not about the union, and a test that passed the same list as both $printers and
+     * $governed over items holding nothing else could not have seen the difference.
+     */
+    public function test_the_mirror_holds_what_was_sent_and_the_items_hold_that_plus_their_ungoverned_routes(): void
     {
         $f = $this->scenario();
-        $expected = $this->ids([$f['kitchen'], $f['bar']]);
-
-        $this->routing()->setForSection($f['none'], [$f['kitchen'], $f['bar']], [$f['kitchen'], $f['bar']]);
-
-        $this->assertSame($expected, $this->sectionRoutes($f['none']), 'menu_sections_printers, which the Menus drawer shows');
-        foreach ($f['none']->getMenuItems() as $item) {
-            $this->assertSame($expected, $this->itemRoutes($item), 'menu_items_printers, the only table that routes');
+        $retired = $this->printer(active: false);
+        $section = $f['none'];
+        foreach ($section->getMenuItems() as $item) {
+            $item->setPrinters(new ArrayCollection([$retired]));
         }
-        $this->assertSame($expected, $this->ids($this->routing()->printersForSection($f['none'])));
+        $this->em->flush();
+
+        $this->write($section, [$f['kitchen']], [$f['kitchen'], $f['bar']]);
+
+        $this->assertSame([$f['kitchen']->getId()], $this->sectionRoutes($section), 'the mirror: exactly what was sent');
+        foreach ($section->getMenuItems() as $item) {
+            $this->assertSame($this->ids([$retired, $f['kitchen']]), $this->itemRoutes($item), 'the items: that plus what this caller does not govern');
+        }
+        $this->assertSame($this->ids([$retired, $f['kitchen']]), $this->ids($this->routing()->printersForSection($section)));
     }
 
-    public function test_the_section_writer_goes_through_the_service(): void
+    /**
+     * The fixture the first round was missing, and the state of 65 of the 72 live sections: a section whose
+     * **mirror disagrees with its items** - 0 rows in menu_sections_printers, real routes in menu_items_printers.
+     *
+     * The drawer prefilled `printerIds` from the mirror (MenuSectionSerializer read $section->getPrinters()) and
+     * menus.js resent it on every save, so once SectionWriter routed items, fixing a typo in a category name would
+     * have cleared every route in that section - 684 of them across 65 sections - and the cache clear would have
+     * pushed the emptiness to the floor within seconds. The body here is the one the page sends for a typo fix.
+     */
+    public function test_a_category_save_shaped_like_the_page_leaves_every_route_intact(): void
     {
-        $kitchen = $this->printer();
-        $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
-        $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
-        $item = $this->item($section, 'Souvlaki');
-        $this->em->flush();
+        $f = $this->scenario();
+        $section = $f['all'];
+        $id = $section->getId();
+        $items = $section->getMenuItems()->toArray();
+        $this->assertSame([], $this->sectionRoutes($section), 'premise: the mirror holds nothing');
+        foreach ($items as $item) {
+            $this->assertSame([$f['kitchen']->getId()], $this->itemRoutes($item), 'premise: the items hold the routes');
+        }
 
-        $errors = $this->container->get(SectionWriter::class)->apply($section, ['printerIds' => [$kitchen->getId()]]);
-        $this->em->flush();
+        $response = $this->call(UpdateSection::class, 'PUT', '/admin/api/sections/' . $id, [
+            'translations' => [$this->defaultLanguageId() => ['name' => 'Σαλάτες'], $this->otherLanguageId() => ['name' => 'Salads']],
+            'optionGroups' => [],
+        ], ['id' => (string) $id]);
 
-        $this->assertNull($errors);
-        $this->assertSame([$kitchen->getId()], $this->sectionRoutes($section));
+        $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        foreach ($items as $item) {
+            $this->assertSame([$f['kitchen']->getId()], $this->itemRoutes($item), 'a rename must not touch routing');
+        }
         $this->assertSame(
-            [$kitchen->getId()],
-            $this->itemRoutes($item),
-            'the Menus drawer must route the items too, or the two screens give two answers'
+            [$f['kitchen']->getId()],
+            $this->json($response)['section']['printerIds'],
+            'and the payload reports the real routes, not the empty mirror'
         );
     }
 
-    public function test_the_section_writer_still_refuses_an_unknown_printer(): void
+    /**
+     * Ruling 14: the drawer's printer control is read-only, so `printerIds` is refused rather than applied. A
+     * silent drop would be the same class of lie as the control it replaces - the owner would be shown a save that
+     * took and a routing change that never happened - so the message names where routing is edited.
+     */
+    public function test_the_section_writer_refuses_printer_ids_and_says_where_routing_moved(): void
     {
-        $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
-        $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
-        $this->em->flush();
+        $f = $this->scenario();
+        $section = $f['all'];
+        $id = $section->getId();
+        $items = $section->getMenuItems()->toArray();
         $writer = $this->container->get(SectionWriter::class);
 
-        $this->assertSame(['printerIds' => 'Άγνωστος εκτυπωτής'], $writer->validate(['printerIds' => [999999]]));
-        $this->assertSame(['printerIds' => 'Άγνωστος εκτυπωτής'], $writer->apply($section, ['printerIds' => [999999]]));
+        $this->assertSame(['printerIds' => SectionWriter::ROUTING_MOVED], $writer->validate(['printerIds' => []]));
+        $this->assertSame(['printerIds' => SectionWriter::ROUTING_MOVED], $writer->apply($section, ['printerIds' => []]));
+        $this->assertStringContainsString('Εκτυπωτές', SectionWriter::ROUTING_MOVED);
+
+        // The old client body: menus.js sent printerIds on every category save.
+        $response = $this->call(UpdateSection::class, 'PUT', '/admin/api/sections/' . $id, [
+            'translations' => [$this->defaultLanguageId() => ['name' => 'Σαλάτες']],
+            'printerIds' => [$f['bar']->getId()],
+        ], ['id' => (string) $id]);
+
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertSame(SectionWriter::ROUTING_MOVED, $this->json($response)['error']['fields']['printerIds']);
+        foreach ($items as $item) {
+            $this->assertSame([$f['kitchen']->getId()], $this->itemRoutes($item), 'nothing was written');
+        }
+    }
+
+    /** The payload a read-only control needs: the real routes, and which of them only some items hold. */
+    public function test_the_section_payload_reports_real_routes_and_marks_the_partial_ones(): void
+    {
+        $f = $this->scenario();
+        $languages = $this->container->get(MenuApiSupport::class)->languages();
+        $kitchen = $f['kitchen']->getId();
+
+        $all = MenuSectionSerializer::toArray($f['all'], $languages);
+        $some = MenuSectionSerializer::toArray($f['some'], $languages);
+        $none = MenuSectionSerializer::toArray($f['none'], $languages);
+
+        $this->assertSame([$kitchen], $all['printerIds']);
+        $this->assertSame([], $all['partialPrinterIds']);
+        $this->assertSame([$kitchen], $some['printerIds'], 'a partial route is still a route');
+        $this->assertSame([$kitchen], $some['partialPrinterIds'], 'and it is marked, so no control can show it as on');
+        $this->assertSame([], $none['printerIds']);
+        $this->assertSame([], $none['partialPrinterIds']);
     }
 
     /**
@@ -293,7 +379,7 @@ final class CategoryRoutingTest extends ApiTestCase
         $this->assertSame(PrinterRole::bill, $bill->getRole(), 'premise: a receipt printer reports the bill role');
 
         // The matrix governs its columns: the active non-`bill` printers. The bill printer is not one of them.
-        $this->routing()->setForSection($section, [$kitchen], [$kitchen]);
+        $this->write($section, [$kitchen], [$kitchen]);
 
         $this->assertSame($this->ids([$bill, $kitchen]), $this->itemRoutes($item), 'the bill route survives the write');
     }
@@ -307,7 +393,7 @@ final class CategoryRoutingTest extends ApiTestCase
         $item = $this->item($section, 'Souvlaki', printers: [$retired]);
         $this->em->flush();
 
-        $this->routing()->setForSection($section, [$kitchen], [$kitchen]);
+        $this->write($section, [$kitchen], [$kitchen]);
 
         $this->assertSame($this->ids([$retired, $kitchen]), $this->itemRoutes($item), 'an inactive printer is not a column, so it is not governed');
     }
@@ -322,7 +408,7 @@ final class CategoryRoutingTest extends ApiTestCase
         $item = $this->item($section, 'Souvlaki', printers: [$kitchen, $bar]);
         $this->em->flush();
 
-        $this->routing()->setForSection($section, [$bar], [$kitchen, $bar]);
+        $this->write($section, [$bar], [$kitchen, $bar]);
 
         $this->assertSame([$bar->getId()], $this->itemRoutes($item));
     }
@@ -346,41 +432,13 @@ final class CategoryRoutingTest extends ApiTestCase
         $this->assertTrue($elsewhere->getIsActive(), 'premise: nothing about this printer makes it special');
         $this->assertNotSame(PrinterRole::bill, $elsewhere->getRole());
 
-        $this->routing()->setForSection($section, [$kitchen], [$kitchen]);
+        $this->write($section, [$kitchen], [$kitchen]);
 
         $this->assertSame($this->ids([$elsewhere, $kitchen]), $this->itemRoutes($item), 'a caller only decides for what it governs');
 
-        $this->routing()->setForSection($section, [$kitchen], [$kitchen, $elsewhere]);
+        $this->write($section, [$kitchen], [$kitchen, $elsewhere]);
 
         $this->assertSame([$kitchen->getId()], $this->itemRoutes($item), 'and decides for it as soon as it does');
-    }
-
-    /**
-     * The Menus drawer governs every printer it lists - MenuApiSupport::activePrinters(), which includes bill
-     * printers - so unchecking `Receipts` there removes it. An editor that applied half of a click would be worse
-     * than one that applied none, because the owner believes it took. A route to an inactive printer, which the
-     * drawer cannot show, is still preserved.
-     */
-    public function test_the_section_writer_removes_a_bill_printer_the_owner_unchecked(): void
-    {
-        $bill = $this->printer(receipt: true, role: PrinterRole::bill);
-        $retired = $this->printer(active: false);
-        $kitchen = $this->printer();
-        $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
-        $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
-        $item = $this->item($section, 'Souvlaki', printers: [$bill, $retired]);
-        $this->em->flush();
-
-        $errors = $this->container->get(SectionWriter::class)->apply($section, ['printerIds' => [$kitchen->getId()]]);
-        $this->em->flush();
-
-        $this->assertNull($errors);
-        $this->assertSame(
-            $this->ids([$retired, $kitchen]),
-            $this->itemRoutes($item),
-            'the unchecked bill printer goes; the inactive one, which the drawer never showed, stays'
-        );
-        $this->assertSame([$kitchen->getId()], $this->sectionRoutes($section), 'the mirror holds what was sent');
     }
 
     /**
@@ -400,7 +458,17 @@ final class CategoryRoutingTest extends ApiTestCase
         $this->assertNotContains($f['none']->getId(), $ids);
         $this->assertNotContains($f['empty']->getId(), $ids);
         $this->assertNotContains($f['archived']->getId(), $ids, 'an archived item does not put its section on a printer');
-        $this->assertSame(count($ids), count(array_unique($ids)), 'one row per section');
+        // Not "one row per section": Doctrine's object hydrator dedupes root entities whatever the SQL says, so
+        // that claim cannot fail. This one can - the list is compared with the same question asked in SQL.
+        $expected = array_map('intval', $this->em->getConnection()->fetchFirstColumn(
+            'SELECT DISTINCT mi.menu_section_id FROM menu_items_printers mip
+               JOIN menu_items mi ON mi.id = mip.menu_item_id
+              WHERE mip.station_id = ? AND mi.is_archived = false
+              ORDER BY mi.menu_section_id',
+            [$f['kitchen']->getId()]
+        ));
+        sort($ids);
+        $this->assertSame($expected, $ids, 'the same question asked in SQL');
         $this->assertSame([], $this->routing()->sectionsForPrinter($f['bar']), 'nothing routes to the second printer yet');
     }
 
@@ -416,16 +484,74 @@ final class CategoryRoutingTest extends ApiTestCase
     }
 
     /**
-     * Every routing write clears APCu, or the change takes up to 12 hours to reach the floor: every waiter app
-     * reads `/admin/graph-ql?useCachedResults=true`, cached with a 43,200-second TTL.
-     *
-     * This asserts the call site rather than its effect, because `apc.enable_cli` is 0 in this environment, so
-     * nothing stored survives to be observed cleared. Comments are stripped from the method's source first, so a
-     * docblock that merely names `apcu_clear_cache` cannot stand in for the call.
+     * The service does not commit. Flushing inside it wrote routing while the caller's translations and option
+     * groups were still pending, so a later failure in the same request - duplicate translation pairs are a live
+     * shape, see migrations/dedupe_menu_item_translations.php - left routing written and APCu cleared with
+     * everything else lost. The caller flushes, and the cache clear goes with that flush.
      */
-    public function test_a_routing_write_clears_the_apcu_cache(): void
+    public function test_the_write_does_not_commit_until_the_caller_flushes(): void
     {
-        $method = new ReflectionMethod(CategoryRouting::class, 'setForSection');
+        $f = $this->scenario();
+        $section = $f['none'];
+
+        $counts = $this->routing()->setForSection($section, [$f['kitchen']], [$f['kitchen'], $f['bar']]);
+
+        $this->assertSame(2, $counts['items'], 'the write did happen, in memory');
+        foreach ($section->getMenuItems() as $item) {
+            $this->assertSame([], $this->itemRoutes($item), 'and nothing is in the table until the caller flushes');
+        }
+        $this->assertSame([], $this->sectionRoutes($section));
+
+        $this->em->flush();
+
+        foreach ($section->getMenuItems() as $item) {
+            $this->assertSame([$f['kitchen']->getId()], $this->itemRoutes($item));
+        }
+    }
+
+    /**
+     * The cache clear, where it now lives. setForSection() does not flush and does not clear: the clear belongs
+     * with the commit, after it and never before, or a reader in the window between them refills the cache from
+     * uncommitted state. MenuApiSupport::flush() is that commit, and every menu write already ends with it.
+     *
+     * This is the reachability half - the spy proves the flush reaches ApcuCache - which a search of the source
+     * for `apcu_clear_cache` cannot give: `if (false && function_exists(...))` would satisfy such a search.
+     */
+    public function test_the_flush_a_routing_write_must_use_clears_the_cache(): void
+    {
+        $spy = new class extends ApcuCache {
+            public int $calls = 0;
+
+            public function clear(): bool
+            {
+                $this->calls++;
+
+                return true;
+            }
+        };
+
+        $this->container->make(MenuApiSupport::class, ['cache' => $spy])->flush();
+
+        $this->assertSame(1, $spy->calls, 'every menu and routing write clears APCu, or the floor keeps the old routing for 12 hours');
+    }
+
+    /**
+     * And the execution half: clear() reports whether it actually called apcu_clear_cache(), which returns true
+     * even here, where `apc.enable_cli` is 0 and the clear has no observable effect. A guard that short-circuited
+     * the call would return false.
+     */
+    public function test_the_cache_clear_reaches_apcu(): void
+    {
+        $this->assertTrue(
+            $this->container->get(ApcuCache::class)->clear(),
+            'the extension is loaded in this environment, so false means the call was skipped, not that it failed'
+        );
+    }
+
+    /** The call itself, with comments stripped, so a docblock naming apcu_clear_cache cannot stand in for it. */
+    public function test_the_cache_clear_is_a_call_and_not_a_comment(): void
+    {
+        $method = new ReflectionMethod(ApcuCache::class, 'clear');
         $lines = file((string) $method->getFileName());
         $body = implode('', array_slice($lines, $method->getStartLine() - 1, $method->getEndLine() - $method->getStartLine() + 1));
 
@@ -437,6 +563,36 @@ final class CategoryRoutingTest extends ApiTestCase
             $code .= is_array($token) ? $token[1] : $token;
         }
 
-        $this->assertStringContainsString('apcu_clear_cache()', $code, 'setForSection() must clear APCu');
+        $this->assertStringContainsString('apcu_clear_cache()', $code);
+    }
+
+    /**
+     * Copying content over an item that already exists leaves that item's routing alone (I2). It used to replace
+     * the whole set from the source, so copying a section into a menu that already had it dropped every route the
+     * target held and the source did not - `Pass` and `Receipts` among them - from CopySection, CopyItems and
+     * CreateMenu, and left the target section's mirror describing routing that no longer existed. Routing is not
+     * menu content; it says which station cooks the thing, and the Printers page owns it.
+     */
+    public function test_copying_over_an_existing_item_leaves_its_routes_alone(): void
+    {
+        $bar = $this->printer(role: PrinterRole::bar);
+        $bill = $this->printer(receipt: true, role: PrinterRole::bill);
+        $sourceMenu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
+        $sourceSection = MenuEntitiesTest::makeSection($this->em, $sourceMenu, 'Grill');
+        $source = $this->item($sourceSection, 'Souvlaki', printers: [$bar]);
+        $source->setPrice(9.0);
+        $targetMenu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
+        $targetSection = MenuEntitiesTest::makeSection($this->em, $targetMenu, 'Grill');
+        $target = $this->item($targetSection, 'Souvlaki', printers: [$bill]);
+        $target->setPrice(5.0);
+        $this->em->flush();
+
+        $result = $this->container->get(MenuCopyService::class)->copyItems([$source], [$targetMenu], true);
+        $this->em->flush();
+
+        $this->assertSame(['copied' => 1, 'skipped' => 0], $result, 'premise: it overwrote the existing item');
+        $this->assertSame(9.0, $target->getPrice(), 'the content was copied');
+        $this->assertSame([$bill->getId()], $this->itemRoutes($target), 'the routing was not');
+        $this->assertSame([$bar->getId()], $this->itemRoutes($source), 'and the source is untouched');
     }
 }

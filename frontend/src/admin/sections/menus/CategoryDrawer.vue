@@ -1,10 +1,9 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { BoDrawer, BoConfirmInline, BoIcon } from '../../components/index.js'
+import { BoDrawer, BoConfirmInline, BoIcon, BoChip } from '../../components/index.js'
 import { t, plural } from '../../lib/i18n.js'
 import { sectionDraft, sectionInput, itemsMissingGroups, nameOf } from './menus.js'
 import TranslationsFields from './TranslationsFields.vue'
-import PrinterChips from './PrinterChips.vue'
 import OptionGroupsEditor from './OptionGroupsEditor.vue'
 
 const props = defineProps({
@@ -54,8 +53,19 @@ const showApply = computed(() => n.value > 0 && savedTitles.value.length > 0)
 const applyEnabled = computed(() => missing.value > 0 && !props.busy && !applying.value)
 const canDelete = computed(() => allItems.value.length === 0 && !props.busy)
 const canSave = computed(() => draftName.value !== '' && !props.busy && !saving.value)
-const printerHint = computed(() => fieldErrors.value.printerIds || t(draft.value.printerIds.length > 0 ? 'menus.printers.catHint' : 'menus.printers.catNone'))
-const shownError = computed(() => errorText.value || fieldErrors.value.translations || '')
+/**
+ * The category's real routes, read-only. They come from the item table now, and a route can hold for only some of
+ * the category's items - which a checkbox cannot express and whose next save would have applied to all of them. So
+ * this lists what is true and points at the page that edits it.
+ */
+const routes = computed(() => (props.section.printerIds || []).map((id) => ({
+  id,
+  name: (props.printers.find((p) => p.id === id) || {}).name || String(id),
+  partial: (props.section.partialPrinterIds || []).includes(id),
+})))
+// printerIds is in here although this drawer has no such field: a client running cached JS still sends it and the
+// API refuses it, and a refusal the owner cannot see is as bad as a silent drop - the drawer would just stay open.
+const shownError = computed(() => errorText.value || fieldErrors.value.translations || fieldErrors.value.printerIds || '')
 const translationErrors = computed(() => ({ name: fieldErrors.value.name || '', translations: fieldErrors.value.translations || '' }))
 
 async function save() {
@@ -101,7 +111,14 @@ async function remove() {
   <BoDrawer :open="open" :title="title" :kicker="t('menus.cat.kicker', { menu: menu.name })" :width="520" @close="emit('close')">
     <div class="bo-stack">
       <TranslationsFields v-model="draft.translations" :languages="languages" :default-language-id="defaultLanguageId" :errors="translationErrors" id-prefix="cat" />
-      <PrinterChips v-model="draft.printerIds" :printers="printers" :hint="printerHint" />
+      <div class="bo-stack" style="gap: 6px" data-test="cat-printers">
+        <span class="bo-field__label">{{ t('menus.printers.catTitle') }}</span>
+        <div v-if="routes.length > 0" class="bo-row">
+          <BoChip v-for="r in routes" :key="r.id" :data-test="`cat-printer-${r.id}`">{{ r.partial ? t('menus.printers.catPartial', { name: r.name }) : r.name }}</BoChip>
+        </div>
+        <span v-else class="bo-field__hint" data-test="cat-printers-empty">{{ t('menus.printers.catEmpty') }}</span>
+        <span class="bo-field__hint">{{ t('menus.printers.catWhere') }} <a href="/admin/printers">{{ t('menus.printers.catLink') }}</a></span>
+      </div>
       <OptionGroupsEditor v-model="draft.optionGroups" :title="t('menus.groups.defaultsTitle')" />
       <span v-if="fieldErrors.optionGroups" class="bo-field__hint" style="color: var(--bo-red-text)" data-test="groups-error">{{ fieldErrors.optionGroups }}</span>
 
