@@ -55,10 +55,16 @@ final class MenuApiSupport
         return $this->defaultLanguage->language()?->getId();
     }
 
-    /** @return Printer[] active, non-utility, by name */
+    /**
+     * @return Printer[] active, by name
+     *
+     * Utility printers are in: `is_utility_printer` says which device the shopping list prints on, not whether a
+     * menu item may route there, and 285 live items route to the utility printer `Pass`. Excluding them made every
+     * save of those items return 422 `Άγνωστος εκτυπωτής` (spec 2026-10-30-printers-page-design 1.6).
+     */
     public function activePrinters(): array
     {
-        return $this->printers->findBy(['isActive' => true, 'isUtilityPrinter' => false], ['name' => 'asc']);
+        return $this->printers->findBy(['isActive' => true], ['name' => 'asc']);
     }
 
     /** @param int[] $ids @return Printer[]|null null when any id is not an active printer */
@@ -67,7 +73,8 @@ final class MenuApiSupport
         if ($ids === []) {
             return [];
         }
-        $found = $this->printers->findBy(['id' => $ids, 'isActive' => true, 'isUtilityPrinter' => false]);
+        // Active only, utility included: see activePrinters().
+        $found = $this->printers->findBy(['id' => $ids, 'isActive' => true]);
         return count($found) === count($ids) ? array_values($found) : null;
     }
 

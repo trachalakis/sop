@@ -5,16 +5,20 @@ declare(strict_types=1);
 namespace Application\Actions\Admin\Api\Sections;
 
 use Application\Actions\Admin\Api\Menus\MenuApiSupport;
-use Doctrine\Common\Collections\ArrayCollection;
 use Domain\Entities\MenuSection;
+use Domain\Services\CategoryRouting;
 use Domain\Services\OptionGroupWriter;
 use Domain\Services\TranslationWriter;
 
 /** Applies parsed SectionInput data to a section. Returns field errors (unknown printers) or null. */
 final class SectionWriter
 {
-    public function __construct(private TranslationWriter $translations, private OptionGroupWriter $groups, private MenuApiSupport $support)
-    {
+    public function __construct(
+        private TranslationWriter $translations,
+        private OptionGroupWriter $groups,
+        private MenuApiSupport $support,
+        private CategoryRouting $routing
+    ) {
     }
 
     /** Field errors for parsed data that the parser cannot know (unknown/inactive printers). */
@@ -34,7 +38,10 @@ final class SectionWriter
             if ($printers === null) {
                 return ['printerIds' => 'Άγνωστος εκτυπωτής'];
             }
-            $section->setPrinters(new ArrayCollection($printers));
+            // Through CategoryRouting, never $section->setPrinters(): the section table routes nothing at print
+            // time, so a drawer that wrote only it changed nothing that prints (spec 1.5). One service owns this,
+            // and it writes the item table too.
+            $this->routing->setForSection($section, $printers);
         }
         if (array_key_exists('translations', $data)) {
             $this->translations->applyToSection($section, $data['translations'], $this->support->languages());
