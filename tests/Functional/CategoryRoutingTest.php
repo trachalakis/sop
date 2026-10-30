@@ -9,6 +9,7 @@ use Application\Actions\Admin\Api\Menus\MenuApiSupport;
 use Application\Actions\Admin\Api\Sections\SectionWriter;
 use Application\Actions\Admin\Api\Sections\UpdateSection;
 use Application\Serializers\MenuSectionSerializer;
+use Doctrine\ORM\PersistentCollection;
 use Domain\Repositories\MenuSectionsRepository;
 use Domain\Services\ApcuCache;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -543,9 +544,15 @@ final class CategoryRoutingTest extends ApiTestCase
             $this->item($small, 'S' . $i, printers: [$kitchen]);
         }
         foreach (range(1, 12) as $i) {
-            // Routed differently on purpose: every collection is non-empty and the printers differ, so a reader
-            // that answered once for the whole section would be caught by the payload assertions below.
+            // Routed differently on purpose: the printers differ, so a reader that answered once for the whole
+            // section would be caught by the payload assertions below.
             $this->item($large, 'L' . $i, printers: $i % 2 === 0 ? [$kitchen] : [$kitchen, $bar]);
+        }
+        // And three that route NOWHERE, which is what a new item is: with every collection non-empty, a prime
+        // whose LEFT JOIN became a JOIN would load nothing for them and the per-item lazy load would come back
+        // unseen. Live, 4 of 857 items are in this state - a trap for tomorrow rather than a bug today.
+        foreach (range(13, 15) as $i) {
+            $this->item($large, 'L' . $i);
         }
         $this->em->flush();
         $languages = $this->container->get(MenuApiSupport::class)->languages();
@@ -573,7 +580,13 @@ final class CategoryRoutingTest extends ApiTestCase
         $sorted = $largePayload['printerIds'];
         sort($sorted);   // the payload is ordered by printer name, and these two have random ones
         $this->assertSame($this->ids([$kitchen, $bar]), $sorted, 'the 12 items really do route to two printers');
-        $this->assertSame([$bar->getId()], $largePayload['partialPrinterIds'], 'and only half of them to the second');
+        $partial = $largePayload['partialPrinterIds'];
+        sort($partial);
+        $this->assertSame(
+            $this->ids([$kitchen, $bar]),
+            $partial,
+            'both are partial now: half the routed items skip the second printer, and three items route nowhere at all'
+        );
         $this->assertSame($smallPayload, $unprimedSmallPayload, 'priming changes the cost and nothing else');
 
         $this->assertSame(
@@ -585,8 +598,12 @@ final class CategoryRoutingTest extends ApiTestCase
     }
 
     /**
-     * And that the endpoint primes, which the measurement above cannot say: its EntityManager shares the test
-     * transaction's PDO handle, so an action's flush cannot run on it.
+     * And that the endpoint primes **before** it serializes, which the measurement above cannot say: its
+     * EntityManager shares the test transaction's PDO handle, so an action's flush cannot run on it.
+     *
+     * Ordering is the whole point. A prime that ran after the payload was built would be a wasted query and the
+     * N+1 would be back, so this records whether anything had already read an item's printers at the moment the
+     * prime was called - which is what "before" means here.
      */
     public function test_the_section_endpoint_primes_before_serializing(): void
     {
@@ -596,13 +613,20 @@ final class CategoryRoutingTest extends ApiTestCase
         $this->item($section, 'Souvlaki', printers: [$kitchen]);
         $this->em->flush();
         $id = $section->getId();
+        // Cleared, so the action's own find() hydrates the section and its items are lazy: the fixture's own
+        // objects carry plain ArrayCollections, which are initialised from birth and could answer nothing here.
+        $this->em->clear();
 
         $counting = new class ($this->em, $this->em->getClassMetadata(MenuSection::class)) extends MenuSectionsRepository {
             public int $primed = 0;
+            public ?bool $printersAlreadyRead = null;
 
             public function primePrintersForSection(MenuSection $section): void
             {
                 $this->primed++;
+                $first = $section->getMenuItems()->first();
+                $printers = $first === false ? null : $first->getPrinters();
+                $this->printersAlreadyRead = $printers instanceof PersistentCollection ? $printers->isInitialized() : null;
                 parent::primePrintersForSection($section);
             }
         };
@@ -618,6 +642,10 @@ final class CategoryRoutingTest extends ApiTestCase
 
         $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
         $this->assertSame(1, $counting->primed, 'a rename serializes the section, and that reads every item\'s printers');
+        $this->assertFalse(
+            $counting->printersAlreadyRead,
+            'nothing had read an item\'s printers yet: a prime after the payload is built would be a wasted query'
+        );
         $this->assertSame([$kitchen->getId()], json_decode((string) $response->getBody(), true)['section']['printerIds']);
     }
 

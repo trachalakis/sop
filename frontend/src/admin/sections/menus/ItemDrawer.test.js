@@ -25,10 +25,13 @@ function mountDrawer(over = {}) {
 
 describe('ItemDrawer', () => {
   it('guides a new item through name, price and groups, then saves', async () => {
-    const { w, onSave } = mountDrawer()
+    // Section 10 on purpose: it is the one that routes somewhere (printerIds [1]). Mounted in section 20, which
+    // routes nowhere, this case could not see the chips fall back to the category's printers - the very thing
+    // ruling 17 forbids - because the fallback and the truth would both be [].
+    const { w, onSave } = mountDrawer({ sectionId: 10 })
     expect(w.find('.bo-drawer__title').text()).toBe('Νέο προϊόν')
-    expect(w.find('.bo-drawer__kicker').text()).toBe('Νέο προϊόν · À la carte · Κυρίως')
-    expect(w.find('[data-test="section"]').element.value).toBe('20')
+    expect(w.find('.bo-drawer__kicker').text()).toBe('Νέο προϊόν · À la carte · Σαλάτες')
+    expect(w.find('[data-test="section"]').element.value).toBe('10')
     const save = w.find('[data-test="save"]')
     expect(save.text()).toBe('Προσθήκη προϊόντος')
     expect(save.attributes('disabled')).toBeDefined()
@@ -38,9 +41,11 @@ describe('ItemDrawer', () => {
     expect(w.find('[data-test="hint"]').text()).toBe('Δώστε τιμή.')
     await w.find('.bo-drawer [data-test="price"]').setValue('14,90')
     expect(w.find('[data-test="hint"]').text()).toBe('Χωρίς υποχρεωτικές επιλογές: προστίθεται με ένα πάτημα.')
-    // A new item routes nowhere until a printer is picked. Section 10 routes to Κουζίνα, and the drawer must not
-    // claim the item inherits it (ruling 17): nothing honours that inheritance at print time.
+    // A new item in section 10 routes nowhere until a printer is picked, although the category routes to Κουζίνα:
+    // nothing honours that inheritance at print time (ruling 17), so the drawer must not show it as the item's.
     expect(w.find('[data-test="prints-nowhere"]').text()).toContain('δεν εκτυπώνεται πουθενά')
+    expect(w.find('[data-test="printer-1"]').attributes('aria-pressed')).toBe('false')
+    expect(w.find('[data-test="printer-2"]').attributes('aria-pressed')).toBe('false')
     expect(save.attributes('disabled')).toBeUndefined()
     await w.find('[data-test="add-group"]').trigger('click')
     expect(w.find('[data-test="hint"]').text()).toBe('Κάθε ομάδα επιλογών χρειάζεται όνομα και τουλάχιστον μία επιλογή.')
@@ -52,19 +57,21 @@ describe('ItemDrawer', () => {
     await w.findAll('.bo-segmented__btn')[1].trigger('click') // Κιλό
     expect(w.text()).toContain('Τιμή ανά κιλό (€)')
     await w.find('[data-test="printer-1"]').trigger('click')
+    expect(w.find('[data-test="prints-nowhere"]').exists()).toBe(false)
+    await w.find('[data-test="printer-2"]').trigger('click')
     await save.trigger('click')
     await flushPromises()
     expect(onSave).toHaveBeenCalledTimes(1)
     const [body, id] = onSave.mock.calls[0]
     expect(id).toBeNull()
     expect(body).toEqual({
-      sectionId: 20,
+      sectionId: 10,
       translations: { 2: { name: 'Μπριζόλα', description: null }, 1: { name: '', description: null } },
       price: 14.9,
       priceUnit: 'kg',
       isActive: true,
       inStock: true,
-      printerIds: [1],
+      printerIds: [1, 2],
       optionGroups: [{ title: 'Ψήσιμο', isRequired: true, maxChoices: 1, choices: [{ name: 'Medium', price: 0 }] }],
     })
     expect(Object.keys(body)).not.toContain('barcode')

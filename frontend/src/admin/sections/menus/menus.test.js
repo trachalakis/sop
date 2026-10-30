@@ -174,6 +174,11 @@ describe('drafts', () => {
       printerIds: [1],
       optionGroups: [{ title: 'Σως', isRequired: false, maxChoices: 2, choices: [{ name: 'Τζατζίκι', price: 0 }] }],
     })
+    // Two printers, not one: every other case here uses a single printer, so a body that truncated the list to
+    // its first entry would have looked right everywhere.
+    draft.printerIds = [1, 2]
+    expect(itemInput(draft).printerIds).toEqual([1, 2])
+
     // No flag can blank this list any more: an empty list means "prints nowhere", and only the chips set it.
     draft.printerIds = []
     expect(itemInput(draft).printerIds).toEqual([])
