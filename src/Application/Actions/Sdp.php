@@ -60,7 +60,8 @@ final class Sdp
     /**
      * What a logged document from the device (a whole ResponseFile) is cut to. Not a divergence from the limit above:
      * one cuts a short identifier and the other an XML body, whose interesting part (the `response` element) sits near
-     * the end. PrinterStatus's 4000 is the same figure for the same reason.
+     * the end. (PrinterStatus cuts a whole body at 8000 and each value in it at 4000; this is a single document, so it
+     * takes the figure of a value, not of a body.)
      */
     private const LOGGED_BODY_LENGTH = 4000;
 

@@ -220,6 +220,9 @@ final class SdpQueueTest extends DatabaseTestCase
         // on the second poll would leave a visibly different value.
         $rewound = $this->now('-3 days');
         $printer->setPollCountingSince($rewound);
+        // last_poll_at is rewound too: it is what PrinterHealth reads, and a stamp frozen at the first poll would
+        // otherwise pass, because the first poll already put it somewhere recent.
+        $printer->setLastPollAt($rewound);
         $this->em->flush();
 
         $this->poll($printer);
@@ -228,7 +231,7 @@ final class SdpQueueTest extends DatabaseTestCase
         $printer = $this->reload($printer);
         $this->assertSame(3, $printer->getPollCount());
         $this->assertEquals($rewound->getTimestamp(), $printer->getPollCountingSince()->getTimestamp(), 'set once, never moved');
-        $this->assertGreaterThan($rewound, $printer->getLastPollAt(), 'while the last poll does move');
+        $this->assertGreaterThanOrEqual($this->now('-30 seconds'), $printer->getLastPollAt(), 'while the last poll does move, every time');
     }
 
     public function test_jobs_are_handed_out_oldest_first(): void
@@ -692,6 +695,21 @@ final class SdpQueueTest extends DatabaseTestCase
         $this->assertSame(1, (int) $this->query('SELECT attempts FROM print_jobs WHERE id = ?', [$never->getId()]));
     }
 
+    public function test_a_claim_is_refused_for_a_job_already_at_the_ceiling(): void
+    {
+        // Pending and outside the window, so only the ceiling can refuse it. This is a request that stalled between
+        // computing its `$now` and reaching the UPDATE while another claimed the same row.
+        $printer = $this->printer();
+        $spent = $this->job($printer, 'spent', '-1 hour', PrintJobRetry::MAX_ATTEMPTS, '-10 minutes');
+        $last = $this->job($printer, 'last', '-1 hour', PrintJobRetry::MAX_ATTEMPTS - 1, '-10 minutes');
+
+        $this->assertFalse($this->claim($spent));
+        $this->assertSame(PrintJobRetry::MAX_ATTEMPTS, (int) $this->query('SELECT attempts FROM print_jobs WHERE id = ?', [$spent->getId()]), 'never past the ceiling');
+
+        $this->assertTrue($this->claim($last), 'the last try is still available');
+        $this->assertSame(PrintJobRetry::MAX_ATTEMPTS, (int) $this->query('SELECT attempts FROM print_jobs WHERE id = ?', [$last->getId()]));
+    }
+
     public function test_a_claim_is_refused_for_a_job_that_is_not_pending(): void
     {
         $printer = $this->printer();
@@ -832,6 +850,24 @@ final class SdpQueueTest extends DatabaseTestCase
         // No clear(): this is the managed instance the action loaded, so a claim that skipped the refresh would leave 0.
         $this->assertSame(1, $job->getAttempts());
         $this->assertNotNull($job->getLastAttemptedAt());
+    }
+
+    public function test_a_poll_stamps_only_the_printer_that_polled(): void
+    {
+        // One poll stamping every printer in the install would make all of them look alive.
+        $mine = $this->printer();
+        $bystander = $this->printer();
+
+        $this->poll($mine);
+
+        $this->assertSame(1, (int) $this->query('SELECT poll_count FROM printers WHERE id = ?', [$mine->getId()]));
+        $this->assertSame(0, (int) $this->query('SELECT poll_count FROM printers WHERE id = ?', [$bystander->getId()]));
+        $this->assertNull($this->query('SELECT last_poll_at FROM printers WHERE id = ?', [$bystander->getId()]) ?: null);
+        $this->assertNull($this->query('SELECT poll_counting_since FROM printers WHERE id = ?', [$bystander->getId()]) ?: null);
+        $this->assertSame(0, (int) $this->query(
+            'SELECT count(*) FROM printers WHERE id <> ? AND name LIKE ? AND poll_count <> 0',
+            [$mine->getId(), 'label-%'],
+        ), 'no other seeded printer moved either');
     }
 
     public function test_a_stale_printer_entity_does_not_lose_poll_counts(): void

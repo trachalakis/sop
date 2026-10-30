@@ -93,6 +93,11 @@ class PrintJobsRepository extends EntityRepository
 	 * entity (read, add one, write) would let each racer write the same number, and the ceiling the whole retry scheme
 	 * rests on would undercount by one per racer.
 	 *
+	 * `attempts < :max` keeps the claim correct on its own terms rather than only in the context of its caller. `$now` is
+	 * taken when the request starts, so a request that stalls past the window before reaching this UPDATE can find the row
+	 * freshly claimable by a second request that selected it meanwhile; without the clause that second claim would take
+	 * the attempts past the ceiling and hand out one more ticket.
+	 *
 	 * The parentheses round the OR are load-bearing: raw SQL gets none from Doctrine, and without them AND binds
 	 * tighter and the statement claims any row last handed out before the cutoff.
 	 *
@@ -107,17 +112,20 @@ class PrintJobsRepository extends EntityRepository
 			    SET attempts = attempts + 1, last_attempted_at = :now
 			  WHERE id = :id
 			    AND status = :status
+			    AND attempts < :max
 			    AND (last_attempted_at IS NULL OR last_attempted_at < :cutoff)',
 			[
 				'now' => $now,
 				'id' => $job->getId(),
 				'status' => PrintJobStatus::pending->value,
+				'max' => PrintJobRetry::MAX_ATTEMPTS,
 				'cutoff' => $this->inFlightCutoff($now),
 			],
 			[
 				'now' => Types::DATETIMETZ_IMMUTABLE,
 				'id' => Types::INTEGER,
 				'status' => Types::STRING,
+				'max' => Types::INTEGER,
 				'cutoff' => Types::DATETIMETZ_IMMUTABLE,
 			],
 		);
