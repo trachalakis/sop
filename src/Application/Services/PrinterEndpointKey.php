@@ -38,10 +38,4 @@ final class PrinterEndpointKey
 
         return hash_equals($configuredKey, $given) ? PrinterEndpointAccess::Keyed : PrinterEndpointAccess::Refused;
     }
-
-    /** `check()` without the distinction, for a caller that only needs the verdict. */
-    public static function isAllowed(ServerRequestInterface $request): bool
-    {
-        return self::check($request) !== PrinterEndpointAccess::Refused;
-    }
 }

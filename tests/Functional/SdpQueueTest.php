@@ -167,14 +167,14 @@ final class SdpQueueTest extends DatabaseTestCase
     }
 
     /** What the device posts back once it has tried to print `$jobId`. */
-    private function respond(int|string $jobId, bool $success, string $attributes = ''): ResponseInterface
+    private function respond(int|string $jobId, bool $success, string $attributes = '', ?string $deviceId = null): ResponseInterface
     {
         $inner = '<?xml version="1.0" encoding="utf-8"?><ePOSPrint><Parameter><devid>local_printer</devid><timeout>10000</timeout>'
             . '<printjobid>' . $jobId . '</printjobid></Parameter><PrintResponse>'
             . '<response success="' . ($success ? 'true' : 'false') . '"' . $attributes . '/></PrintResponse></ePOSPrint>';
         $file = '<?xml version="1.0" encoding="utf-8"?><PrintResponseInfo Version="2.00">' . substr($inner, strpos($inner, '<ePOSPrint>')) . '</PrintResponseInfo>';
 
-        return $this->pollBody(['ConnectionType' => 'SetResponse', 'ResponseFile' => $file]);
+        return $this->pollBody(['ConnectionType' => 'SetResponse', 'ResponseFile' => $file] + ($deviceId === null ? [] : ['ID' => $deviceId]));
     }
 
     private function warnings(): array
@@ -195,6 +195,9 @@ final class SdpQueueTest extends DatabaseTestCase
 
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame('', (string) $response->getBody(), 'nothing is waiting');
+        // No clear() yet: the managed instance the test holds must agree with the row the UPDATE wrote.
+        $this->assertSame(1, $printer->getPollCount());
+        $this->assertNotNull($printer->getLastPollAt());
         $printer = $this->reload($printer);
         $this->assertNotNull($printer->getLastPollAt());
         $this->assertGreaterThanOrEqual($before, $printer->getLastPollAt());
@@ -529,6 +532,13 @@ final class SdpQueueTest extends DatabaseTestCase
         yield 'Asia/Tokyo' => ['Asia/Tokyo'];
     }
 
+    /**
+     * What this does and does not pin. With timestamptz columns and a cutoff bound as a timestamptz, the instant is the
+     * same whatever zone `$now` carries, so building `$now` in Athens is NOT proven here on its own: swapping it for an
+     * ambient-zone `new DateTimeImmutable('now')` leaves this test green. It catches the ambient zone only in
+     * combination with a cutoff bound untyped (the test fails 3 ways then). The cutoff's own binding is pinned by
+     * test_next_for_compares_instants_whatever_zone_now_carries and its exhaustedFor twin.
+     */
     #[DataProvider('zones')]
     public function test_the_in_flight_window_holds_under_a_utc_php_default(string $zone): void
     {
@@ -591,7 +601,7 @@ final class SdpQueueTest extends DatabaseTestCase
     public function test_the_guard_refuses_with_a_key_set_and_allows_without(): void
     {
         $printer = $this->printer();
-        $this->job($printer, 'bill');
+        $job = $this->job($printer, 'bill');
 
         // No key configured: the request is served exactly as before, and the endpoint says it is unauthenticated.
         $this->assertSame('bill', $this->handedOut($this->poll($printer)));
@@ -607,13 +617,13 @@ final class SdpQueueTest extends DatabaseTestCase
             $this->assertSame(403, $response->getStatusCode(), json_encode($query));
             $this->assertSame('', (string) $response->getBody());
         }
-        $refusedResponse = $this->respond(1, true);
+        $refusedResponse = $this->respond($job->getId(), true);
         $this->assertSame(403, $refusedResponse->getStatusCode(), 'SetResponse is guarded too');
         $this->assertSame($before, $this->reload($printer)->getPollCount(), 'a refused poll stamps nothing');
+        $this->assertSame('pending', $this->reload($job)->getStatus(), 'and a refused SetResponse completes nothing');
 
         // The right key is served.
-        $this->reload($printer);
-        $job = $this->em->getRepository(PrintJob::class)->findOneBy(['printer' => $printer->getName()]);
+        $job = $this->reload($job);
         $job->setLastAttemptedAt($this->now('-5 minutes'));
         $this->em->flush();
         $response = $this->pollBody(['ConnectionType' => 'GetRequest', 'ID' => $printer->getName()], ['k' => 's3cret']);
@@ -652,5 +662,306 @@ final class SdpQueueTest extends DatabaseTestCase
         }
 
         $this->assertCount(1, $this->warnings());
+    }
+
+    private function query(string $sql, array $params = []): mixed
+    {
+        return $this->em->getConnection()->fetchOne($sql, $params);
+    }
+
+    private function claim(PrintJob $job, ?DateTimeImmutable $now = null): bool
+    {
+        return $this->container->get(PrintJobsRepository::class)->claim($job, $now ?? $this->now());
+    }
+
+    // The conditional claim: one UPDATE that takes the row and counts the attempt.
+
+    public function test_a_claim_is_refused_inside_the_window_and_taken_outside_it(): void
+    {
+        $printer = $this->printer();
+        $inside = $this->job($printer, 'inside', '-2 hours', 1, '-30 seconds');
+        $outside = $this->job($printer, 'outside', '-1 hour', 1, '-90 seconds');
+        $never = $this->job($printer, 'never', '-1 hour');
+
+        $this->assertFalse($this->claim($inside));
+        $this->assertSame(1, (int) $this->query('SELECT attempts FROM print_jobs WHERE id = ?', [$inside->getId()]), 'unchanged');
+
+        $this->assertTrue($this->claim($outside));
+        $this->assertSame(2, (int) $this->query('SELECT attempts FROM print_jobs WHERE id = ?', [$outside->getId()]));
+        $this->assertTrue($this->claim($never), 'a job never handed out has no stamp to be inside of');
+        $this->assertSame(1, (int) $this->query('SELECT attempts FROM print_jobs WHERE id = ?', [$never->getId()]));
+    }
+
+    public function test_a_claim_is_refused_for_a_job_that_is_not_pending(): void
+    {
+        $printer = $this->printer();
+        // Outside the window, so only the status can refuse it.
+        $completed = $this->job($printer, 'done', '-1 hour', 1, '-1 hour', PrintJobStatus::completed);
+        $failed = $this->job($printer, 'failed', '-1 hour', 1, '-1 hour', PrintJobStatus::failed);
+
+        $this->assertFalse($this->claim($completed));
+        $this->assertFalse($this->claim($failed));
+        $this->assertSame(1, (int) $this->query('SELECT attempts FROM print_jobs WHERE id = ?', [$completed->getId()]));
+    }
+
+    public function test_a_claim_touches_exactly_one_row(): void
+    {
+        // Raw SQL gets no help from Doctrine: without parentheses round the OR, AND binds tighter and the statement
+        // becomes "this pending job, or ANY row last handed out before the cutoff". The bystanders are old, pending and
+        // belong to another printer, so a loose predicate claims them.
+        $printer = $this->printer();
+        $other = $this->printer();
+        $target = $this->job($printer, 'target', '-1 hour');
+        $bystander = $this->job($other, 'bystander', '-2 hours', 1, '-1 hour');
+        $finished = $this->job($other, 'finished', '-2 hours', 1, '-1 hour', PrintJobStatus::completed);
+
+        $this->assertTrue($this->claim($target));
+
+        $this->assertSame(1, (int) $this->query('SELECT attempts FROM print_jobs WHERE id = ?', [$bystander->getId()]));
+        $this->assertSame(1, (int) $this->query('SELECT attempts FROM print_jobs WHERE id = ?', [$finished->getId()]));
+        $this->assertSame(1, (int) $this->query('SELECT attempts FROM print_jobs WHERE id = ?', [$target->getId()]));
+    }
+
+    public function test_the_claim_counts_the_attempt_in_the_statement_not_from_the_entity(): void
+    {
+        // The entity in memory is stale (another device already counted two), as it is in a race. A count taken from
+        // the entity would write 1 over the 3 the database should hold.
+        $printer = $this->printer();
+        $job = $this->job($printer, 'bill');
+        $this->em->getConnection()->executeStatement(
+            'UPDATE print_jobs SET attempts = 2, last_attempted_at = date_trunc(\'second\', now() - interval \'5 minutes\') WHERE id = ?',
+            [$job->getId()],
+        );
+        $this->assertSame(0, $job->getAttempts(), 'the managed entity has not seen it');
+
+        $this->assertTrue($this->claim($job));
+
+        $this->assertSame(3, (int) $this->query('SELECT attempts FROM print_jobs WHERE id = ?', [$job->getId()]));
+    }
+
+    public function test_a_claim_leaves_the_entity_holding_what_was_written(): void
+    {
+        $printer = $this->printer();
+        $job = $this->job($printer, 'bill');
+        $now = $this->now();
+
+        $this->assertTrue($this->claim($job, $now));
+
+        $this->assertSame(1, $job->getAttempts());
+        $this->assertSame($now->getTimestamp(), $job->getLastAttemptedAt()->getTimestamp());
+    }
+
+    #[DataProvider('nowZones')]
+    public function test_a_claim_compares_instants_whatever_zone_now_carries(string $zone): void
+    {
+        $printer = $this->printer();
+        $inside = $this->job($printer, 'inside', '-2 hours', 1, '-30 seconds');
+        $outside = $this->job($printer, 'outside', '-1 hour', 1, '-90 seconds');
+        $now = new DateTimeImmutable('now', new DateTimeZone($zone));
+
+        $this->assertFalse($this->claim($inside, $now));
+        $this->assertTrue($this->claim($outside, $now));
+        $this->assertSame(
+            $now->getTimestamp(),
+            $outside->getLastAttemptedAt()->getTimestamp(),
+            'the stamp written is the instant, not a wall clock read in another zone',
+        );
+    }
+
+    public function test_a_second_claim_in_the_same_instant_loses(): void
+    {
+        $printer = $this->printer();
+        $job = $this->job($printer, 'bill');
+        $now = $this->now();
+
+        // Both devices read the row before either wrote: the second UPDATE finds the stamp the first left.
+        $this->assertTrue($this->claim($job, $now));
+        $this->assertFalse($this->claim($job, $now));
+
+        $this->assertSame(1, (int) $this->query('SELECT attempts FROM print_jobs WHERE id = ?', [$job->getId()]), 'one hand-out, one attempt');
+    }
+
+    public function test_a_poll_that_loses_the_claim_hands_out_nothing_and_does_not_try_another_job(): void
+    {
+        $printer = $this->printer();
+        $head = $this->job($printer, 'head', '-2 hours');
+        $behind = $this->job($printer, 'behind', '-1 hour');
+
+        // The first claim is lost; any later one would genuinely succeed. So a poll that went on to ask for another
+        // claim (the same job again, or the next one) would be served, and only the poll that stops is empty-handed.
+        $loser = new class($this->em, $this->em->getClassMetadata(PrintJob::class)) extends PrintJobsRepository {
+            private bool $lost = false;
+
+            public function claim(PrintJob $job, DateTimeImmutable $now): bool
+            {
+                if (!$this->lost) {
+                    $this->lost = true;
+
+                    return false;
+                }
+
+                return parent::claim($job, $now);
+            }
+        };
+        $action = new Sdp(
+            $loser,
+            $this->container->get(PrintersRepository::class),
+            new Logger('test'),
+            new LogThrottle($this->throttleDir),
+        );
+
+        $response = $action(
+            (new ServerRequestFactory())->createServerRequest('POST', '/printers/sdp')
+                ->withParsedBody(['ConnectionType' => 'GetRequest', 'ID' => $printer->getName()]),
+            new Response(),
+            [],
+        );
+
+        $this->assertSame('', (string) $response->getBody(), 'nothing is served on a lost claim');
+        $this->assertSame(0, (int) $this->query('SELECT attempts FROM print_jobs WHERE id = ?', [$head->getId()]));
+        $this->assertSame(0, (int) $this->query('SELECT attempts FROM print_jobs WHERE id = ?', [$behind->getId()]), 'no second query, no second race');
+    }
+
+    public function test_a_hand_out_leaves_the_entity_the_test_holds_up_to_date(): void
+    {
+        $printer = $this->printer();
+        $job = $this->job($printer, 'bill');
+
+        $this->assertSame('bill', $this->handedOut($this->poll($printer)));
+
+        // No clear(): this is the managed instance the action loaded, so a claim that skipped the refresh would leave 0.
+        $this->assertSame(1, $job->getAttempts());
+        $this->assertNotNull($job->getLastAttemptedAt());
+    }
+
+    public function test_a_stale_printer_entity_does_not_lose_poll_counts(): void
+    {
+        $printer = $this->printer();
+        // Another poll (another request, in production) counted five while this entity still reads zero.
+        $this->em->getConnection()->executeStatement(
+            'UPDATE printers SET poll_count = 5, poll_counting_since = date_trunc(\'second\', now() - interval \'1 day\') WHERE id = ?',
+            [$printer->getId()],
+        );
+        $this->assertSame(0, $printer->getPollCount());
+
+        $this->poll($printer);
+
+        $this->assertSame(6, (int) $this->query('SELECT poll_count FROM printers WHERE id = ?', [$printer->getId()]));
+        $this->assertSame(1, (int) $this->query('SELECT count(*) FROM printers WHERE id = ? AND poll_counting_since < now() - interval \'23 hours\'', [$printer->getId()]), 'the stamp the first poll left is kept');
+    }
+
+    // exhaustedFor: the query that writes `failed`, so every guard in it needs a fixture only that guard can refuse.
+
+    public function test_a_completed_job_at_the_ceiling_is_left_alone(): void
+    {
+        $printer = $this->printer();
+        $done = $this->job($printer, 'done', '-1 hour', PrintJobRetry::MAX_ATTEMPTS, '-1 hour', PrintJobStatus::completed);
+
+        $this->poll($printer);
+
+        $done = $this->reload($done);
+        $this->assertSame('completed', $done->getStatus());
+        $this->assertNull($done->getError());
+    }
+
+    public function test_another_printers_exhausted_job_is_left_alone(): void
+    {
+        $mine = $this->printer();
+        $other = $this->printer();
+        $theirs = $this->job($other, 'theirs', '-1 hour', PrintJobRetry::MAX_ATTEMPTS, '-1 hour');
+
+        $this->poll($mine);
+
+        $this->assertSame('pending', $this->reload($theirs)->getStatus());
+    }
+
+    #[DataProvider('nowZones')]
+    public function test_exhausted_for_compares_instants_whatever_zone_now_carries(string $zone): void
+    {
+        $printer = $this->printer();
+        $spent = $this->job($printer, 'spent', '-3 hours', PrintJobRetry::MAX_ATTEMPTS, '-90 seconds');
+        $inFlight = $this->job($printer, 'inflight', '-2 hours', PrintJobRetry::MAX_ATTEMPTS, '-30 seconds');
+        $repository = $this->container->get(PrintJobsRepository::class);
+
+        $found = $repository->exhaustedFor($printer->getName(), new DateTimeImmutable('now', new DateTimeZone($zone)));
+
+        $this->assertSame([$spent->getId()], array_map(static fn (PrintJob $j) => $j->getId(), $found));
+    }
+
+    // SetResponse
+
+    public function test_a_late_success_completes_a_job_that_was_given_up_on_and_clears_the_give_up_error(): void
+    {
+        $printer = $this->printer();
+        $job = $this->job($printer, 'late', '-1 hour', PrintJobRetry::MAX_ATTEMPTS, '-5 minutes');
+        $this->poll($printer);
+        $job = $this->reload($job);
+        $this->assertSame('failed', $job->getStatus());
+        $this->assertNotNull($job->getError());
+
+        $this->respond($job->getId(), true);
+
+        $job = $this->reload($job);
+        $this->assertSame('completed', $job->getStatus(), 'the paper came out');
+        $this->assertNull($job->getError(), 'so it must not still say it was given up on');
+    }
+
+    public function test_a_set_response_naming_another_printers_job_is_logged_but_still_honoured(): void
+    {
+        $mine = $this->printer();
+        $other = $this->printer();
+        $job = $this->job($other, 'theirs');
+        $this->poll($other);
+
+        $this->respond($job->getId(), true, '', $mine->getName());
+
+        // Not refused: the SetResponse shape is unobserved, and a device that mis-states its ID must still complete.
+        $this->assertSame('completed', $this->reload($job)->getStatus());
+        $this->assertCount(1, $this->warnings());
+        $this->assertStringContainsString('another printer', $this->warnings()[0]->message);
+    }
+
+    public function test_a_set_response_with_no_id_or_the_right_one_is_not_a_mismatch(): void
+    {
+        $printer = $this->printer();
+        $job = $this->job($printer, 'bill', '-1 hour');
+        $second = $this->job($printer, 'second', '-1 hour');
+
+        $this->respond($job->getId(), true);
+        $this->respond($second->getId(), true, '', $printer->getName());
+
+        $this->assertSame([], $this->warnings());
+    }
+
+    public function test_a_failure_with_no_detail_logs_the_response_so_the_real_shape_can_be_learned(): void
+    {
+        $printer = $this->printer();
+        $job = $this->job($printer, 'bill');
+        $this->poll($printer);
+
+        $this->respond($job->getId(), false);
+
+        $warnings = $this->warnings();
+        $this->assertCount(1, $warnings);
+        $this->assertStringContainsString('no detail', $warnings[0]->message);
+        $this->assertStringContainsString('success="false"', $warnings[0]->context['body']);
+
+        // And once an hour, not once per failure, and not once per distinct body either: the key is a constant.
+        $this->respond($job->getId(), false);
+        for ($i = 0; $i < 20; $i++) {
+            $this->respond($job->getId(), false, ' battery="' . $i . '"');
+        }
+        $this->assertCount(1, $this->warnings());
+    }
+
+    public function test_a_failure_that_carries_detail_is_not_logged_as_one_that_does_not(): void
+    {
+        $printer = $this->printer();
+        $job = $this->job($printer, 'bill');
+        $this->poll($printer);
+
+        $this->respond($job->getId(), false, ' code="EPTR_COVER_OPEN"');
+
+        $this->assertSame([], $this->warnings());
     }
 }

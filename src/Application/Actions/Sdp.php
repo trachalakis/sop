@@ -36,10 +36,15 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * - A job out of attempts is failed, so one bad job cannot wedge the queue. A job whose last hand-out is still in
  *   flight is not failed yet: its answer may yet arrive.
  *
- * KNOWN BOUND: no lock is taken. Two polls for the same printer inside the same instant can both read the same row
- * before either writes its attempt, so one job may be handed out twice. That is at most one duplicate: the second
- * writer stamps the window, the next poll withholds it, and the attempt ceiling still ends it, so the queue cannot
- * wedge. A device is one client that polls serially, so this needs two devices configured with one printer's name.
+ * A job is claimed with one conditional UPDATE that takes the row and counts the attempt together
+ * (PrintJobsRepository::claim). Selecting a job and handing it out are separate steps, so two devices polling under one
+ * printer's name can both select the same row; exactly one UPDATE changes it, the other changes nothing, and that poll
+ * is answered with nothing rather than another job. The count is inside the statement because counting it through the
+ * entity would let every racer write the same number and the ceiling would undercount by one per racer. No lock is
+ * taken, and none is needed. The poll count is atomic for the same reason (PrintersRepository::recordPoll).
+ *
+ * The statement stamps `last_attempted_at`, and the window is how a later poll learns the row is taken, so a poll that
+ * arrives more than IN_FLIGHT_SECONDS afterwards is a new hand-out by design.
  *
  * Every log line is throttled under a constant key. What the device sent goes into the context, never into a key (see
  * LogThrottle), so a device cannot make this endpoint write unbounded log.
@@ -49,8 +54,15 @@ final class Sdp
     /** `print_jobs.error` is varchar(255). */
     private const ERROR_LENGTH = 255;
 
-    /** What a logged value from the device is cut to. */
+    /** What a logged identifier from the device (a job id, a printer name) is cut to. */
     private const LOGGED_VALUE_LENGTH = 100;
+
+    /**
+     * What a logged document from the device (a whole ResponseFile) is cut to. Not a divergence from the limit above:
+     * one cuts a short identifier and the other an XML body, whose interesting part (the `response` element) sits near
+     * the end. PrinterStatus's 4000 is the same figure for the same reason.
+     */
+    private const LOGGED_BODY_LENGTH = 4000;
 
     /** `print_jobs.id` is an integer column; anything above it cannot be a job and must not reach the query. */
     private const MAX_JOB_ID = 2147483647;
@@ -85,7 +97,7 @@ final class Sdp
 
         $type = $params['ConnectionType'] ?? null;
         if ($type === 'SetResponse') {
-            $this->setResponse($params['ResponseFile'] ?? null);
+            $this->setResponse($params['ResponseFile'] ?? null, $params['ID'] ?? null);
         } elseif ($type === 'GetRequest') {
             $xml = $this->getRequest($params['ID'] ?? null);
             if ($xml !== null) {
@@ -110,7 +122,8 @@ final class Sdp
         $now = new DateTimeImmutable('now', new DateTimeZone('Europe/Athens'));
         $printer = $this->printersRepository->findOneBy(['name' => $id]);
         if ($printer !== null) {
-            $this->stamp($printer, $now);
+            // Atomic, and `poll_counting_since` is set only while null: see PrintersRepository::recordPoll().
+            $this->printersRepository->recordPoll($printer, $now);
         }
 
         foreach ($this->printJobsRepository->exhaustedFor($id, $now) as $exhausted) {
@@ -122,9 +135,12 @@ final class Sdp
             return null;
         }
 
-        $job->setAttempts($job->getAttempts() + 1);
-        $job->setLastAttemptedAt($now);
-        $this->printJobsRepository->persist($job);
+        // Another device polling under this name may have taken the row since it was selected. Hand out nothing then,
+        // and do not go on to another job: a contended row means someone else is being served, and a second query
+        // would be a second race.
+        if (!$this->printJobsRepository->claim($job, $now)) {
+            return null;
+        }
 
         return '<?xml version="1.0" encoding="utf-8"?>
                             <PrintRequestInfo Version="2.00">
@@ -141,18 +157,7 @@ final class Sdp
                             </PrintRequestInfo>';
     }
 
-    private function stamp(Printer $printer, DateTimeImmutable $now): void
-    {
-        $printer->setLastPollAt($now);
-        $printer->setPollCount($printer->getPollCount() + 1);
-        // Set on the first poll and never moved: the poll-interval measurement is (now - this) / poll_count.
-        if ($printer->getPollCountingSince() === null) {
-            $printer->setPollCountingSince($now);
-        }
-        $this->printersRepository->persist($printer);
-    }
-
-    private function setResponse(mixed $responseFile): void
+    private function setResponse(mixed $responseFile, mixed $deviceId): void
     {
         if (!is_string($responseFile) || trim($responseFile) === '') {
             $this->warnOnce('sdp:unreadable-response', 'printer sdp response not understood: ResponseFile is missing or empty');
@@ -169,7 +174,7 @@ final class Sdp
         }
         if ($xml === false) {
             $this->warnOnce('sdp:unreadable-response', 'printer sdp response not understood: ResponseFile is not parseable XML', [
-                'body' => $this->label($responseFile),
+                'body' => $this->label($responseFile, self::LOGGED_BODY_LENGTH),
             ]);
 
             return;
@@ -182,7 +187,7 @@ final class Sdp
         $success = $element === null ? '' : (string) $element['success'];
         if ($success !== 'true' && $success !== 'false') {
             $this->warnOnce('sdp:unreadable-response', 'printer sdp response not understood: no success attribute', [
-                'body' => $this->label($responseFile),
+                'body' => $this->label($responseFile, self::LOGGED_BODY_LENGTH),
             ]);
 
             return;
@@ -194,14 +199,27 @@ final class Sdp
         }
         if ($job === null) {
             $this->warnOnce('sdp:unknown-job', 'printer sdp response names a print job that does not exist', [
-                'printjobid' => $this->label($jobId),
+                'printjobid' => $this->label($jobId, self::LOGGED_VALUE_LENGTH),
             ]);
 
             return;
         }
 
+        // The body's ID is the printer that is answering. It is only logged when it disagrees with the job's printer,
+        // never refused: the SetResponse shape has not been observed, a device may omit or mis-state its ID, and
+        // refusing would turn a successful print into a job that never completes. The endpoint key is the real guard.
+        if (is_string($deviceId) && $deviceId !== '' && $deviceId !== $job->getPrinter()) {
+            $this->warnOnce('sdp:printer-mismatch', 'printer sdp response for a job that belongs to another printer', [
+                'reportedBy' => $this->label($deviceId, self::LOGGED_VALUE_LENGTH),
+                'jobPrinter' => $job->getPrinter(),
+            ]);
+        }
+
         if ($success === 'true') {
+            // Completes a job that was already failed too: the paper came out, and the alternative invites a reprint of a
+            // bill that already printed. A give-up error left on it would say the opposite, so it goes.
             $job->setStatus(PrintJobStatus::completed);
+            $job->setError(null);
             $this->printJobsRepository->persist($job);
 
             return;
@@ -214,14 +232,25 @@ final class Sdp
         }
 
         // Records the error and does NOT count an attempt: the hand-out already did, so one real try costs one.
-        $this->recordFailure($job, $this->deviceText($element));
+        $text = $this->deviceText($element);
+        if ($text === null) {
+            // The failure shape is inferred, not observed. If it is wrong this is the only sign, and it costs nothing
+            // else: no control flow reads this text, only the error column. So say so, with the body, and the first real
+            // failure shows what the device sends.
+            $this->warnOnce('sdp:no-detail', 'printer sdp failure response carried no detail: the failure shape may differ from the one assumed', [
+                'body' => $this->label($responseFile, self::LOGGED_BODY_LENGTH),
+            ]);
+            $text = 'the device reported failure with no detail';
+        }
+
+        $this->recordFailure($job, $text);
     }
 
     /**
      * The device's own words for a failure: the response code (Epson sends e.g. EPTR_COVER_OPEN), else element text,
-     * else the status bitfield. A failure with nothing to say still says that it failed.
+     * else the status bitfield. Null when the device said nothing usable, so the caller can tell.
      */
-    private function deviceText(\SimpleXMLElement $element): string
+    private function deviceText(\SimpleXMLElement $element): ?string
     {
         foreach ([(string) $element['code'], trim((string) $element), (string) $element['status']] as $text) {
             if ($text !== '') {
@@ -229,7 +258,7 @@ final class Sdp
             }
         }
 
-        return 'the device reported failure with no detail';
+        return null;
     }
 
     private function recordFailure(PrintJob $job, string $text): void
@@ -251,14 +280,14 @@ final class Sdp
         $this->printJobsRepository->persist($job);
     }
 
-    /** A short, printable form of something the device sent, for a log line. */
-    private function label(string $value): string
+    /** A printable form of something the device sent, cut to `$limit`, for a log line. */
+    private function label(string $value, int $limit): string
     {
         if (str_contains($value, "\0") || !mb_check_encoding($value, 'UTF-8')) {
             $value = bin2hex($value);
         }
 
-        return mb_substr($value, 0, self::LOGGED_VALUE_LENGTH);
+        return mb_substr($value, 0, $limit);
     }
 
     /**

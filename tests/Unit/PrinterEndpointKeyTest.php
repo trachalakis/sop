@@ -47,30 +47,30 @@ final class PrinterEndpointKeyTest extends TestCase
         return $params;
     }
 
-    public function test_an_unset_key_allows_everything(): void
+    public function test_an_unset_or_empty_key_is_unguarded_whatever_k_says(): void
     {
         unset($_ENV['PRINTER_ENDPOINT_KEY']);
-        $this->assertTrue(PrinterEndpointKey::isAllowed($this->request('')));
-        $this->assertTrue(PrinterEndpointKey::isAllowed($this->request('?k=anything')));
+        $this->assertSame(PrinterEndpointAccess::Unguarded, PrinterEndpointKey::check($this->request('')));
+        $this->assertSame(PrinterEndpointAccess::Unguarded, PrinterEndpointKey::check($this->request('?k=anything')));
 
         $_ENV['PRINTER_ENDPOINT_KEY'] = '';
-        $this->assertTrue(PrinterEndpointKey::isAllowed($this->request('')));
-        $this->assertTrue(PrinterEndpointKey::isAllowed($this->request('?k=anything')));
+        $this->assertSame(PrinterEndpointAccess::Unguarded, PrinterEndpointKey::check($this->request('')));
+        $this->assertSame(PrinterEndpointAccess::Unguarded, PrinterEndpointKey::check($this->request('?k=anything')));
     }
 
     public function test_a_set_key_requires_a_matching_k(): void
     {
         $_ENV['PRINTER_ENDPOINT_KEY'] = 's3cret';
 
-        $this->assertTrue(PrinterEndpointKey::isAllowed($this->request('?k=s3cret')), 'the right key');
-        $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('?k=wrong')), 'a wrong key');
-        $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('?k=s3cret2')), 'the key with something appended');
-        $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('?k=s3cre')), 'the key truncated');
-        $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('?k=s3creT')), 'same length, different case');
-        $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('?k=%20s3cret')), 'the key with a leading space');
-        $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('?k=s3cret%20')), 'the key with a trailing space');
-        $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('')), 'no k at all');
-        $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('?k=')), 'an empty k');
+        $this->assertSame(PrinterEndpointAccess::Keyed, PrinterEndpointKey::check($this->request('?k=s3cret')), 'the right key');
+        $this->assertSame(PrinterEndpointAccess::Refused, PrinterEndpointKey::check($this->request('?k=wrong')), 'a wrong key');
+        $this->assertSame(PrinterEndpointAccess::Refused, PrinterEndpointKey::check($this->request('?k=s3cret2')), 'the key with something appended');
+        $this->assertSame(PrinterEndpointAccess::Refused, PrinterEndpointKey::check($this->request('?k=s3cre')), 'the key truncated');
+        $this->assertSame(PrinterEndpointAccess::Refused, PrinterEndpointKey::check($this->request('?k=s3creT')), 'same length, different case');
+        $this->assertSame(PrinterEndpointAccess::Refused, PrinterEndpointKey::check($this->request('?k=%20s3cret')), 'the key with a leading space');
+        $this->assertSame(PrinterEndpointAccess::Refused, PrinterEndpointKey::check($this->request('?k=s3cret%20')), 'the key with a trailing space');
+        $this->assertSame(PrinterEndpointAccess::Refused, PrinterEndpointKey::check($this->request('')), 'no k at all');
+        $this->assertSame(PrinterEndpointAccess::Refused, PrinterEndpointKey::check($this->request('?k=')), 'an empty k');
     }
 
     public function test_a_numeric_looking_key_is_compared_as_a_string(): void
@@ -78,21 +78,21 @@ final class PrinterEndpointKeyTest extends TestCase
         // Under loose equality '1e3' == '1000'; the comparison must be on the strings themselves.
         $_ENV['PRINTER_ENDPOINT_KEY'] = '1e3';
 
-        $this->assertTrue(PrinterEndpointKey::isAllowed($this->request('?k=1e3')));
-        $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('?k=1000')));
+        $this->assertSame(PrinterEndpointAccess::Keyed, PrinterEndpointKey::check($this->request('?k=1e3')));
+        $this->assertSame(PrinterEndpointAccess::Refused, PrinterEndpointKey::check($this->request('?k=1000')));
     }
 
     public function test_an_array_valued_k_is_refused_not_fatal(): void
     {
         $_ENV['PRINTER_ENDPOINT_KEY'] = 's3cret';
 
-        $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('?k[]=s3cret')));
-        $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('?k[]=x')));
+        $this->assertSame(PrinterEndpointAccess::Refused, PrinterEndpointKey::check($this->request('?k[]=s3cret')));
+        $this->assertSame(PrinterEndpointAccess::Refused, PrinterEndpointKey::check($this->request('?k[]=x')));
     }
 
     public function test_check_tells_an_unguarded_endpoint_from_a_keyed_one_from_a_refusal(): void
     {
-        // "Not configured" is exactly isAllowed()'s rule: unset, empty, or not a string. .env.example ships the empty
+        // "Not configured" is unset, empty, or not a string. .env.example ships the empty
         // string, so an array_key_exists test would call every deployed install configured and the warning would never
         // fire.
         unset($_ENV['PRINTER_ENDPOINT_KEY']);
@@ -109,15 +109,5 @@ final class PrinterEndpointKeyTest extends TestCase
         $this->assertSame(PrinterEndpointAccess::Refused, PrinterEndpointKey::check($this->request('?k=nope')), 'wrong');
         $this->assertSame(PrinterEndpointAccess::Refused, PrinterEndpointKey::check($this->request('')), 'absent');
         $this->assertSame(PrinterEndpointAccess::Refused, PrinterEndpointKey::check($this->request('?k[]=s3cret')), 'array');
-    }
-
-    public function test_is_allowed_agrees_with_check_in_every_state(): void
-    {
-        unset($_ENV['PRINTER_ENDPOINT_KEY']);
-        $this->assertTrue(PrinterEndpointKey::isAllowed($this->request('')));
-
-        $_ENV['PRINTER_ENDPOINT_KEY'] = 's3cret';
-        $this->assertTrue(PrinterEndpointKey::isAllowed($this->request('?k=s3cret')));
-        $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('?k=nope')));
     }
 }

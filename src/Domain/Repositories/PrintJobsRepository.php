@@ -84,6 +84,53 @@ class PrintJobsRepository extends EntityRepository
 			->getResult();
 	}
 
+	/**
+	 * Take a job for hand-out: count the attempt and stamp it, in ONE statement, and report whether this caller won it.
+	 *
+	 * Selecting a job and handing it out are separate steps, so two devices polling under one printer's name can both
+	 * select the same row. The conditional UPDATE is what makes exactly one of them win: the loser finds the winner's
+	 * stamp inside the window and changes no row. The increment is inside the statement too. Counting it through the
+	 * entity (read, add one, write) would let each racer write the same number, and the ceiling the whole retry scheme
+	 * rests on would undercount by one per racer.
+	 *
+	 * The parentheses round the OR are load-bearing: raw SQL gets none from Doctrine, and without them AND binds
+	 * tighter and the statement claims any row last handed out before the cutoff.
+	 *
+	 * On success the managed entity is refreshed, because the UPDATE bypassed the identity map and the caller is about
+	 * to build a response from it.
+	 */
+	public function claim(PrintJob $job, DateTimeImmutable $now): bool
+	{
+		$connection = $this->getEntityManager()->getConnection();
+		$claimed = $connection->executeStatement(
+			'UPDATE print_jobs
+			    SET attempts = attempts + 1, last_attempted_at = :now
+			  WHERE id = :id
+			    AND status = :status
+			    AND (last_attempted_at IS NULL OR last_attempted_at < :cutoff)',
+			[
+				'now' => $now,
+				'id' => $job->getId(),
+				'status' => PrintJobStatus::pending->value,
+				'cutoff' => $this->inFlightCutoff($now),
+			],
+			[
+				'now' => Types::DATETIMETZ_IMMUTABLE,
+				'id' => Types::INTEGER,
+				'status' => Types::STRING,
+				'cutoff' => Types::DATETIMETZ_IMMUTABLE,
+			],
+		);
+
+		if ($claimed !== 1) {
+			return false;
+		}
+
+		$this->getEntityManager()->refresh($job);
+
+		return true;
+	}
+
 	private function inFlightCutoff(DateTimeImmutable $now): DateTimeImmutable
 	{
 		return $now->modify('-' . PrintJobRetry::IN_FLIGHT_SECONDS . ' seconds');
