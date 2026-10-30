@@ -7,6 +7,7 @@ namespace Domain\Entities;
 use Doctrine\ORM\Mapping as ORM;
 use Domain\Repositories\PrintJobsRepository;
 use Domain\Enums\PrintJobStatus;
+use Domain\Services\PrinterHealth;
 use DateTimeImmutable;
 
 #[ORM\Entity(repositoryClass: PrintJobsRepository::class)]
@@ -157,5 +158,37 @@ class PrintJob
     {
         $this->status = PrintJobStatus::failed;
         $this->failedAt = $at;
+    }
+
+    /**
+     * Put this job back in the queue: the inverse of `markFailed()`, so the status and everything the retry ceiling
+     * rests on move together. A job re-pended with `attempts` still at the ceiling is failed again by the next poll
+     * (PrintJobsRepository::exhaustedFor), and one that keeps its `last_attempted_at` is withheld as "in flight"; the
+     * failure text and time belong to a failure that no longer stands.
+     */
+    public function requeue(): void
+    {
+        $this->status = PrintJobStatus::pending;
+        $this->attempts = 0;
+        $this->lastAttemptedAt = null;
+        $this->error = null;
+        $this->failedAt = null;
+    }
+
+    /**
+     * Whether Try again can work on this job: it has failed, and it is young enough for the queue to hand it out.
+     * `nextFor()` refuses a job created more than PrinterHealth::STRANDED_AFTER_SECONDS ago and `strandedFor()` re-fails
+     * it on the next poll, so re-queueing an older one either does nothing or, if nothing polls, leaves it pending for
+     * ever. The bound is `nextFor()`'s own, `createdAt >= now - STRANDED_AFTER_SECONDS`.
+     *
+     * The status is compared as its VALUE: `getStatus()` returns a string, and a string never equals an enum case, so
+     * comparing against `PrintJobStatus::failed` itself would be false for every job and show up only as a missing button.
+     * A row with no `created_at` (the column is nullable) is not retryable, since its age cannot be shown to be in bounds.
+     */
+    public function isRetryable(DateTimeImmutable $now): bool
+    {
+        return $this->getStatus() === PrintJobStatus::failed->value
+            && $this->hasCreatedAt()
+            && $this->createdAt >= $now->modify('-' . PrinterHealth::STRANDED_AFTER_SECONDS . ' seconds');
     }
 }

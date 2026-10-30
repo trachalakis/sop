@@ -35,6 +35,11 @@ final class UpdatePrintJob
                 // after it failed, so the stamp is taken here rather than left null by a writer that only remembered
                 // the status. Re-saving a row that is already failed keeps the original stamp: the job failed once.
                 $printJob->markFailed(new DateTimeImmutable('now', new DateTimeZone('Europe/Athens')));
+            } elseif ($status === PrintJobStatus::pending && $printJob->getStatus() !== PrintJobStatus::pending->value) {
+                // Setting the status alone left `attempts` at the ceiling, so the next poll failed the job again and
+                // this form did nothing. A job that is already pending is left as it is: re-saving the form over one
+                // that is in flight must not zero its `last_attempted_at` and have it handed out twice.
+                $printJob->requeue();
             } else {
                 $printJob->setStatus($status);
             }
