@@ -254,7 +254,11 @@ The matrix itself:
   "set all" would otherwise mint rows for 150 archived items.
 - Every write returns the new counts, so the page cannot drift from the database, and reports them in the
   design's existing `role="status"` toast.
-- The one existing route to `Receipts` (a `bill` printer, 1 row) is left alone rather than silently dropped.
+- **The matrix governs only the printers it shows**, and preserves the rest. Writing a cell sets the item's
+  printers to the matrix's selection **plus** any printer already on that item that is `bill` or inactive.
+  Without that rule a plain replace would silently drop the one live route to `Receipts` the first time the
+  owner touched that item's section — "left alone" has to mean preserved on write, not merely absent from the
+  columns. *Found by the plan's self-review, after this spec said "left alone" and specified a replace.*
 - The 5 orphan rows belong to no section and are untouched. §4.
 - A column header for an unhealthy printer carries the design's red dot, from `PrinterHealth`.
 
