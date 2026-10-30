@@ -65,8 +65,20 @@ final class PrinterEndpointKeyTest extends TestCase
         $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('?k=wrong')), 'a wrong key');
         $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('?k=s3cret2')), 'the key with something appended');
         $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('?k=s3cre')), 'the key truncated');
+        $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('?k=s3creT')), 'same length, different case');
+        $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('?k=%20s3cret')), 'the key with a leading space');
+        $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('?k=s3cret%20')), 'the key with a trailing space');
         $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('')), 'no k at all');
         $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('?k=')), 'an empty k');
+    }
+
+    public function test_a_numeric_looking_key_is_compared_as_a_string(): void
+    {
+        // Under loose equality '1e3' == '1000'; the comparison must be on the strings themselves.
+        $_ENV['PRINTER_ENDPOINT_KEY'] = '1e3';
+
+        $this->assertTrue(PrinterEndpointKey::isAllowed($this->request('?k=1e3')));
+        $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('?k=1000')));
     }
 
     public function test_an_array_valued_k_is_refused_not_fatal(): void
