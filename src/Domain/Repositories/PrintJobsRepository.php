@@ -150,8 +150,16 @@ class PrintJobsRepository extends EntityRepository
 	 * PrinterHealth::STRANDED_AFTER_SECONDS. The caller fails them, so the age bound on hand-out does not simply leave
 	 * them pending for ever.
 	 *
-	 * Strictly older than the cutoff, which is what PrinterHealth::isStranded() asks and the exact complement of
-	 * `nextFor()`'s bound: a job on the boundary is handed out, not failed.
+	 * Strictly older than the cutoff, the exact complement of `nextFor()`'s bound to the microsecond, because both read
+	 * `strandedCutoff()` off the same `$now`: a job on the boundary is handed out, not failed. (PrinterHealth::
+	 * isStranded() asks the same question of a single job but adds its seconds to the job's wall clock rather than
+	 * subtracting them from now, so across a DST change the two disagree for an hour. Harmless -- one colours a badge
+	 * and this one decides a write -- but they are not the same arithmetic, so do not read one as proving the other.)
+	 *
+	 * In flight is excluded, exactly as `exhaustedFor()` excludes it, and for a sharper reason: a job handed out ten
+	 * seconds before it crossed the threshold is *printing right now*. Sweeping it would mark a successful print
+	 * `failed` with a reason saying it was never printed, and then discard the device's answer when it arrives,
+	 * because the row is no longer pending. It is swept on a later poll if no answer ever comes.
 	 *
 	 * @return list<PrintJob>
 	 */
@@ -161,9 +169,11 @@ class PrintJobsRepository extends EntityRepository
 			->where('p.printer = :printer')
 			->andWhere('p.status = :status')
 			->andWhere('p.createdAt < :notBefore')
+			->andWhere('p.lastAttemptedAt IS NULL OR p.lastAttemptedAt < :cutoff')
 			->setParameter('printer', $printer)
 			->setParameter('status', PrintJobStatus::pending)
 			->setParameter('notBefore', $this->strandedCutoff($now), Types::DATETIMETZ_IMMUTABLE)
+			->setParameter('cutoff', $this->inFlightCutoff($now), Types::DATETIMETZ_IMMUTABLE)
 			->orderBy('p.createdAt', 'ASC')
 			->addOrderBy('p.id', 'ASC')
 			->getQuery()

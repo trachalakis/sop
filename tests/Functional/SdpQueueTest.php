@@ -344,6 +344,10 @@ final class SdpQueueTest extends DatabaseTestCase
         $fresh = $this->reload($job);
         $this->assertSame(PrintJobRetry::MAX_ATTEMPTS, $fresh->getAttempts());
         $this->assertSame('failed', $fresh->getStatus());
+        // This path is the third writer of `failed`, and until this line the only thing holding its `failed_at`
+        // stamp was the source-reading tripwire -- which by its own docblock cannot see a computed status. A job
+        // failed here without a stamp never appears on /admin/print-jobs, which is the bug the column exists for.
+        $this->assertNotNull($fresh->getFailedAt(), 'the ceiling writer stamps when it failed');
     }
 
     public function test_a_job_at_the_ceiling_is_failed_and_skipped(): void
@@ -1133,6 +1137,34 @@ final class SdpQueueTest extends DatabaseTestCase
         $this->assertSame(Sdp::STRANDED_ERROR, $job->getError());
         $this->assertSame(0, $job->getAttempts(), 'it was never asked for, so nothing was tried');
         $this->assertNotNull($job->getFailedAt(), 'and it is a failure the page can date');
+    }
+
+    /**
+     * A job handed out ten seconds before it crossed the threshold is *printing right now*, so the sweep must leave it
+     * alone. Marking it failed would say "it was never printed" about a bill that came out, and would then make the
+     * device's answer a no-op, because the row is no longer pending. `exhaustedFor()` has always excluded in-flight
+     * jobs; the sweep was added without that clause, and this is the case it gets wrong.
+     */
+    public function test_a_stranded_job_still_in_flight_is_not_swept(): void
+    {
+        $printer = $this->printer();
+        $job = $this->job(
+            $printer,
+            'printing as it aged out',
+            '-' . (PrinterHealth::STRANDED_AFTER_SECONDS + 10) . ' seconds',
+            1,
+            '-' . (PrintJobRetry::IN_FLIGHT_SECONDS - 20) . ' seconds',
+        );
+
+        $this->poll($printer);
+
+        $job = $this->reload($job);
+        $this->assertSame('pending', $job->getStatus(), 'its answer may still arrive');
+        $this->assertNull($job->getFailedAt());
+
+        // And the answer completes it, which is the whole point of not having swept it.
+        $this->respond($job->getId(), true);
+        $this->assertSame('completed', $this->reload($job)->getStatus());
     }
 
     public function test_a_printer_that_never_polls_leaves_its_stranded_jobs_pending(): void
