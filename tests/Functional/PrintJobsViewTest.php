@@ -235,6 +235,20 @@ final class PrintJobsViewTest extends DatabaseTestCase
     }
 
     /**
+     * The subtitle said "της τελευταίας ώρας" while the query asked for the last hour, and widening the query made that
+     * sentence false. This pins the falsehood rather than the replacement: any rewording stays green, and only
+     * reintroducing the hour claim fails. Asserting the exact new wording instead would break on a copy edit that
+     * changed nothing a reader of this page cares about.
+     */
+    public function test_the_subtitle_no_longer_claims_the_list_is_only_the_last_hour(): void
+    {
+        $template = (string) file_get_contents(dirname(__DIR__, 2) . '/src/templates/admin/print_jobs.twig');
+        $this->assertSame(1, preg_match('/<small class="text-muted">([^<]*)<\/small>/', $template, $match));
+
+        $this->assertStringNotContainsString('ώρας', $match[1], 'the list is no longer the last hour');
+    }
+
+    /**
      * The status cell's badges are Vue conditions inside a Twig verbatim block, and there is no JS harness for that, so
      * this reads the source. The conditions are what matter, not the wording: a failed row with no badge is a blank
      * status cell, which is the reason this template was touched at all, and a stranded row that also matches the plain
