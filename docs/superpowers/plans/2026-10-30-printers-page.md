@@ -38,7 +38,7 @@
 **Files:**
 - Create: `src/Domain/Enums/PrinterRole.php`, `migrations/add_printer_role.php`
 - Modify: `src/Domain/Entities/Printer.php`
-- Test: `tests/Unit/PrinterRoleTest.php`, `tests/Functional/PrinterRoleColumnTest.php`
+- Test: `tests/Unit/PrinterRoleTest.php`, `tests/Functional/PrinterRoleColumnTest.php`, and `tests/Functional/PrinterRoleMigrationTest.php` *(added during execution: the mutation Step 6 requires — dropping the migration's `UPDATE` — has nothing to kill otherwise, because the script commits on its own connection and cannot run inside the harness's rolled-back transaction. It runs a comment-stripped copy against a session-local `TEMPORARY` table in a child process.)*
 
 **Interfaces:**
 - Produces: `Domain\Enums\PrinterRole` with cases `kitchen`, `bar`, `bill` (string values the same); `PrinterRole::forPrinter(Printer): PrinterRole`; `Printer::getRole(): PrinterRole`, `Printer::setRole(PrinterRole): void`.
@@ -56,7 +56,7 @@ The fourth is the Global Constraint and the reason this column exists at all; th
 
 - [ ] **Step 2: Run to verify failure.** `ddev exec vendor/bin/phpunit tests/Unit/PrinterRoleTest.php`
 
-- [ ] **Step 3: Write `src/Domain/Enums/PrinterRole.php`** — a backed string enum with the three cases, plus `public static function forPrinter(Printer $printer): self`, which returns `bill` when `getIsReceiptPrinter()` and otherwise the stored role. The docblock states why it never writes the booleans, naming the shopping-lists app (`ShoppingListsApp\UpdateShoppingList.php:57-58`) as the reader that a write would break.
+- [ ] **Step 3: Write `src/Domain/Enums/PrinterRole.php`** — a backed string enum with the three cases, plus `public static function forPrinter(Printer $printer): self`, which **delegates to `Printer::getRole()`**. *Amended during execution (Ruling 9): the getter itself enforces the invariant — `bill` when `getIsReceiptPrinter()`, and a stored `bill` demoted to `kitchen` otherwise. This draft said "otherwise the stored role", which would have returned `bill` for a non-receipt printer and broken the converse half of the constraint that Step 1's fifth test is named for. Putting it in the getter also makes the illegal state unreachable through the entity's API, rather than a rule the six later tasks have to remember.* The docblock states why it never writes the booleans, naming the shopping-lists app (`ShoppingListsApp\UpdateShoppingList.php:57-58`) as the reader that a write would break.
 
 - [ ] **Step 4: Map the column on `Printer`** — `#[ORM\Column(name: 'role', type: 'string', length: 16, enumType: PrinterRole::class)]`, with `getRole()`/`setRole()`. **Do not** touch `setHasReceiptPrinter()` in this task; Task 5 removes its caller.
 
