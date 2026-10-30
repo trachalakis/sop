@@ -17,7 +17,7 @@ use Domain\Entities\Printer;
  * turn `Bar` into a utility printer, and nothing on screen would change.
  *
  * `bill` is the one role with teeth, because `is_receipt_printer` genuinely backs it: `bill` iff the printer is a
- * receipt printer, in both directions. forPrinter() is where that is enforced, by reading the boolean.
+ * receipt printer, in both directions. Printer::getRole() enforces it, by reading the boolean; forPrinter() delegates to it.
  */
 enum PrinterRole: string
 {
@@ -26,18 +26,11 @@ enum PrinterRole: string
     case bill = 'bill';
 
     /**
-     * The role this printer reports: `bill` whenever it is a receipt printer, whatever role is stored (the legacy
-     * pages can change the boolean without touching `role`), otherwise the stored role. A stored `bill` on a printer
-     * that is no longer a receipt printer therefore reports `kitchen`, so `bill` and the boolean agree both ways.
+     * The role this printer reports: Printer::getRole(), which enforces `bill` iff `is_receipt_printer` itself. Kept as
+     * the named entry point for callers that hold a printer and want a role.
      */
     public static function forPrinter(Printer $printer): self
     {
-        if ($printer->getIsReceiptPrinter()) {
-            return self::bill;
-        }
-
-        $stored = $printer->getRole();
-
-        return $stored === self::bill ? self::kitchen : $stored;
+        return $printer->getRole();
     }
 }

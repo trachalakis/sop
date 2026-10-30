@@ -55,14 +55,16 @@ final class PrinterRoleColumnTest extends DatabaseTestCase
     #[DataProvider('roles')]
     public function test_a_printer_round_trips_each_role_without_touching_the_booleans(PrinterRole $role): void
     {
-        $printer = $this->printer(false, true);
+        // `bill` is only a legal role for a receipt printer (getRole() enforces it), so that case seeds one.
+        $receipt = $role === PrinterRole::bill;
+        $printer = $this->printer($receipt, true);
         $printer->setRole($role);
         $this->em->persist($printer);
 
         $found = $this->reload($printer);
 
         $this->assertSame($role, $found->getRole());
-        $this->assertFalse($found->getIsReceiptPrinter(), 'is_receipt_printer is stored as it was');
+        $this->assertSame($receipt, $found->getIsReceiptPrinter(), 'is_receipt_printer is stored as it was');
         $this->assertTrue($found->getIsUtilityPrinter(), 'is_utility_printer is stored as it was');
     }
 
@@ -72,6 +74,29 @@ final class PrinterRoleColumnTest extends DatabaseTestCase
         $this->em->persist($printer);
 
         $this->assertSame(PrinterRole::kitchen, $this->reload($printer)->getRole());
+    }
+
+    /**
+     * A legacy page can flip is_receipt_printer without touching `role`, so the database can hold a pair the entity
+     * calls illegal. Loaded from the database, getRole() still reports the legal one in both directions.
+     */
+    public function test_a_stored_role_that_disagrees_with_the_receipt_boolean_reads_back_as_the_legal_one(): void
+    {
+        $plain = $this->printer(false, false);
+        $receipt = $this->printer(true, false);
+        $this->em->persist($plain);
+        $this->em->persist($receipt);
+        $this->em->flush();
+        $plainId = $plain->getId();
+        $receiptId = $receipt->getId();
+
+        $connection = $this->em->getConnection();
+        $connection->executeStatement("UPDATE printers SET role = 'bill' WHERE id = ?", [$plainId]);
+        $connection->executeStatement("UPDATE printers SET role = 'bar' WHERE id = ?", [$receiptId]);
+        $this->em->clear();
+
+        $this->assertSame(PrinterRole::kitchen, $this->em->find(Printer::class, $plainId)->getRole());
+        $this->assertSame(PrinterRole::bill, $this->em->find(Printer::class, $receiptId)->getRole());
     }
 
     public function test_the_column_is_not_null_with_the_documented_default(): void

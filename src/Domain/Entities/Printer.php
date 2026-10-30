@@ -39,7 +39,7 @@ class Printer
 
     /**
      * A label for how the Printers page groups this printer. It never writes `is_receipt_printer` or
-     * `is_utility_printer`; see PrinterRole. Read it through PrinterRole::forPrinter(), which agrees with the boolean.
+     * `is_utility_printer`; see PrinterRole. getRole() agrees with the boolean, so read it through that, never the property.
      */
     #[ORM\Column(type: 'string', length: 16, name: 'role', enumType: PrinterRole::class, options: ['default' => 'kitchen'])]
     private PrinterRole $role = PrinterRole::kitchen;
@@ -106,11 +106,22 @@ class Printer
         return $this->isUtilityPrinter;
     }
 
+    /**
+     * The role this printer reports. `bill` iff `is_receipt_printer`, in both directions, enforced HERE so that no
+     * caller can see an illegal pair: a receipt printer is `bill` whatever `role` holds (a legacy page can change the
+     * boolean without touching the column), and a stored `bill` on a printer that is not a receipt printer is
+     * reported as `kitchen`. Consequently setRole(bill) on a non-receipt printer does not round-trip, deliberately.
+     */
     public function getRole(): PrinterRole
     {
-        return $this->role;
+        if ($this->isReceiptPrinter) {
+            return PrinterRole::bill;
+        }
+
+        return $this->role === PrinterRole::bill ? PrinterRole::kitchen : $this->role;
     }
 
+    /** Stores the label. Writes neither `is_receipt_printer` nor `is_utility_printer`; see PrinterRole. */
     public function setRole(PrinterRole $role): void
     {
         $this->role = $role;

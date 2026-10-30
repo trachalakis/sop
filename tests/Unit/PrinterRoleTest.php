@@ -29,22 +29,34 @@ final class PrinterRoleTest extends TestCase
 
     public function test_a_receipt_printer_is_the_bill_role(): void
     {
-        $this->assertSame(PrinterRole::bill, PrinterRole::forPrinter($this->printer(true, false)));
+        $printer = $this->printer(true, false);
+
+        $this->assertSame(PrinterRole::bill, PrinterRole::forPrinter($printer));
+        $this->assertSame(PrinterRole::bill, $printer->getRole());
     }
 
     public function test_a_utility_printer_is_not_the_bill_role(): void
     {
-        $this->assertSame(PrinterRole::kitchen, PrinterRole::forPrinter($this->printer(false, true)));
+        $printer = $this->printer(false, true);
+
+        $this->assertSame(PrinterRole::kitchen, PrinterRole::forPrinter($printer));
+        $this->assertSame(PrinterRole::kitchen, $printer->getRole());
     }
 
     public function test_a_plain_printer_is_the_kitchen_role(): void
     {
-        $this->assertSame(PrinterRole::kitchen, PrinterRole::forPrinter($this->printer(false, false)));
+        $printer = $this->printer(false, false);
+
+        $this->assertSame(PrinterRole::kitchen, PrinterRole::forPrinter($printer));
+        $this->assertSame(PrinterRole::kitchen, $printer->getRole());
     }
 
     public function test_a_bar_printer_keeps_its_stored_role(): void
     {
-        $this->assertSame(PrinterRole::bar, PrinterRole::forPrinter($this->printer(false, false, PrinterRole::bar)));
+        $printer = $this->printer(false, false, PrinterRole::bar);
+
+        $this->assertSame(PrinterRole::bar, PrinterRole::forPrinter($printer));
+        $this->assertSame(PrinterRole::bar, $printer->getRole());
     }
 
     /** @return array<string, array{bool, bool}> */
@@ -70,7 +82,9 @@ final class PrinterRoleTest extends TestCase
 
             $printer->setRole($role);
 
-            $this->assertSame($role, $printer->getRole(), "the {$role->value} role is stored");
+            // getRole() is the stored label projected onto the one legal pair: bill iff receipt printer.
+            $expected = $receipt ? PrinterRole::bill : ($role === PrinterRole::bill ? PrinterRole::kitchen : $role);
+            $this->assertSame($expected, $printer->getRole(), "the {$role->value} role is stored");
             $this->assertSame($receipt, $printer->getIsReceiptPrinter(), "setting {$role->value} must not write is_receipt_printer");
             $this->assertSame($utility, $printer->getIsUtilityPrinter(), "setting {$role->value} must not write is_utility_printer");
         }
@@ -88,13 +102,36 @@ final class PrinterRoleTest extends TestCase
                 foreach (PrinterRole::cases() as $stored) {
                     $printer = $this->printer($receipt, $utility, $stored);
 
-                    $this->assertSame(
-                        $receipt,
-                        PrinterRole::forPrinter($printer) === PrinterRole::bill,
-                        sprintf('receipt=%s utility=%s stored=%s', var_export($receipt, true), var_export($utility, true), $stored->value)
-                    );
+                    $case = sprintf('receipt=%s utility=%s stored=%s', var_export($receipt, true), var_export($utility, true), $stored->value);
+
+                    $this->assertSame($receipt, $printer->getRole() === PrinterRole::bill, "getRole(): $case");
+                    $this->assertSame($receipt, PrinterRole::forPrinter($printer) === PrinterRole::bill, "forPrinter(): $case");
+                    $this->assertSame($printer->getRole(), PrinterRole::forPrinter($printer), "the two accessors agree: $case");
                 }
             }
+        }
+    }
+
+    /**
+     * An illegal state (a `bill` that is not a receipt printer) is unreachable through the entity's API: setRole(bill)
+     * on a non-receipt printer is accepted but does not round-trip, and nothing else changes.
+     */
+    public function test_setting_bill_on_a_non_receipt_printer_does_not_round_trip(): void
+    {
+        $printer = $this->printer(false, true);
+
+        $printer->setRole(PrinterRole::bill);
+
+        $this->assertSame(PrinterRole::kitchen, $printer->getRole());
+        $this->assertSame(PrinterRole::kitchen, PrinterRole::forPrinter($printer));
+        $this->assertFalse($printer->getIsReceiptPrinter(), 'setRole(bill) must not turn the receipt boolean on');
+        $this->assertTrue($printer->getIsUtilityPrinter());
+    }
+
+    public function test_a_receipt_printer_reports_bill_whatever_role_is_stored(): void
+    {
+        foreach (PrinterRole::cases() as $stored) {
+            $this->assertSame(PrinterRole::bill, $this->printer(true, false, $stored)->getRole(), $stored->value);
         }
     }
 }
