@@ -6,6 +6,7 @@ namespace Domain\Entities;
 
 use DateTimeImmutable;
 use Doctrine\ORM\Mapping as ORM;
+use Domain\Enums\PrinterRole;
 use Domain\Enums\PrinterType;
 use Domain\Repositories\PrintersRepository;
 
@@ -35,6 +36,13 @@ class Printer
 
     #[ORM\Column(type: 'boolean', name: 'is_utility_printer')]
     private bool $isUtilityPrinter = false;
+
+    /**
+     * A label for how the Printers page groups this printer. It never writes `is_receipt_printer` or
+     * `is_utility_printer`; see PrinterRole. Read it through PrinterRole::forPrinter(), which agrees with the boolean.
+     */
+    #[ORM\Column(type: 'string', length: 16, name: 'role', enumType: PrinterRole::class, options: ['default' => 'kitchen'])]
+    private PrinterRole $role = PrinterRole::kitchen;
 
     // Health (spec 2026-10-29-printer-liveness 1.2). All nullable: "we have never heard from this device" is a real
     // and common state, so every one of them reads null until the device first polls.
@@ -96,6 +104,16 @@ class Printer
     public function getIsUtilityPrinter(): bool
     {
         return $this->isUtilityPrinter;
+    }
+
+    public function getRole(): PrinterRole
+    {
+        return $this->role;
+    }
+
+    public function setRole(PrinterRole $role): void
+    {
+        $this->role = $role;
     }
 
     public function setName(string $name): void
