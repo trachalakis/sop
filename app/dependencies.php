@@ -15,6 +15,7 @@ use Domain\Entities\OrderEntry;
 use Domain\Entities\OrderEntryCancellation;
 use Domain\Entities\OrderEntryGroup;
 use Domain\Entities\Reservation;
+use Application\Services\LogThrottle;
 use Domain\Entities\Printer;
 use Domain\Entities\PrintJob;
 use Domain\Entities\Scan;
@@ -224,6 +225,10 @@ return function (ContainerBuilder $containerBuilder) {
             $em = $c->get(EntityManager::class);
 
             return $em->getRepository(Reservation::class);
+        },
+        // Beside the log it guards, so the same process owns both: see LogThrottle.
+        LogThrottle::class => function (ContainerInterface $c) {
+            return new LogThrottle(dirname($c->get('settings')['logger']['file']));
         },
         PrintersRepository::class => function (ContainerInterface $c) {
             $em = $c->get(EntityManager::class);

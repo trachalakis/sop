@@ -61,10 +61,31 @@ final class PrinterStatusTest extends DatabaseTestCase
         } else {
             unset($_ENV['PRINTER_ENDPOINT_KEY']);
         }
-        @unlink($this->throttleDir . '/throttle.json');
+        @unlink($this->throttleFile());
         @rmdir($this->throttleDir);
 
         parent::tearDown();
+    }
+
+    private function throttleFile(): string
+    {
+        return $this->throttleDir . '/printer-log-throttle.log';
+    }
+
+    /** Forget everything the throttle has allowed, as if an hour had passed for every key. */
+    private function throttleReset(): void
+    {
+        @unlink($this->throttleFile());
+    }
+
+    /** Age every throttle entry by this many seconds, which is how a test moves the clock the action reads. */
+    private function throttleAdvance(int $seconds): void
+    {
+        $table = json_decode((string) file_get_contents($this->throttleFile()), true);
+        foreach ($table as $key => $entry) {
+            $table[$key]['t'] -= $seconds;
+        }
+        file_put_contents($this->throttleFile(), json_encode($table));
     }
 
     private function printer(string $label): Printer
@@ -74,6 +95,8 @@ final class PrinterStatusTest extends DatabaseTestCase
         $printer->setIsActive(true);
         $printer->setPrinterAddress('10.0.0.1');
         $printer->setPrinterType(PrinterType::SDP);
+        // Printer::setHasReceiptPrinter() assigns a dynamic property, not isReceiptPrinter (spec 0.3), so no setter can
+        // initialise it, and a flush reads every column and would throw on the uninitialised one.
         (new ReflectionProperty(Printer::class, 'isReceiptPrinter'))->setValue($printer, false);
         $this->em->persist($printer);
         $this->em->flush();
@@ -129,12 +152,26 @@ final class PrinterStatusTest extends DatabaseTestCase
         $this->assertSame('', (string) $response->getBody());
     }
 
-    /** @return list<array> */
+    /**
+     * Warnings other than the standing "this endpoint is unauthenticated" one, which every request made with no key
+     * configured raises (once per hour) and which would otherwise sit in every count below. It has its own test.
+     *
+     * @return list<\Monolog\LogRecord>
+     */
     private function warnings(): array
     {
         return array_values(array_filter(
             $this->logs->getRecords(),
-            static fn ($r) => $r->level->value >= Logger::WARNING,
+            static fn ($r) => $r->level->value >= Logger::WARNING && !str_contains($r->message, 'unauthenticated'),
+        ));
+    }
+
+    /** @return list<\Monolog\LogRecord> the "sample of a payload we understood" lines */
+    private function samples(): array
+    {
+        return array_values(array_filter(
+            $this->logs->getRecords(),
+            static fn ($r) => $r->level->value < Logger::WARNING && str_contains($r->message, 'sample'),
         ));
     }
 
@@ -237,9 +274,11 @@ final class PrinterStatusTest extends DatabaseTestCase
     {
         // last_status is varchar(32) and the unrecognised value is stored verbatim, so an absurd one must not throw.
         $printer = $this->printer('longsev');
-        $this->assertAnsweredNormally($this->report($printer, [[str_repeat('S', 100), 'x']]));
+        $severity = str_repeat('Ś', 100);
+        $this->assertAnsweredNormally($this->report($printer, [[$severity, 'x']]));
 
-        $this->assertSame(str_repeat('S', 32), $this->reload($printer)->getLastStatus());
+        // Characters, not bytes: a byte cut would split a multibyte character and Postgres would reject the result.
+        $this->assertSame(str_repeat('Ś', 32), $this->reload($printer)->getLastStatus());
     }
 
     public function test_a_long_error_text_is_truncated_not_rejected(): void
@@ -332,16 +371,6 @@ final class PrinterStatusTest extends DatabaseTestCase
         $this->assertNull($bystander->getLastStatus());
     }
 
-    public function test_the_log_comes_back_after_the_hour(): void
-    {
-        // The limiter is once per hour, not once ever: the same key is allowed again after the window.
-        $throttle = new LogThrottle($this->throttleDir);
-        $this->assertTrue($throttle->allow('k', 3600, 1000.0));
-        $this->assertFalse($throttle->allow('k', 3600, 1000.0 + 3599));
-        $this->assertTrue($throttle->allow('k', 3600, 1000.0 + 3601));
-        $this->assertTrue($throttle->allow('other', 3600, 1000.0 + 3601));
-    }
-
     public function test_an_unparseable_status_body_is_answered_normally(): void
     {
         $printer = $this->printer('garbled');
@@ -419,15 +448,177 @@ final class PrinterStatusTest extends DatabaseTestCase
         $this->assertCount(1, $this->warnings());
     }
 
-    public function test_a_request_that_is_not_a_status_report_changes_nothing(): void
+    public function test_an_unexpected_connection_type_changes_nothing_but_is_logged_once_per_value(): void
     {
+        // "SetStatus" is as much a guess as ID and servicestatus. If the real value differs by a character the whole
+        // fleet reports forever and no row moves, so this is the one wrong guess that must land in the capture log too.
         $printer = $this->printer('other');
+        $post = fn (string $type) => $this->post(['ConnectionType' => $type, 'ID' => $printer->getName()]);
 
-        $this->assertAnsweredNormally($this->post(['ConnectionType' => 'GetRequest', 'ID' => $printer->getName()]));
-        $this->assertAnsweredNormally($this->post([]));
+        // GetRequest and setstatus fall in different throttle buckets (crc32 % 8 is 3 and 6).
+        $this->assertAnsweredNormally($post('GetRequest'));
+        $this->assertCount(1, $this->warnings());
+        $this->assertStringContainsString('GetRequest', $this->warnings()[0]->context['body']);
+        $this->assertSame('GetRequest', $this->warnings()[0]->context['connectionType']);
+        $this->assertAnsweredNormally($post('GetRequest'));
+        $this->assertCount(1, $this->warnings(), 'the same value is not logged twice inside the hour');
+
+        $this->assertAnsweredNormally($post('setstatus'));
+        $this->assertCount(2, $this->warnings(), 'a different value is its own capture');
 
         $this->assertNull($this->reload($printer)->getLastSeenAt());
+    }
+
+    public function test_an_absent_connection_type_is_not_a_capture(): void
+    {
+        $printer = $this->printer('plain');
+
+        $this->assertAnsweredNormally($this->post([]));
+        $this->assertAnsweredNormally($this->post(['ID' => $printer->getName()]));
+
         $this->assertCount(0, $this->warnings());
+        $this->assertNull($this->reload($printer)->getLastSeenAt());
+    }
+
+    public function test_a_device_cannot_mint_throttle_keys_by_varying_what_it_sends(): void
+    {
+        // The throttle evicts the oldest key at its cap. If a device could mint keys it could push a legitimate one
+        // out, make it log again at once, and write one large warning per request into an unrotated-by-count log.
+        $bar = $this->printer('Bar');
+        $unusable = ['ConnectionType' => 'SetStatus', 'ID' => $bar->getName(), 'Status' => 'garbage'];
+        $this->post($unusable);
+        $this->assertCount(1, $this->warnings());
+
+        for ($i = 0; $i < 250; $i++) {
+            $this->post(['ConnectionType' => 'SetStatus', 'ID' => 'spray-' . $i, 'Status' => $this->xml([['ERROR', 'x']])]);
+            $this->post(['ConnectionType' => 'Spray' . $i, 'ID' => 'spray-' . $i]);
+        }
+
+        // 2 fixed + at most 8 unresolved-ID buckets + at most 8 ConnectionType buckets, however many were sent.
+        $this->assertLessThanOrEqual(17, count($this->warnings()));
+
+        // And the printer we care about is still throttled, not evicted.
+        $before = count($this->warnings());
+        $this->post($unusable);
+        $this->assertCount($before, $this->warnings(), 'the legitimate printer was not pushed out of the throttle');
+    }
+
+    public function test_the_throttle_lives_beside_the_log_it_guards(): void
+    {
+        $throttle = $this->container->get(LogThrottle::class);
+        $file = (new \ReflectionProperty(LogThrottle::class, 'file'))->getValue($throttle);
+
+        $this->assertSame(realpath(__DIR__ . '/../../logs'), realpath(dirname($file)));
+    }
+
+    public function test_an_endpoint_with_no_key_configured_says_so_once_per_hour(): void
+    {
+        $printer = $this->printer('open');
+        $unauthenticated = fn () => array_values(array_filter(
+            $this->logs->getRecords(),
+            static fn ($r) => $r->level->value === Logger::WARNING && str_contains($r->message, 'unauthenticated'),
+        ));
+
+        // Unset, empty (which is what .env.example ships) and non-string all mean "not configured".
+        foreach ([null, '', ['x']] as $i => $value) {
+            $this->logs->clear();
+            $this->throttleReset();
+            if ($value === null) {
+                unset($_ENV['PRINTER_ENDPOINT_KEY']);
+            } else {
+                $_ENV['PRINTER_ENDPOINT_KEY'] = $value;
+            }
+
+            $this->report($printer, [['INFO', 'ok']]);
+            $this->report($printer, [['INFO', 'ok']]);
+            $this->assertCount(1, $unauthenticated(), 'case ' . $i);
+            $this->assertStringContainsString('PRINTER_ENDPOINT_KEY', $unauthenticated()[0]->message);
+        }
+
+        // Keyed requests, accepted or refused, are not "unauthenticated".
+        $this->logs->clear();
+        $this->throttleReset();
+        $_ENV['PRINTER_ENDPOINT_KEY'] = 'sekret123';
+        $this->post(['ConnectionType' => 'SetStatus', 'ID' => $printer->getName(), 'Status' => $this->xml([['INFO', 'ok']])], ['k' => 'sekret123']);
+        $this->post(['ConnectionType' => 'SetStatus', 'ID' => $printer->getName(), 'Status' => $this->xml([['INFO', 'ok']])], ['k' => 'wrong']);
+        $this->assertCount(0, $unauthenticated());
+    }
+
+    public function test_a_successful_parse_is_sampled_once_per_printer_per_hour(): void
+    {
+        // The owner gets a real payload even when the handler's guesses were right, which matters because an
+        // over-collecting guess records wrong data without ever reaching the not-understood log.
+        $a = $this->printer('sampled-a');
+        $b = $this->printer('sampled-b');
+        $status = '<servicestatuses><servicestatus servicename="s" severity="INFO" message="m"/>'
+            . '<history><servicestatus servicename="old" severity="ERROR" message="older"/></history></servicestatuses>';
+        $body = fn (Printer $p) => ['ConnectionType' => 'SetStatus', 'ID' => $p->getName(), 'Status' => $status];
+
+        $this->post($body($a));
+        $this->assertCount(1, $this->samples());
+        $this->assertStringContainsString('history', $this->samples()[0]->context['body']);
+        $this->assertSame($a->getName(), $this->samples()[0]->context['printer']);
+        $this->assertCount(0, $this->warnings(), 'understanding the payload is not a warning');
+
+        $this->post($body($a));
+        $this->assertCount(1, $this->samples(), 'once per printer per hour');
+
+        $this->post($body($b));
+        $this->assertCount(2, $this->samples(), 'each printer has its own');
+    }
+
+    public function test_the_logged_body_keeps_status_even_behind_a_huge_field(): void
+    {
+        // The device may order Status after a verbose field; the value worth capturing must not be what gets cut, and
+        // the log line must not scale with the request.
+        $this->post([
+            'ConnectionType' => 'SetStatus',
+            'NoiseA' => str_repeat('A', 200000),
+            'NoiseB' => str_repeat('B', 200000),
+            'NoiseC' => str_repeat('C', 200000),
+            'Status' => '<status marker="needle"/>',
+        ]);
+
+        $this->assertCount(1, $this->warnings());
+        $logged = $this->warnings()[0]->context['body'];
+        $this->assertStringContainsString('needle', $logged);
+        $this->assertLessThan(10000, strlen($logged));
+    }
+
+    public function test_each_way_a_status_can_be_unusable_is_named_accurately(): void
+    {
+        $a = $this->printer('reason-a');
+        $reason = function (mixed $status) use ($a): string {
+            $this->logs->clear();
+            $this->throttleReset();
+            $params = ['ConnectionType' => 'SetStatus', 'ID' => $a->getName()];
+            $this->post($status === null ? $params : $params + ['Status' => $status]);
+
+            return $this->warnings()[0]->message;
+        };
+
+        $this->assertStringContainsString('missing or not a string', $reason(null));
+        $this->assertStringContainsString('missing or not a string', $reason(['x']));
+        $this->assertStringContainsString('empty', $reason(''));
+        $this->assertStringContainsString('empty', $reason("  \n "));
+        $this->assertStringContainsString('not parseable', $reason('not xml'));
+        $this->assertStringContainsString('no servicestatus', $reason('<a/>'));
+    }
+
+    public function test_refusals_are_logged_with_a_count_of_the_ones_since(): void
+    {
+        $_ENV['PRINTER_ENDPOINT_KEY'] = 'sekret123';
+        for ($i = 0; $i < 4; $i++) {
+            $this->post(['ConnectionType' => 'SetStatus']);
+        }
+        $this->assertCount(1, $this->warnings());
+        $this->assertSame(0, $this->warnings()[0]->context['suppressed']);
+
+        // The count is of what was suppressed since the last logged refusal, so it is reported on the next one.
+        $this->throttleAdvance(3601);
+        $this->post(['ConnectionType' => 'SetStatus']);
+        $this->assertCount(2, $this->warnings());
+        $this->assertSame(3, $this->warnings()[1]->context['suppressed']);
     }
 
     public function test_the_guard_refuses_with_a_key_set_and_allows_without(): void

@@ -19,19 +19,29 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final class PrinterEndpointKey
 {
-    public static function isAllowed(ServerRequestInterface $request): bool
+    /**
+     * The one definition of "is a key configured": unset, empty, or not a string all mean no. `.env.example` ships
+     * `PRINTER_ENDPOINT_KEY=""`, so merely being present in the environment must not count as configured.
+     */
+    public static function check(ServerRequestInterface $request): PrinterEndpointAccess
     {
         $configuredKey = $_ENV['PRINTER_ENDPOINT_KEY'] ?? '';
         if (!is_string($configuredKey) || $configuredKey === '') {
-            return true;
+            return PrinterEndpointAccess::Unguarded;
         }
 
         // `?k[]=x` makes k an array, and a string comparison against one is a fatal in PHP 8.4.
         $given = $request->getQueryParams()['k'] ?? null;
         if (!is_string($given)) {
-            return false;
+            return PrinterEndpointAccess::Refused;
         }
 
-        return hash_equals($configuredKey, $given);
+        return hash_equals($configuredKey, $given) ? PrinterEndpointAccess::Keyed : PrinterEndpointAccess::Refused;
+    }
+
+    /** `check()` without the distinction, for a caller that only needs the verdict. */
+    public static function isAllowed(ServerRequestInterface $request): bool
+    {
+        return self::check($request) !== PrinterEndpointAccess::Refused;
     }
 }

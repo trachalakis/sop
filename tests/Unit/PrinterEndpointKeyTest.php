@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use Application\Services\PrinterEndpointAccess;
 use Application\Services\PrinterEndpointKey;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
@@ -87,5 +88,36 @@ final class PrinterEndpointKeyTest extends TestCase
 
         $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('?k[]=s3cret')));
         $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('?k[]=x')));
+    }
+
+    public function test_check_tells_an_unguarded_endpoint_from_a_keyed_one_from_a_refusal(): void
+    {
+        // "Not configured" is exactly isAllowed()'s rule: unset, empty, or not a string. .env.example ships the empty
+        // string, so an array_key_exists test would call every deployed install configured and the warning would never
+        // fire.
+        unset($_ENV['PRINTER_ENDPOINT_KEY']);
+        $this->assertSame(PrinterEndpointAccess::Unguarded, PrinterEndpointKey::check($this->request('')), 'unset');
+
+        $_ENV['PRINTER_ENDPOINT_KEY'] = '';
+        $this->assertSame(PrinterEndpointAccess::Unguarded, PrinterEndpointKey::check($this->request('?k=x')), 'empty');
+
+        $_ENV['PRINTER_ENDPOINT_KEY'] = ['not', 'a', 'string'];
+        $this->assertSame(PrinterEndpointAccess::Unguarded, PrinterEndpointKey::check($this->request('')), 'non-string');
+
+        $_ENV['PRINTER_ENDPOINT_KEY'] = 's3cret';
+        $this->assertSame(PrinterEndpointAccess::Keyed, PrinterEndpointKey::check($this->request('?k=s3cret')), 'right');
+        $this->assertSame(PrinterEndpointAccess::Refused, PrinterEndpointKey::check($this->request('?k=nope')), 'wrong');
+        $this->assertSame(PrinterEndpointAccess::Refused, PrinterEndpointKey::check($this->request('')), 'absent');
+        $this->assertSame(PrinterEndpointAccess::Refused, PrinterEndpointKey::check($this->request('?k[]=s3cret')), 'array');
+    }
+
+    public function test_is_allowed_agrees_with_check_in_every_state(): void
+    {
+        unset($_ENV['PRINTER_ENDPOINT_KEY']);
+        $this->assertTrue(PrinterEndpointKey::isAllowed($this->request('')));
+
+        $_ENV['PRINTER_ENDPOINT_KEY'] = 's3cret';
+        $this->assertTrue(PrinterEndpointKey::isAllowed($this->request('?k=s3cret')));
+        $this->assertFalse(PrinterEndpointKey::isAllowed($this->request('?k=nope')));
     }
 }
