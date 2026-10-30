@@ -162,7 +162,7 @@ final class CategoryRoutingTest extends ApiTestCase
         $gone = $this->item($section, 'Archived', archived: true);
         $this->em->flush();
 
-        $counts = $this->routing()->setForSection($section, [$kitchen, $bar]);
+        $counts = $this->routing()->setForSection($section, [$kitchen, $bar], [$kitchen, $bar]);
 
         $this->assertSame(['items' => 2, 'archivedSkipped' => 1], $counts, 'the write reports what it did');
         $expected = $this->ids([$kitchen, $bar]);
@@ -180,7 +180,7 @@ final class CategoryRoutingTest extends ApiTestCase
         $this->item($section, 'Active');
         $this->em->flush();
 
-        $counts = $this->routing()->setForSection($section, [$kitchen]);
+        $counts = $this->routing()->setForSection($section, [$kitchen], [$kitchen]);
 
         $this->assertSame(1, $counts['archivedSkipped']);
         $this->assertSame([], $this->itemRoutes($gone), 'set-all must not mint rows for archived items');
@@ -193,7 +193,7 @@ final class CategoryRoutingTest extends ApiTestCase
         $neighbour = $f['all'];
         $neighbourItems = $neighbour->getMenuItems()->toArray();
 
-        $this->routing()->setForSection($f['some'], []);
+        $this->routing()->setForSection($f['some'], [], [$kitchen, $f['bar']]);
 
         $this->assertSame('all', $this->routing()->stateFor($neighbour, $kitchen));
         foreach ($neighbourItems as $item) {
@@ -209,7 +209,7 @@ final class CategoryRoutingTest extends ApiTestCase
         $f = $this->scenario();
         $expected = $this->ids([$f['kitchen'], $f['bar']]);
 
-        $this->routing()->setForSection($f['none'], [$f['kitchen'], $f['bar']]);
+        $this->routing()->setForSection($f['none'], [$f['kitchen'], $f['bar']], [$f['kitchen'], $f['bar']]);
 
         $this->assertSame($expected, $this->sectionRoutes($f['none']), 'menu_sections_printers, which the Menus drawer shows');
         foreach ($f['none']->getMenuItems() as $item) {
@@ -292,7 +292,8 @@ final class CategoryRoutingTest extends ApiTestCase
         $this->em->flush();
         $this->assertSame(PrinterRole::bill, $bill->getRole(), 'premise: a receipt printer reports the bill role');
 
-        $this->routing()->setForSection($section, [$kitchen]);
+        // The matrix governs its columns: the active non-`bill` printers. The bill printer is not one of them.
+        $this->routing()->setForSection($section, [$kitchen], [$kitchen]);
 
         $this->assertSame($this->ids([$bill, $kitchen]), $this->itemRoutes($item), 'the bill route survives the write');
     }
@@ -306,7 +307,7 @@ final class CategoryRoutingTest extends ApiTestCase
         $item = $this->item($section, 'Souvlaki', printers: [$retired]);
         $this->em->flush();
 
-        $this->routing()->setForSection($section, [$kitchen]);
+        $this->routing()->setForSection($section, [$kitchen], [$kitchen]);
 
         $this->assertSame($this->ids([$retired, $kitchen]), $this->itemRoutes($item), 'an inactive printer is not a column, so it is not governed');
     }
@@ -321,9 +322,65 @@ final class CategoryRoutingTest extends ApiTestCase
         $item = $this->item($section, 'Souvlaki', printers: [$kitchen, $bar]);
         $this->em->flush();
 
-        $this->routing()->setForSection($section, [$bar]);
+        $this->routing()->setForSection($section, [$bar], [$kitchen, $bar]);
 
         $this->assertSame([$bar->getId()], $this->itemRoutes($item));
+    }
+
+    /**
+     * The governed set is a parameter, not the hard-coded "preserve bill and inactive" the first draft shipped.
+     *
+     * A printer outside it survives a write even when it is an ordinary active kitchen printer the matrix does
+     * show - the service holds no opinion about columns - and the same printer becomes removable the moment a
+     * caller governs it. A fixture whose governed set equalled the printer list cannot tell those two apart, which
+     * is why this test names a third printer that is neither.
+     */
+    public function test_a_printer_outside_the_governed_set_is_preserved_until_a_caller_governs_it(): void
+    {
+        $kitchen = $this->printer();
+        $elsewhere = $this->printer(role: PrinterRole::bar);
+        $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
+        $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
+        $item = $this->item($section, 'Souvlaki', printers: [$elsewhere]);
+        $this->em->flush();
+        $this->assertTrue($elsewhere->getIsActive(), 'premise: nothing about this printer makes it special');
+        $this->assertNotSame(PrinterRole::bill, $elsewhere->getRole());
+
+        $this->routing()->setForSection($section, [$kitchen], [$kitchen]);
+
+        $this->assertSame($this->ids([$elsewhere, $kitchen]), $this->itemRoutes($item), 'a caller only decides for what it governs');
+
+        $this->routing()->setForSection($section, [$kitchen], [$kitchen, $elsewhere]);
+
+        $this->assertSame([$kitchen->getId()], $this->itemRoutes($item), 'and decides for it as soon as it does');
+    }
+
+    /**
+     * The Menus drawer governs every printer it lists - MenuApiSupport::activePrinters(), which includes bill
+     * printers - so unchecking `Receipts` there removes it. An editor that applied half of a click would be worse
+     * than one that applied none, because the owner believes it took. A route to an inactive printer, which the
+     * drawer cannot show, is still preserved.
+     */
+    public function test_the_section_writer_removes_a_bill_printer_the_owner_unchecked(): void
+    {
+        $bill = $this->printer(receipt: true, role: PrinterRole::bill);
+        $retired = $this->printer(active: false);
+        $kitchen = $this->printer();
+        $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
+        $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
+        $item = $this->item($section, 'Souvlaki', printers: [$bill, $retired]);
+        $this->em->flush();
+
+        $errors = $this->container->get(SectionWriter::class)->apply($section, ['printerIds' => [$kitchen->getId()]]);
+        $this->em->flush();
+
+        $this->assertNull($errors);
+        $this->assertSame(
+            $this->ids([$retired, $kitchen]),
+            $this->itemRoutes($item),
+            'the unchecked bill printer goes; the inactive one, which the drawer never showed, stays'
+        );
+        $this->assertSame([$kitchen->getId()], $this->sectionRoutes($section), 'the mirror holds what was sent');
     }
 
     /**

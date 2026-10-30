@@ -41,7 +41,13 @@ final class SectionWriter
             // Through CategoryRouting, never $section->setPrinters(): the section table routes nothing at print
             // time, so a drawer that wrote only it changed nothing that prints (spec 1.5). One service owns this,
             // and it writes the item table too.
-            $this->routing->setForSection($section, $printers);
+            //
+            // The governed set is activePrinters(), which is exactly what this drawer lists and what printersFor()
+            // validates against: unchecking one of them removes it, bill printers included, while a route to an
+            // inactive printer - which the drawer cannot show, so the owner cannot have meant to drop it - is
+            // preserved. Passing $printers here instead would make the drawer able to add a route it could never
+            // remove.
+            $this->routing->setForSection($section, $printers, $this->support->activePrinters());
         }
         if (array_key_exists('translations', $data)) {
             $this->translations->applyToSection($section, $data['translations'], $this->support->languages());

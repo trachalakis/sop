@@ -9,7 +9,6 @@ use Doctrine\ORM\EntityManager;
 use Domain\Entities\MenuItem;
 use Domain\Entities\MenuSection;
 use Domain\Entities\Printer;
-use Domain\Enums\PrinterRole;
 
 /**
  * The one owner of category -> printer routing (spec 2026-10-30-printers-page-design 1.5).
@@ -20,6 +19,12 @@ use Domain\Enums\PrinterRole;
  * "where does this category print?". Both screens call this service instead, and it writes both tables: the item
  * table because it is the only one that routes, and the section mirror so the drawer keeps showing the same answer
  * and MenuItem::getEffectivePrinters() - which a new item in the section inherits from - stays coherent.
+ *
+ * Because two screens share it, the service holds no opinion about which printers a screen shows: every write names
+ * the set it governs, and routes outside that set are preserved. The matrix governs the active non-`bill` printers,
+ * so a bill or inactive route survives it; the Menus drawer governs every active printer, so unchecking one there
+ * removes it. Hard-coding "preserve bill and inactive" would have put the matrix's column policy inside the shared
+ * owner, and would have left the drawer able to add a bill route but not to remove one.
  */
 final class CategoryRouting
 {
@@ -39,30 +44,39 @@ final class CategoryRouting
      * be reactivated and should keep its routing - plus the section mirror. One flush, so Doctrine writes both
      * tables in one transaction or neither.
      *
-     * **It governs only the printers the matrix shows, and preserves the rest.** The matrix's columns are the
-     * active non-`bill` printers, so a plain replace would silently drop the one live route to `Receipts` and every
-     * route to an inactive printer the moment the owner touched that item's section: "left alone" has to mean
-     * preserved on write, not merely absent from the columns. The new set is therefore $printers plus any printer
-     * already on that item that is `bill` or inactive. The section mirror gets $printers exactly, so that a new
-     * item created in the section inherits the answer the matrix gave and not a neighbour's preserved leftovers.
+     * **It governs only what the caller says it governs, and preserves the rest.** The new set on each item is
+     * $printers plus every printer already on that item that is **not in $governed**. A plain replace would
+     * silently drop the one live route to `Receipts` and every route to an inactive printer the moment the owner
+     * touched that item's section from the matrix, whose columns are the active non-`bill` printers: "left alone"
+     * has to mean preserved on write, not merely absent from the columns. But the rule cannot be "preserve bill and
+     * inactive" either, because the Menus drawer lists bill printers and must be able to remove one - an editor
+     * that applies half of a click is worse than one that applies none, since the owner believes it took.
      *
-     * A role is read through Printer::getRole(), never from the `role` column: normalisation happens on write, so a
-     * row written before Printer::setRole() existed can still hold a raw value that disagrees with
-     * `is_receipt_printer`. The entity is authoritative; the column is not.
+     * The section mirror gets $printers exactly, with no preservation: its one consumer is
+     * MenuItem::getEffectivePrinters() for an item with no printers of its own, which in practice is a **new** item
+     * created in this section later, and that item should inherit the answer this write gave rather than a
+     * neighbour's preserved leftovers.
      *
-     * @param Printer[] $printers the printers the caller governs, i.e. the matrix's selection for this category
+     * A caller that builds $governed from a role must read it through Printer::getRole(), never from the `role`
+     * column: normalisation happens on write, so a row written before Printer::setRole() existed can still hold a
+     * raw value that disagrees with `is_receipt_printer`. The entity is authoritative; the column is not.
+     *
+     * @param Printer[] $printers this category's new routing, within the governed set
+     * @param Printer[] $governed every printer this caller decides for - the matrix's columns, or the drawer's list.
+     *                            A route to a printer outside it is left exactly as it was.
      * @return array{items: int, archivedSkipped: int}
      */
-    public function setForSection(MenuSection $section, array $printers): array
+    public function setForSection(MenuSection $section, array $printers, array $governed): array
     {
-        $governed = $this->byId($printers);
+        $wanted = $this->byId($printers);
+        $decidedHere = $this->byId($governed);
         $writable = $this->writableItems($section);
         $archivedSkipped = count($section->getMenuItems()) - count($writable);
 
         foreach ($writable as $item) {
-            $item->setPrinters(new ArrayCollection(array_values($governed + $this->ungoverned($item))));
+            $item->setPrinters(new ArrayCollection(array_values($wanted + $this->ungoverned($item, $decidedHere))));
         }
-        $section->setPrinters(new ArrayCollection(array_values($governed)));
+        $section->setPrinters(new ArrayCollection(array_values($wanted)));
 
         $this->em->flush();
 
@@ -160,16 +174,18 @@ final class CategoryRouting
     }
 
     /**
-     * The printers on this item that the caller does not govern, so they survive the write: the `bill` ones and the
-     * inactive ones, which are exactly the printers the matrix does not show.
+     * The printers on this item that this caller does not decide for, so they survive the write. Which printers
+     * those are is the caller's policy, not this service's: for the matrix they are the bill and inactive ones it
+     * does not show, for the Menus drawer only the inactive ones.
      *
+     * @param array<int, Printer> $governed keyed by id
      * @return array<int, Printer> keyed by id
      */
-    private function ungoverned(MenuItem $item): array
+    private function ungoverned(MenuItem $item, array $governed): array
     {
         $keep = [];
         foreach ($item->getPrinters() as $printer) {
-            if (!$printer->getIsActive() || $printer->getRole() === PrinterRole::bill) {
+            if (!array_key_exists($printer->getId(), $governed)) {
                 $keep[$printer->getId()] = $printer;
             }
         }
