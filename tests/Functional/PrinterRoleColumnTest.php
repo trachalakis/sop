@@ -8,7 +8,6 @@ use Domain\Entities\Printer;
 use Domain\Enums\PrinterRole;
 use Domain\Enums\PrinterType;
 use PHPUnit\Framework\Attributes\DataProvider;
-use ReflectionProperty;
 use Tests\Support\DatabaseTestCase;
 
 /**
@@ -26,8 +25,9 @@ final class PrinterRoleColumnTest extends DatabaseTestCase
         $printer->setPrinterAddress('10.0.0.1');
         $printer->setPrinterType(PrinterType::SDP);
         $printer->setIsUtilityPrinter($utility);
-        // setHasReceiptPrinter() assigns a dynamic property, so no setter can initialise isReceiptPrinter.
-        (new ReflectionProperty(Printer::class, 'isReceiptPrinter'))->setValue($printer, $receipt);
+        // setIsReceiptPrinter() replaced setHasReceiptPrinter(), which assigned a dynamic property and so left
+        // the typed one uninitialised for the flush to trip over.
+        $printer->setIsReceiptPrinter($receipt);
 
         return $printer;
     }

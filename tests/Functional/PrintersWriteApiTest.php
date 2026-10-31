@@ -1,0 +1,831 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Functional;
+
+use Application\Actions\Admin\Api\Printers\CreatePrinter;
+use Application\Actions\Admin\Api\Printers\DeletePrinter;
+use Application\Actions\Admin\Api\Printers\PrinterInput;
+use Application\Actions\Admin\Api\Printers\UpdatePrinter;
+use Doctrine\Common\Collections\ArrayCollection;
+use Domain\Entities\MenuSection;
+use Domain\Entities\PrintJob;
+use Domain\Entities\Printer;
+use Domain\Enums\PrinterRole;
+use Domain\Enums\PrinterType;
+use Domain\Enums\PrintJobStatus;
+use Domain\Services\ApcuCache;
+use DateTimeImmutable;
+use DateTimeZone;
+use Tests\Support\ApiTestCase;
+
+/**
+ * The printers write path: `POST /admin/api/printers`, `PUT|DELETE /admin/api/printers/{id}` (spec
+ * 2026-10-30-printers-page-design 1.4, 1.6).
+ *
+ * **Both destructive paths have no database-level protection, and that is what this file is about.**
+ * `print_jobs.printer` holds the printer's NAME with no foreign key, and `menu_items_printers` has no foreign key
+ * on either column (`menu_sections_printers` does, and cascades). So nothing but the code under test stops a
+ * rename stranding a queue under a name no printer answers to, or a delete leaving routing rows pointing at an id
+ * that is gone. Every claim here is therefore read back off the tables themselves -- counted rows, raw columns --
+ * never off the response the action chose to send.
+ *
+ * Every printer, job, menu and section a test reads it seeds itself, printers under `label-<hex>` names no real
+ * printer has: the install's four `printers`, 37 `print_jobs` and 859 `menu_items_printers` rows are the owner's
+ * live data, and the transaction DatabaseTestCase opens around every test is rolled back.
+ *
+ * Timestamps are written through entities, never through raw SQL `now()`: DBAL formats a `timestamptz` with
+ * `Y-m-d H:i:sO` on the way in, so the value stored has no microseconds and hydrates back. A raw `now() -
+ * interval` would store six fractional digits that `createFromFormat` then refuses.
+ */
+final class PrintersWriteApiTest extends ApiTestCase
+{
+    // ---------------------------------------------------------------- fixtures
+
+    private function now(string $modify = 'now'): DateTimeImmutable
+    {
+        return new DateTimeImmutable($modify, new DateTimeZone('Europe/Athens'));
+    }
+
+    /** A name no live printer has, short enough to leave room for a suffix a test appends. */
+    private function label(): string
+    {
+        return 'label-' . bin2hex(random_bytes(4));
+    }
+
+    /**
+     * A printer of this install's shape.
+     *
+     * `isReceiptPrinter` goes through `setIsReceiptPrinter()`, which is the setter this task added in place of
+     * `setHasReceiptPrinter()` -- the one that assigned a dynamic property and left the typed one uninitialised,
+     * so that Doctrine sent NULL into `is_receipt_printer NOT NULL` and `/admin/printers/create` 500ed. It is
+     * called BEFORE `setRole()`, because `setRole()` reads it and would throw on an uninitialised property.
+     */
+    private function printer(
+        ?string $name = null,
+        bool $active = true,
+        bool $receipt = false,
+        bool $utility = false,
+        PrinterRole $role = PrinterRole::kitchen,
+        PrinterType $type = PrinterType::SDP,
+        string $address = '10.0.0.1',
+    ): Printer {
+        $printer = new Printer();
+        $printer->setName($name ?? $this->label());
+        $printer->setIsActive($active);
+        $printer->setPrinterAddress($address);
+        $printer->setPrinterType($type);
+        $printer->setIsUtilityPrinter($utility);
+        $printer->setIsReceiptPrinter($receipt);
+        $printer->setRole($role);
+        $this->em->persist($printer);
+        $this->em->flush();
+
+        return $printer;
+    }
+
+    /**
+     * A job queued under a printer NAME, which is all `print_jobs` records: the column is free text with no
+     * foreign key, so a job can name a printer that does not exist and a test can seed one that does.
+     */
+    private function job(string $printer, PrintJobStatus $status = PrintJobStatus::pending, string $createdAt = '-1 hour'): PrintJob
+    {
+        $job = new PrintJob();
+        $job->setPrinter($printer);
+        $job->setXml('<epos-print>' . bin2hex(random_bytes(3)) . '</epos-print>');
+        $job->setCreatedAt($this->now($createdAt));
+        if ($status === PrintJobStatus::failed) {
+            $job->markFailed($this->now($createdAt));
+        } else {
+            $job->setStatus($status);
+        }
+        $this->em->persist($job);
+        $this->em->flush();
+
+        return $job;
+    }
+
+    /** A section of its own menu with one item routed to each of `$printers`, and the mirror set to the same. */
+    private function section(string $name, array $printers): MenuSection
+    {
+        $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
+        $section = MenuEntitiesTest::makeSection($this->em, $menu, $name, 1);
+        $item = MenuEntitiesTest::makeItem($this->em, $section, $name . ' item', 5.0, 1);
+        $item->setPrinters(new ArrayCollection($printers));
+        $section->setPrinters(new ArrayCollection($printers));
+        $this->em->flush();
+
+        return $section;
+    }
+
+    // ---------------------------------------------------------------- the endpoints
+
+    private function create(array $body): array
+    {
+        $response = $this->call(CreatePrinter::class, 'POST', '/admin/api/printers', $body);
+
+        return [$response->getStatusCode(), $this->json($response)];
+    }
+
+    private function update(Printer $printer, array $body): array
+    {
+        $id = (string) $printer->getId();
+        $response = $this->call(UpdatePrinter::class, 'PUT', '/admin/api/printers/' . $id, $body, ['id' => $id]);
+
+        return [$response->getStatusCode(), $this->json($response)];
+    }
+
+    /**
+     * The id is read BEFORE the call and returned with the answer: Doctrine resets a removed entity's identifier
+     * on flush, so `$printer->getId()` throws on an uninitialised property once the delete has gone through, and
+     * every assertion here is a raw read keyed on that id.
+     *
+     * @return array{0: int, 1: array, 2: int} status, body, and the id the printer had
+     */
+    private function delete(Printer $printer): array
+    {
+        $id = $printer->getId();
+        $response = $this->call(DeletePrinter::class, 'DELETE', '/admin/api/printers/' . $id, null, ['id' => (string) $id]);
+
+        return [$response->getStatusCode(), $this->json($response), $id];
+    }
+
+    /** A valid create body, so each test can change the one key it is about. */
+    private function body(array $overrides = []): array
+    {
+        return array_replace([
+            'name' => $this->label(),
+            'role' => 'kitchen',
+            'isActive' => true,
+            'printerType' => 'server_direct_print',
+            'printerAddress' => '10.0.0.7',
+        ], $overrides);
+    }
+
+    // ---------------------------------------------------------------- raw reads
+
+    /** The printer row as the database holds it, including the two legacy booleans and the raw `role`. */
+    private function rowOf(int $id): array|false
+    {
+        return $this->em->getConnection()->fetchAssociative(
+            'SELECT name, role, is_receipt_printer, is_utility_printer, is_active, printer_type, printer_address
+               FROM printers WHERE id = ?',
+            [$id]
+        );
+    }
+
+    private function jobsNamed(string $printer): int
+    {
+        return (int) $this->em->getConnection()->fetchOne(
+            'SELECT COUNT(*) FROM print_jobs WHERE printer = ?',
+            [$printer]
+        );
+    }
+
+    private function routeRows(int $printerId): int
+    {
+        return (int) $this->em->getConnection()->fetchOne(
+            'SELECT COUNT(*) FROM menu_items_printers WHERE station_id = ?',
+            [$printerId]
+        );
+    }
+
+    private function mirrorRows(int $printerId): int
+    {
+        return (int) $this->em->getConnection()->fetchOne(
+            'SELECT COUNT(*) FROM menu_sections_printers WHERE printer_id = ?',
+            [$printerId]
+        );
+    }
+
+    private function allRouteRows(): int
+    {
+        return (int) $this->em->getConnection()->fetchOne('SELECT COUNT(*) FROM menu_items_printers');
+    }
+
+    private function printersNamed(string $name): int
+    {
+        return (int) $this->em->getConnection()->fetchOne('SELECT COUNT(*) FROM printers WHERE name = ?', [$name]);
+    }
+
+    // ---------------------------------------------------------------- create
+
+    /**
+     * The repair of spec 1.6. `Printer::setHasReceiptPrinter()` assigned `$this->hasReceiptPrinter` -- a DYNAMIC
+     * property -- so the typed `isReceiptPrinter` stayed uninitialised and Doctrine sent NULL into
+     * `is_receipt_printer NOT NULL`: every `/admin/printers/create` was a 500. The method is gone, and the row
+     * this endpoint writes carries a real `false` rather than nothing.
+     */
+    public function test_a_printer_can_be_created_without_the_dynamic_property_crash(): void
+    {
+        $body = $this->body();
+
+        [$status, $payload] = $this->create($body);
+
+        $this->assertSame(201, $status, 'the create answers 201, not a 500 from an uninitialised property');
+        $this->assertArrayHasKey('printerId', $payload, 'the drawer is told which printer it just made');
+        $row = $this->rowOf($payload['printerId']);
+        $this->assertSame($body['name'], $row['name']);
+        $this->assertFalse($row['is_receipt_printer'], 'a real false reached the NOT NULL column');
+        $this->assertFalse($row['is_utility_printer'], 'and the flag the shopping-lists app reads is written false, never NULL');
+        $this->assertSame('kitchen', $row['role']);
+        $this->assertTrue($row['is_active']);
+        $this->assertSame('10.0.0.7', $row['printer_address'], 'the address asked for, never 0.0.0.0');
+
+        $this->assertFalse(
+            method_exists(Printer::class, 'setHasReceiptPrinter'),
+            'the setter that assigned a dynamic property is gone'
+        );
+        $printer = $this->em->getRepository(Printer::class)->find($payload['printerId']);
+        $this->assertFalse(
+            property_exists($printer, 'hasReceiptPrinter'),
+            'and nothing created the dynamic property it used to write'
+        );
+        $this->assertSame(PrinterRole::kitchen, $printer->getRole());
+    }
+
+    /** A create with nothing but a name and a type: active, `kitchen`, and an address only if the type needs one. */
+    public function test_a_create_fills_in_the_defaults_the_page_does_not_send(): void
+    {
+        $name = $this->label();
+
+        [$status, $payload] = $this->create(['name' => $name, 'printerType' => 'cloud_prnt']);
+
+        $this->assertSame(201, $status, json_encode($payload));
+        $row = $this->rowOf($payload['printerId']);
+        $this->assertTrue($row['is_active'], 'a printer is added to be used');
+        $this->assertSame('kitchen', $row['role']);
+        $this->assertFalse($row['is_receipt_printer']);
+        $this->assertSame('cloud_prnt', $row['printer_type']);
+    }
+
+    /**
+     * Decision 4. The unique index behind `printers.name` exists only because the liveness migration added it --
+     * the entity had claimed `unique: true` with no index behind it -- and a 23505 reaching the browser is a 500
+     * on a form the owner can fix in a second.
+     *
+     * `isOpen()` is what separates the guard from the index: a failed flush CLOSES the EntityManager, so a 409
+     * that came from the index leaves the unit of work dead. This one refuses the name before the insert.
+     */
+    public function test_a_duplicate_name_is_409_not_a_500(): void
+    {
+        $taken = $this->printer();
+
+        [$status, $payload] = $this->create($this->body(['name' => $taken->getName()]));
+
+        $this->assertSame(409, $status);
+        $this->assertSame('conflict', $payload['error']['code']);
+        $this->assertArrayHasKey('name', $payload['error']['fields'], 'the drawer can mark the field');
+        $this->assertSame(1, $this->printersNamed($taken->getName()), 'nothing was inserted');
+        $this->assertTrue($this->em->isOpen(), 'the name was refused before the insert, not by the unique index');
+
+        // The same on a rename, where the collision is with a printer that is not the one being saved.
+        $other = $this->printer();
+        $was = $other->getName();
+        [$status, $payload] = $this->update($other, ['name' => $taken->getName()]);
+        $this->assertSame(409, $status);
+        $this->assertSame('conflict', $payload['error']['code']);
+        $this->assertSame($was, $this->rowOf($other->getId())['name'], 'the rename did not happen');
+        $this->assertTrue($this->em->isOpen());
+
+        // And saving a printer under its OWN name is not a collision: the guard excludes the row being saved.
+        [$status] = $this->update($other, ['name' => $was, 'role' => 'bar']);
+        $this->assertSame(200, $status, 'its own name is not taken by someone else');
+    }
+
+    /**
+     * Decision 3. `PrinterName::isAddressable()` is the one-copy rule both device endpoints already use, and the
+     * reason it is a rule and not a cast is the NUL byte: libpq reads a NUL as the end of the string, so a bound
+     * `"Bar\0junk"` reaches the database as `"Bar"` and matches the printer called `Bar`.
+     *
+     * The assertion that no row was written is what makes this a test of `isAddressable()` and not of emptiness:
+     * without the rule the NUL name is a string of the right length, so it would pass every other check and be
+     * INSERTED under a silently truncated name.
+     */
+    public function test_a_name_failing_is_addressable_is_422(): void
+    {
+        $base = $this->label();
+        $before = (int) $this->em->getConnection()->fetchOne('SELECT COUNT(*) FROM printers');
+
+        $cases = [
+            'nul' => $base . "\0junk",
+            // Not UTF-8: a lone continuation byte, which the database would refuse out of the query itself.
+            'bad encoding' => "label-\xC3\x28",
+            'empty' => '',
+            'blank' => '   ',
+            'not a string' => ['label-x'],
+        ];
+        foreach ($cases as $label => $name) {
+            [$status, $payload] = $this->create($this->body(['name' => $name]));
+            $this->assertSame(422, $status, $label);
+            $this->assertSame('validation', $payload['error']['code'], $label);
+            $this->assertArrayHasKey('name', $payload['error']['fields'], $label);
+        }
+
+        $this->assertSame(0, $this->printersNamed($base), 'the NUL name was not inserted truncated either');
+        $this->assertSame(
+            $before,
+            (int) $this->em->getConnection()->fetchOne('SELECT COUNT(*) FROM printers'),
+            'no row was written by any of them'
+        );
+        $this->assertTrue($this->em->isOpen(), 'nothing reached the database to close the unit of work');
+    }
+
+    /**
+     * `printers.name` is `varchar(64)` and `print_jobs.printer` is too, so a longer name is a 22001 from the
+     * driver rather than a form error. Both sides of the boundary are asserted: a rule written `>=` would refuse
+     * the 64 the column holds.
+     */
+    public function test_a_name_longer_than_64_is_422(): void
+    {
+        $exactly64 = str_pad('label-' . bin2hex(random_bytes(4)), PrinterInput::MAX_NAME, 'a');
+        $this->assertSame(64, PrinterInput::MAX_NAME);
+        $this->assertSame(64, strlen($exactly64));
+
+        [$status, $payload] = $this->create($this->body(['name' => $exactly64 . 'b']));
+        $this->assertSame(422, $status);
+        $this->assertArrayHasKey('name', $payload['error']['fields']);
+        $this->assertSame(0, $this->printersNamed($exactly64 . 'b'));
+
+        [$status, $payload] = $this->create($this->body(['name' => $exactly64]));
+        $this->assertSame(201, $status, 'the longest name the column holds is allowed');
+        $this->assertSame($exactly64, $this->rowOf($payload['printerId'])['name']);
+    }
+
+    /**
+     * Review Focus 1 and 2, and decision 5. `printer_address` is NOT NULL while the entity types it `?string`, and
+     * the legacy `CreatePrinter` hard-coded `'0.0.0.0'` -- an address that looks like an address and is not one,
+     * which is part of why that action is being replaced. A CloudPRNT printer dials the server, so it has no
+     * address to give; an SDP printer is the one the server pushes to, so a blank one cannot print at all.
+     */
+    public function test_a_blank_address_is_accepted_for_cloud_prnt_and_refused_for_sdp(): void
+    {
+        [$status, $payload] = $this->create($this->body(['printerType' => 'cloud_prnt', 'printerAddress' => '']));
+        $this->assertSame(201, $status, json_encode($payload));
+        $this->assertSame('', $this->rowOf($payload['printerId'])['printer_address'], 'blank stays blank: never 0.0.0.0');
+
+        $body = $this->body(['printerType' => 'cloud_prnt']);
+        unset($body['printerAddress']);
+        [$status, $payload] = $this->create($body);
+        $this->assertSame(201, $status, json_encode($payload));
+        $this->assertSame('', $this->rowOf($payload['printerId'])['printer_address'], 'an absent address is blank, not a default');
+
+        foreach (['', '   ', null] as $blank) {
+            [$status, $payload] = $this->create($this->body(['printerType' => 'server_direct_print', 'printerAddress' => $blank]));
+            $this->assertSame(422, $status, var_export($blank, true));
+            $this->assertArrayHasKey('printerAddress', $payload['error']['fields'], var_export($blank, true));
+        }
+        $body = $this->body();
+        unset($body['printerAddress']);
+        [$status, $payload] = $this->create($body);
+        $this->assertSame(422, $status, 'an SDP printer with no address at all');
+        $this->assertArrayHasKey('printerAddress', $payload['error']['fields']);
+
+        // On a save the rule is read from the type and address the save would LEAVE BEHIND, not from the keys the
+        // body happens to carry. All three combinations are here, because each one is a different mistake:
+
+        // the type changes and the address is not sent, and there is none stored -> refused
+        $cloud = $this->printer(type: PrinterType::CloudPRNT, address: '');
+        [$status, $payload] = $this->update($cloud, ['printerType' => 'server_direct_print']);
+        $this->assertSame(422, $status);
+        $this->assertArrayHasKey('printerAddress', $payload['error']['fields']);
+        $this->assertSame('cloud_prnt', $this->rowOf($cloud->getId())['printer_type'], 'the type did not change');
+
+        // the ADDRESS is blanked and the type is not sent, and the stored type is SDP -> refused, because this is
+        // how an SDP printer is silently made unable to print: the server has nowhere to push to.
+        $sdp = $this->printer(type: PrinterType::SDP, address: '10.0.0.4');
+        [$status, $payload] = $this->update($sdp, ['printerAddress' => '']);
+        $this->assertSame(422, $status);
+        $this->assertArrayHasKey('printerAddress', $payload['error']['fields']);
+        $this->assertSame('10.0.0.4', $this->rowOf($sdp->getId())['printer_address'], 'the address is still there');
+
+        // the type changes to SDP and the address is not sent, but one IS stored -> allowed, since the printer
+        // ends up with an address. A rule read from the body alone would refuse this correct save.
+        $addressed = $this->printer(type: PrinterType::CloudPRNT, address: '10.0.0.5');
+        [$status, $payload] = $this->update($addressed, ['printerType' => 'server_direct_print']);
+        $this->assertSame(200, $status, json_encode($payload));
+        $row = $this->rowOf($addressed->getId());
+        $this->assertSame('server_direct_print', $row['printer_type']);
+        $this->assertSame('10.0.0.5', $row['printer_address'], 'the stored address is what satisfied the rule');
+    }
+
+    // ---------------------------------------------------------------- the role, and the two legacy booleans
+
+    /**
+     * Spec 2.1 and decision 2. `role` is a LABEL: the shopping-lists app picks its printer with
+     * `is_utility_printer` (ShoppingListsApp\UpdateShoppingList.php:57-58) and the live `Pass` is the one it
+     * finds, so a save that wrote that boolean from a role would leave the shopping list with no printer and
+     * nothing on screen would change.
+     *
+     * The fixture is a UTILITY printer, which is the whole point: a non-utility fixture cannot tell "never writes
+     * the flag" from "writes false".
+     */
+    public function test_a_role_change_leaves_both_legacy_booleans_untouched(): void
+    {
+        $printer = $this->printer(utility: true, role: PrinterRole::kitchen);
+
+        [$status] = $this->update($printer, ['role' => 'bar']);
+
+        $this->assertSame(200, $status);
+        $row = $this->rowOf($printer->getId());
+        $this->assertSame('bar', $row['role']);
+        $this->assertTrue($row['is_utility_printer'], 'the shopping list still has its printer');
+        $this->assertFalse($row['is_receipt_printer'], 'and a bar printer is not a receipt printer');
+
+        // Back again, and a body that says nothing about the role writes neither the column nor a boolean.
+        [$status] = $this->update($printer, ['role' => 'kitchen']);
+        $this->assertSame(200, $status);
+        [$status] = $this->update($printer, ['isActive' => false]);
+        $this->assertSame(200, $status);
+        $row = $this->rowOf($printer->getId());
+        $this->assertSame('kitchen', $row['role']);
+        $this->assertTrue($row['is_utility_printer']);
+        $this->assertFalse($row['is_receipt_printer']);
+        $this->assertFalse($row['is_active']);
+    }
+
+    /**
+     * The other half of spec 2.1: `role = bill` iff `is_receipt_printer`, in BOTH directions, and `bill` still
+     * writes nothing else. A utility printer promoted to `bill` must stay a utility printer.
+     */
+    public function test_role_bill_sets_the_receipt_flag_and_never_the_utility_one(): void
+    {
+        $printer = $this->printer(utility: true, role: PrinterRole::kitchen);
+
+        [$status] = $this->update($printer, ['role' => 'bill']);
+
+        $this->assertSame(200, $status);
+        $row = $this->rowOf($printer->getId());
+        $this->assertSame('bill', $row['role']);
+        $this->assertTrue($row['is_receipt_printer'], 'the boolean genuinely backs this role');
+        $this->assertTrue($row['is_utility_printer'], 'and nothing else was written');
+
+        // The reverse: demoting it clears the flag, so the pair can never disagree.
+        [$status] = $this->update($printer, ['role' => 'kitchen']);
+        $this->assertSame(200, $status);
+        $row = $this->rowOf($printer->getId());
+        $this->assertSame('kitchen', $row['role']);
+        $this->assertFalse($row['is_receipt_printer']);
+        $this->assertTrue($row['is_utility_printer']);
+
+        // A create asked for `bill` sets the flag the same way, and the drawer's field ordering is why it can:
+        // setRole() READS isReceiptPrinter, so the boolean is set first or the save throws.
+        [$status, $payload] = $this->create($this->body(['role' => 'bill']));
+        $this->assertSame(201, $status, json_encode($payload));
+        $row = $this->rowOf($payload['printerId']);
+        $this->assertSame('bill', $row['role']);
+        $this->assertTrue($row['is_receipt_printer']);
+        $this->assertFalse($row['is_utility_printer']);
+    }
+
+    public function test_an_unknown_role_or_type_is_422(): void
+    {
+        [$status, $payload] = $this->create($this->body(['role' => 'grill']));
+        $this->assertSame(422, $status);
+        $this->assertArrayHasKey('role', $payload['error']['fields']);
+
+        [$status, $payload] = $this->create($this->body(['printerType' => 'bluetooth']));
+        $this->assertSame(422, $status);
+        $this->assertArrayHasKey('printerType', $payload['error']['fields']);
+
+        [$status, $payload] = $this->create($this->body(['isActive' => 'yes']));
+        $this->assertSame(422, $status);
+        $this->assertArrayHasKey('isActive', $payload['error']['fields']);
+    }
+
+    public function test_a_body_that_is_not_an_object_is_400(): void
+    {
+        $response = $this->call(CreatePrinter::class, 'POST', '/admin/api/printers', null);
+        $this->assertSame(400, $response->getStatusCode());
+        $this->assertSame('bad_request', $this->json($response)['error']['code']);
+    }
+
+    public function test_an_unknown_id_is_404_on_update_and_delete(): void
+    {
+        foreach (['999999999', '0', 'abc', ''] as $junk) {
+            $update = $this->call(UpdatePrinter::class, 'PUT', '/admin/api/printers/' . $junk, ['role' => 'bar'], ['id' => $junk]);
+            $this->assertSame(404, $update->getStatusCode(), 'update ' . var_export($junk, true));
+            $this->assertSame('not_found', $this->json($update)['error']['code']);
+
+            $delete = $this->call(DeletePrinter::class, 'DELETE', '/admin/api/printers/' . $junk, null, ['id' => $junk]);
+            $this->assertSame(404, $delete->getStatusCode(), 'delete ' . var_export($junk, true));
+            $this->assertSame('not_found', $this->json($delete)['error']['code']);
+        }
+    }
+
+    // ---------------------------------------------------------------- rename
+
+    /**
+     * `print_jobs.printer` holds the NAME with no foreign key, so a rename that moved only the printer row would
+     * leave its queue addressed to a printer that no longer exists -- invisible to every screen, and never printed
+     * again. The move is part of the rename, in one transaction, and the response says how many so the drawer can
+     * report it instead of the owner finding out from the kitchen.
+     */
+    public function test_a_rename_moves_the_printers_queued_jobs(): void
+    {
+        $printer = $this->printer();
+        $old = $printer->getName();
+        $new = $this->label();
+        $pending = [$this->job($old)->getId(), $this->job($old)->getId()];
+        $failed = $this->job($old, PrintJobStatus::failed, '-3 days')->getId();
+
+        [$status, $payload] = $this->update($printer, ['name' => $new]);
+
+        $this->assertSame(200, $status);
+        $this->assertSame(3, $payload['movedJobs'], 'the drawer is told how many jobs moved');
+        $this->assertSame($new, $this->rowOf($printer->getId())['name']);
+        $this->assertSame(0, $this->jobsNamed($old), 'nothing is left addressed to a name no printer answers to');
+        $this->assertSame(3, $this->jobsNamed($new));
+        foreach (array_merge($pending, [$failed]) as $id) {
+            $this->assertSame(
+                $new,
+                $this->em->getConnection()->fetchOne('SELECT printer FROM print_jobs WHERE id = ?', [$id]),
+                'job ' . $id
+            );
+        }
+        // Whatever its status: a failed job is the one the owner is about to retry, and a pending one is about to
+        // print. Moving only one kind would strand the other.
+        $this->assertSame(
+            ['failed' => 1, 'pending' => 2],
+            $this->statusesNamed($new)
+        );
+    }
+
+    /** @return array<string,int> how many jobs of each status carry this printer name, status-keyed and sorted */
+    private function statusesNamed(string $printer): array
+    {
+        $rows = $this->em->getConnection()->fetchAllAssociative(
+            'SELECT status, COUNT(*) AS n FROM print_jobs WHERE printer = ? GROUP BY status',
+            [$printer]
+        );
+        $out = [];
+        foreach ($rows as $row) {
+            $out[$row['status']] = (int) $row['n'];
+        }
+        ksort($out);
+
+        return $out;
+    }
+
+    /**
+     * The queue is keyed by name alone, so two printers whose jobs are identical in every other respect are told
+     * apart by nothing but that name. A fixture whose second printer had differently staged jobs could not tell a
+     * correct move from one that swept the table.
+     */
+    public function test_a_rename_leaves_another_printers_identically_staged_jobs_alone(): void
+    {
+        $renamed = $this->printer();
+        $other = $this->printer();
+        $old = $renamed->getName();
+        $untouched = $other->getName();
+        $this->job($old);
+        $this->job($old, PrintJobStatus::failed, '-3 days');
+        $mine = [$this->job($untouched)->getId(), $this->job($untouched, PrintJobStatus::failed, '-3 days')->getId()];
+        $new = $this->label();
+
+        [$status, $payload] = $this->update($renamed, ['name' => $new]);
+
+        $this->assertSame(200, $status);
+        $this->assertSame(2, $payload['movedJobs']);
+        $this->assertSame(2, $this->jobsNamed($untouched), 'the other printer still has both of its jobs');
+        $this->assertSame($untouched, $this->rowOf($other->getId())['name']);
+        foreach ($mine as $id) {
+            $this->assertSame(
+                $untouched,
+                $this->em->getConnection()->fetchOne('SELECT printer FROM print_jobs WHERE id = ?', [$id]),
+                'job ' . $id . ' belongs to the printer that was not renamed'
+            );
+        }
+    }
+
+    /**
+     * Review Focus 4, which is the concurrency guard made testable: the UPDATE matches the old name EXACTLY, so no
+     * prefix, trailing space or NUL-truncated variant can sweep another printer's jobs into the rename.
+     *
+     * The NUL case is read back off the fixture rather than asserted from intent. libpq reads a NUL as the end of
+     * the string, so a job seeded as `<base>\0junk` is STORED as `<base>` -- it is a job of this printer, and it
+     * moves. That is exactly why `isAddressable()` refuses a NUL on the way in: a rename TO such a name would
+     * silently address the whole queue to a truncated name, and a rename FROM one would match a printer nobody
+     * asked about.
+     */
+    public function test_a_rename_matches_the_old_name_exactly(): void
+    {
+        $base = $this->label();
+        $printer = $this->printer($base);
+        $mine = $this->job($base)->getId();
+        $prefixed = $this->job($base . '2')->getId();
+        $spaced = $this->job($base . ' ')->getId();
+        $withNul = $this->job($base . "\0junk")->getId();
+        $new = $this->label();
+
+        // Read off the fixture: what the database actually holds for the NUL row decides what the rename must do
+        // with it. If libpq ever stopped truncating, this assertion is what would say so.
+        $this->assertSame(
+            $base,
+            $this->em->getConnection()->fetchOne('SELECT printer FROM print_jobs WHERE id = ?', [$withNul]),
+            'libpq truncated the NUL name on the way in, so this row IS one of this printer\'s jobs'
+        );
+
+        [$status, $payload] = $this->update($printer, ['name' => $new]);
+
+        $this->assertSame(200, $status);
+        $this->assertSame(2, $payload['movedJobs'], 'the two rows that genuinely carry the old name');
+        $this->assertSame(2, $this->jobsNamed($new));
+        $this->assertSame(
+            [$base . '2', $base . ' '],
+            [
+                $this->em->getConnection()->fetchOne('SELECT printer FROM print_jobs WHERE id = ?', [$prefixed]),
+                $this->em->getConnection()->fetchOne('SELECT printer FROM print_jobs WHERE id = ?', [$spaced]),
+            ],
+            'a longer name and a trailing space are different printers, not variants of this one'
+        );
+        $this->assertSame(1, $this->jobsNamed($base . '2'));
+        $this->assertSame(1, $this->jobsNamed($base . ' '));
+        $this->assertSame(
+            $new,
+            $this->em->getConnection()->fetchOne('SELECT printer FROM print_jobs WHERE id = ?', [$mine])
+        );
+    }
+
+    /** A save that does not touch the name runs no UPDATE over the queue and says so. */
+    public function test_an_update_that_does_not_rename_moves_nothing(): void
+    {
+        $printer = $this->printer();
+        $name = $printer->getName();
+        $this->job($name);
+
+        [$status, $payload] = $this->update($printer, ['isActive' => false, 'role' => 'bar']);
+
+        $this->assertSame(200, $status);
+        $this->assertSame(0, $payload['movedJobs']);
+        $this->assertSame(1, $this->jobsNamed($name));
+    }
+
+    /** The rename is reported by the list the response carries, so the drawer cannot show a stale name. */
+    public function test_the_write_responses_carry_the_refreshed_list(): void
+    {
+        $printer = $this->printer();
+        $new = $this->label();
+
+        [, $payload] = $this->update($printer, ['name' => $new]);
+
+        $names = array_column($payload['printers'], 'name');
+        $this->assertContains($new, $names);
+        $this->assertArrayHasKey('endpointKeyed', $payload, 'the same payload the page opens with');
+    }
+
+    // ---------------------------------------------------------------- delete
+
+    /**
+     * Spec 1.4. Deleting `Receipts` today would strand 24 rows naming a printer that no longer exists, invisible
+     * to every screen: there is no foreign key to refuse it and no page that lists a job whose printer is gone.
+     * So the delete is refused while anything is queued, and the owner clears or deactivates first.
+     *
+     * The fixture separates "has jobs" from "has pending or failed jobs": a printer whose only job is COMPLETED is
+     * deleted, because a completed job is a receipt of something that already printed, not work that would be lost.
+     */
+    public function test_a_delete_is_refused_while_jobs_exist(): void
+    {
+        $printer = $this->printer();
+        $name = $printer->getName();
+        $this->job($name);
+        $this->job($name, PrintJobStatus::failed, '-3 days');
+        $this->job($name, PrintJobStatus::failed, '-5 days');
+        $this->section('Ψητά ' . bin2hex(random_bytes(2)), [$printer]);
+        $routes = $this->routeRows($printer->getId());
+        $this->assertGreaterThan(0, $routes, 'the fixture routes a category here');
+
+        [$status, $payload] = $this->delete($printer);
+
+        $this->assertSame(409, $status);
+        $this->assertSame('conflict', $payload['error']['code']);
+        $this->assertSame(['pending' => '1', 'failed' => '2'], $payload['error']['fields'], 'how many, so the page can say');
+        $this->assertStringContainsString('2', $payload['error']['message']);
+        $this->assertStringContainsString('1', $payload['error']['message']);
+        $this->assertNotFalse($this->rowOf($printer->getId()), 'the printer is still there');
+        $this->assertSame(3, $this->jobsNamed($name), 'and so is its queue');
+        $this->assertSame($routes, $this->routeRows($printer->getId()), 'a refused delete clears no routing either');
+
+        // Completed jobs are not work in progress, so they do not hold the printer.
+        $done = $this->printer();
+        $this->job($done->getName(), PrintJobStatus::completed, '-3 days');
+        [$status, $payload, $doneId] = $this->delete($done);
+        $this->assertSame(200, $status, json_encode($payload));
+        $this->assertFalse($this->rowOf($doneId));
+    }
+
+    /**
+     * `menu_items_printers` has NO foreign key on either column, so nothing but this delete stops a routing row
+     * pointing at an id that is gone -- a row `CategoryRouting` would then preserve forever as "a printer this
+     * caller does not govern", and `getEffectivePrinters()` would hand the composer a printer that cannot be
+     * loaded.
+     *
+     * Counted off the TABLE, not off the printer's absence: the whole risk is rows that survive the row they point
+     * at. The second printer's rows are counted too, because a cleanup written without its WHERE clause empties
+     * the table for everyone -- 859 live rows.
+     */
+    public function test_a_delete_clears_menu_items_printers(): void
+    {
+        $printer = $this->printer();
+        $other = $this->printer();
+        $this->section('Ψητά ' . bin2hex(random_bytes(2)), [$printer, $other]);
+        $this->section('Σαλάτες ' . bin2hex(random_bytes(2)), [$printer]);
+        $this->section('Ποτά ' . bin2hex(random_bytes(2)), [$other]);
+        $mine = $this->routeRows($printer->getId());
+        $theirs = $this->routeRows($other->getId());
+        $total = $this->allRouteRows();
+        $this->assertSame(2, $mine);
+        $this->assertSame(2, $theirs);
+        $this->assertSame(2, $this->mirrorRows($printer->getId()));
+
+        [$status, $payload, $id] = $this->delete($printer);
+
+        $this->assertSame(200, $status, json_encode($payload));
+        $this->assertSame(0, $this->routeRows($id), 'no routing row survives the printer it names');
+        $this->assertSame($theirs, $this->routeRows($other->getId()), 'and the other printer keeps every one of its routes');
+        $this->assertSame($total - $mine, $this->allRouteRows(), 'exactly this printer\'s rows went');
+        $this->assertSame(2, $payload['clearedRoutes'], 'the response reports what it cleared');
+        // The mirror has foreign keys of its own and cascades; this asserts that claim rather than assuming it.
+        $this->assertSame(0, $this->mirrorRows($id));
+        $this->assertFalse($this->rowOf($id));
+    }
+
+    /**
+     * What the removal dialog is allowed to say. The design file's *"Categories routed here will fall back to X"*
+     * rests on a fallback printer that spec 0.2 excludes entirely: there is none, and items whose only printer is
+     * deleted print NOWHERE until they are re-routed. So the response reports how many categories lose their only
+     * printer, which is a different number from how many route here.
+     */
+    public function test_a_delete_reports_how_many_categories_lose_their_only_printer(): void
+    {
+        $printer = $this->printer();
+        $other = $this->printer();
+        $this->section('Μόνο εδώ ' . bin2hex(random_bytes(2)), [$printer]);
+        $this->section('Και αλλού ' . bin2hex(random_bytes(2)), [$printer, $other]);
+
+        [$status, $payload] = $this->delete($printer);
+
+        $this->assertSame(200, $status, json_encode($payload));
+        $this->assertSame(2, $payload['clearedRoutes'], 'both categories routed here');
+        $this->assertSame(1, $payload['orphanedCategories'], 'but only one of them is left with no printer at all');
+    }
+
+    // ---------------------------------------------------------------- the cache
+
+    /**
+     * Spec 1.8's single most likely silent omission. Every waiter app reads the floor's printers and routes
+     * through `/admin/graph-ql?useCachedResults=true`, cached for 43,200 seconds, so a write that does not clear
+     * APCu takes up to 12 hours to reach the floor -- a deleted printer keeps printing and a renamed one does not.
+     *
+     * Each write is asserted separately, because one clear for three writes would pass a single `+1` check.
+     */
+    public function test_every_write_clears_the_apcu_cache(): void
+    {
+        $cache = $this->container->get(ApcuCache::class);
+        $printer = $this->printer();
+
+        $before = $cache->clears;
+        [$status, $payload] = $this->create($this->body());
+        $this->assertSame(201, $status, json_encode($payload));
+        $this->assertSame($before + 1, $cache->clears, 'create');
+
+        $before = $cache->clears;
+        [$status] = $this->update($printer, ['name' => $this->label()]);
+        $this->assertSame(200, $status);
+        $this->assertSame($before + 1, $cache->clears, 'rename');
+
+        $before = $cache->clears;
+        [$status] = $this->update($printer, ['role' => 'bar']);
+        $this->assertSame(200, $status);
+        $this->assertSame($before + 1, $cache->clears, 'a save with no rename');
+
+        $before = $cache->clears;
+        [$status] = $this->delete($printer);
+        $this->assertSame(200, $status);
+        $this->assertSame($before + 1, $cache->clears, 'delete');
+
+        // A refusal writes nothing, so it must not clear the store either: a clear with no write is a cache miss
+        // for every waiter app on the floor and nothing to show for it.
+        $before = $cache->clears;
+        $this->create($this->body(['name' => '']));
+        $this->assertSame($before, $cache->clears, 'a 422 clears nothing');
+    }
+
+    // ---------------------------------------------------------------- the repository
+
+    /** `renamePrinter()` reports the rows it moved, and moves none for a name nothing carries. */
+    public function test_rename_printer_reports_the_rows_it_moved(): void
+    {
+        $jobs = $this->em->getRepository(PrintJob::class);
+        $old = $this->label();
+        $this->job($old);
+        $this->job($old, PrintJobStatus::failed, '-3 days');
+        $new = $this->label();
+
+        $this->assertSame(0, $jobs->renamePrinter($this->label(), $new), 'a name no job carries moves nothing');
+        $this->assertSame(2, $jobs->renamePrinter($old, $new));
+        $this->assertSame(0, $this->jobsNamed($old));
+        $this->assertSame(2, $this->jobsNamed($new));
+    }
+}

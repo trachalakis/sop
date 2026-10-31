@@ -9,7 +9,6 @@ use Domain\Entities\Printer;
 use Domain\Entities\PrintJob;
 use Domain\Enums\PrinterType;
 use Domain\Enums\PrintJobStatus;
-use ReflectionProperty;
 use Tests\Support\DatabaseTestCase;
 
 /**
@@ -20,9 +19,9 @@ use Tests\Support\DatabaseTestCase;
 final class PrinterHealthColumnsTest extends DatabaseTestCase
 {
     /**
-     * `Printer` types its properties and leaves them uninitialised until set, and `setHasReceiptPrinter()` assigns a
-     * dynamic property rather than `isReceiptPrinter`, so no setter can initialise it. The fixture sets it by
-     * reflection, because a flush reads every column and would throw on the uninitialised one.
+     * `Printer` types its properties and leaves them uninitialised until set, and a flush reads every column and
+     * would throw on an uninitialised one, so the fixture sets `isReceiptPrinter` through `setIsReceiptPrinter()` --
+     * the setter that replaced `setHasReceiptPrinter()`, which assigned a dynamic property instead.
      */
     private function printer(string $name): Printer
     {
@@ -31,7 +30,7 @@ final class PrinterHealthColumnsTest extends DatabaseTestCase
         $printer->setIsActive(true);
         $printer->setPrinterAddress('10.0.0.1');
         $printer->setPrinterType(PrinterType::SDP);
-        (new ReflectionProperty(Printer::class, 'isReceiptPrinter'))->setValue($printer, false);
+        $printer->setIsReceiptPrinter(false);
 
         return $printer;
     }

@@ -285,6 +285,38 @@ class PrintJobsRepository extends EntityRepository
 		];
 	}
 
+	/**
+	 * Move this printer's whole queue onto its new name, and report how many rows moved.
+	 *
+	 * `print_jobs.printer` holds the NAME with no foreign key, and a device's SDP `ID` must equal that name for
+	 * `/printers/sdp` to recognise it (spec 2026-10-30-printers-page-design 1.4). So a rename that touched only the
+	 * `printers` row would leave the queue addressed to a printer that answers to nothing: never handed out, never
+	 * failed by the retry ceiling, and invisible to every screen. The caller runs this inside the SAME transaction
+	 * as the name change, so the two cannot half-happen.
+	 *
+	 * **The match is exact, and that is load-bearing.** A bound parameter compares the whole string, so
+	 * `label-x2` and `label-x ` are different printers rather than variants of `label-x`. Written as a prefix or a
+	 * LIKE it would sweep a neighbour's queue onto this printer's new name, which no screen would ever show.
+	 *
+	 * **Why it cannot interleave destructively with a poll.** `/printers/sdp` selects a candidate by name but
+	 * CLAIMS it with `claim()`, a conditional UPDATE on `id` -- not on the name. So a poll that selected rows under
+	 * the old name and reaches its claim after this statement commits still claims the same ROW, and prints the
+	 * same job, under whichever name the row now carries; it cannot claim a job twice and cannot lose one. The one
+	 * real consequence is physical and outside the database: the device keeps its old `ID` until the owner
+	 * reconfigures it, which is what the rename dialog warns about, naming the new value.
+	 *
+	 * Raw SQL rather than DQL: this is a bulk UPDATE over a column with no entity relation, and any PrintJob the
+	 * caller's unit of work happens to hold is a display row the response rebuilds from the database anyway.
+	 */
+	public function renamePrinter(string $old, string $new): int
+	{
+		return (int) $this->getEntityManager()->getConnection()->executeStatement(
+			'UPDATE print_jobs SET printer = :new WHERE printer = :old',
+			['new' => $new, 'old' => $old],
+			['new' => Types::STRING, 'old' => Types::STRING],
+		);
+	}
+
 	private function inFlightCutoff(DateTimeImmutable $now): DateTimeImmutable
 	{
 		return $now->modify('-' . PrintJobRetry::IN_FLIGHT_SECONDS . ' seconds');

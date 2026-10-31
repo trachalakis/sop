@@ -25,7 +25,6 @@ use Domain\Enums\PrinterRole;
 use Domain\Enums\PrinterType;
 use Domain\Services\CategoryRouting;
 use ReflectionMethod;
-use ReflectionProperty;
 use Tests\Support\ApiTestCase;
 
 /**
@@ -60,8 +59,9 @@ final class CategoryRoutingTest extends ApiTestCase
     }
 
     /**
-     * A printer of this install's shape. `isReceiptPrinter` is set by reflection: setHasReceiptPrinter() assigns a
-     * dynamic property (spec 1.6), so no setter can initialise the typed one.
+     * A printer of this install's shape. `isReceiptPrinter` goes through `setIsReceiptPrinter()`, which replaced
+     * `setHasReceiptPrinter()` (spec 1.6: that one assigned a dynamic property), and is set before setRole(),
+     * which reads it.
      */
     private function printer(bool $active = true, bool $receipt = false, bool $utility = false, PrinterRole $role = PrinterRole::kitchen): Printer
     {
@@ -71,7 +71,7 @@ final class CategoryRoutingTest extends ApiTestCase
         $printer->setPrinterAddress('10.0.0.1');
         $printer->setPrinterType(PrinterType::SDP);
         $printer->setIsUtilityPrinter($utility);
-        (new ReflectionProperty(Printer::class, 'isReceiptPrinter'))->setValue($printer, $receipt);
+        $printer->setIsReceiptPrinter($receipt);
         $printer->setRole($role);
         $this->em->persist($printer);
 

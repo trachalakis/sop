@@ -1,0 +1,126 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Application\Actions\Admin\Api\Printers;
+
+use Application\Http\JsonResponse;
+use Domain\Entities\MenuSection;
+use Domain\Entities\Printer;
+use Domain\Services\CategoryRouting;
+use Psr\Http\Message\ResponseInterface as Response;
+use Psr\Http\Message\ServerRequestInterface as Request;
+use Throwable;
+
+/**
+ * `DELETE /admin/api/printers/{id}`: remove a printer, once removing it loses nothing (spec
+ * 2026-10-30-printers-page-design 1.4).
+ *
+ * **Refused with 409 while the printer has pending or failed jobs.** `print_jobs.printer` holds the NAME with no
+ * foreign key, so nothing in the database refuses this and no screen would ever show what it cost: deleting
+ * `Receipts` on this install today would strand 24 rows naming a printer that no longer exists. The owner clears
+ * the queue or deactivates the printer first — deactivating is the point of the Active flag, and a parked printer
+ * keeps its history. Completed jobs do not hold it: a completed job is a record of something that already printed.
+ *
+ * **When it does proceed it clears `menu_items_printers` in the same transaction**, because there is no foreign key
+ * to do it either. A routing row that outlived its printer is invisible and permanent: `CategoryRouting` preserves
+ * every route outside the set a caller governs, so nothing would ever remove it, and `getEffectivePrinters()`
+ * would keep handing the composer an id that loads nothing. (`menu_sections_printers` has real foreign keys and
+ * cascades on its own.)
+ *
+ * The response says what it cost: how many routing rows went, and how many categories are left with no printer at
+ * all. The design file's *"Categories routed here will fall back to X"* cannot be honoured — spec 0.2 excludes the
+ * fallback printer entirely — so the dialog says that those categories' items will print NOWHERE until they are
+ * re-routed, which is the truth.
+ */
+final class DeletePrinter
+{
+    public function __construct(
+        private PrinterApiSupport $support,
+        private ListPrinters $list
+    ) {
+    }
+
+    public function __invoke(Request $request, Response $response, array $args = []): Response
+    {
+        $printer = $this->support->printerOr404((string) ($args['id'] ?? ''));
+        if ($printer === null) {
+            return JsonResponse::error($response, 404, 'not_found', 'Ο εκτυπωτής δεν βρέθηκε');
+        }
+
+        $queued = $this->support->jobs()->countFor($printer->getName());
+        if ($queued['pending'] > 0 || $queued['failed'] > 0) {
+            return JsonResponse::error(
+                $response,
+                409,
+                'conflict',
+                sprintf(
+                    'Ο εκτυπωτής έχει %d εκκρεμείς και %d αποτυχημένες εκτυπώσεις — δείτε τις στις Εκτυπώσεις και καθαρίστε την ουρά ή απενεργοποιήστε τον εκτυπωτή',
+                    $queued['pending'],
+                    $queued['failed']
+                ),
+                // The two numbers as well as the sentence: the drawer offers "open the queue" beside the message
+                // and needs them separately. `fields` is the only slot the error body has for them.
+                ['pending' => (string) $queued['pending'], 'failed' => (string) $queued['failed']]
+            );
+        }
+
+        // Counted BEFORE the delete: afterwards no row says which categories were routed here.
+        $orphaned = $this->orphanedCategories($printer);
+
+        $connection = $this->support->em()->getConnection();
+        $connection->beginTransaction();
+        try {
+            $cleared = (int) $connection->executeStatement(
+                'DELETE FROM menu_items_printers WHERE station_id = ?',
+                [$printer->getId()]
+            );
+            $this->support->em()->remove($printer);
+            $this->support->em()->flush();
+            $connection->commit();
+        } catch (Throwable $e) {
+            if ($connection->isTransactionActive()) {
+                $connection->rollBack();
+            }
+
+            throw $e;
+        }
+        // After the commit, and through the shared flush, which is where APCu is cleared: a clear before the
+        // commit would let a waiter app refill the 12-hour cache from state the commit has not made true yet, and
+        // the floor would keep printing to a printer that is gone. Nothing is left to write, so this flush issues
+        // no statement -- it is here because every printer write clears the cache in one place.
+        $this->support->flush();
+
+        return JsonResponse::ok($response, $this->list->payload() + [
+            'clearedRoutes' => $cleared,
+            'orphanedCategories' => $orphaned,
+        ]);
+    }
+
+    /**
+     * How many categories routed here are left with no printer at all once this one is gone.
+     *
+     * A different number from how many route here, and the one the removal dialog needs: a category that also
+     * routes to another printer keeps printing. Read through `CategoryRouting`, the one owner of category ->
+     * printer routing, so this cannot form a second opinion about which table routes — it is `menu_items_printers`,
+     * and only non-archived items count.
+     */
+    private function orphanedCategories(Printer $printer): int
+    {
+        $orphaned = 0;
+        foreach ($this->support->routing()->sectionsForPrinter($printer) as $section) {
+            /** @var MenuSection $section */
+            $others = 0;
+            foreach (CategoryRouting::routesOf($section) as $routed) {
+                if ($routed->getId() !== $printer->getId()) {
+                    $others++;
+                }
+            }
+            if ($others === 0) {
+                $orphaned++;
+            }
+        }
+
+        return $orphaned;
+    }
+}

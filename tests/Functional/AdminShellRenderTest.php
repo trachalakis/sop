@@ -38,9 +38,15 @@ final class AdminShellRenderTest extends TestCase
         $this->assertStringNotContainsString('bootstrap', $html);
     }
 
+    /**
+     * The specimen is `print_jobs.twig`, a legacy page that is still REACHABLE: `/admin/print-jobs` renders it.
+     * It used to be `printers.twig`, which the Printers page replaced in place — that template was reachable from
+     * no action once the legacy create/update/delete routes were retired, and a test is the wrong reason to keep a
+     * dead file alive, so it was deleted and this moved here.
+     */
     public function test_legacy_skeleton_keeps_bootstrap_and_uses_shared_shell(): void
     {
-        $html = $this->twig->fetch('admin/printers.twig', ['menus' => [], 'printers' => []]);
+        $html = $this->twig->fetch('admin/print_jobs.twig', ['menus' => []]);
 
         $this->assertStringContainsString('bootstrap@5.3.3/dist/css/bootstrap.min.css', $html);
         $this->assertStringContainsString('class="bo-sidebar', $html);

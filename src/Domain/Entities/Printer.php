@@ -143,9 +143,26 @@ class Printer
         $this->name = $name;
     }
 
-    public function setHasReceiptPrinter(bool $hasReceiptPrinter): void
+    /**
+     * Whether this printer prints bills, which is the one legacy boolean a role genuinely backs.
+     *
+     * It replaces `setHasReceiptPrinter()`, which assigned `$this->hasReceiptPrinter` -- a DYNAMIC property, not
+     * the typed one -- so `isReceiptPrinter` stayed uninitialised, Doctrine sent NULL into `is_receipt_printer NOT
+     * NULL` and every `/admin/printers/create` was a 500 (spec 2026-10-30-printers-page-design 1.6).
+     *
+     * **Call it before the first setRole(), and on a new printer call it at all.** `setRole()` and `getRole()` both
+     * READ this property, so on a bare `new Printer()` they throw on an uninitialised property rather than
+     * answering; the write path (`Api\Printers\PrinterInput`) sets the boolean first for exactly that reason.
+     *
+     * It never touches `is_utility_printer`, and nothing may derive that flag from a role: the shopping-lists app
+     * picks its printer with it (ShoppingListsApp\UpdateShoppingList.php:57-58) and the live `Pass` is the one it
+     * finds. `PrinterInput` is the only writer of this pair, and it keeps `role = bill` iff this boolean; a row
+     * that disagrees -- written by a legacy page, or before the column existed -- is still reported legally,
+     * because getRole() reads the boolean rather than the column.
+     */
+    public function setIsReceiptPrinter(bool $isReceiptPrinter): void
     {
-        $this->hasReceiptPrinter = $hasReceiptPrinter;
+        $this->isReceiptPrinter = $isReceiptPrinter;
     }
 
     public function setIsActive(bool $isActive): void

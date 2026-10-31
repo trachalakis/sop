@@ -18,7 +18,10 @@ use Application\Actions\Admin\Api\Languages\DeleteLanguage as ApiDeleteLanguage;
 use Application\Actions\Admin\Api\Languages\ListLanguages as ApiListLanguages;
 use Application\Actions\Admin\Api\Languages\SetDefaultLanguage as ApiSetDefaultLanguage;
 use Application\Actions\Admin\Api\Languages\UpdateLanguage as ApiUpdateLanguage;
+use Application\Actions\Admin\Api\Printers\CreatePrinter as ApiCreatePrinter;
+use Application\Actions\Admin\Api\Printers\DeletePrinter as ApiDeletePrinter;
 use Application\Actions\Admin\Api\Printers\ListPrinters as ApiListPrinters;
+use Application\Actions\Admin\Api\Printers\UpdatePrinter as ApiUpdatePrinter;
 use Application\Actions\Admin\Api\Reports\ExportReport as ApiExportReport;
 use Application\Actions\Admin\Api\Reports\ListReport as ApiListReport;
 use Application\Actions\Admin\Api\Strings\ListStrings as ApiListStrings;
@@ -75,11 +78,9 @@ use Application\Actions\Admin\UnassignWorkShift;
 use Application\Actions\Admin\WorkSchedule;
 use Application\Actions\Admin\Permissions;
 use Application\Actions\Admin\Roles;
-use Application\Actions\Admin\CreatePrinter;
 use Application\Actions\Admin\CreatePrintJob;
 use Application\Actions\Admin\CreateScan;
 use Application\Actions\Admin\DeleteOrder;
-use Application\Actions\Admin\DeletePrinter;
 use Application\Actions\Admin\DeletePrintJob;
 use Application\Actions\Admin\DeleteScan;
 use Application\Actions\Admin\GraphQl;
@@ -106,7 +107,6 @@ use Application\Actions\ShoppingListsApp\SaveShoppingList as ShoppingListsAppSav
 use Application\Actions\Admin\Suppliers;
 use Application\Actions\Admin\Supplies;
 use Application\Actions\Admin\Tables;
-use Application\Actions\Admin\UpdatePrinter;
 use Application\Actions\Admin\UpdatePrintJob;
 use Application\Actions\Admin\UpdateScan;
 use Application\Actions\ShoppingListsApp\UpdateShoppingList as ShoppingListsAppUpdateShoppingList;
@@ -234,8 +234,12 @@ return function (App $app, $container) {
         $group->get('/api/reports/export', ApiExportReport::class);
         $group->get('/api/reports', ApiListReport::class);
 
-        // JSON API — Printers (read only in this sub-project; the writes land with the editor)
+        // JSON API — Printers. The write paths are matched by the same stored permission path as the read one
+        // (`admin/api/printers` is an unanchored regex), so they need no permission row of their own.
         $group->get('/api/printers', ApiListPrinters::class);
+        $group->post('/api/printers', ApiCreatePrinter::class);
+        $group->put('/api/printers/{id:[0-9]+}', ApiUpdatePrinter::class);
+        $group->delete('/api/printers/{id:[0-9]+}', ApiDeletePrinter::class);
 
         // JSON API — Staff
         $group->get('/api/staff', ApiListStaff::class);
@@ -320,9 +324,6 @@ return function (App $app, $container) {
         $group->get('/printers', Printers::class);
         $group->get('/printers/requests', PrinterRequests::class);
         $group->get('/printers/requests/data', PrinterRequestsData::class);
-        $group->map(['GET', 'POST'], '/printers/create', CreatePrinter::class);
-        $group->map(['GET', 'POST'], '/printers/update', UpdatePrinter::class);
-        $group->get('/printers/delete', DeletePrinter::class);
         $group->get('/print-jobs', PrintJobs::class);
         $group->post('/print-jobs/create', CreatePrintJob::class);
         $group->map(['GET', 'POST'], '/print-jobs/update', UpdatePrintJob::class);

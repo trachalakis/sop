@@ -101,9 +101,9 @@ final class SdpQueueTest extends DatabaseTestCase
         $printer->setIsActive(true);
         $printer->setPrinterAddress('10.0.0.1');
         $printer->setPrinterType(PrinterType::SDP);
-        // Printer::setHasReceiptPrinter() assigns a dynamic property, not isReceiptPrinter, so no setter can initialise
-        // it, and a flush reads every column and would throw on the uninitialised one.
-        (new ReflectionProperty(Printer::class, 'isReceiptPrinter'))->setValue($printer, false);
+        // A flush reads every column and would throw on an uninitialised one. setIsReceiptPrinter() is the setter that replaced setHasReceiptPrinter() (which assigned a dynamic
+        // property and left the typed one uninitialised, so a flush sent NULL into is_receipt_printer NOT NULL).
+        $printer->setIsReceiptPrinter(false);
         $this->em->persist($printer);
         $this->em->flush();
 

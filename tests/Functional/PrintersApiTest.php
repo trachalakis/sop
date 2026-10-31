@@ -21,7 +21,6 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\Events;
 use PHPUnit\Framework\ExpectationFailedException;
 use Throwable;
-use ReflectionProperty;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Response;
 use Slim\Views\Twig;
@@ -103,8 +102,9 @@ final class PrintersApiTest extends ApiTestCase
      * A printer of this install's shape, named `label-<8 hex>`.
      *
      * `$lead` is the first of those hex digits, so a test can pin an order without depending on how the database
-     * collates the rest. `isReceiptPrinter` is set by reflection: setHasReceiptPrinter() assigns a dynamic
-     * property, so no setter can initialise the typed one and a flush would throw on it.
+     * collates the rest. `isReceiptPrinter` is written through `setIsReceiptPrinter()`, which replaced
+     * `setHasReceiptPrinter()` -- that one assigned a dynamic property, so the typed one stayed uninitialised and a
+     * flush sent NULL into a NOT NULL column -- and it is called BEFORE setRole(), which reads it.
      *
      * The two contact times take a string for a test that only cares which state it lands in, or an INSTANT for
      * one that asserts the published timestamp: that test has to hold the instant it seeded rather than recompute
@@ -126,7 +126,7 @@ final class PrintersApiTest extends ApiTestCase
         $printer->setPrinterAddress('10.0.0.1');
         $printer->setPrinterType(PrinterType::SDP);
         $printer->setIsUtilityPrinter(false);
-        (new ReflectionProperty(Printer::class, 'isReceiptPrinter'))->setValue($printer, $receipt);
+        $printer->setIsReceiptPrinter($receipt);
         $printer->setRole($role);
         $printer->setLastPollAt(is_string($lastPollAt) ? $this->now($lastPollAt) : $lastPollAt);
         $printer->setLastSeenAt(is_string($lastSeenAt) ? $this->now($lastSeenAt) : $lastSeenAt);

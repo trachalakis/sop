@@ -219,12 +219,20 @@ final class AdminRoutesTest extends TestCase
      * The printers surface. The new page **is** `/admin/printers`, so the legacy list action was replaced in place
      * and nothing redirects (spec 2026-10-30-printers-page-design 1.8): the path resolves to the Vue page action
      * itself. The API test calls `ListPrinters` through the container, so a wrong path or verb here would ship
-     * green. The legacy create / update / delete routes are deliberately still registered; the editor retires them.
+     * green.
      */
     public function test_the_printers_page_takes_the_legacy_path_and_the_api_is_pinned(): void
     {
         $routes = $this->routes();
-        foreach (['GET /admin/printers', 'GET /admin/api/printers', 'GET /admin/printers/requests', 'GET /admin/print-jobs'] as $kept) {
+        foreach ([
+            'GET /admin/printers',
+            'GET /admin/api/printers',
+            'POST /admin/api/printers',
+            'PUT /admin/api/printers/{id:[0-9]+}',
+            'DELETE /admin/api/printers/{id:[0-9]+}',
+            'GET /admin/printers/requests',
+            'GET /admin/print-jobs',
+        ] as $kept) {
             $this->assertContains($kept, $routes);
         }
 
@@ -235,6 +243,44 @@ final class AdminRoutesTest extends TestCase
             }
         }
         $this->assertSame([PrintersPage::class], $callables, 'one GET route, and it is the Vue page action');
+    }
+
+    /**
+     * The legacy printer editors are gone for EVERY verb, so a bookmarked form cannot reach an action.
+     *
+     * `/admin/printers/create` was a 500 on submission (it called a setter that assigned a dynamic property, so
+     * `is_receipt_printer NOT NULL` got NULL) and hard-coded `'0.0.0.0'` as every printer's address;
+     * `/admin/printers/update` let the name be edited with nothing moving the queue it addresses, and
+     * `/admin/printers/delete` removed a printer on a GET — no confirmation, no queue check, and no cleanup of the
+     * `menu_items_printers` rows that have no foreign key to clean them (spec 1.4, 1.6). The JSON API replaces all
+     * three, so these paths must not resolve at all: this goes through the router itself, not a list of patterns.
+     */
+    public function test_the_legacy_printer_editor_routes_are_gone_for_every_verb(): void
+    {
+        $resolver = $this->app()->getRouteResolver();
+        foreach (['/admin/printers/create', '/admin/printers/update', '/admin/printers/delete'] as $path) {
+            foreach (['GET', 'POST', 'PUT', 'DELETE'] as $method) {
+                $this->assertSame(
+                    RoutingResults::NOT_FOUND,
+                    $resolver->computeRoutingResults($path, $method)->getRouteStatus(),
+                    "$method $path"
+                );
+            }
+        }
+        // The checks above can only fail if they can see routes that are there: the page and the two legacy
+        // printer pages that survive the sweep must still resolve.
+        foreach (['/admin/printers', '/admin/printers/requests', '/admin/print-jobs'] as $path) {
+            $this->assertSame(
+                RoutingResults::FOUND,
+                $resolver->computeRoutingResults($path, 'GET')->getRouteStatus(),
+                "GET $path"
+            );
+        }
+        foreach ($this->routes() as $route) {
+            foreach (['/admin/printers/create', '/admin/printers/update', '/admin/printers/delete'] as $pattern) {
+                $this->assertStringEndsNotWith(' ' . $pattern, $route, "$pattern should be gone (any method)");
+            }
+        }
     }
 
     /** Asserts a 302 and returns its Location. */

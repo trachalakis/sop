@@ -12,8 +12,9 @@ use ReflectionProperty;
 
 /**
  * Pure unit (spec 2026-10-30-printers-page-design 1.1). `role` is a label: it never writes either legacy boolean, and
- * `bill` agrees with `is_receipt_printer` in both directions. `Printer` has no setter for `isReceiptPrinter`
- * (`setHasReceiptPrinter()` assigns a dynamic property), so the fixture sets both booleans by reflection.
+ * `bill` agrees with `is_receipt_printer` in both directions. The fixture writes `isReceiptPrinter` through
+ * `setIsReceiptPrinter()`, which replaced `setHasReceiptPrinter()` -- that one assigned a dynamic property, so the
+ * typed one stayed uninitialised. Reflection is still how the stored `role` is READ, past getRole()'s projection.
  */
 final class PrinterRoleTest extends TestCase
 {
@@ -26,7 +27,8 @@ final class PrinterRoleTest extends TestCase
     private function printer(bool $receipt, bool $utility, PrinterRole $stored = PrinterRole::kitchen): Printer
     {
         $printer = new Printer();
-        (new ReflectionProperty(Printer::class, 'isReceiptPrinter'))->setValue($printer, $receipt);
+        // Before setRole(), which reads it: on a bare new Printer() the property is uninitialised.
+        $printer->setIsReceiptPrinter($receipt);
         $printer->setIsUtilityPrinter($utility);
         $printer->setRole($stored);
 
