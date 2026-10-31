@@ -82,7 +82,8 @@ final class PrinterSerializer
 
     /**
      * What this printer prints: the fixed bill line for a `bill` printer, else the names of the categories routed
-     * to it, in the order the inverse lookup gave them (by section position).
+     * to it, in the order the inverse lookup gave them — by section position and then id, which is the order the
+     * owner arranged the menu in rather than the order the join happened to return.
      *
      * @param MenuSection[] $routes
      * @return list<string>
@@ -102,10 +103,16 @@ final class PrinterSerializer
     }
 
     /**
-     * A category's name in the default language, which is where the Menus page makes a name mandatory. A section
-     * named in some other language only -- which predates that rule -- is listed under that name rather than
-     * dropped: a route the owner cannot see is worse than one labelled in the wrong language. The last resort is
-     * the id, never an empty chip the owner cannot connect to anything.
+     * A category's name in the default language, which is where the Menus page makes a name mandatory. One named
+     * in some other language only is listed under that name rather than dropped -- a route the owner cannot see is
+     * worse than one labelled in the wrong language -- and one named nowhere by its id, never as an empty chip
+     * that connects to nothing.
+     *
+     * The fallbacks are reachable without being live shapes: `menu_section_translations.name` is NOT NULL and
+     * every live section is named, but a language added after a section was written has an EMPTY name for it until
+     * someone types one, and the empty string is what the Menus page saves meanwhile. Only emptiness is tested
+     * for: a NULL in that column could not be read as one, because the property is typed `string` and Doctrine
+     * leaves such a property uninitialised rather than null (the shape `PrintJob::hasCreatedAt()` exists for).
      */
     private static function nameOf(MenuSection $section, ?Language $default): string
     {
@@ -115,7 +122,7 @@ final class PrinterSerializer
         }
 
         foreach ($section->getTranslations() as $translation) {
-            if ($translation->getName() !== null && $translation->getName() !== '') {
+            if ($translation->getName() !== '') {
                 return $translation->getName();
             }
         }

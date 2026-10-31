@@ -18,6 +18,9 @@ use Domain\Enums\PrinterType;
 use Domain\Enums\PrintJobStatus;
 use Domain\Services\ApcuCache;
 use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\ORM\Events;
+use PHPUnit\Framework\ExpectationFailedException;
+use Throwable;
 use ReflectionProperty;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Response;
@@ -37,9 +40,15 @@ use Tests\Support\ApiTestCase;
  * states apart; and all 37 live failures are months old, so none of them is retryable and a fixture copied from
  * them could not tell `failed` from `retryable`.
  *
- * `payload()` clears the EntityManager first, so every assertion is against entities hydrated from the database
- * exactly as a real request hydrates them -- which is what makes the published `lastSeenAt` a claim about a zone
- * round trip rather than about the object this test happens to hold.
+ * `payload()` clears the EntityManager first, so every assertion is against entities HYDRATED from the database
+ * rather than against the objects this test happens to hold. That is a hydration round trip and nothing more: the
+ * database session runs in `Europe/Athens` on this install (.ddev/config.yaml), so a `timestamptz` comes back in
+ * the same zone the serializer converts to and the conversion is an identity. `sessionZone('UTC')` is what makes
+ * the zone leg real, and the one test that asserts a timestamp uses it.
+ *
+ * Every instant a test asserts on is captured in a variable and never recomputed at assert time: seeding, a
+ * flush, an `em->clear()` and the whole endpoint run between the two, so a second `now('-1 hour')` would redden
+ * the run that straddles a wall-clock second.
  */
 final class PrintersApiTest extends ApiTestCase
 {
@@ -75,18 +84,38 @@ final class PrintersApiTest extends ApiTestCase
     }
 
     /**
+     * Run the rest of this test with the database session in `$zone`.
+     *
+     * The install's session zone is `Europe/Athens` (.ddev/config.yaml), the same zone the page builds its "now"
+     * in, so a `timestamptz` hydrates in the zone the serializer converts to and the conversion cannot be seen to
+     * do anything. Under UTC it can: the same instant hydrates two or three hours off the Athens wall clock, and
+     * only the conversion puts it back.
+     *
+     * `SET LOCAL` is scoped to the transaction DatabaseTestCase opened and rolled back, so this cannot leak into
+     * another test through the shared connection. The zone name is a literal from this file, never user input.
+     */
+    private function sessionZone(string $zone): void
+    {
+        $this->em->getConnection()->executeStatement("SET LOCAL TIME ZONE '" . $zone . "'");
+    }
+
+    /**
      * A printer of this install's shape, named `label-<8 hex>`.
      *
      * `$lead` is the first of those hex digits, so a test can pin an order without depending on how the database
      * collates the rest. `isReceiptPrinter` is set by reflection: setHasReceiptPrinter() assigns a dynamic
      * property, so no setter can initialise the typed one and a flush would throw on it.
+     *
+     * The two contact times take a string for a test that only cares which state it lands in, or an INSTANT for
+     * one that asserts the published timestamp: that test has to hold the instant it seeded rather than recompute
+     * it after the endpoint has run.
      */
     private function printer(
         bool $active = true,
         bool $receipt = false,
         PrinterRole $role = PrinterRole::kitchen,
-        ?string $lastPollAt = null,
-        ?string $lastSeenAt = null,
+        DateTimeImmutable|string|null $lastPollAt = null,
+        DateTimeImmutable|string|null $lastSeenAt = null,
         ?string $lastStatus = null,
         ?string $lastError = null,
         string $lead = '7',
@@ -99,8 +128,8 @@ final class PrintersApiTest extends ApiTestCase
         $printer->setIsUtilityPrinter(false);
         (new ReflectionProperty(Printer::class, 'isReceiptPrinter'))->setValue($printer, $receipt);
         $printer->setRole($role);
-        $printer->setLastPollAt($lastPollAt === null ? null : $this->now($lastPollAt));
-        $printer->setLastSeenAt($lastSeenAt === null ? null : $this->now($lastSeenAt));
+        $printer->setLastPollAt(is_string($lastPollAt) ? $this->now($lastPollAt) : $lastPollAt);
+        $printer->setLastSeenAt(is_string($lastSeenAt) ? $this->now($lastSeenAt) : $lastSeenAt);
         $printer->setLastStatus($lastStatus);
         $printer->setLastError($lastError);
         $this->em->persist($printer);
@@ -130,11 +159,11 @@ final class PrintersApiTest extends ApiTestCase
         return $job;
     }
 
-    /** A section of its own menu, with one item routed to each of `$printers`. */
-    private function section(string $name, array $printers = [], array $mirror = []): MenuSection
+    /** A section of its own menu, at `$position`, with one item routed to each of `$printers`. */
+    private function section(string $name, array $printers = [], array $mirror = [], int $position = 1): MenuSection
     {
         $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
-        $section = MenuEntitiesTest::makeSection($this->em, $menu, $name, 1);
+        $section = MenuEntitiesTest::makeSection($this->em, $menu, $name, $position);
         $item = MenuEntitiesTest::makeItem($this->em, $section, $name . ' item', 5.0, 1);
         if ($printers !== []) {
             $item->setPrinters(new ArrayCollection($printers));
@@ -210,8 +239,12 @@ final class PrintersApiTest extends ApiTestCase
      */
     public function test_never_seen_is_distinct_from_not_seen(): void
     {
+        // In UTC, so the published timestamp is a claim about the serializer's zone conversion and not about a
+        // session that happens to agree with it: without the conversion the wall clock below is two hours out.
+        $this->sessionZone('UTC');
+        $anHourAgo = $this->now('-1 hour');
         $neverSeen = $this->printer();
-        $notSeen = $this->printer(lastSeenAt: '-1 hour');
+        $notSeen = $this->printer(lastSeenAt: $anHourAgo);
 
         $rows = $this->rows();
         $never = $rows[$neverSeen->getName()];
@@ -220,21 +253,26 @@ final class PrintersApiTest extends ApiTestCase
         $this->assertNotSame($never['health'], $not['health'], 'never contacted is not the same as gone quiet');
         $this->assertSame('neverSeen', $never['health']);
         $this->assertSame('notSeen', $not['health']);
-        // And the fact under the judgement, in the zone the page shows it in.
+        // And the fact under the judgement, on the Athens wall clock the page shows, read out of a UTC session.
         $this->assertNull($never['lastSeenAt'], 'a printer we have never heard from has no last contact');
-        $this->assertSame($this->now('-1 hour')->format('Y-m-d H:i:s'), $not['lastSeenAt']);
+        $this->assertSame($anHourAgo->format('Y-m-d H:i:s'), $not['lastSeenAt']);
     }
 
-    /** The newer of the two contact columns, whichever it is: one definition of "last seen" (PrinterHealth). */
+    /**
+     * The newer of the two contact columns, whichever one it is: one definition of "last seen" (PrinterHealth).
+     * Left in the install's own session zone, so the pair of tests shows the answer does not depend on it.
+     */
     public function test_last_seen_is_the_newer_of_the_poll_and_the_status_report(): void
     {
-        $polledLast = $this->printer(lastPollAt: '-2 minutes', lastSeenAt: '-9 minutes');
-        $reportedLast = $this->printer(lastPollAt: '-9 minutes', lastSeenAt: '-2 minutes');
+        $recently = $this->now('-2 minutes');
+        $earlier = $this->now('-9 minutes');
+        $polledLast = $this->printer(lastPollAt: $recently, lastSeenAt: $earlier);
+        $reportedLast = $this->printer(lastPollAt: $earlier, lastSeenAt: $recently);
 
         $rows = $this->rows();
 
-        $this->assertSame($this->now('-2 minutes')->format('Y-m-d H:i:s'), $rows[$polledLast->getName()]['lastSeenAt']);
-        $this->assertSame($this->now('-2 minutes')->format('Y-m-d H:i:s'), $rows[$reportedLast->getName()]['lastSeenAt']);
+        $this->assertSame($recently->format('Y-m-d H:i:s'), $rows[$polledLast->getName()]['lastSeenAt']);
+        $this->assertSame($recently->format('Y-m-d H:i:s'), $rows[$reportedLast->getName()]['lastSeenAt']);
     }
 
     // ---------------------------------------------------------------- role
@@ -322,6 +360,24 @@ final class PrintersApiTest extends ApiTestCase
         $this->assertFalse($this->em->find(PrintJob::class, $pending->getId())->isRetryable($now), 'a pending job is not a retry');
     }
 
+    /**
+     * A failure whose age is unknown is not offered a retry. `print_jobs.created_at` is NULLABLE although the
+     * entity types it non-nullable, so such a row cannot be shown to be inside the queue's age bound -- and
+     * `PrintJob::isRetryable()` refuses it for exactly that reason. It is still counted as the failure it is.
+     *
+     * No live row has a NULL there, so this one is inserted in SQL: the entity cannot express it.
+     */
+    public function test_a_failure_with_no_creation_time_counts_as_failed_but_never_as_retryable(): void
+    {
+        $printer = $this->printer();
+        $this->em->getConnection()->executeStatement(
+            "INSERT INTO print_jobs (created_at, printer, status, xml, attempts) VALUES (NULL, ?, 'failed', '<x/>', 0)",
+            [$printer->getName()]
+        );
+
+        $this->assertSame(['pending' => 0, 'failed' => 1, 'retryable' => 0], $this->row($printer)['queued']);
+    }
+
     // ---------------------------------------------------------------- order
 
     public function test_the_list_is_ordered_by_name(): void
@@ -364,6 +420,52 @@ final class PrintersApiTest extends ApiTestCase
         $this->assertSame([$this->sectionName($routed)], $names);
         $this->assertNotContains($this->sectionName($mirroredOnly), $names, 'the mirror does not route');
         $this->assertNotContains($this->sectionName($elsewhere), $names);
+    }
+
+    /**
+     * In the order `sectionsForPrinter()` gives them, which is by section position and then id -- the order the
+     * owner arranged the menu in, not the order the join happened to return. Two categories, so the claim has a
+     * fixture that can fail it.
+     */
+    public function test_the_route_names_follow_the_section_order(): void
+    {
+        $printer = $this->printer();
+        $second = $this->section('Δεύτερο ' . bin2hex(random_bytes(2)), printers: [$printer], position: 9);
+        $first = $this->section('Πρώτο ' . bin2hex(random_bytes(2)), printers: [$printer], position: 1);
+
+        $this->assertSame(
+            [$this->sectionName($first), $this->sectionName($second)],
+            $this->row($printer)['routeNames'],
+            'position 1 before position 9, whichever was created first'
+        );
+    }
+
+    /**
+     * A category with no name in the default language is named by whatever language does name it, and one with no
+     * name at all by its id. `menu_section_translations.name` is NOT NULL and no live section is unnamed, but an
+     * empty string is reachable: a language added after a section was written has an empty name for it until
+     * someone types one. A route the owner cannot see is worse than one labelled in the wrong language, and an
+     * empty chip is worse than either.
+     */
+    public function test_a_category_with_no_default_language_name_is_still_named(): void
+    {
+        $printer = $this->printer();
+        $partly = $this->section('Μισό ' . bin2hex(random_bytes(2)), printers: [$printer], position: 1);
+        $nameless = $this->section('Ανώνυμο ' . bin2hex(random_bytes(2)), printers: [$printer], position: 2);
+
+        $other = $partly->getTranslationFor($this->otherLanguage());
+        $this->assertNotNull($other, 'the fixture names the section in a second language too');
+        $fallbackName = $other->getName();
+        $partly->getTranslationFor($this->defaultLanguage())->setName('');
+        foreach ($nameless->getTranslations() as $translation) {
+            $translation->setName('');
+        }
+        $this->em->flush();
+
+        $this->assertSame(
+            [$fallbackName, '#' . $nameless->getId()],
+            $this->row($printer)['routeNames']
+        );
     }
 
     /** A bill printer's Prints line is fixed copy, not a category list: `is_receipt_printer` genuinely backs it. */
@@ -415,7 +517,17 @@ final class PrintersApiTest extends ApiTestCase
 
     // ---------------------------------------------------------------- the page
 
-    /** @return array{template: string, data: array} what the page asked Twig to render */
+    /**
+     * What the page asked Twig to render, through a double.
+     *
+     * The double is here because the real render cannot succeed yet: the section has no Vite entry until Task 8,
+     * which the test below this one pins. It proves what the page itself decides -- the template, the three keys
+     * and that `props` IS the endpoint's payload -- and nothing about the HTML. It cannot show that the page does
+     * not redirect either: the status code it would read is the Response the double was handed back. That
+     * `/admin/printers` reaches this action at all is pinned in AdminRoutesTest.
+     *
+     * @return array{template: string, data: array}
+     */
     private function pageView(): array
     {
         $captured = [];
@@ -429,11 +541,43 @@ final class PrintersApiTest extends ApiTestCase
         );
 
         $action = new Printers($twig, $this->container->get(ListPrinters::class));
-        $response = $action((new ServerRequestFactory())->createServerRequest('GET', '/admin/printers'), new Response());
-
-        $this->assertSame(200, $response->getStatusCode(), 'the page renders; nothing redirects (spec 1.8)');
+        $action((new ServerRequestFactory())->createServerRequest('GET', '/admin/printers'), new Response());
 
         return $captured;
+    }
+
+    /**
+     * The page is **broken in the browser** until Task 8 adds `frontend/src/admin/sections/printers/main.js` and
+     * the Vite build runs: `bo_skeleton.twig` resolves the section's entry through `vite_asset()`, which throws
+     * naming the command to run. That is recorded here rather than only in a hand-off report, and this test is
+     * written to go RED the day the entry is built -- which is the day the real-render assertions (the mount
+     * point, the hashed `sections/printers-*.js`, the escaped props) belong here in its place.
+     *
+     * It is the manifest that decides, not the file on disk, so `npm run build` is part of what turns it red.
+     */
+    public function test_the_section_has_no_vite_entry_yet_so_the_shell_cannot_render(): void
+    {
+        try {
+            $this->container->get(Twig::class)->fetch('admin/bo_skeleton.twig', [
+                'siteName' => 'Test Site',
+                'currentUser' => null,
+                'menus' => [],
+                'section' => 'printers',
+                'pageTitle' => 'Εκτυπωτές',
+                'activeNavLink' => 'printers',
+                'props' => $this->container->get(ListPrinters::class)->payload(),
+            ]);
+            $this->fail(
+                'admin/bo_skeleton.twig rendered section "printers", so the Vite entry now exists: replace this '
+                . 'test with the real-render assertions its docblock describes.'
+            );
+        } catch (ExpectationFailedException $failure) {
+            throw $failure;
+        } catch (Throwable $thrown) {
+            // Twig wraps whatever a function throws, so the message is the assertion, not the class.
+            $this->assertStringContainsString('src/admin/sections/printers/main.js', $thrown->getMessage());
+            $this->assertStringContainsString('npm run build', $thrown->getMessage());
+        }
     }
 
     public function test_the_page_renders_the_vue_shell_with_the_endpoints_own_payload(): void
@@ -467,26 +611,54 @@ final class PrintersApiTest extends ApiTestCase
     // ---------------------------------------------------------------- what tasks 5-7 call
 
     /**
-     * The flush every printer write will end with. The cache clear belongs AFTER the commit: every waiter app
-     * reads the floor's printers and routes through `/admin/graph-ql?useCachedResults=true` with a 43,200-second
-     * TTL, and a reader in the window between a clear and its commit refills the cache from uncommitted state and
-     * keeps the old answer for up to 12 hours.
+     * The flush every printer write will end with, and **the order of its two steps**, which spec 1.8 calls the
+     * single most likely silent omission in this sub-project.
+     *
+     * Every waiter app reads the floor's printers and routes through `/admin/graph-ql?useCachedResults=true` with
+     * a 43,200-second TTL. A write that never clears APCu takes up to 12 hours to reach the floor; a write that
+     * clears it BEFORE the commit is worse than either, because a read landing in that window refills the cache
+     * from state the commit has not made true yet and the floor then prints to the old printer for those 12 hours
+     * with nothing on screen to say so.
+     *
+     * Both counts alone pass whichever order the two lines are in, so the order is read from inside the flush: a
+     * `postFlush` listener records how many clears had happened by the time the write reached the database. If the
+     * clear came first that number is already one higher. The listener is removed again because the container
+     * shares one EntityManager with the whole suite.
      */
-    public function test_the_shared_flush_commits_and_then_clears_the_graphql_cache(): void
+    public function test_the_shared_flush_writes_first_and_then_clears_the_graphql_cache(): void
     {
         $support = $this->container->get(PrinterApiSupport::class);
         $printer = $this->printer();
         $cache = $this->container->get(ApcuCache::class);
         $before = $cache->clears;
 
-        $printer->setPrinterAddress('10.9.9.9');
-        $support->flush();
+        $spy = new class ($cache) {
+            public ?int $clearsWhenWritten = null;
 
-        $this->assertSame($before + 1, $cache->clears, 'the APCu store is cleared');
+            public function __construct(private ApcuCache $cache)
+            {
+            }
+
+            public function postFlush(): void
+            {
+                $this->clearsWhenWritten = $this->cache->clears;
+            }
+        };
+
+        $printer->setPrinterAddress('10.9.9.9');
+        $this->em->getEventManager()->addEventListener(Events::postFlush, $spy);
+        try {
+            $support->flush();
+        } finally {
+            $this->em->getEventManager()->removeEventListener(Events::postFlush, $spy);
+        }
+
+        $this->assertSame($before, $spy->clearsWhenWritten, 'nothing was cleared before the write was issued');
+        $this->assertSame($before + 1, $cache->clears, 'and the clear followed it');
         $this->assertSame(
             '10.9.9.9',
             $this->em->getConnection()->fetchOne('SELECT printer_address FROM printers WHERE id = ?', [$printer->getId()]),
-            'and the change was written first'
+            'the write is in the database'
         );
     }
 

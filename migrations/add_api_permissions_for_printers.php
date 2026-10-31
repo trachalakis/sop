@@ -34,17 +34,10 @@ $targetPaths = ['/admin/printers', 'admin/api/printers', 'admin/api/printer-rout
 $splitRoles = fn(string $csv): array => array_values(array_filter(array_map('trim', explode(',', $csv))));
 
 $permissionRows = $pdo->query('SELECT path, allowed_roles FROM user_permissions')->fetchAll(PDO::FETCH_ASSOC);
-// Same matching rule as the Authorization middleware: the stored path is an unanchored regex.
-$rolesAllowedOn = function (string $path) use ($permissionRows, $splitRoles): array {
-    $allowed = [];
-    foreach ($permissionRows as $row) {
-        $regex = '/' . str_replace('/', '\/', $row['path']) . '/';
-        if (@preg_match($regex, $path) === 1) {
-            $allowed = array_merge($allowed, $splitRoles((string) $row['allowed_roles']));
-        }
-    }
-    return array_values(array_unique($allowed));
-};
+// The Authorization middleware's own matching rule, in the one place it is spelled for migrations, with a unit
+// test that holds it to the middleware's answers: see migrations/lib/permission_roles.php.
+$rule = require __DIR__ . '/lib/permission_roles.php';
+$rolesAllowedOn = fn(string $path): array => $rule($path, $permissionRows);
 
 // webmaster bypasses every check and is never stored in allowed_roles (the permission matrix refuses it there).
 $roles = array_values(array_diff($rolesAllowedOn($sourcePath), ['webmaster']));
