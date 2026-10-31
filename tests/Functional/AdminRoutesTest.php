@@ -299,8 +299,10 @@ final class AdminRoutesTest extends TestCase
      * from `/admin/` as well would let one period click mint `/admin/?period=week` — a second bookmarkable
      * address for the same screen, and two URLs the owner could share that disagree about what "home" is.
      *
-     * The house icon on every legacy admin page points at `/admin/` (`printers.twig`, `orders.twig`,
-     * `view_invoice.twig` and five more), so this is also what those links now reach.
+     * The house icon on every legacy admin page points at `/admin/` (`print_jobs.twig`, `orders.twig`,
+     * `view_invoice.twig` and five more), so this is also what those links now reach. It used to list
+     * `printers.twig`, which the printers write path deleted: that template was reachable from no action once the
+     * legacy editors were retired.
      */
     public function test_the_back_office_root_redirects_to_the_reports_page(): void
     {

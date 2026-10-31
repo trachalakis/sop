@@ -106,13 +106,21 @@ final class PrintersWriteApiTest extends ApiTestCase
         return $job;
     }
 
-    /** A section of its own menu with one item routed to each of `$printers`, and the mirror set to the same. */
-    private function section(string $name, array $printers): MenuSection
+    /**
+     * A section of its own menu with `$items` items, each routed to every one of `$printers`, and the mirror set to
+     * the same.
+     *
+     * `$items` is here because `menu_items_printers` holds one row per ITEM: with one item per section a row count
+     * and a category count are the same number, and the live table is 859 rows across 65 categories.
+     */
+    private function section(string $name, array $printers, int $items = 1): MenuSection
     {
         $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
         $section = MenuEntitiesTest::makeSection($this->em, $menu, $name, 1);
-        $item = MenuEntitiesTest::makeItem($this->em, $section, $name . ' item', 5.0, 1);
-        $item->setPrinters(new ArrayCollection($printers));
+        for ($i = 1; $i <= $items; $i++) {
+            $item = MenuEntitiesTest::makeItem($this->em, $section, $name . ' item ' . $i, 5.0, $i);
+            $item->setPrinters(new ArrayCollection($printers));
+        }
         $section->setPrinters(new ArrayCollection($printers));
         $this->em->flush();
 
@@ -354,6 +362,68 @@ final class PrintersWriteApiTest extends ApiTestCase
     }
 
     /**
+     * The limit is 64 CHARACTERS, as PostgreSQL counts a `varchar(64)` — not 64 bytes. Greek is the interface
+     * language of this install, so a rule written in bytes would refuse every name over about 32 letters while its
+     * message said 64, and the owner could not tell why.
+     *
+     * The fixture's own byte length is asserted, so the claim is read off it rather than assumed: this name is 64
+     * characters and more than 64 bytes, which is the only shape that can tell the two rules apart.
+     */
+    public function test_a_greek_name_is_measured_in_characters_not_bytes(): void
+    {
+        $prefix = 'Εκτυπωτής-' . bin2hex(random_bytes(4));
+        $longest = $prefix . str_repeat('ά', PrinterInput::MAX_NAME - mb_strlen($prefix));
+        $this->assertSame(64, mb_strlen($longest));
+        $this->assertGreaterThan(64, strlen($longest), 'and more than 64 bytes, which is what makes this a test');
+
+        [$status, $payload] = $this->create($this->body(['name' => $longest]));
+        $this->assertSame(201, $status, json_encode($payload));
+        $this->assertSame($longest, $this->rowOf($payload['printerId'])['name']);
+
+        [$status, $payload] = $this->create($this->body(['name' => $longest . 'ή']));
+        $this->assertSame(422, $status, 'one character past the column');
+        $this->assertSame(PrinterInput::NAME_TOO_LONG, $payload['error']['fields']['name']);
+    }
+
+    /**
+     * `printer_address` is `varchar(64) NOT NULL` as well, so a longer address is a 22001 from the driver — a 500
+     * on a form the owner could have fixed in a second, which is the exact failure class the name rule exists to
+     * prevent. Both sides of the boundary, and the non-string case, which is reported rather than silently blanked:
+     * blanking it would answer 200 while leaving an SDP printer with nowhere for the server to push to.
+     */
+    public function test_an_address_longer_than_64_is_422_and_a_non_string_one_too(): void
+    {
+        $this->assertSame(64, PrinterInput::MAX_ADDRESS);
+        $longest = str_pad('10.0.0.', PrinterInput::MAX_ADDRESS, 'x');
+        $this->assertSame(64, strlen($longest));
+
+        [$status, $payload] = $this->create($this->body(['printerAddress' => $longest]));
+        $this->assertSame(201, $status, json_encode($payload));
+        $this->assertSame($longest, $this->rowOf($payload['printerId'])['printer_address']);
+
+        $before = (int) $this->em->getConnection()->fetchOne('SELECT COUNT(*) FROM printers');
+        [$status, $payload] = $this->create($this->body(['printerAddress' => $longest . 'x']));
+        $this->assertSame(422, $status);
+        $this->assertSame(PrinterInput::ADDRESS_TOO_LONG, $payload['error']['fields']['printerAddress']);
+
+        // A non-string on a CloudPRNT printer, where a blanked address is otherwise ACCEPTED: nothing else in this
+        // file can tell "reported" from "silently blanked".
+        [$status, $payload] = $this->create($this->body(['printerType' => 'cloud_prnt', 'printerAddress' => 123]));
+        $this->assertSame(422, $status);
+        $this->assertSame(PrinterInput::ADDRESS_INVALID, $payload['error']['fields']['printerAddress']);
+
+        $this->assertSame(
+            $before,
+            (int) $this->em->getConnection()->fetchOne('SELECT COUNT(*) FROM printers'),
+            'neither of them wrote a row'
+        );
+        // And a stored address at the limit is not re-validated into a refusal when something else is saved.
+        $printer = $this->printer(address: $longest);
+        [$status, $payload] = $this->update($printer, ['isActive' => false]);
+        $this->assertSame(200, $status, json_encode($payload));
+    }
+
+    /**
      * Review Focus 1 and 2, and decision 5. `printer_address` is NOT NULL while the entity types it `?string`, and
      * the legacy `CreatePrinter` hard-coded `'0.0.0.0'` -- an address that looks like an address and is not one,
      * which is part of why that action is being replaced. A CloudPRNT printer dials the server, so it has no
@@ -468,6 +538,19 @@ final class PrintersWriteApiTest extends ApiTestCase
         $this->assertSame('kitchen', $row['role']);
         $this->assertFalse($row['is_receipt_printer']);
         $this->assertTrue($row['is_utility_printer']);
+
+        // **A PUT that says nothing about the role leaves `bill` alone.** This is the partial-body shape the
+        // endpoint exists for -- the live `Receipts` printer parked with `{isActive: false}` -- and a default
+        // applied here would demote it and clear `is_receipt_printer`, which the orders app reads to find the
+        // printer a bill goes to. Every other role-less PUT in this file is on a `kitchen` printer, where "leave
+        // it alone" and "reset to kitchen" write the same row and prove nothing.
+        $receipts = $this->printer(receipt: true, role: PrinterRole::bill);
+        [$status, $payload] = $this->update($receipts, ['isActive' => false]);
+        $this->assertSame(200, $status, json_encode($payload));
+        $row = $this->rowOf($receipts->getId());
+        $this->assertSame('bill', $row['role'], 'a save about something else did not demote it');
+        $this->assertTrue($row['is_receipt_printer'], 'and the flag the orders app reads is untouched');
+        $this->assertFalse($row['is_active'], 'while the key that was sent did take');
 
         // A create asked for `bill` sets the flag the same way, and the drawer's field ordering is why it can:
         // setRole() READS isReceiptPrinter, so the boolean is set first or the save throws.
@@ -616,6 +699,9 @@ final class PrintersWriteApiTest extends ApiTestCase
         $mine = $this->job($base)->getId();
         $prefixed = $this->job($base . '2')->getId();
         $spaced = $this->job($base . ' ')->getId();
+        // `printers_name_unique` is case-sensitive, so `Bar` and `bar` are two real printers that could both be on
+        // this floor; a match written ILIKE would sweep one into the other's rename.
+        $upper = $this->job(strtoupper($base))->getId();
         $withNul = $this->job($base . "\0junk")->getId();
         $new = $this->label();
 
@@ -642,6 +728,12 @@ final class PrintersWriteApiTest extends ApiTestCase
         );
         $this->assertSame(1, $this->jobsNamed($base . '2'));
         $this->assertSame(1, $this->jobsNamed($base . ' '));
+        $this->assertSame(
+            strtoupper($base),
+            $this->em->getConnection()->fetchOne('SELECT printer FROM print_jobs WHERE id = ?', [$upper]),
+            'and the same name in capitals is a different printer'
+        );
+        $this->assertSame(1, $this->jobsNamed(strtoupper($base)));
         $this->assertSame(
             $new,
             $this->em->getConnection()->fetchOne('SELECT printer FROM print_jobs WHERE id = ?', [$mine])
@@ -716,6 +808,40 @@ final class PrintersWriteApiTest extends ApiTestCase
     }
 
     /**
+     * **Either side of the guard refuses on its own**, and the failed-only case is the one this install is in: 0
+     * pending and 37 failed on all four printers. A fixture with both kinds at once cannot tell `pending OR failed`
+     * from `pending AND failed` -- and under `AND` every live printer deletes cleanly and all 37 rows strand under
+     * a name nothing answers to, which is the one outcome spec 1.4 exists to prevent.
+     */
+    public function test_a_delete_is_refused_for_pending_alone_and_for_failed_alone(): void
+    {
+        // The live shape: nothing pending, failures only.
+        $failedOnly = $this->printer();
+        $this->job($failedOnly->getName(), PrintJobStatus::failed, '-5 days');
+        $this->job($failedOnly->getName(), PrintJobStatus::failed, '-150 days');
+        [$status, $payload, $id] = $this->delete($failedOnly);
+        $this->assertSame(409, $status, 'failures alone hold the printer');
+        $this->assertSame(['pending' => '0', 'failed' => '2'], $payload['error']['fields']);
+        $this->assertNotFalse($this->rowOf($id));
+        $this->assertSame(2, $this->jobsNamed($failedOnly->getName()));
+
+        // The other side: queued work and no failures at all.
+        $pendingOnly = $this->printer();
+        $this->job($pendingOnly->getName(), PrintJobStatus::pending, '-1 hour');
+        [$status, $payload, $id] = $this->delete($pendingOnly);
+        $this->assertSame(409, $status, 'pending work alone holds it too');
+        $this->assertSame(['pending' => '1', 'failed' => '0'], $payload['error']['fields']);
+        $this->assertNotFalse($this->rowOf($id));
+        $this->assertSame(1, $this->jobsNamed($pendingOnly->getName()));
+
+        // And with neither, it goes: the guard is about these two statuses and not about having a history.
+        $empty = $this->printer();
+        [$status, $payload, $id] = $this->delete($empty);
+        $this->assertSame(200, $status, json_encode($payload));
+        $this->assertFalse($this->rowOf($id));
+    }
+
+    /**
      * `menu_items_printers` has NO foreign key on either column, so nothing but this delete stops a routing row
      * pointing at an id that is gone -- a row `CategoryRouting` would then preserve forever as "a printer this
      * caller does not govern", and `getEffectivePrinters()` would hand the composer a printer that cannot be
@@ -761,14 +887,16 @@ final class PrintersWriteApiTest extends ApiTestCase
     {
         $printer = $this->printer();
         $other = $this->printer();
-        $this->section('Μόνο εδώ ' . bin2hex(random_bytes(2)), [$printer]);
+        // Three items over two categories, so the two figures cannot coincide: `clearedRoutes` counts
+        // `menu_items_printers` ROWS (859 live, over 65 categories) and `orphanedCategories` counts categories.
+        $this->section('Μόνο εδώ ' . bin2hex(random_bytes(2)), [$printer], items: 2);
         $this->section('Και αλλού ' . bin2hex(random_bytes(2)), [$printer, $other]);
 
         [$status, $payload] = $this->delete($printer);
 
         $this->assertSame(200, $status, json_encode($payload));
-        $this->assertSame(2, $payload['clearedRoutes'], 'both categories routed here');
-        $this->assertSame(1, $payload['orphanedCategories'], 'but only one of them is left with no printer at all');
+        $this->assertSame(3, $payload['clearedRoutes'], 'three item rows, not two categories');
+        $this->assertSame(1, $payload['orphanedCategories'], 'and one category left with no printer at all');
     }
 
     // ---------------------------------------------------------------- the cache
@@ -810,6 +938,28 @@ final class PrintersWriteApiTest extends ApiTestCase
         $before = $cache->clears;
         $this->create($this->body(['name' => '']));
         $this->assertSame($before, $cache->clears, 'a 422 clears nothing');
+    }
+
+    /**
+     * A PUT that carries no changeable key writes nothing AND clears nothing.
+     *
+     * The clear is not free: every waiter app reads the floor's printers and routes through
+     * `/admin/graph-ql?useCachedResults=true` with a 43,200-second TTL, so emptying the store for a no-op sends
+     * every tablet on the floor back to the database for an answer that did not change.
+     */
+    public function test_a_put_that_changes_nothing_writes_nothing_and_clears_nothing(): void
+    {
+        $cache = $this->container->get(ApcuCache::class);
+        $printer = $this->printer(utility: true);
+        $before = $this->rowOf($printer->getId());
+        $clears = $cache->clears;
+
+        [$status, $payload] = $this->update($printer, []);
+
+        $this->assertSame(200, $status, json_encode($payload));
+        $this->assertSame(0, $payload['movedJobs']);
+        $this->assertSame($before, $this->rowOf($printer->getId()), 'not one column moved');
+        $this->assertSame($clears, $cache->clears, 'and the floor was not sent back to the database for nothing');
     }
 
     // ---------------------------------------------------------------- the repository

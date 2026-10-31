@@ -22,9 +22,15 @@ use Throwable;
  * transaction, and the response carries `movedJobs` so the drawer can report the number instead of the owner
  * finding out from the kitchen.
  *
- * The name change is written FIRST, inside that transaction. If it collides with a name taken since the lookup
- * below, the unique index refuses it and the whole transaction rolls back with the queue untouched — where the
- * other order would have moved the jobs onto a name the printer never got.
+ * **Why two concurrent renames cannot interleave.** It is not the order of the two statements that makes this safe
+ * -- they are in one transaction, so either order rolls back together. It is `printers_name_unique`: a second
+ * rename that wants the name this one is freeing has to write that value into the index, which blocks on this
+ * transaction's uncommitted row until it commits, and then either succeeds (the name really was freed) or raises
+ * 23505 (it was not). So the two renames are serialized at the index, and the second one's queue move runs against
+ * a committed name rather than a name that is in the middle of moving.
+ *
+ * The lookup below is therefore a form error and not the guard: it exists so the usual case answers 409 with a
+ * field to mark rather than a 23505 from the driver. The catch on the write is what covers the race it cannot close.
  *
  * What the dialog must also say is physical and outside the database: the device's own SDP `ID` must equal the
  * printer's name for `/printers/sdp` to recognise it, so the owner has to reconfigure the device to the new value.
@@ -52,6 +58,13 @@ final class UpdatePrinter
         ['data' => $data, 'errors' => $errors] = PrinterInput::parse($body, false, $printer);
         if ($errors !== []) {
             return JsonResponse::error($response, 422, 'validation', 'Μη έγκυρα στοιχεία', $errors);
+        }
+
+        // A body with no changeable key writes nothing AND clears nothing. The clear is not free: every waiter app
+        // reads the floor through a 43,200-second APCu cache, so emptying it for a no-op sends every one of them
+        // back to the database for an answer that did not change.
+        if ($data === []) {
+            return JsonResponse::ok($response, $this->list->payload() + ['printerId' => $printer->getId(), 'movedJobs' => 0]);
         }
 
         $old = $printer->getName();

@@ -40,6 +40,7 @@ final class PrinterInput
     public const ACTIVE_INVALID = 'Η κατάσταση πρέπει να είναι ναι ή όχι';
     public const ADDRESS_REQUIRED = 'Δώστε τη διεύθυνση του εκτυπωτή: ο server στέλνει σε αυτήν';
     public const ADDRESS_TOO_LONG = 'Η διεύθυνση δεν μπορεί να ξεπερνά τους 64 χαρακτήρες';
+    public const ADDRESS_INVALID = 'Η διεύθυνση πρέπει να είναι κείμενο';
 
     /**
      * @param ?Printer $printer the printer being saved, or null on a create. It is read only to answer a question
@@ -87,11 +88,20 @@ final class PrinterInput
         }
 
         if (array_key_exists('printerAddress', $body)) {
-            $address = is_string($body['printerAddress'] ?? null) ? trim($body['printerAddress']) : '';
-            if (mb_strlen($address) > self::MAX_ADDRESS) {
-                $errors['printerAddress'] = self::ADDRESS_TOO_LONG;
+            // A non-string is reported, not blanked. `role`, `printerType` and `isActive` all refuse one, and
+            // blanking this key silently is the worse answer of the two anyway: it is how an SDP printer loses the
+            // address the server pushes to while the save answers 200.
+            if (!is_string($body['printerAddress'])) {
+                $errors['printerAddress'] = self::ADDRESS_INVALID;
             } else {
-                $data['printerAddress'] = $address;
+                $address = trim($body['printerAddress']);
+                // In CHARACTERS, because `printer_address` is a `varchar(64)` and PostgreSQL counts a varchar in
+                // characters. A longer one is a 22001 from the driver -- a 500 on a form the owner can fix.
+                if (mb_strlen($address) > self::MAX_ADDRESS) {
+                    $errors['printerAddress'] = self::ADDRESS_TOO_LONG;
+                } else {
+                    $data['printerAddress'] = $address;
+                }
             }
         }
 
@@ -181,7 +191,9 @@ final class PrinterInput
             $printer->setPrinterAddress($data['printerAddress']);
         }
         // Only when the body asked for one: a body that says nothing about the role writes neither the column nor
-        // either boolean.
+        // either boolean. This endpoint takes PARTIAL bodies, so the live `Receipts` printer saved with
+        // `{isActive: false}` must come back `bill` with `is_receipt_printer` still true -- a default applied here
+        // would demote it and clear the flag the orders app reads, with nothing on screen to say so.
         if (array_key_exists('role', $data)) {
             self::applyRole($printer, $data['role']);
         }

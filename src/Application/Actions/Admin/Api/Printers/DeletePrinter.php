@@ -28,8 +28,10 @@ use Throwable;
  * would keep handing the composer an id that loads nothing. (`menu_sections_printers` has real foreign keys and
  * cascades on its own.)
  *
- * The response says what it cost: how many routing rows went, and how many categories are left with no printer at
- * all. The design file's *"Categories routed here will fall back to X"* cannot be honoured — spec 0.2 excludes the
+ * The response says what it cost in both units, because they are different numbers: `clearedRoutes` counts
+ * `menu_items_printers` ROWS -- one per item, 859 of them live across 65 categories -- and `orphanedCategories`
+ * counts categories left with no printer at all. A dialog that read the row count as a number of categories would
+ * tell the owner that 859 categories are affected. The design file's *"Categories routed here will fall back to X"* cannot be honoured — spec 0.2 excludes the
  * fallback printer entirely — so the dialog says that those categories' items will print NOWHERE until they are
  * re-routed, which is the truth.
  */
