@@ -20,7 +20,10 @@ use Application\Actions\Admin\Api\Languages\SetDefaultLanguage as ApiSetDefaultL
 use Application\Actions\Admin\Api\Languages\UpdateLanguage as ApiUpdateLanguage;
 use Application\Actions\Admin\Api\Printers\CreatePrinter as ApiCreatePrinter;
 use Application\Actions\Admin\Api\Printers\DeletePrinter as ApiDeletePrinter;
+use Application\Actions\Admin\Api\Printers\DiscardJobs as ApiDiscardPrinterJobs;
 use Application\Actions\Admin\Api\Printers\ListPrinters as ApiListPrinters;
+use Application\Actions\Admin\Api\Printers\RetryJobs as ApiRetryPrinterJobs;
+use Application\Actions\Admin\Api\Printers\TestPrinter as ApiTestPrinter;
 use Application\Actions\Admin\Api\Printers\UpdatePrinter as ApiUpdatePrinter;
 use Application\Actions\Admin\Api\Reports\ExportReport as ApiExportReport;
 use Application\Actions\Admin\Api\Reports\ListReport as ApiListReport;
@@ -240,6 +243,9 @@ return function (App $app, $container) {
         $group->post('/api/printers', ApiCreatePrinter::class);
         $group->put('/api/printers/{id:[0-9]+}', ApiUpdatePrinter::class);
         $group->delete('/api/printers/{id:[0-9]+}', ApiDeletePrinter::class);
+        $group->post('/api/printers/{id:[0-9]+}/test', ApiTestPrinter::class);
+        $group->post('/api/printers/{id:[0-9]+}/retry', ApiRetryPrinterJobs::class);
+        $group->post('/api/printers/{id:[0-9]+}/discard', ApiDiscardPrinterJobs::class);
 
         // JSON API — Staff
         $group->get('/api/staff', ApiListStaff::class);
