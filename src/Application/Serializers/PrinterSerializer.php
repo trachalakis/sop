@@ -96,7 +96,7 @@ final class PrinterSerializer
 
         $names = [];
         foreach ($routes as $section) {
-            $names[] = self::nameOf($section, $default);
+            $names[] = self::sectionName($section, $default);
         }
 
         return $names;
@@ -113,8 +113,11 @@ final class PrinterSerializer
      * someone types one, and the empty string is what the Menus page saves meanwhile. Only emptiness is tested
      * for: a NULL in that column could not be read as one, because the property is typed `string` and Doctrine
      * leaves such a property uninitialised rather than null (the shape `PrintJob::hasCreatedAt()` exists for).
+     *
+     * Public because the routing matrix names its rows the same way (spec 1.5) and one rule with two
+     * implementations is one rule that will disagree with itself: `RouteMatrix` calls this and trims the answer.
      */
-    private static function nameOf(MenuSection $section, ?Language $default): string
+    public static function sectionName(MenuSection $section, ?Language $default): string
     {
         $name = $default === null ? null : $section->getTranslationFor($default)?->getName();
         if ($name !== null && $name !== '') {

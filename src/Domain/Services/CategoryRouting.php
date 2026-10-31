@@ -124,11 +124,74 @@ final class CategoryRouting
             }
         }
 
+        return self::stateFrom($routed, count($writable));
+    }
+
+    /**
+     * Every cell of a sections x printers grid, in one pass per section.
+     *
+     * The matrix is 144 live cells, and stateOf() re-filters the section's items on every call: asked cell by cell,
+     * the live `Pass` category's 285 items would be walked once per column. This counts each section's items once
+     * and increments a counter per printer, so the cost is the grid's items rather than its cells, and the
+     * three-way comparison stays in the one place stateOf() also reads it from.
+     *
+     * The caller still owns the loading: pass sections whose items and item printers are already hydrated
+     * (MenuSectionsRepository::routingRowsFor) or this will lazy-load a collection per item.
+     *
+     * @param MenuSection[] $sections
+     * @param Printer[] $printers
+     * @return array<int, array<int, string>> self::STATE_*, keyed by section id and then printer id
+     */
+    public static function statesOf(array $sections, array $printers): array
+    {
+        $zeroed = [];
+        foreach ($printers as $printer) {
+            $zeroed[$printer->getId()] = 0;
+        }
+
+        $grid = [];
+        foreach ($sections as $section) {
+            $writable = self::writableItems($section);
+            $routed = $zeroed;
+            foreach ($writable as $item) {
+                // Collected per item first, so a printer that somehow appeared twice on one item counts once: a
+                // count past the item total would read `some` on a fully routed category.
+                $on = [];
+                foreach ($item->getPrinters() as $printer) {
+                    $on[$printer->getId()] = true;
+                }
+                foreach (array_keys($on) as $id) {
+                    if (isset($routed[$id])) {
+                        $routed[$id]++;
+                    }
+                }
+            }
+
+            $cells = [];
+            foreach ($routed as $id => $count) {
+                $cells[$id] = self::stateFrom($count, count($writable));
+            }
+            $grid[$section->getId()] = $cells;
+        }
+
+        return $grid;
+    }
+
+    /**
+     * The three-way comparison every cell is read through, and the `empty` that is not a vacuous `all`.
+     *
+     * @return self::STATE_*
+     */
+    private static function stateFrom(int $routed, int $writable): string
+    {
+        if ($writable === 0) {
+            return self::STATE_EMPTY;
+        }
         if ($routed === 0) {
             return self::STATE_NONE;
         }
 
-        return $routed === count($writable) ? self::STATE_ALL : self::STATE_SOME;
+        return $routed === $writable ? self::STATE_ALL : self::STATE_SOME;
     }
 
     /**

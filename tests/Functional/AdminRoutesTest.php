@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use Application\Actions\Admin\Api\PrinterRoutes\ApplyToAllMenus as ApplyRoutesToAllMenus;
 use Application\Actions\Admin\Homepage;
 use Application\Actions\Admin\Permissions;
 use Application\Actions\Admin\Printers as PrintersPage;
@@ -230,11 +231,24 @@ final class AdminRoutesTest extends TestCase
             'POST /admin/api/printers',
             'PUT /admin/api/printers/{id:[0-9]+}',
             'DELETE /admin/api/printers/{id:[0-9]+}',
+            'GET /admin/api/printer-routes',
+            'POST /admin/api/printer-routes/apply-all',
+            'PUT /admin/api/printer-routes/{sectionId:[0-9]+}',
             'GET /admin/printers/requests',
             'GET /admin/print-jobs',
         ] as $kept) {
             $this->assertContains($kept, $routes);
         }
+
+        // `apply-all` is a fixed sub-path beside a parameterised one, so it is pinned through the router rather
+        // than by its pattern: a `{sectionId}` registered before it, or widened past digits, would swallow it.
+        $resolver = $this->app()->getRouteResolver();
+        $applyAll = $resolver->computeRoutingResults('/admin/api/printer-routes/apply-all', 'POST');
+        $this->assertSame(RoutingResults::FOUND, $applyAll->getRouteStatus());
+        $this->assertSame(
+            ApplyRoutesToAllMenus::class,
+            $this->app()->getRouteCollector()->lookupRoute($applyAll->getRouteIdentifier())->getCallable()
+        );
 
         $callables = [];
         foreach ($this->app()->getRouteCollector()->getRoutes() as $route) {
