@@ -31,6 +31,14 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * name is the owner's own text rather than an identifier: two menus holding `Μπύρες` and `ΜΠΥΡΕΣ` are as likely to
  * be two different lists as one, and flattening them is the irreversible reading of an ambiguity.
  *
+ * A **target** is held to the same standard, which §1.5 did not say and the live data punishes: copying onto a
+ * partial target destroys the per-item pattern that made it partial, so a partial target is skipped and named too.
+ * And a name that two categories in the SOURCE menu disagree about is ambiguous in the same way, rather than
+ * resolving itself as "whichever came last".
+ *
+ * A target with no non-archived items is not written and not counted: that is the 409 `UpdateRoute` answers for
+ * the same shape, as a bulk operation has to put it.
+ *
  * The source menu is excluded, so a menu with two categories of one name cannot copy them onto each other.
  * `menu_sections.menu_id` is NOT NULL and single-valued, so "outside this menu" is a total complement and no
  * section is both a source and a target.
@@ -64,16 +72,19 @@ final class ApplyToAllMenus
 
         $columns = RouteMatrix::columns($this->support->allByName());
         $default = $this->support->defaultLanguage();
-        $sources = $this->sections->routingRowsFor($menu);
-        $targets = self::byName($this->sections->routingRowsOutside($menu), $default);
-        $states = CategoryRouting::statesOf($sources, $columns);
+        $sourceSections = $this->sections->routingRowsFor($menu);
+        $targetSections = $this->sections->routingRowsOutside($menu);
+        $sources = self::byName($sourceSections, $default);
+        $targets = self::byName($targetSections, $default);
+        // Both sides, in two batched passes: the source has to be unambiguous to be copied, and so does the
+        // target, because copying onto a partial target destroys the per-item pattern that made it partial.
+        $states = CategoryRouting::statesOf($sourceSections, $columns)
+            + CategoryRouting::statesOf($targetSections, $columns);
 
         $written = 0;
         $items = 0;
         $skipped = [];
-        foreach ($sources as $source) {
-            $name = RouteMatrix::name($source, $default);
-            $cells = $states[$source->getId()] ?? [];
+        foreach ($sources as $name => $group) {
             $matches = $targets[$name] ?? [];
             if ($matches === []) {
                 // Nothing of this name anywhere else, so there is no write to make and nothing to report: a
@@ -82,18 +93,39 @@ final class ApplyToAllMenus
                 // under the empty string.
                 continue;
             }
-            if (in_array(CategoryRouting::STATE_SOME, $cells, true)) {
-                $skipped[] = $name;
-                continue;
-            }
-            if (!in_array(CategoryRouting::STATE_ALL, $cells, true) && !in_array(CategoryRouting::STATE_NONE, $cells, true)) {
-                // Every cell is `empty`: a category with no non-archived items decides nothing for anybody, and
-                // 12 live cells are in that state. It is not "route nowhere", so it is not copied as such.
+
+            // An item-less source decides nothing for anybody -- 12 live cells are in that state, and `empty` is
+            // not "route nowhere" -- so it is dropped before the group is judged rather than making the whole
+            // name ambiguous.
+            $deciding = array_values(array_filter($group, fn (MenuSection $s) => CategoryRouting::writableCount($s) > 0));
+            if ($deciding === []) {
                 continue;
             }
 
-            $wanted = self::selected($columns, $cells);
+            $wanted = self::agreedSelection($deciding, $columns, $states);
+            if ($wanted === null) {
+                // Either a cell of this name is partial -- a per-item pattern, not a set -- or the source menu
+                // holds two categories of this one name that do not agree about where it prints. Both are
+                // ambiguous, and the second one silently resolved itself as "the last one wins".
+                $skipped[] = $name;
+                continue;
+            }
+
             foreach ($matches as $target) {
+                if (CategoryRouting::writableCount($target) === 0) {
+                    // Nothing to route, so nothing is written and it is not counted: the 409 UpdateRoute answers
+                    // for this shape, as a bulk operation has to put it.
+                    continue;
+                }
+                if (in_array(CategoryRouting::STATE_SOME, $states[$target->getId()] ?? [], true)) {
+                    // **A partial TARGET is as ambiguous as a partial source**, and overwriting it is the
+                    // destructive direction: live, apply-all from menu 10 would flatten menu 1's `Επιδόρπια`
+                    // (Bar 1/11, Pass 10/11) to `none, all`, deleting the Bar route and minting the 11th Pass
+                    // route. §1.5 names the partial source; the same argument covers the target, because the
+                    // per-item pattern the owner built is what the copy destroys.
+                    $skipped[] = $name;
+                    continue;
+                }
                 $counts = $this->support->routing()->setForSection($target, $wanted, $columns);
                 $written++;
                 $items += $counts['items'];
@@ -133,6 +165,41 @@ final class ApplyToAllMenus
         }
 
         return $byName;
+    }
+
+    /**
+     * The one set every source of this name agrees on, or null when there is no such set: when a cell of any of
+     * them is partial, or when two categories of the same name in the source menu disagree about a column.
+     *
+     * The second case is not hypothetical arithmetic -- a menu may hold two categories of one name, and nothing in
+     * the schema forbids it -- and before this it resolved itself as "whichever the loop reached last", wrote the
+     * target twice and counted it twice.
+     *
+     * @param MenuSection[] $deciding sources of this name that have something to say
+     * @param Printer[] $columns
+     * @param array<int, array<int, string>> $states by section id, then printer id
+     * @return Printer[]|null
+     */
+    private static function agreedSelection(array $deciding, array $columns, array $states): ?array
+    {
+        $agreed = null;
+        foreach ($deciding as $source) {
+            $cells = $states[$source->getId()] ?? [];
+            if (in_array(CategoryRouting::STATE_SOME, $cells, true)) {
+                return null;
+            }
+            $selection = self::selected($columns, $cells);
+            $ids = array_map(fn (Printer $p) => $p->getId(), $selection);
+            if ($agreed === null) {
+                $agreed = [$ids, $selection];
+                continue;
+            }
+            if ($agreed[0] !== $ids) {
+                return null;
+            }
+        }
+
+        return $agreed === null ? null : $agreed[1];
     }
 
     /**

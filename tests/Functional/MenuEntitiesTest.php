@@ -41,7 +41,12 @@ final class MenuEntitiesTest extends DatabaseTestCase
         $section->setIsActive(true);
         $section->setPosition($position);
         $section->setCustomFields(null);
-        $languages = $em->getRepository(\Domain\Entities\Language::class)->findBy(['isActive' => true]);
+        // Ordered explicitly. Unordered, PostgreSQL returns these in HEAP order, which on this install puts the
+        // DEFAULT language (`el_GR`, id 2 at ctid (0,7)) ahead of `en_EN` (id 1 at ctid (0,9)) -- so the first
+        // translation a fixture creates happens to be the default one, and any test distinguishing "the default
+        // language's name" from "the first translation" passes by accident. One UPDATE to that row, or a VACUUM
+        // FULL, flips it.
+        $languages = $em->getRepository(\Domain\Entities\Language::class)->findBy(['isActive' => true], ['position' => 'asc', 'id' => 'asc']);
         $translations = new ArrayCollection();
         foreach ($languages as $language) {
             $t = new MenuSectionTranslation();
@@ -69,7 +74,7 @@ final class MenuEntitiesTest extends DatabaseTestCase
         $item->setTrackAvailableQuantity(false);
         $item->setAvailableQuantity(null);
         $item->setCustomFields(null);
-        $languages = $em->getRepository(\Domain\Entities\Language::class)->findBy(['isActive' => true]);
+        $languages = $em->getRepository(\Domain\Entities\Language::class)->findBy(['isActive' => true], ['position' => 'asc', 'id' => 'asc']);
         $translations = new ArrayCollection();
         foreach ($languages as $language) {
             $t = new MenuItemTranslation();

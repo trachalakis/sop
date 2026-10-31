@@ -110,9 +110,14 @@ final class PrinterSerializer
      *
      * The fallbacks are reachable without being live shapes: `menu_section_translations.name` is NOT NULL and
      * every live section is named, but a language added after a section was written has an EMPTY name for it until
-     * someone types one, and the empty string is what the Menus page saves meanwhile. Only emptiness is tested
-     * for: a NULL in that column could not be read as one, because the property is typed `string` and Doctrine
-     * leaves such a property uninitialised rather than null (the shape `PrintJob::hasCreatedAt()` exists for).
+     * someone types one, and the empty string is what the Menus page saves meanwhile. A NULL in that column could
+     * not be read as one, because the property is typed `string` and Doctrine leaves such a property uninitialised
+     * rather than null (the shape `PrintJob::hasCreatedAt()` exists for).
+     *
+     * Emptiness is judged on the TRIMMED name while the raw one is returned. A name of nothing but spaces is as
+     * blank as an empty one -- it would otherwise leave the matrix a row labelled `''`, which apply-all could then
+     * never match, since it matches on the trimmed name. The caller does the trimming, so this still answers the
+     * printer card with the owner's own text.
      *
      * Public because the routing matrix names its rows the same way (spec 1.5) and one rule with two
      * implementations is one rule that will disagree with itself: `RouteMatrix` calls this and trims the answer.
@@ -120,12 +125,12 @@ final class PrinterSerializer
     public static function sectionName(MenuSection $section, ?Language $default): string
     {
         $name = $default === null ? null : $section->getTranslationFor($default)?->getName();
-        if ($name !== null && $name !== '') {
+        if ($name !== null && trim($name) !== '') {
             return $name;
         }
 
         foreach ($section->getTranslations() as $translation) {
-            if ($translation->getName() !== '') {
+            if (trim($translation->getName()) !== '') {
                 return $translation->getName();
             }
         }

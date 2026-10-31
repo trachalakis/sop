@@ -31,11 +31,22 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  *
  * A `printerId` that is not a column is refused rather than written: the matrix may not set a printer it does not
  * show, or an editor would be able to add a `bill` route it then has no way to remove.
+ *
+ * **The body therefore carries `columnIds` as well as `printerIds`, and it is required.** It is the set of columns
+ * the page drew, and the write is refused with 409 if it no longer matches the server's: the governed set is
+ * computed at write time, so a grid drawn before a parked printer was reactivated governs more than it showed, and
+ * the first click would delete that category's routes to a printer the client never mentioned.
  */
 final class UpdateRoute
 {
     /** What a `printerIds` that is not a list of the matrix's columns is answered with. */
     public const UNKNOWN_PRINTER = 'Άγνωστος εκτυπωτής';
+
+    /** What a grid drawn before the printers changed is answered with: there is nothing to fix in the body. */
+    public const STALE_COLUMNS = 'Οι εκτυπωτές άλλαξαν. Ανανεώστε τη σελίδα και δοκιμάστε ξανά';
+
+    /** What a category with nothing to route is answered with. */
+    public const NO_ITEMS = 'Η κατηγορία δεν έχει προϊόντα, οπότε δεν υπάρχει τίποτα να δρομολογηθεί';
 
     public function __construct(
         private PrinterApiSupport $support,
@@ -57,11 +68,36 @@ final class UpdateRoute
         if (!is_array($body['printerIds'] ?? null)) {
             return JsonResponse::error($response, 422, 'validation', 'Μη έγκυρα στοιχεία', ['printerIds' => 'Επιλέξτε εκτυπωτές']);
         }
-
         $columns = RouteMatrix::columns($this->support->allByName());
+
+        // `columnIds` is required, with no default. An omitted governed set would have to be read as either
+        // "govern what the server shows now" -- the destructive reading the 409 below exists to refuse -- or
+        // "govern only what was sent", which cannot switch a column off. Task 2 settled that an implicit governed
+        // set is always one of those two, and silently.
+        $drawn = is_array($body['columnIds'] ?? null) ? self::idsOf($body['columnIds']) : null;
+        if ($drawn === null) {
+            return JsonResponse::error($response, 422, 'validation', 'Μη έγκυρα στοιχεία', ['columnIds' => 'Λείπουν οι στήλες του πίνακα']);
+        }
+
+        // **The grid the client drew has to be the grid the server governs.** The governed set is computed here, at
+        // write time, so without this it can be WIDER than the columns the page drew -- reactivate a parked
+        // printer, which the same page can do, then click any cell on a grid drawn before that, and every route
+        // this category had to the newly governed printer is deleted, without the client ever naming it. The 422
+        // below guards only the other direction, a printer the matrix may not switch ON.
+        if (self::ids($columns) !== $drawn) {
+            return JsonResponse::error($response, 409, 'conflict', self::STALE_COLUMNS);
+        }
+
         $wanted = self::resolve($body['printerIds'], $columns);
         if ($wanted === null) {
             return JsonResponse::error($response, 422, 'validation', self::UNKNOWN_PRINTER, ['printerIds' => self::UNKNOWN_PRINTER]);
+        }
+
+        // Nothing to route, so nothing is written: see CategoryRouting::writableCount(). 409 rather than 422
+        // because the body is well formed and it is the category's state that refuses, as DeletePrinter answers a
+        // printer with a queue.
+        if (CategoryRouting::writableCount($section) === 0) {
+            return JsonResponse::error($response, 409, 'conflict', self::NO_ITEMS);
         }
 
         // The write reads every item's printers to decide what to preserve, and MenuItem::$printers is lazy: one
@@ -79,6 +115,40 @@ final class UpdateRoute
             $response,
             RouteMatrix::row($section, $columns, $this->support->defaultLanguage(), $states[$section->getId()] ?? []) + $counts
         );
+    }
+
+    /**
+     * The ids in a client-sent list, sorted and deduplicated so two orderings of one set compare equal, or null
+     * when any entry is not a usable id -- which is a malformed body rather than a stale grid.
+     *
+     * @param array<mixed> $ids
+     * @return int[]|null
+     */
+    private static function idsOf(array $ids): ?array
+    {
+        $out = [];
+        foreach ($ids as $raw) {
+            $id = RouteId::from($raw);
+            if ($id === null) {
+                return null;
+            }
+            $out[$id] = $id;
+        }
+        sort($out);
+
+        return array_values($out);
+    }
+
+    /** @param Printer[] $printers @return int[] sorted, to compare against idsOf() */
+    private static function ids(array $printers): array
+    {
+        $out = [];
+        foreach ($printers as $printer) {
+            $out[$printer->getId()] = $printer->getId();
+        }
+        sort($out);
+
+        return array_values($out);
     }
 
     private function sectionOrNull(string $id): ?MenuSection

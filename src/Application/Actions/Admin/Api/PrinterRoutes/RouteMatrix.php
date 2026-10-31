@@ -37,6 +37,13 @@ final class RouteMatrix
      * write, so a row written before `setRole()` existed can hold a raw value that disagrees with
      * `is_receipt_printer`. The entity is authoritative; the column is not.
      *
+     * **A hole the next reader should know about.** The Menus drawer no longer edits printers, so this is now the
+     * only screen that writes routing -- and because a write preserves every route outside these columns, there is
+     * no longer any screen on which the owner can REMOVE a route to a `bill` or to a parked printer. The live
+     * `Receipts` route and any route to an inactive device can be created (by reactivating the printer, routing,
+     * and parking it again) but not deleted. Giving the matrix a column for them would make it able to route bills
+     * by category, which §1.5 excludes; the way out is a per-item editor, and it is not this page.
+     *
      * @param Printer[] $printers every printer, as the page lists them
      * @return list<Printer>
      */

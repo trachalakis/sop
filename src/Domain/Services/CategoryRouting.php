@@ -195,6 +195,19 @@ final class CategoryRouting
     }
 
     /**
+     * How many items a write to this category would touch, which is the test for whether it may be written at all.
+     *
+     * A category with none is refused rather than written (409): the only consumer of the `menu_sections_printers`
+     * mirror such a write would set is `MenuItemType::effectivePrinters`, a GraphQL field no client reads, so a
+     * success would tell the owner a category was routed when nothing will ever print from it. 12 of the 144 live
+     * cells are in this state, and the matrix draws them as text for the same reason.
+     */
+    public static function writableCount(MenuSection $section): int
+    {
+        return count(self::writableItems($section));
+    }
+
+    /**
      * The printers this category actually routes to, by name - read from the item table, the one that routes, so it
      * answers for data written long before this service existed, when the section mirror was left empty. A printer
      * on even one non-archived item is in the list; `bill` and inactive printers are too, because they are routes.

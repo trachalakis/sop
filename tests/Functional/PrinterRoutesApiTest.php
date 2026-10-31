@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use Application\Actions\Admin\Api\Printers\PrinterApiSupport;
 use Application\Actions\Admin\Api\PrinterRoutes\ApplyToAllMenus;
 use Application\Actions\Admin\Api\PrinterRoutes\ListRoutes;
 use Application\Actions\Admin\Api\PrinterRoutes\RouteMatrix;
@@ -16,6 +17,7 @@ use Domain\Entities\MenuSection;
 use Domain\Entities\Printer;
 use Domain\Enums\PrinterRole;
 use Domain\Enums\PrinterType;
+use Domain\Repositories\MenuSectionsRepository;
 use Domain\Services\ApcuCache;
 use Domain\Services\CategoryRouting;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -137,13 +139,30 @@ final class PrinterRoutesApiTest extends ApiTestCase
         return [$response->getStatusCode(), $this->json($response)];
     }
 
-    /** @return array{0: int, 1: array} */
+    /**
+     * A write. `columnIds` -- the set of columns the page drew, which the server requires and compares against its
+     * own -- is filled in from the current grid unless the test is about it, so each test says only what it is
+     * about. `test_a_write_refuses_a_grid_drawn_before_the_columns_changed` is the one that pins it.
+     *
+     * @return array{0: int, 1: array}
+     */
     private function write(MenuSection $section, array $body): array
     {
+        if (!array_key_exists('columnIds', $body)) {
+            $body['columnIds'] = $this->currentColumnIds();
+        }
         $id = (string) $section->getId();
         $response = $this->call(UpdateRoute::class, 'PUT', '/admin/api/printer-routes/' . $id, $body, ['sectionId' => $id]);
 
         return [$response->getStatusCode(), $this->json($response)];
+    }
+
+    /** The columns the server would govern right now, read from the grid itself. @return int[] */
+    private function currentColumnIds(): array
+    {
+        [, $payload] = $this->list();
+
+        return $this->columnIds($payload);
     }
 
     /** @return array{0: int, 1: array} */
@@ -370,7 +389,12 @@ final class PrinterRoutesApiTest extends ApiTestCase
         // Past the name: it is the language the `languages` row flags default that decides, not the first
         // translation or the lowest language id. Moving the flag moves the label, which is also what makes the
         // claim "from the default language" different from "from whatever translation comes first".
+        // Two flushes, and in this order. `languages_single_default_uniq` is a partial unique index on
+        // `is_default`, so clearing the old flag and setting the new one in ONE unit of work raises 23505 whenever
+        // Doctrine happens to order the new row's UPDATE first -- which is identity-map order, not anything a test
+        // controls.
         $was->setIsDefault(false);
+        $this->em->flush();
         $other->setIsDefault(true);
         $this->em->flush();
 
@@ -404,6 +428,17 @@ final class PrinterRoutesApiTest extends ApiTestCase
 
         [, $payload] = $this->list(['menu' => (string) $menu->getId()]);
         $this->assertSame('#' . $section->getId(), $this->rowFor($payload, $section)['name'], 'never an empty chip');
+
+        // And a name of nothing but spaces is as blank as an empty one. Judged untrimmed it would leave the row
+        // labelled `''`, which apply-all -- matching on the trimmed name -- could then never match, so the
+        // category would quietly drop out of "use this routing on all menus" with nothing on screen to say so.
+        foreach ($section->getTranslations() as $translation) {
+            $translation->setName("  \t ");
+        }
+        $this->em->flush();
+
+        [, $blank] = $this->list(['menu' => (string) $menu->getId()]);
+        $this->assertSame('#' . $section->getId(), $this->rowFor($blank, $section)['name'], 'whitespace is not a name');
     }
 
     /** A row's name is trimmed, which is also what apply-all matches on. */
@@ -431,30 +466,45 @@ final class PrinterRoutesApiTest extends ApiTestCase
     public function test_an_unusable_menu_parameter_opens_on_the_first_menu(): void
     {
         $this->printer();
-        $mine = $this->menu();
-        MenuEntitiesTest::makeSection($this->em, $mine, $this->categoryName('Mine'), 1);
+        // Two menus of my own, so that whichever of them is NOT the install's first menu can be the one asked
+        // for. Without that the test cannot tell `?menu=` being honoured from the fallback happening to land on
+        // the same menu, and a mutant that reorders the fallback AND ignores the parameter passes.
+        $a = $this->menu();
+        MenuEntitiesTest::makeSection($this->em, $a, $this->categoryName('A'), 1);
+        $b = $this->menu();
+        MenuEntitiesTest::makeSection($this->em, $b, $this->categoryName('B'), 1);
         $this->em->flush();
 
-        [, $chosen] = $this->list(['menu' => (string) $mine->getId()]);
-        $this->assertSame($mine->getId(), $chosen['menuId']);
+        // The expected first menu, from a query of this test's own rather than from the payload under test.
+        $ordered = $this->em->getRepository(Menu::class)->findBy([], ['isActive' => 'desc', 'name' => 'asc']);
+        $first = $ordered[0];
+        $selected = $first->getId() === $a->getId() ? $b : $a;
+        $this->assertNotSame($first->getId(), $selected->getId(), 'the menu asked for is not the one a fallback would pick');
+
+        [, $chosen] = $this->list(['menu' => (string) $selected->getId()]);
+        $this->assertSame($selected->getId(), $chosen['menuId']);
         // The rows really are the chosen menu's, not every menu's.
         $this->assertSame(
-            $this->sectionIdsOf($mine),
+            $this->sectionIdsOf($selected),
             array_map(fn (array $row) => $row['sectionId'], $chosen['rows']),
             'the selected menu answers with its own categories only'
         );
-        $this->assertContains($mine->getId(), array_map(fn (array $m) => $m['id'], $chosen['menus']), 'every menu is offered');
+        $this->assertContains($selected->getId(), array_map(fn (array $m) => $m['id'], $chosen['menus']), 'every menu is offered');
+        $this->assertSame(
+            $first->getId(),
+            $chosen['menus'][0]['id'],
+            'and the offered order is active first, then by name, independently of this payload'
+        );
 
         [$status, $fallback] = $this->list();
         $this->assertSame(200, $status);
-        $first = $fallback['menus'][0]['id'];
-        $this->assertSame($first, $fallback['menuId'], 'no parameter opens on the first menu');
-        $this->assertNotSame([], $fallback['menus']);
+        $this->assertSame($first->getId(), $fallback['menuId'], 'no parameter opens on the first menu');
+        $this->assertSame($this->sectionIdsOf($first), array_map(fn (array $row) => $row['sectionId'], $fallback['rows']));
 
         foreach ([['menu' => 'not-a-number'], ['menu' => '0'], ['menu' => '99999999999999'], ['menu' => '']] as $query) {
             [$status, $payload] = $this->list($query);
             $this->assertSame(200, $status, json_encode($query));
-            $this->assertSame($first, $payload['menuId'], json_encode($query));
+            $this->assertSame($first->getId(), $payload['menuId'], json_encode($query));
             $this->assertSame($fallback['rows'], $payload['rows'], json_encode($query));
         }
     }
@@ -948,6 +998,374 @@ final class PrinterRoutesApiTest extends ApiTestCase
         $this->assertSame([$bar->getId()], $this->itemRoutes($item), 'an item-less category decides nothing for anyone');
         $this->assertSame(0, $payload['sections']);
         $this->assertSame([], $payload['skipped']);
+    }
+
+    /**
+     * A route write to a category with no items is refused, not silently mirrored.
+     *
+     * The only consumer of the `menu_sections_printers` row such a write would set is
+     * `MenuItemType::effectivePrinters`, a GraphQL field no client reads, so a 200 would tell the owner a category
+     * was routed when nothing will ever print from it. 409 rather than 422: the body is well formed and it is the
+     * category's state that refuses, as `DeletePrinter` answers a printer that still has a queue.
+     */
+    public function test_a_write_refuses_a_category_with_no_items(): void
+    {
+        $kitchen = $this->printer();
+        $menu = $this->menu();
+        $empty = MenuEntitiesTest::makeSection($this->em, $menu, $this->categoryName('Hollow'), 1);
+        $archived = MenuEntitiesTest::makeSection($this->em, $menu, $this->categoryName('Shelved'), 2);
+        $shelved = $this->item($archived, 'S1', archived: true);
+        $this->em->flush();
+
+        foreach (['no items at all' => $empty, 'only archived items' => $archived] as $label => $section) {
+            [$status, $payload] = $this->write($section, ['printerIds' => [$kitchen->getId()]]);
+
+            $this->assertSame(409, $status, $label . ': ' . json_encode($payload, JSON_UNESCAPED_UNICODE));
+            $this->assertSame('conflict', $payload['error']['code'], $label);
+            $this->assertSame([], $this->sectionRoutes($section), $label . ': the mirror is not written either');
+        }
+        $this->assertSame([], $this->itemRoutes($shelved), 'and the archived item is still unrouted');
+
+        // The refusal is about the items and not about the body: the same body on a category that has one is fine.
+        $live = MenuEntitiesTest::makeSection($this->em, $menu, $this->categoryName('Live'), 3);
+        $this->item($live, 'L1');
+        $this->em->flush();
+        [$status] = $this->write($live, ['printerIds' => [$kitchen->getId()]]);
+        $this->assertSame(200, $status);
+    }
+
+    /**
+     * **A grid drawn before the columns changed may not write.** The governed set is computed at write time, so it
+     * can be wider than the columns the client drew: reactivating a parked printer -- which the same page can do --
+     * makes it governed, and the next click on an older grid would delete that category's routes to it without the
+     * client ever naming it. So the body carries the column set it drew, the server compares it with its own, and a
+     * mismatch is 409 "reload" rather than a best-effort write.
+     *
+     * It is required with no default, for the reason Task 2 settled: an implicit governed set is silently either
+     * additive (no column can be switched off) or destructive (this bug).
+     */
+    public function test_a_write_refuses_a_grid_drawn_before_the_columns_changed(): void
+    {
+        $kitchen = $this->printer();
+        $parked = $this->printer(active: false);
+        $menu = $this->menu();
+        $section = MenuEntitiesTest::makeSection($this->em, $menu, $this->categoryName('Stale'), 1);
+        $item = $this->item($section, 'S1', printers: [$kitchen, $parked]);
+        $this->em->flush();
+
+        // The grid as the page drew it, while that printer was still parked.
+        $drawn = $this->currentColumnIds();
+        $this->assertNotContains($parked->getId(), $drawn);
+
+        // Someone reactivates it on the printers tab. It is a column now, and so governed.
+        $parked->setIsActive(true);
+        $this->em->flush();
+
+        [$status, $payload] = $this->write($section, ['printerIds' => [$kitchen->getId()], 'columnIds' => $drawn]);
+        $this->assertSame(409, $status, json_encode($payload, JSON_UNESCAPED_UNICODE));
+        $this->assertSame('conflict', $payload['error']['code']);
+        $this->assertSame(
+            $this->ids([$kitchen, $parked]),
+            $this->itemRoutes($item),
+            'the route to the printer the client never named is still there'
+        );
+
+        // Missing altogether is a malformed body, not a stale grid. This one goes round the helper, which fills
+        // `columnIds` in for every other test.
+        $bodies = [
+            ['printerIds' => []],
+            ['printerIds' => [], 'columnIds' => null],
+            ['printerIds' => [], 'columnIds' => 'all'],
+            ['printerIds' => [], 'columnIds' => ['x']],
+        ];
+        foreach ($bodies as $body) {
+            $response = $this->call(UpdateRoute::class, 'PUT', '/admin/api/printer-routes/' . $section->getId(), $body, ['sectionId' => (string) $section->getId()]);
+            $payload = $this->json($response);
+            $this->assertSame(422, $response->getStatusCode(), json_encode($body));
+            $this->assertArrayHasKey('columnIds', $payload['error']['fields'], json_encode($body));
+        }
+        $this->assertSame($this->ids([$kitchen, $parked]), $this->itemRoutes($item), 'and none of those wrote anything');
+
+        // Redrawn, it writes -- and in any order, because what is compared is a set.
+        $redrawn = $this->currentColumnIds();
+        $this->assertContains($parked->getId(), $redrawn);
+        [$status, $payload] = $this->write($section, ['printerIds' => [$kitchen->getId()], 'columnIds' => array_reverse($redrawn)]);
+        $this->assertSame(200, $status, json_encode($payload, JSON_UNESCAPED_UNICODE));
+        $this->assertSame([$kitchen->getId()], $this->itemRoutes($item), 'and now the newly governed column really does come off');
+    }
+
+    /**
+     * The write path primes the category's item routes.
+     *
+     * `CategoryRouting` reads every item's printers to decide what to preserve and `MenuItem::$printers` is lazy,
+     * so without the prime a `PUT` to the live `Pass` category -- 285 items, 265 of them non-archived -- runs a
+     * query per item. The prime cannot be measured here the way a read is: `QueryLog`'s EntityManager shares the
+     * test transaction's PDO handle and so cannot flush. A spy repository pins the call itself instead.
+     */
+    public function test_the_write_path_primes_the_item_routes(): void
+    {
+        $kitchen = $this->printer();
+        $menu = $this->menu();
+        $section = MenuEntitiesTest::makeSection($this->em, $menu, $this->categoryName('Primed'), 1);
+        $item = $this->item($section, 'P1');
+        $this->em->flush();
+
+        $spy = new class ($this->em, $this->em->getClassMetadata(MenuSection::class)) extends MenuSectionsRepository {
+            public int $primed = 0;
+
+            public function primePrintersForSection(MenuSection $section): void
+            {
+                $this->primed++;
+                parent::primePrintersForSection($section);
+            }
+        };
+        $action = new UpdateRoute($this->container->get(PrinterApiSupport::class), $spy);
+
+        $id = (string) $section->getId();
+        $request = (new ServerRequestFactory())->createServerRequest('PUT', '/admin/api/printer-routes/' . $id)
+            ->withParsedBody(['printerIds' => [$kitchen->getId()], 'columnIds' => $this->currentColumnIds()]);
+        $response = $action($request, new Response(), ['sectionId' => $id]);
+
+        $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertSame([$kitchen->getId()], $this->itemRoutes($item), 'the spy delegates, so the write really happened');
+        $this->assertSame(1, $spy->primed, 'the category was primed once');
+    }
+
+    /**
+     * Each item is read ONCE however many columns the grid has -- which is what makes the reader batched rather
+     * than a `stateFor()` call per cell, and is the one thing the query-cost test cannot see, because a primed
+     * per-cell reader costs the same SQL.
+     *
+     * No database is involved: the items are spies added to a persisted category's collection and never flushed.
+     */
+    public function test_each_item_is_read_once_however_many_columns_there_are(): void
+    {
+        $printers = [$this->printer(), $this->printer(role: PrinterRole::bar), $this->printer()];
+        $menu = $this->menu();
+        $section = MenuEntitiesTest::makeSection($this->em, $menu, $this->categoryName('Counted'), 1);
+        $this->em->flush();
+        $section->getMenuItems()->toArray();   // initialised before the spies go in, so no lazy load merges them
+
+        $spies = [];
+        foreach (range(1, 4) as $i) {
+            $spy = new class extends MenuItem {
+                public int $reads = 0;
+
+                public function getPrinters()
+                {
+                    $this->reads++;
+
+                    return parent::getPrinters();
+                }
+            };
+            $spy->setIsArchived(false);
+            $spy->setPrinters(new ArrayCollection([$printers[0]]));
+            $section->getMenuItems()->add($spy);
+            $spies[] = $spy;
+        }
+
+        $grid = CategoryRouting::statesOf([$section], $printers);
+
+        $this->assertSame(
+            CategoryRouting::STATE_ALL,
+            $grid[$section->getId()][$printers[0]->getId()],
+            'the spies were really read: all four route to the first printer'
+        );
+        $this->assertSame(CategoryRouting::STATE_NONE, $grid[$section->getId()][$printers[1]->getId()]);
+        foreach ($spies as $i => $spy) {
+            $this->assertSame(1, $spy->reads, sprintf('item %d was read %d times for 3 columns', $i, $spy->reads));
+        }
+    }
+
+    /**
+     * **A partial TARGET is skipped and named, exactly as a partial source is.** This is the destructive direction
+     * and §1.5 does not cover it: `skipped` is specified for ambiguous sources, but copying ONTO a partial target
+     * destroys the per-item pattern the owner built there.
+     *
+     * Built from the live case read backwards: apply-all from menu 10, whose `Επιδόρπια` is `none` on `Bar` and
+     * `all` on `Pass`, would overwrite menu 1's, which is `some` on both (Bar 1 of 11, Pass 10 of 11) -- deleting
+     * the one Bar route and minting the 11th Pass route, and answering `sections: 1, skipped: []`.
+     */
+    public function test_apply_all_skips_a_partial_target_and_names_it(): void
+    {
+        $bar = $this->printer(role: PrinterRole::bar);
+        $pass = $this->printer();
+        $name = $this->categoryName('Epidorpia');
+        $cleanName = $this->categoryName('Clean');
+
+        // The source is unambiguous: `none` on bar, `all` on pass.
+        $source = $this->menu();
+        $from = MenuEntitiesTest::makeSection($this->em, $source, $name, 1);
+        $this->item($from, 'F1', printers: [$pass]);
+        $clean = MenuEntitiesTest::makeSection($this->em, $source, $cleanName, 2);
+        $this->item($clean, 'C1', printers: [$pass]);
+
+        // The target is partial on both columns, and was built by hand.
+        $target = $this->menu();
+        $to = MenuEntitiesTest::makeSection($this->em, $target, $name, 1);
+        $one = $this->item($to, 'T1', printers: [$bar, $pass]);
+        $two = $this->item($to, 'T2', printers: [$pass]);
+        $three = $this->item($to, 'T3');
+        $cleanTarget = MenuEntitiesTest::makeSection($this->em, $target, $cleanName, 2);
+        $takes = $this->item($cleanTarget, 'CT1');
+        $this->em->flush();
+
+        [$status, $payload] = $this->applyAll(['menuId' => $source->getId()]);
+
+        $this->assertSame(200, $status, json_encode($payload, JSON_UNESCAPED_UNICODE));
+        $this->assertSame(
+            [$from->getTranslationFor($this->defaultLanguage())->getName()],
+            $payload['skipped'],
+            'the owner is told the category was left alone'
+        );
+        $this->assertSame($this->ids([$bar, $pass]), $this->itemRoutes($one), 'the hand-made pattern survives, item by item');
+        $this->assertSame([$pass->getId()], $this->itemRoutes($two));
+        $this->assertSame([], $this->itemRoutes($three));
+        $this->assertSame([$pass->getId()], $this->itemRoutes($takes), 'and the unambiguous target is still copied');
+        $this->assertSame(1, $payload['sections'], 'one category written, not two');
+    }
+
+    /**
+     * A target with no non-archived items is not written and not counted: that is `UpdateRoute`'s 409 as a bulk
+     * operation has to put it. A `sections` count that included it would tell the owner a category was routed when
+     * nothing will ever print from it.
+     */
+    public function test_apply_all_does_not_route_a_target_with_no_items(): void
+    {
+        $kitchen = $this->printer();
+        $hollowName = $this->categoryName('Hollow');
+        $shelvedName = $this->categoryName('Shelved');
+
+        $source = $this->menu();
+        $one = MenuEntitiesTest::makeSection($this->em, $source, $hollowName, 1);
+        $this->item($one, 'F1', printers: [$kitchen]);
+        $two = MenuEntitiesTest::makeSection($this->em, $source, $shelvedName, 2);
+        $this->item($two, 'F2', printers: [$kitchen]);
+
+        $target = $this->menu();
+        $hollow = MenuEntitiesTest::makeSection($this->em, $target, $hollowName, 1);
+        $shelved = MenuEntitiesTest::makeSection($this->em, $target, $shelvedName, 2);
+        $archived = $this->item($shelved, 'T1', archived: true);
+        $this->em->flush();
+
+        [$status, $payload] = $this->applyAll(['menuId' => $source->getId()]);
+
+        $this->assertSame(200, $status, json_encode($payload, JSON_UNESCAPED_UNICODE));
+        $this->assertSame(0, $payload['sections'], 'neither target had anything to route');
+        $this->assertSame(0, $payload['items']);
+        $this->assertSame([], $payload['skipped'], 'and neither is a category the owner can act on');
+        $this->assertSame([], $this->sectionRoutes($hollow), 'the mirror is not written either');
+        $this->assertSame([], $this->sectionRoutes($shelved));
+        $this->assertSame([], $this->itemRoutes($archived), 'and an archived item is still unrouted');
+    }
+
+    /**
+     * Two categories of ONE name in the source menu that disagree about a column make that name ambiguous, and it
+     * is skipped and named rather than resolved as "whichever the loop reached last".
+     *
+     * Nothing in the schema forbids the shape -- `menu_sections` has no unique index on a name -- and before this
+     * the target was written twice and counted twice, with the second write silently deciding.
+     */
+    public function test_apply_all_skips_a_name_the_source_menu_disagrees_about(): void
+    {
+        $kitchen = $this->printer();
+        $name = $this->categoryName('Twin');
+
+        $source = $this->menu();
+        $yes = MenuEntitiesTest::makeSection($this->em, $source, $name, 1);
+        $this->item($yes, 'Y1', printers: [$kitchen]);          // `all` on kitchen
+        $no = MenuEntitiesTest::makeSection($this->em, $source, $name, 2);
+        $this->item($no, 'N1');                                  // `none` on kitchen
+        // And one of the same name with nothing in it, which decides nothing and so must not itself make the name
+        // ambiguous.
+        MenuEntitiesTest::makeSection($this->em, $source, $name, 3);
+
+        $target = $this->menu();
+        $to = MenuEntitiesTest::makeSection($this->em, $target, $name, 1);
+        $item = $this->item($to, 'T1', printers: [$kitchen]);
+        $this->em->flush();
+
+        [$status, $payload] = $this->applyAll(['menuId' => $source->getId()]);
+
+        $this->assertSame(200, $status, json_encode($payload, JSON_UNESCAPED_UNICODE));
+        $this->assertSame([$yes->getTranslationFor($this->defaultLanguage())->getName()], $payload['skipped']);
+        $this->assertSame(0, $payload['sections'], 'the target is written neither once nor twice');
+        $this->assertSame(0, $payload['items']);
+        $this->assertSame([$kitchen->getId()], $this->itemRoutes($item), 'and its routing is untouched');
+
+        // With the disagreement removed, the same shape copies once and is counted once -- so the skip above is
+        // the ambiguity and not the duplicate name.
+        $no->getMenuItems()->first()->setPrinters(new ArrayCollection([$kitchen]));
+        $this->em->flush();
+
+        [, $agreed] = $this->applyAll(['menuId' => $source->getId()]);
+        $this->assertSame([], $agreed['skipped']);
+        $this->assertSame(1, $agreed['sections'], 'one target, written once');
+        $this->assertSame(1, $agreed['items']);
+    }
+
+    /**
+     * Names are matched in the DEFAULT language on both sides.
+     *
+     * The decoy is the point: a category whose default-language name is the source's name in ANOTHER language must
+     * not match, and one whose name matches only in the default language must. Without the decoys, "the default
+     * language's name" and "whichever translation comes first" are the same claim on this install's two languages.
+     */
+    public function test_apply_all_matches_the_name_in_the_default_language(): void
+    {
+        $kitchen = $this->printer();
+        $bar = $this->printer(role: PrinterRole::bar);
+
+        $source = $this->menu();
+        $from = MenuEntitiesTest::makeSection($this->em, $source, $this->categoryName('Source'), 1);
+        $this->item($from, 'F1', printers: [$kitchen]);
+        $this->em->flush();
+        $inDefault = $from->getTranslationFor($this->defaultLanguage())->getName();
+        $inOther = $from->getTranslationFor($this->otherLanguage())->getName();
+        $this->assertNotSame($inDefault, $inOther, 'the fixture names the two languages differently');
+
+        $target = $this->menu();
+        // Matches in the default language only: its OTHER-language name is its own and differs.
+        $match = MenuEntitiesTest::makeSection($this->em, $target, $this->categoryName('Match'), 1);
+        $matched = $this->item($match, 'M1', printers: [$bar]);
+        // And a decoy whose DEFAULT-language name is the source's name in the other language.
+        $decoy = MenuEntitiesTest::makeSection($this->em, $target, $this->categoryName('Decoy'), 2);
+        $decoyItem = $this->item($decoy, 'D1', printers: [$bar]);
+        $this->em->flush();
+        $this->rename($match, $inDefault);
+        $this->rename($decoy, $inOther);
+
+        [$status, $payload] = $this->applyAll(['menuId' => $source->getId()]);
+
+        $this->assertSame(200, $status, json_encode($payload, JSON_UNESCAPED_UNICODE));
+        $this->assertSame([$kitchen->getId()], $this->itemRoutes($matched), 'matched on the default-language name');
+        $this->assertSame([$bar->getId()], $this->itemRoutes($decoyItem), 'a name in another language is another name');
+        $this->assertSame(1, $payload['sections']);
+
+        // And the claim is about the language the `languages` row FLAGS default, not about whichever translation
+        // happens to come first: this arm holds whatever order the fixture creates them in, because it moves the
+        // flag. A category that matches only in the other language is ignored while that language is not the
+        // default, and matched once it is.
+        $follows = MenuEntitiesTest::makeSection($this->em, $target, $this->categoryName('Follows'), 3);
+        $followsItem = $this->item($follows, 'O1', printers: [$bar]);
+        $this->em->flush();
+        $follows->getTranslationFor($this->otherLanguage())->setName($inOther);
+        $this->em->flush();
+
+        [, $before] = $this->applyAll(['menuId' => $source->getId()]);
+        $this->assertSame([$bar->getId()], $this->itemRoutes($followsItem), 'not yet: that language is not the default');
+
+        $was = $this->defaultLanguage();
+        $becomes = $this->otherLanguage();
+        $was->setIsDefault(false);
+        $this->em->flush();
+        $becomes->setIsDefault(true);
+        $this->em->flush();
+
+        [, $after] = $this->applyAll(['menuId' => $source->getId()]);
+        $this->assertSame([$kitchen->getId()], $this->itemRoutes($followsItem), 'and now it is matched');
+        $this->assertSame(1, $after['sections'], 'exactly the one category the moved flag now names');
+        $this->assertSame([$bar->getId()], $this->itemRoutes($decoyItem), 'while the decoy is still not a match');
     }
 
     /** Apply-all preserves the ungoverned routes of every category it writes, exactly as a single write does. */
