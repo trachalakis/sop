@@ -6,6 +6,7 @@ namespace Tests\Functional;
 
 use Application\Actions\Admin\Homepage;
 use Application\Actions\Admin\Permissions;
+use Application\Actions\Admin\Printers as PrintersPage;
 use Application\Actions\Admin\Roles;
 use Application\Actions\Admin\UpdateUser;
 use Application\Actions\Admin\Users;
@@ -212,6 +213,28 @@ final class AdminRoutesTest extends TestCase
         foreach ($routes as $route) {
             $this->assertStringEndsNotWith('/admin/languages/toggle', $route);
         }
+    }
+
+    /**
+     * The printers surface. The new page **is** `/admin/printers`, so the legacy list action was replaced in place
+     * and nothing redirects (spec 2026-10-30-printers-page-design 1.8): the path resolves to the Vue page action
+     * itself. The API test calls `ListPrinters` through the container, so a wrong path or verb here would ship
+     * green. The legacy create / update / delete routes are deliberately still registered; the editor retires them.
+     */
+    public function test_the_printers_page_takes_the_legacy_path_and_the_api_is_pinned(): void
+    {
+        $routes = $this->routes();
+        foreach (['GET /admin/printers', 'GET /admin/api/printers', 'GET /admin/printers/requests', 'GET /admin/print-jobs'] as $kept) {
+            $this->assertContains($kept, $routes);
+        }
+
+        $callables = [];
+        foreach ($this->app()->getRouteCollector()->getRoutes() as $route) {
+            if ($route->getPattern() === '/admin/printers' && $route->getMethods() === ['GET']) {
+                $callables[] = $route->getCallable();
+            }
+        }
+        $this->assertSame([PrintersPage::class], $callables, 'one GET route, and it is the Vue page action');
     }
 
     /** Asserts a 302 and returns its Location. */

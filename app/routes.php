@@ -18,6 +18,7 @@ use Application\Actions\Admin\Api\Languages\DeleteLanguage as ApiDeleteLanguage;
 use Application\Actions\Admin\Api\Languages\ListLanguages as ApiListLanguages;
 use Application\Actions\Admin\Api\Languages\SetDefaultLanguage as ApiSetDefaultLanguage;
 use Application\Actions\Admin\Api\Languages\UpdateLanguage as ApiUpdateLanguage;
+use Application\Actions\Admin\Api\Printers\ListPrinters as ApiListPrinters;
 use Application\Actions\Admin\Api\Reports\ExportReport as ApiExportReport;
 use Application\Actions\Admin\Api\Reports\ListReport as ApiListReport;
 use Application\Actions\Admin\Api\Strings\ListStrings as ApiListStrings;
@@ -232,6 +233,9 @@ return function (App $app, $container) {
         // permission row of its own: the stored path `admin/api/reports` is an unanchored regex and matches it.
         $group->get('/api/reports/export', ApiExportReport::class);
         $group->get('/api/reports', ApiListReport::class);
+
+        // JSON API — Printers (read only in this sub-project; the writes land with the editor)
+        $group->get('/api/printers', ApiListPrinters::class);
 
         // JSON API — Staff
         $group->get('/api/staff', ApiListStaff::class);

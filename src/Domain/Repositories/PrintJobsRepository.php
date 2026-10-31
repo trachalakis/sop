@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Domain\Repositories;
 
 use DateTimeImmutable;
+use DateTimeZone;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityRepository;
 use Domain\Entities\PrintJob;
@@ -233,6 +234,55 @@ class PrintJobsRepository extends EntityRepository
 		$this->getEntityManager()->refresh($job);
 
 		return true;
+	}
+
+	/**
+	 * What the Printers page says about one printer's queue: `{pending, failed, retryable}`, counted by the name
+	 * `print_jobs.printer` stores (spec 2026-10-30-printers-page-design 1.2).
+	 *
+	 * `failed` is every failure; `retryable` is the subset `Try again` can act on, which is NOT the same number and
+	 * is why both are published. `nextFor()` refuses a job created more than PrinterHealth::STRANDED_AFTER_SECONDS
+	 * ago and `strandedFor()` re-fails it on the next poll, so re-queueing an older failure either does nothing or,
+	 * if nothing ever polls, leaves it pending for ever (spec 1.7). The live queue is the extreme case: 37
+	 * failures, every one of them months old, so `retryable` is 0 on all four printers and a button drawn from
+	 * `failed` would do nothing on every click.
+	 *
+	 * The bound is `nextFor()`'s own, read off `strandedCutoff()`, and it is the same arithmetic as
+	 * `PrintJob::isRetryable()` -- `createdAt >= now - STRANDED_AFTER_SECONDS` -- so the count and the per-job
+	 * answer the retry endpoint gives cannot disagree. A row with NULL `created_at` (the column is nullable) fails
+	 * the comparison and so is not counted retryable, exactly as `isRetryable()` refuses one whose age is unknown.
+	 *
+	 * "Now" is built here, in Europe/Athens because nothing sets PHP's default zone, rather than taken from the
+	 * caller: every figure this feeds is a display, and the clock it is compared against is 48 hours wide.
+	 *
+	 * @return array{pending: int, failed: int, retryable: int}
+	 */
+	public function countFor(string $printer): array
+	{
+		$now = new DateTimeImmutable('now', new DateTimeZone('Europe/Athens'));
+
+		$row = $this->createQueryBuilder('p')
+			->select(
+				'SUM(CASE WHEN p.status = :pending THEN 1 ELSE 0 END) AS pending',
+				'SUM(CASE WHEN p.status = :failed THEN 1 ELSE 0 END) AS failed',
+				'SUM(CASE WHEN p.status = :failed AND p.createdAt >= :notBefore THEN 1 ELSE 0 END) AS retryable',
+			)
+			->where('p.printer = :printer')
+			->setParameter('printer', $printer)
+			// The enum's VALUE, because the CASE sits in the SELECT where Doctrine infers no type from a mapped
+			// field and would hand the enum object itself to the driver.
+			->setParameter('pending', PrintJobStatus::pending->value)
+			->setParameter('failed', PrintJobStatus::failed->value)
+			->setParameter('notBefore', $this->strandedCutoff($now), Types::DATETIMETZ_IMMUTABLE)
+			->getQuery()
+			->getSingleResult();
+
+		// SUM over no rows is NULL, which is 0 jobs.
+		return [
+			'pending' => (int) ($row['pending'] ?? 0),
+			'failed' => (int) ($row['failed'] ?? 0),
+			'retryable' => (int) ($row['retryable'] ?? 0),
+		];
 	}
 
 	private function inFlightCutoff(DateTimeImmutable $now): DateTimeImmutable

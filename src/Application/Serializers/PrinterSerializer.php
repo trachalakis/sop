@@ -1,0 +1,125 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Application\Serializers;
+
+use DateTimeImmutable;
+use Domain\Entities\Language;
+use Domain\Entities\MenuSection;
+use Domain\Entities\Printer;
+use Domain\Enums\PrinterRole;
+use Domain\Services\PrinterHealth;
+
+/**
+ * A printer as the Printers page shows it (spec 2026-10-30-printers-page-design 1.2). `PrinterRefSerializer` keeps
+ * answering the id+name shape the menus payload needs, and is left alone.
+ *
+ * It forms NO second opinion about health. `health` and `lastSeenAt` are both `PrinterHealth`'s answers, so the
+ * badge and the timestamp under it cannot disagree, and the four states stay four: a page that collapsed
+ * `neverSeen` into `notSeen` would tell the owner that all four of this install's printers are offline, which
+ * claims they were once online. Every health column on every one of them is NULL.
+ */
+final class PrinterSerializer
+{
+    /**
+     * The *Prints* line of a `bill` printer, in place of its categories.
+     *
+     * `bill` is the one role with teeth, because `is_receipt_printer` genuinely backs it: what a receipt printer
+     * prints is bills, whatever menu items happen to route to it (the live `Receipts` printer has one such route).
+     * The routing matrix excludes it for the same reason, so a category list here would be an answer the owner
+     * cannot act on anywhere.
+     */
+    public const BILL_ROUTE_LABEL = 'Λογαριασμοί, αποδείξεις, παραστατικά';
+
+    /** How a published timestamp is spelled. The zone comes from `$now`; see `lastSeenAt` below. */
+    public const TIME_FORMAT = 'Y-m-d H:i:s';
+
+    /**
+     * @param DateTimeImmutable $now the instant the health is judged against, built by the caller in the zone the
+     *        page shows its timestamps in -- nothing sets PHP's default zone (CLAUDE.md), and a bare `new
+     *        DateTimeImmutable()` would make "last seen" read hours out on a host whose php.ini differs.
+     * @param MenuSection[] $routes the categories routed to this printer, from `CategoryRouting::sectionsForPrinter()`.
+     *        Routing has one owner and this is not it: the inverse lookup reads `menu_items_printers`, the table
+     *        that actually routes, where the `menu_sections_printers` mirror holds 0 rows of 72 sections.
+     * @param array{pending: int, failed: int, retryable: int} $queued from `PrintJobsRepository::countFor()`
+     * @param ?Language $default the language a category is named in, null on an empty languages table
+     */
+    public static function toArray(
+        Printer $printer,
+        DateTimeImmutable $now,
+        array $routes,
+        array $queued,
+        ?Language $default
+    ): array {
+        return [
+            'id' => $printer->getId(),
+            'name' => $printer->getName(),
+            // Through getRole(), never the `role` column: normalisation happens on write, so a row written before
+            // the column existed -- or by a legacy page that flipped `is_receipt_printer` on its own -- can hold a
+            // raw value that disagrees with the boolean. The entity is authoritative; the column is not.
+            'role' => $printer->getRole()->value,
+            'health' => PrinterHealth::of($printer, $now),
+            // The fact under the judgement, where the chip above is an opinion. Shown in `$now`'s zone, which is
+            // the zone the caller judged health in: the column is `timestamptz` and comes back in whatever zone
+            // the database session runs in, so without the conversion the page would publish UTC wall clock.
+            'lastSeenAt' => PrinterHealth::lastContact($printer)
+                ?->setTimezone($now->getTimezone())
+                ->format(self::TIME_FORMAT),
+            // The device's own words for both, or null. The page never invents a reason: the server does not probe
+            // the address, so "not reachable at 192.168.1.23" is a claim we do not have (spec 1.2).
+            'lastStatus' => $printer->getLastStatus(),
+            'lastError' => $printer->getLastError(),
+            'isActive' => $printer->getIsActive(),
+            'printerType' => $printer->getPrinterType(),
+            // The transport's address, which is all the schema records: `printer_type` is the transport and not
+            // the physical link, so the card says Connection and not the design's Network / USB / Bluetooth.
+            'printerAddress' => $printer->getPrinterAddress(),
+            'routeNames' => self::routeNames($printer, $routes, $default),
+            'queued' => $queued,
+        ];
+    }
+
+    /**
+     * What this printer prints: the fixed bill line for a `bill` printer, else the names of the categories routed
+     * to it, in the order the inverse lookup gave them (by section position).
+     *
+     * @param MenuSection[] $routes
+     * @return list<string>
+     */
+    private static function routeNames(Printer $printer, array $routes, ?Language $default): array
+    {
+        if ($printer->getRole() === PrinterRole::bill) {
+            return [self::BILL_ROUTE_LABEL];
+        }
+
+        $names = [];
+        foreach ($routes as $section) {
+            $names[] = self::nameOf($section, $default);
+        }
+
+        return $names;
+    }
+
+    /**
+     * A category's name in the default language, which is where the Menus page makes a name mandatory. A section
+     * named in some other language only -- which predates that rule -- is listed under that name rather than
+     * dropped: a route the owner cannot see is worse than one labelled in the wrong language. The last resort is
+     * the id, never an empty chip the owner cannot connect to anything.
+     */
+    private static function nameOf(MenuSection $section, ?Language $default): string
+    {
+        $name = $default === null ? null : $section->getTranslationFor($default)?->getName();
+        if ($name !== null && $name !== '') {
+            return $name;
+        }
+
+        foreach ($section->getTranslations() as $translation) {
+            if ($translation->getName() !== null && $translation->getName() !== '') {
+                return $translation->getName();
+            }
+        }
+
+        return '#' . $section->getId();
+    }
+}

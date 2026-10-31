@@ -115,6 +115,45 @@ final class PrinterEndpointKeyTest extends TestCase
     }
 
     /**
+     * `isConfigured()` is the same three-way test `check()` makes, published for the Printers page: a key set on
+     * the server but missing from one device's two URLs makes that printer read dead for ever, and the page can
+     * only say so if it can ask without a request in hand. A second copy of the test would be the one thing that
+     * could drift from the guard it describes, so the two answers are compared here, case by case.
+     */
+    public function test_is_configured_is_the_same_three_way_test_the_guard_makes(): void
+    {
+        unset($_ENV['PRINTER_ENDPOINT_KEY']);
+        $this->assertFalse(PrinterEndpointKey::isConfigured(), 'unset');
+
+        // .env.example ships PRINTER_ENDPOINT_KEY="", so present-but-empty is not configured.
+        $_ENV['PRINTER_ENDPOINT_KEY'] = '';
+        $this->assertFalse(PrinterEndpointKey::isConfigured(), 'empty');
+
+        $_ENV['PRINTER_ENDPOINT_KEY'] = ['not', 'a', 'string'];
+        $this->assertFalse(PrinterEndpointKey::isConfigured(), 'non-string');
+
+        $_ENV['PRINTER_ENDPOINT_KEY'] = '0';
+        $this->assertTrue(PrinterEndpointKey::isConfigured(), "the string '0' is a key, falsy though it is");
+
+        $_ENV['PRINTER_ENDPOINT_KEY'] = 's3cret';
+        $this->assertTrue(PrinterEndpointKey::isConfigured(), 'set');
+
+        // Whatever the guard calls unguarded, this calls unconfigured, and the other way about.
+        foreach ([null, '', ['x'], '0', 's3cret'] as $value) {
+            if ($value === null) {
+                unset($_ENV['PRINTER_ENDPOINT_KEY']);
+            } else {
+                $_ENV['PRINTER_ENDPOINT_KEY'] = $value;
+            }
+            $this->assertSame(
+                PrinterEndpointKey::check($this->request('')) === PrinterEndpointAccess::Unguarded,
+                !PrinterEndpointKey::isConfigured(),
+                'the guard and the question agree about ' . var_export($value, true)
+            );
+        }
+    }
+
+    /**
      * Both actions report "unauthenticated" once per process behind a static flag, so the warning does not put a
      * blocking file lock on the happy path of every poll. Every test that exercises that path resets the flag in its
      * own `setUp`, which means the **shipped** initial value is the one thing those tests cannot see: flip it to true
