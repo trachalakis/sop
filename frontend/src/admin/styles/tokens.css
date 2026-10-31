@@ -22,6 +22,12 @@
   --bo-amber: #F2C46B;
   --bo-amber-text: #6E4206;
   --bo-amber-bg: #FCEFD9;
+  /* The warm tint behind a `bar`-role printer's icon on the Printers page, which the design file draws as #F4EADB
+     and no existing token carries; its foreground is --bo-amber-text. */
+  --bo-bar-bg: #F4EADB;
+  /* The tint of a routing row whose category prints nowhere (#FDF6F4 in the design): a red so pale that
+     --bo-red-bg would read as an error where this means "nothing is set". Used by the routing matrix. */
+  --bo-unrouted-bg: #FDF6F4;
   --bo-red: #B4412C;
   --bo-red-bg: #F6E3DF;
   --bo-red-text: #7E2A1B;

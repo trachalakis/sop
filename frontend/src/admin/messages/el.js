@@ -720,4 +720,131 @@ export default {
     },
     elapsed: { minutes: '{m}λ', hours: '{h}ω {m}λ', days: '{d}ημ {h}ω' },
   },
+  /**
+   * The Printers page (spec 2026-10-30-printers-page-design 1.1-1.4, 1.7).
+   *
+   * Three strings here are deliberately NOT the design file's, and each has a test:
+   *  - the status words are FOUR, never online/offline, because `neverSeen` is the true state of every printer on
+   *    this install and "offline" would claim it had once been online;
+   *  - `summary` counts those same four, because the design's "N printers · M online · K offline" re-introduces the
+   *    binary the chip was fixed to avoid;
+   *  - `test.queued` says the page went into the QUEUE, because a printer that never polls leaves it there for ever
+   *    and "Test page sent to X" is the one thing nothing here can know.
+   */
+  printers: {
+    title: 'Εκτυπωτές',
+    intro: 'Κάθε εκτυπωτής στον οποίο μπορεί να στείλει η εφαρμογή.',
+    add: 'Προσθήκη εκτυπωτή',
+    refresh: 'Ανανέωση',
+    empty: 'Δεν έχει καταγραφεί κανένας εκτυπωτής ακόμη.',
+    // The header: the four states PrinterHealth answers, and only the ones that have printers in them.
+    summary: {
+      printers: { one: '{n} εκτυπωτής', other: '{n} εκτυπωτές' },
+      seen: '{n} σε σύνδεση',
+      notSeen: '{n} εκτός σύνδεσης',
+      neverSeen: '{n} χωρίς καμία επικοινωνία',
+      inactive: { one: '{n} ανενεργός', other: '{n} ανενεργοί' },
+    },
+    // PrinterHealth's four states, spelled as spec 1.2 spells them. A fifth label, or two of these collapsed into
+    // one, is the anti-goal the whole chip exists to avoid.
+    health: {
+      seen: 'Σε σύνδεση',
+      notSeen: 'Εκτός σύνδεσης',
+      neverSeen: 'Καμία επικοινωνία',
+      inactive: 'Ανενεργός',
+    },
+    role: {
+      kitchen: 'Δελτία κουζίνας',
+      bar: 'Δελτία μπαρ',
+      bill: 'Λογαριασμοί & αποδείξεις',
+      // The one sentence that stops the role being a control that lies: `receipt-canvas.js` branches only on
+      // `isReceiptPrinter`, so kitchen and bar are indistinguishable in anything that prints.
+      note: 'Κουζίνα ή μπαρ αλλάζει μόνο πώς ομαδοποιεί τους εκτυπωτές αυτή η σελίδα, όχι τι τυπώνεται.',
+      billNote: 'Ο ρόλος των λογαριασμών είναι ο μόνος που αλλάζει τι τυπώνεται: μόνο αυτός τυπώνει τιμές.',
+      legend: 'Τι τυπώνει',
+    },
+    grid: { connection: 'Σύνδεση', lastSeen: 'Τελευταία επικοινωνία', prints: 'Τυπώνει' },
+    noAddress: 'Χωρίς διεύθυνση',
+    noContact: '—',
+    routes: { none: 'Δεν δρομολογείται τίποτα εδώ ακόμη', more: '+{n} ακόμη' },
+    // The note under the grid. The device's own words come first; these are what there is to say when it gave none.
+    // The design's "Not reachable at 192.168.1.23. Tickets for Grill go to Kitchen until it's back." is not here and
+    // must not come back: the server never probes the address, and there is no fallback printer.
+    note: {
+      neverSeen: 'Δεν έχει επικοινωνήσει ποτέ με τον διακομιστή.',
+      notSeen: 'Τελευταία επικοινωνία: {when}.',
+      inactive: 'Είναι απενεργοποιημένος, οπότε δεν του στέλνεται τίποτα.',
+      // Only when the server is keyed AND the printer has never polled: a key missing from one device's two URLs
+      // makes that printer read dead for ever and every test page for it sit queued, which nothing else here can
+      // tell apart from a real outage.
+      key: 'Ο διακομιστής ζητά κλειδί στις διευθύνσεις των εκτυπωτών. Αν λείπει από τις δύο διευθύνσεις της συσκευής, δεν θα επικοινωνήσει ποτέ και κάθε σελίδα δοκιμής θα μένει στην ουρά.',
+    },
+    // What the test page itself says on paper, drawn by the production composer.
+    page: {
+      title: 'ΣΕΛΙΔΑ ΔΟΚΙΜΗΣ',
+      worked: 'Αν το διαβάζετε, ο εκτυπωτής δουλεύει.',
+    },
+    test: {
+      button: 'Σελίδα δοκιμής',
+      // Queued, which is all anything here knows.
+      queued: 'Η σελίδα δοκιμής μπήκε στην ουρά και περιμένει να την πάρει ο εκτυπωτής «{name}».',
+      failed: 'Δεν ήταν δυνατή η σύνθεση της σελίδας δοκιμής σε αυτό το πρόγραμμα περιήγησης.',
+    },
+    queue: {
+      pending: { one: '{n} εκκρεμής εκτύπωση στην ουρά', other: '{n} εκκρεμείς εκτυπώσεις στην ουρά' },
+      retryable: { one: '{n} αποτυχημένη εκτύπωση μπορεί να ξαναμπεί στην ουρά', other: '{n} αποτυχημένες εκτυπώσεις μπορούν να ξαναμπούν στην ουρά' },
+      // The bare count, for the 409 that refuses a delete: the message says the sentence, these say the numbers.
+      failed: { one: '{n} αποτυχημένη εκτύπωση', other: '{n} αποτυχημένες εκτυπώσεις' },
+      stranded: { one: '{n} αποτυχημένη εκτύπωση είναι πολύ παλιά για να ξαναμπεί στην ουρά', other: '{n} αποτυχημένες εκτυπώσεις είναι πολύ παλιές για να ξαναμπούν στην ουρά' },
+      retry: 'Δοκιμάστε ξανά',
+      discard: 'Απόρριψη',
+      link: 'Δείτε την ουρά',
+      requeued: { one: '{n} εκτύπωση ξαναμπήκε στην ουρά', other: '{n} εκτυπώσεις ξαναμπήκαν στην ουρά' },
+      requeuedNone: 'Καμία εκτύπωση δεν ήταν αρκετά πρόσφατη για να ξαναμπεί στην ουρά.',
+      discarded: { one: '{n} εκτύπωση απορρίφθηκε', other: '{n} εκτυπώσεις απορρίφθηκαν' },
+      discardedNone: 'Δεν υπήρχε καμία εκτύπωση για απόρριψη.',
+    },
+    drawer: {
+      kickerNew: 'Νέος εκτυπωτής',
+      kickerEdit: 'Επεξεργασία εκτυπωτή',
+      titleNew: 'Νέος εκτυπωτής',
+      name: 'Όνομα',
+      nameHint: 'Το ίδιο όνομα πρέπει να είναι ρυθμισμένο στη συσκευή ως SDP ID.',
+      active: 'Ενεργός',
+      activeHint: 'Ένας ανενεργός εκτυπωτής κρατά το ιστορικό του και δεν δέχεται νέες εκτυπώσεις.',
+      type: 'Τύπος σύνδεσης',
+      types: { server_direct_print: 'Server Direct Print', cloud_prnt: 'CloudPRNT' },
+      typeNote: {
+        server_direct_print: 'Ο διακομιστής στέλνει στη διεύθυνση της συσκευής, οπότε η διεύθυνση είναι υποχρεωτική.',
+        cloud_prnt: 'Η συσκευή ρωτά τον διακομιστή μόνη της· η διεύθυνση είναι προαιρετική.',
+      },
+      address: 'Διεύθυνση',
+      // `print_jobs.printer` holds the NAME and a device's SDP ID must equal it, so a rename that the device does not
+      // follow is a printer that answers to nothing. Nothing here can reconfigure the device.
+      rename: 'Η συσκευή πρέπει να ρυθμιστεί ξανά: το SDP ID της πρέπει να γίνει «{name}», αλλιώς δεν θα τυπώσει τίποτα.',
+      remove: 'Αφαίρεση εκτυπωτή',
+      confirm: {
+        title: 'Αφαίρεση «{name}»;',
+        // Ruling 28: how many categories print here, and what happens to the ones this is the only printer of. How
+        // many of them that is exists only in the DELETE response, so it is not claimed here.
+        routes: {
+          one: 'Μία κατηγορία τυπώνει εδώ· αν είναι ο μόνος εκτυπωτής της, δεν θα τυπώνεται πουθενά μέχρι να τη δρομολογήσετε αλλού.',
+          other: '{n} κατηγορίες τυπώνουν εδώ· όποια έχει μόνο αυτόν τον εκτυπωτή δεν θα τυπώνεται πουθενά μέχρι να τη δρομολογήσετε αλλού.',
+        },
+        none: 'Καμία κατηγορία δεν τυπώνει εδώ.',
+        yes: 'Ναι, αφαίρεσέ τον',
+      },
+      save: 'Αποθήκευση',
+      create: 'Προσθήκη εκτυπωτή',
+    },
+    toast: {
+      added: 'Προστέθηκε · {name}',
+      saved: 'Αποθηκεύτηκε · {name}',
+      // The rename's queue move, which the owner would otherwise find out about from the kitchen.
+      moved: { one: 'Αποθηκεύτηκε · {name} · 1 εκτύπωση στην ουρά μεταφέρθηκε στο νέο όνομα', other: 'Αποθηκεύτηκε · {name} · {n} εκτυπώσεις στην ουρά μεταφέρθηκαν στο νέο όνομα' },
+      removed: 'Αφαιρέθηκε · {name}',
+      // `orphanedCategories` from the DELETE response: the true number, which only the server has.
+      removedOrphans: { one: 'Αφαιρέθηκε · {name} · 1 κατηγορία έμεινε χωρίς εκτυπωτή', other: 'Αφαιρέθηκε · {name} · {n} κατηγορίες έμειναν χωρίς εκτυπωτή' },
+    },
+  },
 }

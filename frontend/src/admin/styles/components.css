@@ -774,6 +774,41 @@
    hidden by the shell's own print rule above. What goes here is the controls (the view tabs, the period and menu rows,
    Export and Print: the title and the period text stay, and the menu is printed beside it as text, so the paper says
    what it is a report of), the pending and failure notices, the per-waiter picker (a sheet of buttons ahead of the report: the report names the waiter in its own heading), the hour chart's hover hint, and what would cut a card in two or a scrolling list short. */
+/* ---------------------------------------------------------------- Printers (spec 2026-10-30-printers-page-design)
+
+   Colours come from the tokens, never from the design file's hex: the page follows the shell's theme, and a
+   hard-coded #1E6B4E would look right today and stop following it silently. The two colours the design has that the
+   tokens did not are --bo-bar-bg and --bo-unrouted-bg, added in tokens.css. */
+.bo-printers__intro { margin: 0 0 14px; font-size: 14px; color: var(--bo-ink-2); }
+/* The design's auto-fill grid: a card is readable from 300px, and one card never stretches across the page. */
+.bo-printers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; align-items: start; }
+.bo-printer { gap: 12px; }
+/* A parked printer is still a printer: dimmed, never hidden, because deactivating is what the owner does instead of
+   deleting and it has to be visible that they did. */
+.bo-printer.is-inactive { opacity: 0.72; }
+.bo-printer__head { display: flex; align-items: flex-start; gap: 10px; }
+.bo-printer__icon { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex: none; background: var(--bo-accent-bg); color: var(--bo-accent-dark); }
+.bo-printer__icon.is-bar { background: var(--bo-bar-bg); color: var(--bo-amber-text); }
+.bo-printer__icon.is-bill { background: var(--bo-blue-bg); color: var(--bo-blue-text); }
+.bo-printer__titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bo-printer__name { font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bo-printer__role { font-size: 13px; color: var(--bo-ink-3); }
+.bo-printer__role-note { margin: 0; font-size: 12px; line-height: 1.4; color: var(--bo-ink-3); }
+.bo-printer__grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 13px; }
+.bo-printer__grid dt { color: var(--bo-ink-3); }
+.bo-printer__grid dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.bo-printer__grid .bo-mono { font-size: 12px; }
+.bo-printer__note { margin: 0; padding: 10px 12px; border-radius: var(--bo-radius-btn); background: var(--bo-red-bg); color: var(--bo-red-text); font-size: 13px; font-weight: 500; line-height: 1.4; }
+/* The endpoint-key note is a configuration hint, not a fault: amber, so it does not read as the device's own error. */
+.bo-printer__note--key { background: var(--bo-amber-bg); color: var(--bo-amber-text); font-weight: 400; }
+.bo-printer__queue { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--bo-ink-2); }
+.bo-printer__queue a { align-self: flex-start; }
+.bo-printer__notice { margin: 0; padding: 8px 12px; border-radius: var(--bo-radius-btn); font-size: 13px; line-height: 1.4; background: var(--bo-accent-bg); color: var(--bo-accent-dark); }
+.bo-printer__notice.is-bad { background: var(--bo-red-bg); color: var(--bo-red-text); }
+.bo-printer__actions { margin-top: auto; }
+.bo-printer__warning { margin: 6px 0 0; padding: 8px 12px; border-radius: var(--bo-radius-btn); background: var(--bo-amber-bg); color: var(--bo-amber-text); font-size: 12px; line-height: 1.4; }
+.bo-printer__remove { padding-top: 8px; border-top: 1px solid var(--bo-divider); }
+
 @media print {
   .bo-shell { display: block; }
   /* Chrome and Safari print with "Background graphics" off by default, and every bar, the mid gridline and the delta

@@ -19,8 +19,6 @@ use Domain\Enums\PrintJobStatus;
 use Domain\Services\ApcuCache;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\Events;
-use PHPUnit\Framework\ExpectationFailedException;
-use Throwable;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Response;
 use Slim\Views\Twig;
@@ -547,37 +545,44 @@ final class PrintersApiTest extends ApiTestCase
     }
 
     /**
-     * The page is **broken in the browser** until Task 8 adds `frontend/src/admin/sections/printers/main.js` and
-     * the Vite build runs: `bo_skeleton.twig` resolves the section's entry through `vite_asset()`, which throws
-     * naming the command to run. That is recorded here rather than only in a hand-off report, and this test is
-     * written to go RED the day the entry is built -- which is the day the real-render assertions (the mount
-     * point, the hashed `sections/printers-*.js`, the escaped props) belong here in its place.
+     * The real render, which is what `/admin/printers` serves.
      *
-     * It is the manifest that decides, not the file on disk, so `npm run build` is part of what turns it red.
+     * This replaces Task 4's deliberate `expectException` placeholder, which asserted that `vite_asset()` threw
+     * because `frontend/src/admin/sections/printers/main.js` did not exist yet. It was written to go red the day the
+     * entry was built, and these are the assertions it was holding the place for.
+     *
+     * It is the MANIFEST that decides, not the file on disk, so `cd frontend && npm ci && npm run build` is part of
+     * what makes this pass -- the same requirement `AdminShellRenderTest` carries for every other section.
      */
-    public function test_the_section_has_no_vite_entry_yet_so_the_shell_cannot_render(): void
+    public function test_the_shell_renders_the_section_with_its_props_on_the_page(): void
     {
-        try {
-            $this->container->get(Twig::class)->fetch('admin/bo_skeleton.twig', [
-                'siteName' => 'Test Site',
-                'currentUser' => null,
-                'menus' => [],
-                'section' => 'printers',
-                'pageTitle' => 'Εκτυπωτές',
-                'activeNavLink' => 'printers',
-                'props' => $this->container->get(ListPrinters::class)->payload(),
-            ]);
-            $this->fail(
-                'admin/bo_skeleton.twig rendered section "printers", so the Vite entry now exists: replace this '
-                . 'test with the real-render assertions its docblock describes.'
-            );
-        } catch (ExpectationFailedException $failure) {
-            throw $failure;
-        } catch (Throwable $thrown) {
-            // Twig wraps whatever a function throws, so the message is the assertion, not the class.
-            $this->assertStringContainsString('src/admin/sections/printers/main.js', $thrown->getMessage());
-            $this->assertStringContainsString('npm run build', $thrown->getMessage());
-        }
+        $printer = $this->printer(lastPollAt: '-10 seconds');
+
+        $html = $this->container->get(Twig::class)->fetch('admin/bo_skeleton.twig', [
+            'siteName' => 'Test Site',
+            'currentUser' => null,
+            'menus' => [],
+            'section' => 'printers',
+            'pageTitle' => 'Εκτυπωτές',
+            'activeNavLink' => 'printers',
+            'props' => $this->container->get(ListPrinters::class)->payload(),
+        ]);
+
+        // The mount point the section's `main.js` looks for, and the hashed entry the manifest resolved.
+        $this->assertStringContainsString('id="bo-app"', $html);
+        $this->assertMatchesRegularExpression(
+            '#<script type="module" src="/assets/admin/dist/assets/sections/printers-[^"]+\.js"#',
+            $html
+        );
+        // The payload travels in the attribute, HTML-escaped, with the printer's name readable as itself: the
+        // skeleton encodes it JSON_UNESCAPED_UNICODE, so a Greek name is not \u-escaped into something the Vue app
+        // would render as mojibake.
+        $this->assertStringContainsString('data-props="{&quot;printers&quot;', $html);
+        $this->assertStringContainsString($printer->getName(), $html);
+        $this->assertStringContainsString('&quot;endpointKeyed&quot;', $html);
+        $this->assertStringContainsString('<title>Εκτυπωτές | Test Site</title>', $html);
+        // The new skeleton, not the legacy one.
+        $this->assertStringNotContainsString('bootstrap', $html);
     }
 
     public function test_the_page_renders_the_vue_shell_with_the_endpoints_own_payload(): void
