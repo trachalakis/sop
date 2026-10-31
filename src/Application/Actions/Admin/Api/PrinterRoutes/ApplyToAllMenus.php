@@ -20,6 +20,9 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * `POST /admin/api/printer-routes/apply-all` with `{menuId}`: the design's *"Use this routing on all menus (by
  * category name)"* (spec 2026-10-30-printers-page-design 1.5).
  *
+ * It answers `{sections, items, skipped}`, where `skipped` is a list of `{name, reason}` -- see the REASON_*
+ * constants for why it is not a list of names.
+ *
  * **It copies only the cells that are a set.** An `all` cell goes in, a `none` cell goes out, and a `some` cell is
  * neither: it is a per-item pattern, and there is no set to copy. Because a write applies ONE set to a whole
  * category, a category with any partial cell is skipped whole rather than half-copied -- half of it would quietly
@@ -32,7 +35,8 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * be two different lists as one, and flattening them is the irreversible reading of an ambiguity.
  *
  * A **target** is held to the same standard, which §1.5 did not say and the live data punishes: copying onto a
- * partial target destroys the per-item pattern that made it partial, so a partial target is skipped and named too.
+ * partial target destroys the per-item pattern that made it partial, so a partial target is skipped and named too
+ * -- with its own reason, because the remedy is different.
  * And a name that two categories in the SOURCE menu disagree about is ambiguous in the same way, rather than
  * resolving itself as "whichever came last".
  *
@@ -48,6 +52,19 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  */
 final class ApplyToAllMenus
 {
+    /**
+     * Why a category was not copied. Machine keys, so the Vue section maps them to Greek in `messages/el.js` and
+     * this endpoint carries no copy.
+     *
+     * Three keys and not one flag, because each one asks something different of the owner: a partial **source** is
+     * fixed by routing its items individually, a partial **target** by deciding which of the two patterns should
+     * win, and disagreeing namesakes by renaming one of them. A bulk operation that declines work and cannot say
+     * why invites the owner to click again hoping for a different answer -- and in the `none` direction clicking
+     * again is destructive.
+     */
+    public const REASON_PARTIAL_SOURCE = 'partial_source';
+    public const REASON_PARTIAL_TARGET = 'partial_target';
+    public const REASON_DISAGREEING_NAMESAKES = 'disagreeing_namesakes';
     public function __construct(
         private PrinterApiSupport $support,
         private MenusRepository $menus,
@@ -102,12 +119,15 @@ final class ApplyToAllMenus
                 continue;
             }
 
-            $wanted = self::agreedSelection($deciding, $columns, $states);
+            // Either a cell of this name is partial -- a per-item pattern, not a set -- or the source menu holds
+            // two categories of this one name that do not agree about where it prints. Both are ambiguous, the
+            // second one silently resolved itself as "the last one wins", and they are reported apart because
+            // they ask different things of the owner.
+            [$wanted, $why] = self::agreedSelection($deciding, $columns, $states);
             if ($wanted === null) {
-                // Either a cell of this name is partial -- a per-item pattern, not a set -- or the source menu
-                // holds two categories of this one name that do not agree about where it prints. Both are
-                // ambiguous, and the second one silently resolved itself as "the last one wins".
-                $skipped[] = $name;
+                if ($why !== null) {
+                    $skipped[] = ['name' => $name, 'reason' => $why];
+                }
                 continue;
             }
 
@@ -123,7 +143,7 @@ final class ApplyToAllMenus
                     // (Bar 1/11, Pass 10/11) to `none, all`, deleting the Bar route and minting the 11th Pass
                     // route. §1.5 names the partial source; the same argument covers the target, because the
                     // per-item pattern the owner built is what the copy destroys.
-                    $skipped[] = $name;
+                    $skipped[] = ['name' => $name, 'reason' => self::REASON_PARTIAL_TARGET];
                     continue;
                 }
                 $counts = $this->support->routing()->setForSection($target, $wanted, $columns);
@@ -143,7 +163,7 @@ final class ApplyToAllMenus
         return JsonResponse::ok($response, [
             'sections' => $written,
             'items' => $items,
-            'skipped' => array_values(array_unique($skipped)),
+            'skipped' => self::reported($skipped),
         ]);
     }
 
@@ -168,7 +188,38 @@ final class ApplyToAllMenus
     }
 
     /**
-     * The one set every source of this name agrees on, or null when there is no such set: when a cell of any of
+     * The skip list as it is published: one entry per (name, reason) pair, in the order the names were met, which
+     * is the order the source menu arranges its categories in -- so the toast reads the same way twice.
+     *
+     * Deduplicated so that two menus each holding a partial `Σαλάτες` are one thing to tell the owner and not two.
+     *
+     * The key is the (reason, name) PAIR although only one reason per name is reachable today -- an ambiguous
+     * source skips the name before any target of it is looked at, and the target path has only one reason of its
+     * own -- so a mutant narrowing this to the name alone survives, and deliberately: the identity of an entry in
+     * this list is what it tells the owner, and if a second target-side reason is ever added, a name-keyed dedupe
+     * would drop it silently rather than noisily.
+     *
+     * @param list<array{name: string, reason: string}> $skipped
+     * @return list<array{name: string, reason: string}>
+     */
+    private static function reported(array $skipped): array
+    {
+        $seen = [];
+        $out = [];
+        foreach ($skipped as $entry) {
+            $key = $entry['reason'] . "\0" . $entry['name'];
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $out[] = $entry;
+        }
+
+        return $out;
+    }
+
+    /**
+     * The one set every source of this name agrees on, with the reason there is no such set: when a cell of any of
      * them is partial, or when two categories of the same name in the source menu disagree about a column.
      *
      * The second case is not hypothetical arithmetic -- a menu may hold two categories of one name, and nothing in
@@ -178,15 +229,15 @@ final class ApplyToAllMenus
      * @param MenuSection[] $deciding sources of this name that have something to say
      * @param Printer[] $columns
      * @param array<int, array<int, string>> $states by section id, then printer id
-     * @return Printer[]|null
+     * @return array{0: Printer[]|null, 1: string|null} the selection, or null and one of this class's REASON_*
      */
-    private static function agreedSelection(array $deciding, array $columns, array $states): ?array
+    private static function agreedSelection(array $deciding, array $columns, array $states): array
     {
         $agreed = null;
         foreach ($deciding as $source) {
             $cells = $states[$source->getId()] ?? [];
             if (in_array(CategoryRouting::STATE_SOME, $cells, true)) {
-                return null;
+                return [null, self::REASON_PARTIAL_SOURCE];
             }
             $selection = self::selected($columns, $cells);
             $ids = array_map(fn (Printer $p) => $p->getId(), $selection);
@@ -195,11 +246,13 @@ final class ApplyToAllMenus
                 continue;
             }
             if ($agreed[0] !== $ids) {
-                return null;
+                return [null, self::REASON_DISAGREEING_NAMESAKES];
             }
         }
 
-        return $agreed === null ? null : $agreed[1];
+        // Nothing to copy and nothing to report: the caller has already dropped the sources that say nothing, so
+        // this is only here to make the function total.
+        return $agreed === null ? [null, null] : [$agreed[1], null];
     }
 
     /**

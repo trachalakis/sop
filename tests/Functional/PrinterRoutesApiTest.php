@@ -935,9 +935,9 @@ final class PrinterRoutesApiTest extends ApiTestCase
 
         $this->assertSame(200, $status, json_encode($payload, JSON_UNESCAPED_UNICODE));
         $this->assertSame(
-            [$partial->getTranslationFor($this->defaultLanguage())->getName()],
+            [['name' => $partial->getTranslationFor($this->defaultLanguage())->getName(), 'reason' => 'partial_source']],
             $payload['skipped'],
-            'the owner is told which category was left alone, by name'
+            'the owner is told which category was left alone, by name, and what to do about it'
         );
         $this->assertSame([$bar->getId()], $this->itemRoutes($keeps), 'the partial category is left exactly as it was');
         $this->assertSame([], $this->sectionRoutes($partialTarget));
@@ -1193,12 +1193,19 @@ final class PrinterRoutesApiTest extends ApiTestCase
         $name = $this->categoryName('Epidorpia');
         $cleanName = $this->categoryName('Clean');
 
+        $partialSourceName = $this->categoryName('Partly');
+
         // The source is unambiguous: `none` on bar, `all` on pass.
         $source = $this->menu();
         $from = MenuEntitiesTest::makeSection($this->em, $source, $name, 1);
         $this->item($from, 'F1', printers: [$pass]);
         $clean = MenuEntitiesTest::makeSection($this->em, $source, $cleanName, 2);
         $this->item($clean, 'C1', printers: [$pass]);
+        // And one that is partial on the source side, so this one answer carries both reasons and their order can
+        // be pinned: the names are met in the order the source menu arranges its categories.
+        $partlySource = MenuEntitiesTest::makeSection($this->em, $source, $partialSourceName, 3);
+        $this->item($partlySource, 'P1', printers: [$pass, $bar]);
+        $this->item($partlySource, 'P2', printers: [$pass]);
 
         // The target is partial on both columns, and was built by hand.
         $target = $this->menu();
@@ -1208,21 +1215,36 @@ final class PrinterRoutesApiTest extends ApiTestCase
         $three = $this->item($to, 'T3');
         $cleanTarget = MenuEntitiesTest::makeSection($this->em, $target, $cleanName, 2);
         $takes = $this->item($cleanTarget, 'CT1');
+        $partlyTarget = MenuEntitiesTest::makeSection($this->em, $target, $partialSourceName, 3);
+        $untouched = $this->item($partlyTarget, 'PT1', printers: [$bar]);
+
+        // A SECOND partial target of the same name, in a third menu: that is one thing to tell the owner, not two.
+        $third = $this->menu();
+        $alsoPartial = MenuEntitiesTest::makeSection($this->em, $third, $name, 1);
+        $four = $this->item($alsoPartial, 'X1', printers: [$pass]);
+        $this->item($alsoPartial, 'X2');
         $this->em->flush();
 
         [$status, $payload] = $this->applyAll(['menuId' => $source->getId()]);
 
         $this->assertSame(200, $status, json_encode($payload, JSON_UNESCAPED_UNICODE));
+        // Deliberately the literal keys and not the constants: this is the wire contract the Vue section maps to
+        // Greek, so a rename has to break a test rather than travel silently.
         $this->assertSame(
-            [$from->getTranslationFor($this->defaultLanguage())->getName()],
+            [
+                ['name' => $from->getTranslationFor($this->defaultLanguage())->getName(), 'reason' => 'partial_target'],
+                ['name' => $partlySource->getTranslationFor($this->defaultLanguage())->getName(), 'reason' => 'partial_source'],
+            ],
             $payload['skipped'],
-            'the owner is told the category was left alone'
+            'both reasons, each named once, in the order the source menu arranges them'
         );
         $this->assertSame($this->ids([$bar, $pass]), $this->itemRoutes($one), 'the hand-made pattern survives, item by item');
         $this->assertSame([$pass->getId()], $this->itemRoutes($two));
         $this->assertSame([], $this->itemRoutes($three));
-        $this->assertSame([$pass->getId()], $this->itemRoutes($takes), 'and the unambiguous target is still copied');
-        $this->assertSame(1, $payload['sections'], 'one category written, not two');
+        $this->assertSame([$pass->getId()], $this->itemRoutes($four), 'and so does the second menu\'s');
+        $this->assertSame([$bar->getId()], $this->itemRoutes($untouched), 'a partial source writes no target at all');
+        $this->assertSame([$pass->getId()], $this->itemRoutes($takes), 'while the unambiguous one is still copied');
+        $this->assertSame(1, $payload['sections'], 'one category written of the four that matched');
     }
 
     /**
@@ -1288,7 +1310,11 @@ final class PrinterRoutesApiTest extends ApiTestCase
         [$status, $payload] = $this->applyAll(['menuId' => $source->getId()]);
 
         $this->assertSame(200, $status, json_encode($payload, JSON_UNESCAPED_UNICODE));
-        $this->assertSame([$yes->getTranslationFor($this->defaultLanguage())->getName()], $payload['skipped']);
+        $this->assertSame(
+            [['name' => $yes->getTranslationFor($this->defaultLanguage())->getName(), 'reason' => 'disagreeing_namesakes']],
+            $payload['skipped'],
+            'and the remedy for this one is to rename one of the two, which is not the remedy for a partial cell'
+        );
         $this->assertSame(0, $payload['sections'], 'the target is written neither once nor twice');
         $this->assertSame(0, $payload['items']);
         $this->assertSame([$kitchen->getId()], $this->itemRoutes($item), 'and its routing is untouched');
