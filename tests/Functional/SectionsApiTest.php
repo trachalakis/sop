@@ -8,7 +8,6 @@ use Application\Actions\Admin\Api\Sections\ApplyDefaultGroups;
 use Application\Actions\Admin\Api\Sections\CopySection;
 use Application\Actions\Admin\Api\Sections\CreateSection;
 use Application\Actions\Admin\Api\Sections\DeleteSection;
-use Application\Actions\Admin\Api\Sections\SectionWriter;
 use Application\Actions\Admin\Api\Sections\SortItems;
 use Application\Actions\Admin\Api\Sections\UpdateSection;
 use Domain\Entities\Extra;
@@ -20,10 +19,8 @@ use Tests\Support\ApiTestCase;
 final class SectionsApiTest extends ApiTestCase
 {
     /**
-     * Printers left this editor with ruling 14 of the Printers page (spec 2026-10-30 1.5): a category's routing is
-     * per item, three-state, and owned by CategoryRouting, so the drawer shows it read-only and this API refuses
-     * `printerIds` instead of accepting a field it cannot honour. CategoryRoutingTest owns that behaviour; what is
-     * left here is that a section save carries translations and groups.
+     * A section save carries translations and groups. What a category's items route to is read-only in this
+     * payload and SectionRoutingTest owns the rule.
      */
     public function test_create_update_with_translations_and_groups(): void
     {
@@ -58,10 +55,9 @@ final class SectionsApiTest extends ApiTestCase
         $this->assertSame('Ψητά', $updated['translations'][$default]['name'], 'omitted language untouched');
         $this->assertSame(['Side'], array_column($updated['optionGroups'], 'title'), 'groups replaced');
 
-        $bad = $this->call(UpdateSection::class, 'PUT', '/admin/api/sections/' . $section['id'], ['translations' => [$default => ['name' => '']], 'printerIds' => [999999]], ['id' => (string) $section['id']]);
+        $bad = $this->call(UpdateSection::class, 'PUT', '/admin/api/sections/' . $section['id'], ['translations' => [$default => ['name' => '']]], ['id' => (string) $section['id']]);
         $this->assertSame(422, $bad->getStatusCode());
         $this->assertArrayHasKey('name', $this->json($bad)['error']['fields']);
-        $this->assertSame(SectionWriter::ROUTING_MOVED, $this->json($bad)['error']['fields']['printerIds'], 'routing moved to the Printers page');
     }
 
     public function test_delete_conflicts_while_items_exist(): void

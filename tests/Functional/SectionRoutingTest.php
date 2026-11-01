@@ -5,67 +5,56 @@ declare(strict_types=1);
 namespace Tests\Functional;
 
 use Application\Actions\Admin\Api\Items\UpdateItem;
-use Application\Actions\Admin\Api\Printers\UpdatePrinter;
 use Application\Actions\Admin\Api\Menus\MenuApiSupport;
+use Application\Actions\Admin\Api\Printers\UpdatePrinter;
 use Application\Actions\Admin\Api\Sections\SectionWriter;
 use Application\Actions\Admin\Api\Sections\UpdateSection;
 use Application\Serializers\MenuSectionSerializer;
-use Doctrine\ORM\PersistentCollection;
-use Domain\Repositories\MenuSectionsRepository;
-use Domain\Services\ApcuCache;
-use Slim\Psr7\Factory\ServerRequestFactory;
-use Slim\Psr7\Response;
-use Tests\Support\QueryLog;
-use Domain\Services\MenuCopyService;
 use Doctrine\Common\Collections\ArrayCollection;
-use Domain\Entities\Menu;
+use Doctrine\ORM\PersistentCollection;
 use Domain\Entities\MenuItem;
 use Domain\Entities\MenuSection;
 use Domain\Entities\Printer;
 use Domain\Enums\PrinterType;
-use Domain\Services\CategoryRouting;
+use Domain\Repositories\MenuSectionsRepository;
+use Domain\Services\ApcuCache;
+use Domain\Services\MenuCopyService;
+use Domain\Services\SectionRouting;
 use ReflectionMethod;
+use Slim\Psr7\Factory\ServerRequestFactory;
+use Slim\Psr7\Response;
 use Tests\Support\ApiTestCase;
+use Tests\Support\QueryLog;
 
 /**
- * `Domain\Services\CategoryRouting`, the one owner of category -> printer routing (spec
- * 2026-10-30-printers-page-design 1.5/1.6).
+ * `Domain\Services\SectionRouting`: which categories a printer serves, and what a category's items route to (spec
+ * 2026-11-01-routing-moves-to-menu-admin-design 1.2).
+ *
+ * The rule under test is **an item with no printers of its own inherits its section's**. Every fixture that tells
+ * the two halves apart uses *different* printers for the section's list and the item's own: where they coincide,
+ * "the union" and "the item table alone" answer the same and the test proves nothing.
  *
  * Everything this test touches it seeds itself, under printer names no real printer has: the install's `printers`,
  * `menu_items_printers` and `menu_sections_printers` rows are the owner's live data, and the transaction
- * DatabaseTestCase opens around every test is rolled back. The assertions read the two join tables in SQL rather
- * than the object graph, because what has to agree is the tables.
+ * DatabaseTestCase opens around every test is rolled back. The assertions read the join tables in SQL where it is
+ * the tables that have to agree.
+ *
+ * The tests after the divider are not about this class's queries: they were pinned in the file that tested the
+ * service's write half, and they guard behaviour that outlived it (what the section payload reports and costs,
+ * which printer ids an item may be saved with, the cache clear, copy-over).
  */
-final class CategoryRoutingTest extends ApiTestCase
+final class SectionRoutingTest extends ApiTestCase
 {
-    private function routing(): CategoryRouting
+    private function routing(): SectionRouting
     {
-        return $this->container->get(CategoryRouting::class);
+        return $this->container->get(SectionRouting::class);
     }
 
-    /**
-     * A routing write as a caller performs it: the service mutates, the caller commits. setForSection() does not
-     * flush, so a later failure in the same request cannot leave routing committed and the rest lost, and the cache
-     * clear stays with the commit (MenuApiSupport::flush()).
-     *
-     * @param Printer[] $printers @param Printer[] $governed @return array{items:int, archivedSkipped:int}
-     */
-    private function write(MenuSection $section, array $printers, array $governed): array
-    {
-        $counts = $this->routing()->setForSection($section, $printers, $governed);
-        $this->em->flush();
-
-        return $counts;
-    }
-
-    /**
-     * A printer of this install's shape. `isReceiptPrinter` goes through `setIsReceiptPrinter()`, which replaced
-     * `setHasReceiptPrinter()` (spec 1.6: that one assigned a dynamic property).
-     */
-    private function printer(bool $active = true, bool $receipt = false, bool $utility = false): Printer
+    /** A printer of this install's shape, under a name no real printer has. */
+    private function printer(bool $active = true, bool $receipt = false, bool $utility = false, ?string $name = null): Printer
     {
         $printer = new Printer();
-        $printer->setName('route-' . bin2hex(random_bytes(5)));
+        $printer->setName($name ?? 'label-' . bin2hex(random_bytes(4)));
         $printer->setIsActive($active);
         $printer->setPrinterAddress('10.0.0.1');
         $printer->setPrinterType(PrinterType::SDP);
@@ -89,10 +78,28 @@ final class CategoryRoutingTest extends ApiTestCase
         return $item;
     }
 
+    /** A section of its own menu, with its own default list set to $printers. @param Printer[] $printers */
+    private function section(string $name, array $printers = []): MenuSection
+    {
+        $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
+        $section = MenuEntitiesTest::makeSection($this->em, $menu, $name, 1);
+        if ($printers !== []) {
+            $section->setPrinters(new ArrayCollection($printers));
+        }
+
+        return $section;
+    }
+
+    /** @return int[] the ids of the sections this printer serves, in the order the service gave them */
+    private function servedBy(Printer $printer): array
+    {
+        return array_map(fn (MenuSection $s) => $s->getId(), $this->routing()->sectionsForPrinter($printer));
+    }
+
     /**
      * The fixture the four states need at once: one section with every item routed, one with some, one with none,
      * one with no items at all, and one whose items are all archived. `some` is not hypothetical - 9 of the 144
-     * live cells are partial - so no two of these may coincide.
+     * live cells were partial - so no two of these may coincide.
      *
      * @return array<string, mixed>
      */
@@ -134,7 +141,7 @@ final class CategoryRoutingTest extends ApiTestCase
         ));
     }
 
-    /** The printers the section mirror holds. @return int[] */
+    /** The printers the section's own list holds. @return int[] */
     private function sectionRoutes(MenuSection $section): array
     {
         return array_map('intval', $this->em->getConnection()->fetchFirstColumn(
@@ -152,115 +159,288 @@ final class CategoryRoutingTest extends ApiTestCase
         return $ids;
     }
 
-    public function test_the_four_cell_states_are_distinguished(): void
-    {
-        $f = $this->scenario();
-        $routing = $this->routing();
-
-        $this->assertSame('all', $routing->stateFor($f['all'], $f['kitchen']));
-        $this->assertSame('some', $routing->stateFor($f['some'], $f['kitchen']), 'a partial section is not a checkbox');
-        $this->assertSame('none', $routing->stateFor($f['none'], $f['kitchen']));
-        $this->assertSame('empty', $routing->stateFor($f['empty'], $f['kitchen']), 'a section with no items has no state to show');
-        $this->assertSame('none', $routing->stateFor($f['all'], $f['bar']), 'a second column is read on its own');
-    }
-
-    public function test_a_section_whose_items_are_all_archived_reports_empty(): void
-    {
-        $f = $this->scenario();
-
-        // One of its two items IS routed to this printer: were archived items counted, this cell would read `some`.
-        $this->assertSame('empty', $this->routing()->stateFor($f['archived'], $f['kitchen']));
-    }
-
-    public function test_setting_a_section_routes_every_non_archived_item(): void
-    {
-        $kitchen = $this->printer();
-        $bar = $this->printer();
-        $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
-        $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
-        $live = $this->item($section, 'Active');
-        // Inactive is NOT archived: an inactive item can be reactivated and must keep its routing, so it is in
-        // the write set. 46 of the live `Pass` section's 285 items are in exactly this state.
-        $inactive = $this->item($section, 'Inactive', active: false);
-        $gone = $this->item($section, 'Archived', archived: true);
-        $this->em->flush();
-
-        $counts = $this->write($section, [$kitchen, $bar], [$kitchen, $bar]);
-
-        $this->assertSame(['items' => 2, 'archivedSkipped' => 1], $counts, 'the write reports what it did');
-        $expected = $this->ids([$kitchen, $bar]);
-        $this->assertSame($expected, $this->itemRoutes($live));
-        $this->assertSame($expected, $this->itemRoutes($inactive), 'an inactive item is routed: it is not archived');
-        $this->assertSame([], $this->itemRoutes($gone));
-    }
-
-    public function test_setting_a_section_leaves_an_archived_item_unrouted(): void
-    {
-        $kitchen = $this->printer();
-        $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
-        $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
-        $gone = $this->item($section, 'Archived', archived: true);
-        $this->item($section, 'Active');
-        $this->em->flush();
-
-        $counts = $this->write($section, [$kitchen], [$kitchen]);
-
-        $this->assertSame(1, $counts['archivedSkipped']);
-        $this->assertSame([], $this->itemRoutes($gone), 'set-all must not mint rows for archived items');
-    }
-
-    public function test_setting_a_section_leaves_another_section_on_the_same_printer_untouched(): void
-    {
-        $f = $this->scenario();
-        $kitchen = $f['kitchen'];
-        $neighbour = $f['all'];
-        $neighbourItems = $neighbour->getMenuItems()->toArray();
-
-        $this->write($f['some'], [], [$kitchen, $f['bar']]);
-
-        $this->assertSame('all', $this->routing()->stateFor($neighbour, $kitchen));
-        foreach ($neighbourItems as $item) {
-            $this->assertSame([$kitchen->getId()], $this->itemRoutes($item), 'a write is scoped to its own section');
-        }
-        foreach ($f['some']->getMenuItems() as $item) {
-            $this->assertSame([], $this->itemRoutes($item), 'clearing a cell clears its own items');
-        }
-    }
+    // ---------------------------------------------------------------- sectionsForPrinter: the widened rule
 
     /**
-     * What the two tables hold after a write, in the only fixture that can tell the strong reading from the weak
-     * one: the governed set is wider than the printer list, and the items already hold a route outside it. So the
-     * mirror holds **exactly what was sent** while the items hold that **plus their ungoverned routes** - the two
-     * tables agree about the write, not about the union, and a test that passed the same list as both $printers and
-     * $governed over items holding nothing else could not have seen the difference.
+     * The widened half. A printer a section names, over an item that names nothing, genuinely prints that section
+     * - `getEffectivePrinters()` says so - and read from the item table alone it would be reported as serving
+     * nothing. The section's printer `$p` and the printer on the unrelated section's item `$q` differ, and a third
+     * section names nothing at all, so a query that matched on "has any printer" or "has any section" would also
+     * be caught here.
      */
-    public function test_the_mirror_holds_what_was_sent_and_the_items_hold_that_plus_their_ungoverned_routes(): void
+    public function test_a_printer_named_only_by_a_section_reports_that_section(): void
     {
-        $f = $this->scenario();
-        $retired = $this->printer(active: false);
-        $section = $f['none'];
-        foreach ($section->getMenuItems() as $item) {
-            $item->setPrinters(new ArrayCollection([$retired]));
-        }
+        $p = $this->printer();
+        $q = $this->printer();
+        $nothing = $this->printer();
+        $named = $this->section('Named', [$p]);
+        $this->item($named, 'inherits');
+        $unnamed = $this->section('Unnamed');
+        $this->item($unnamed, 'inherits nothing');
+        $elsewhere = $this->section('Elsewhere');
+        $this->item($elsewhere, 'own', printers: [$q]);
         $this->em->flush();
 
-        $this->write($section, [$f['kitchen']], [$f['kitchen'], $f['bar']]);
-
-        $this->assertSame([$f['kitchen']->getId()], $this->sectionRoutes($section), 'the mirror: exactly what was sent');
-        foreach ($section->getMenuItems() as $item) {
-            $this->assertSame($this->ids([$retired, $f['kitchen']]), $this->itemRoutes($item), 'the items: that plus what this caller does not govern');
-        }
-        $this->assertSame($this->ids([$retired, $f['kitchen']]), $this->ids($this->routing()->printersForSection($section)));
+        $this->assertSame([$named->getId()], $this->servedBy($p), 'the section names it and its item inherits');
+        $this->assertSame([$elsewhere->getId()], $this->servedBy($q), 'an item that names it still reports, as before');
+        $this->assertSame([], $this->servedBy($nothing), 'a printer nothing names serves nothing');
     }
 
     /**
-     * The fixture the first round was missing, and the state of 65 of the 72 live sections: a section whose
-     * **mirror disagrees with its items** - 0 rows in menu_sections_printers, real routes in menu_items_printers.
+     * An item with printers of its own does not inherit, so its section's printer is not credited for it.
      *
-     * The drawer prefilled `printerIds` from the mirror (MenuSectionSerializer read $section->getPrinters()) and
-     * menus.js resent it on every save, so once SectionWriter routed items, fixing a typo in a category name would
-     * have cleared every route in that section - 684 of them across 65 sections - and the cache clear would have
-     * pushed the emptiness to the floor within seconds. The body here is the one the page sends for a typo fix.
+     * The section's printer `$p` and the item's own `$q` are **different printers**. Were they the same, "the union
+     * of both lists" and "the item's list, else the section's" would report the same sections and this could not
+     * tell them apart. `$mixed` is the case in between: two items, one overriding and one inheriting, so the
+     * section is served by both printers and each for a different item.
+     */
+    public function test_an_item_with_its_own_printers_does_not_inherit(): void
+    {
+        $p = $this->printer();
+        $q = $this->printer();
+
+        $overridden = $this->section('Overridden', [$p]);
+        $this->item($overridden, 'own list', printers: [$q]);
+
+        $mixed = $this->section('Mixed', [$p]);
+        $this->item($mixed, 'own list', printers: [$q]);
+        $this->item($mixed, 'inherits');
+        $this->em->flush();
+
+        $this->assertSame([$mixed->getId()], $this->servedBy($p), 'only the inheriting item credits the section\'s printer');
+        $this->assertSame(
+            [$overridden->getId(), $mixed->getId()],
+            $this->servedBy($q),
+            'and the printer an item names itself serves both'
+        );
+    }
+
+    /**
+     * Archived items are out of both halves, and the filter is outside both. Two sections, because one section
+     * cannot show both: in `$inheritsArchived` the only item that would inherit `$p` is archived (and the live item
+     * names `$q`), in `$namesArchived` the only item that names `$p` is archived (and the live item names nothing,
+     * in a section that names nothing).
+     */
+    public function test_an_archived_item_is_excluded_from_both_halves(): void
+    {
+        $p = $this->printer();
+        $q = $this->printer();
+
+        $inheritsArchived = $this->section('Inherits archived', [$p]);
+        $this->item($inheritsArchived, 'live, own list', printers: [$q]);
+        $this->item($inheritsArchived, 'archived, inherits', archived: true);
+
+        $namesArchived = $this->section('Names archived');
+        $this->item($namesArchived, 'live, nothing');
+        $this->item($namesArchived, 'archived, own list', archived: true, printers: [$p]);
+
+        $this->em->flush();
+
+        $this->assertSame([], $this->servedBy($p), 'neither an archived inheritor nor an archived namer puts a section on a printer');
+        $this->assertSame([$inheritsArchived->getId()], $this->servedBy($q), 'the live item still does');
+    }
+
+    /**
+     * A section that names a printer and holds no live item is not reported: the inner join to its items is
+     * deliberate, because there is nothing in it to print and the delete dialog must not count it. Held-nothing and
+     * held-only-archived are both here, since they reach "no live item" by different routes.
+     */
+    public function test_a_section_with_nothing_to_print_is_not_reported(): void
+    {
+        $p = $this->printer();
+        $empty = $this->section('Empty', [$p]);
+        $onlyArchived = $this->section('Only archived', [$p]);
+        $this->item($onlyArchived, 'archived', archived: true);
+        $live = $this->section('Live', [$p]);
+        $this->item($live, 'inherits');
+        $this->em->flush();
+
+        $this->assertNotNull($empty->getId());
+        $this->assertSame([$live->getId()], $this->servedBy($p));
+    }
+
+    /**
+     * An inactive item is still a live one: `isArchived` and `isActive` are different columns, and an inactive item
+     * can be reactivated and keeps its routing. Both halves.
+     */
+    public function test_an_inactive_item_still_counts_in_both_halves(): void
+    {
+        $p = $this->printer();
+        $q = $this->printer();
+        $inherits = $this->section('Inactive inheritor', [$p]);
+        $this->item($inherits, 'inactive', active: false);
+        $names = $this->section('Inactive namer');
+        $this->item($names, 'inactive', active: false, printers: [$q]);
+        $this->em->flush();
+
+        $this->assertSame([$inherits->getId()], $this->servedBy($p));
+        $this->assertSame([$names->getId()], $this->servedBy($q));
+    }
+
+    /**
+     * Sections come back by position and then id: the order the owner arranged the menu in, which the printer card
+     * lists them in. The positions are the reverse of the creation order, so id order and position order differ.
+     */
+    public function test_sections_come_back_in_menu_order(): void
+    {
+        $p = $this->printer();
+        $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
+        $late = MenuEntitiesTest::makeSection($this->em, $menu, 'Late', 9);
+        $early = MenuEntitiesTest::makeSection($this->em, $menu, 'Early', 1);
+        foreach ([$late, $early] as $section) {
+            $section->setPrinters(new ArrayCollection([$p]));
+            $this->item($section, 'inherits');
+        }
+        $this->em->flush();
+
+        $this->assertSame([$early->getId(), $late->getId()], $this->servedBy($p));
+    }
+
+    /**
+     * `menu_items_printers` has no foreign key on either column, and 5 live rows point at items that do not exist.
+     * The query starts from `menu_items`, so an orphan has nothing to join and cannot reach it - asserted here, not
+     * assumed: the row is inserted with an item id no item has, and the printer it names must neither gain a
+     * section nor make the call fail. `$q` is the control: a real section routed to the same printer must still
+     * be the whole answer.
+     */
+    public function test_an_orphan_routing_row_neither_appears_nor_crashes(): void
+    {
+        $p = $this->printer();
+        $real = $this->section('Real');
+        $this->item($real, 'real', printers: [$p]);
+        $onlyOrphan = $this->printer();
+        $this->em->flush();
+
+        $connection = $this->em->getConnection();
+        $missing = (int) $connection->fetchOne('SELECT COALESCE(MAX(id), 0) + 1000000 FROM menu_items');
+        $connection->executeStatement('INSERT INTO menu_items_printers (menu_item_id, station_id) VALUES (?, ?)', [$missing, $p->getId()]);
+
+        $this->assertSame(
+            2,
+            (int) $connection->fetchOne('SELECT COUNT(*) FROM menu_items_printers WHERE station_id = ?', [$p->getId()]),
+            'premise: the printer has its real row and the orphan'
+        );
+        $this->assertSame(
+            0,
+            (int) $connection->fetchOne('SELECT COUNT(*) FROM menu_items WHERE id = ?', [$missing]),
+            'premise: the orphan\'s item really does not exist'
+        );
+        $this->assertSame([$real->getId()], $this->servedBy($p), 'the orphan adds nothing and breaks nothing');
+
+        $connection->executeStatement('INSERT INTO menu_items_printers (menu_item_id, station_id) VALUES (?, ?)', [$missing, $onlyOrphan->getId()]);
+        $this->assertSame([], $this->servedBy($onlyOrphan), 'a printer only an orphan names serves nothing');
+    }
+
+    /**
+     * `sectionsForPrinter()` must agree with `MenuItem::getEffectivePrinters()`, the rule the floor prints by: for
+     * every live item of every section it returns, asked of a printer, the two answer alike. The scenario mixes
+     * inheriting, overriding and empty items over two printers, so a disagreement in either direction fails.
+     */
+    public function test_it_agrees_with_the_effective_printers_of_every_item(): void
+    {
+        $p = $this->printer();
+        $q = $this->printer();
+        $sections = [];
+        $one = $this->section('One', [$p]);
+        $this->item($one, 'a');
+        $this->item($one, 'b', printers: [$q]);
+        $sections[] = $one;
+        $two = $this->section('Two', [$p, $q]);
+        $this->item($two, 'a', printers: [$p]);
+        $sections[] = $two;
+        $three = $this->section('Three', [$q]);
+        $this->item($three, 'a');
+        $this->item($three, 'b', archived: true, printers: [$p]);
+        $sections[] = $three;
+        $four = $this->section('Four');
+        $this->item($four, 'a', printers: [$q]);
+        $sections[] = $four;
+        $this->em->flush();
+
+        foreach ([$p, $q] as $printer) {
+            $expected = [];
+            foreach ($sections as $section) {
+                foreach ($section->getMenuItems() as $item) {
+                    if (!$item->getIsArchived() && in_array($printer->getId(), $this->ids($item->getEffectivePrinters()), true)) {
+                        $expected[$section->getId()] = $section->getId();
+                    }
+                }
+            }
+            $this->assertSame(array_values($expected), $this->servedBy($printer));
+        }
+    }
+
+    // ---------------------------------------------------------------- stateOf / routesOf: the derived line
+
+    public function test_the_four_cell_states_are_still_distinguished(): void
+    {
+        $f = $this->scenario();
+
+        $this->assertSame('all', SectionRouting::stateOf($f['all'], $f['kitchen']));
+        $this->assertSame('some', SectionRouting::stateOf($f['some'], $f['kitchen']), 'a partial section is not a boolean');
+        $this->assertSame('none', SectionRouting::stateOf($f['none'], $f['kitchen']));
+        $this->assertSame('empty', SectionRouting::stateOf($f['empty'], $f['kitchen']), 'a section with no items has no state to show');
+        $this->assertSame('none', SectionRouting::stateOf($f['all'], $f['bar']), 'a second printer is read on its own');
+        // One of the archived section's two items IS routed to this printer: were archived items counted, this
+        // would read `some`.
+        $this->assertSame('empty', SectionRouting::stateOf($f['archived'], $f['kitchen']));
+    }
+
+    public function test_routes_of_reports_the_printers_the_items_name_themselves(): void
+    {
+        $f = $this->scenario();
+
+        $this->assertSame($this->ids([$f['kitchen']]), $this->ids(SectionRouting::routesOf($f['some'])));
+        $this->assertSame([], SectionRouting::routesOf($f['none']));
+        $this->assertSame([], SectionRouting::routesOf($f['empty']));
+        $this->assertSame([], SectionRouting::routesOf($f['archived']), 'archived items are not routes');
+    }
+
+    /**
+     * By printer name, then id - the order the drawer lists them in. The names are the reverse of the creation
+     * order, so name order and id order differ, and the second item repeats a printer so a duplicate is one route.
+     */
+    public function test_routes_of_are_ordered_by_printer_name(): void
+    {
+        $suffix = bin2hex(random_bytes(3));
+        $zulu = $this->printer(name: 'label-z' . $suffix);
+        $alpha = $this->printer(name: 'label-a' . $suffix);
+        $section = $this->section('Ordered');
+        $this->item($section, 'first', printers: [$zulu, $alpha]);
+        $this->item($section, 'second', printers: [$zulu]);
+        $this->em->flush();
+
+        $this->assertSame(
+            [$alpha->getId(), $zulu->getId()],
+            array_map(fn (Printer $p) => $p->getId(), SectionRouting::routesOf($section))
+        );
+    }
+
+    /**
+     * The derived line is the items' **own** lists and does not apply inheritance: the category drawer shows it
+     * beside the section's own list, as two different facts (spec 1.2), so a section that names a printer over
+     * items that name nothing reports no route and no state here, whatever sectionsForPrinter() says of it.
+     */
+    public function test_the_derived_line_does_not_apply_inheritance(): void
+    {
+        $p = $this->printer();
+        $section = $this->section('Inherits', [$p]);
+        $this->item($section, 'a');
+        $this->em->flush();
+
+        $this->assertSame([], SectionRouting::routesOf($section));
+        $this->assertSame('none', SectionRouting::stateOf($section, $p));
+        $this->assertSame([$section->getId()], $this->servedBy($p), 'while the inverse lookup does credit it');
+    }
+
+    // ---------------------------------------------------------------- not about the queries above
+
+    /**
+     * The state of 65 of the 72 live sections: a section whose **own list is empty while its items route** - 0 rows
+     * in menu_sections_printers, real routes in menu_items_printers. A category save must leave the items' routes
+     * alone, and its payload's `printerIds` must report what the items route to rather than the section's empty
+     * list, or the drawer would read as routing nothing while every item prints. The body here is the one the page
+     * sends for a typo fix.
      */
     public function test_a_category_save_shaped_like_the_page_leaves_every_route_intact(): void
     {
@@ -268,7 +448,7 @@ final class CategoryRoutingTest extends ApiTestCase
         $section = $f['all'];
         $id = $section->getId();
         $items = $section->getMenuItems()->toArray();
-        $this->assertSame([], $this->sectionRoutes($section), 'premise: the mirror holds nothing');
+        $this->assertSame([], $this->sectionRoutes($section), 'premise: the section\'s own list holds nothing');
         foreach ($items as $item) {
             $this->assertSame([$f['kitchen']->getId()], $this->itemRoutes($item), 'premise: the items hold the routes');
         }
@@ -285,48 +465,8 @@ final class CategoryRoutingTest extends ApiTestCase
         $this->assertSame(
             [$f['kitchen']->getId()],
             $this->json($response)['section']['printerIds'],
-            'and the payload reports the real routes, not the empty mirror'
+            'and the payload reports what the items route to, not the empty own list'
         );
-    }
-
-    /**
-     * Ruling 14: the drawer's printer control is read-only, so `printerIds` is refused rather than applied. A
-     * silent drop would be the same class of lie as the control it replaces - the owner would be shown a save that
-     * took and a routing change that never happened - so the message names where routing is edited.
-     */
-    public function test_the_section_writer_refuses_printer_ids_and_says_where_routing_moved(): void
-    {
-        $f = $this->scenario();
-        $section = $f['all'];
-        $id = $section->getId();
-        $items = $section->getMenuItems()->toArray();
-        $writer = $this->container->get(SectionWriter::class);
-
-        $this->assertSame(['printerIds' => SectionWriter::ROUTING_MOVED], $writer->validate(['printerIds' => []]));
-        $this->assertSame(['printerIds' => SectionWriter::ROUTING_MOVED], $writer->apply($section, ['printerIds' => []]));
-        $this->assertStringContainsString('Εκτυπωτές', SectionWriter::ROUTING_MOVED);
-
-        // The old client body: menus.js sent printerIds on every category save.
-        $response = $this->call(UpdateSection::class, 'PUT', '/admin/api/sections/' . $id, [
-            'translations' => [$this->defaultLanguageId() => ['name' => 'Σαλάτες']],
-            'printerIds' => [$f['bar']->getId()],
-        ], ['id' => (string) $id]);
-
-        $this->assertSame(422, $response->getStatusCode());
-        $this->assertSame(SectionWriter::ROUTING_MOVED, $this->json($response)['error']['fields']['printerIds']);
-        foreach ($items as $item) {
-            $this->assertSame([$f['kitchen']->getId()], $this->itemRoutes($item), 'nothing was written');
-        }
-
-        // A malformed value too: the parser used to answer "Αναμενόταν λίστα εκτυπωτών" and UpdateSection merges
-        // the parser's errors first, so the client was told to fix the shape of a field that no longer exists.
-        $malformed = $this->call(UpdateSection::class, 'PUT', '/admin/api/sections/' . $id, [
-            'translations' => [$this->defaultLanguageId() => ['name' => 'Σαλάτες']],
-            'printerIds' => 'x',
-        ], ['id' => (string) $id]);
-
-        $this->assertSame(422, $malformed->getStatusCode());
-        $this->assertSame(SectionWriter::ROUTING_MOVED, $this->json($malformed)['error']['fields']['printerIds'], 'the refusal wins over the shape complaint');
     }
 
     /** The payload a read-only control needs: the real routes, and which of them only some items hold. */
@@ -349,9 +489,9 @@ final class CategoryRoutingTest extends ApiTestCase
     }
 
     /**
-     * Spec 1.6: 285 live items are routed to the utility printer `Pass` and every save of them returned 422. A
-     * printers page that can set routing the Menus page then refuses to save is incoherent, so a printer of each
-     * kind - and a utility printer - is now savable.
+     * Spec 1.6: 285 live items are routed to the utility printer `Pass` and every save of them returned 422. An
+     * item the Menus page cannot save because of the printer it is routed to is incoherent, so a printer of each
+     * kind - and a utility printer - is savable.
      */
     public function test_an_item_routed_to_a_utility_printer_can_be_saved(): void
     {
@@ -384,14 +524,11 @@ final class CategoryRoutingTest extends ApiTestCase
      * and the Menus item drawer resends `printerIds` verbatim on every save (`menus.js` `itemDraft()` /
      * `itemInput()`) from the item's own `menu_items_printers` rows. So routing an item and then parking that
      * printer turned every later save of the item into 422 `Άγνωστος εκτυπωτής` -- 572 items for the live `Bar`,
-     * 286 for `Pass` -- naming an id the drawer no longer shows a chip for and the matrix no longer draws a column
-     * for. The owner could neither see nor clear what was refusing the save.
+     * 286 for `Pass` -- naming an id the drawer no longer shows a chip for and nothing else on screen
+     * draws it. The owner could neither see nor clear what was refusing the save.
      *
      * The park goes through the printers API rather than through the entity, because the seam is between the two
      * pages and not inside either: the drawer the owner clicks is what has to leave the item saveable.
-     *
-     * `CategoryRouting::setForSection()` already assumes an item may hold a route to a printer outside the governed
-     * set and preserves it rather than refusing it; the assertion below is that the two now agree.
      */
     public function test_an_item_stays_saveable_after_its_printer_is_parked(): void
     {
@@ -451,152 +588,6 @@ final class CategoryRoutingTest extends ApiTestCase
         $this->assertSame(422, $response->getStatusCode());
         $this->assertArrayHasKey('printerIds', $this->json($response)['error']['fields']);
         $this->assertNull($this->container->get(MenuApiSupport::class)->printersFor([999999999]));
-    }
-
-    /**
-     * The matrix shows only active non-`bill` printers, so a plain replace would silently drop the one live route
-     * to `Receipts` the first time the owner touched that item's section. "Left alone" has to mean preserved on
-     * write, not merely absent from the columns.
-     */
-    public function test_a_write_preserves_a_route_to_a_bill_printer(): void
-    {
-        $bill = $this->printer(receipt: true);
-        $kitchen = $this->printer();
-        $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
-        $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
-        $item = $this->item($section, 'Souvlaki', printers: [$bill]);
-        $this->em->flush();
-        $this->assertTrue($bill->getIsReceiptPrinter(), 'premise: this is a receipt printer');
-
-        // The matrix governs its columns: the active non-`bill` printers. The bill printer is not one of them.
-        $this->write($section, [$kitchen], [$kitchen]);
-
-        $this->assertSame($this->ids([$bill, $kitchen]), $this->itemRoutes($item), 'the bill route survives the write');
-    }
-
-    public function test_a_write_preserves_a_route_to_an_inactive_printer(): void
-    {
-        $retired = $this->printer(active: false);
-        $kitchen = $this->printer();
-        $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
-        $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
-        $item = $this->item($section, 'Souvlaki', printers: [$retired]);
-        $this->em->flush();
-
-        $this->write($section, [$kitchen], [$kitchen]);
-
-        $this->assertSame($this->ids([$retired, $kitchen]), $this->itemRoutes($item), 'an inactive printer is not a column, so it is not governed');
-    }
-
-    /** A printer the matrix does govern is removed by a write that omits it - preservation is not a free pass. */
-    public function test_a_write_removes_a_printer_the_matrix_governs(): void
-    {
-        $kitchen = $this->printer();
-        $bar = $this->printer();
-        $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
-        $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
-        $item = $this->item($section, 'Souvlaki', printers: [$kitchen, $bar]);
-        $this->em->flush();
-
-        $this->write($section, [$bar], [$kitchen, $bar]);
-
-        $this->assertSame([$bar->getId()], $this->itemRoutes($item));
-    }
-
-    /**
-     * The governed set is a parameter, not the hard-coded "preserve bill and inactive" the first draft shipped.
-     *
-     * A printer outside it survives a write even when it is an ordinary active kitchen printer the matrix does
-     * show - the service holds no opinion about columns - and the same printer becomes removable the moment a
-     * caller governs it. A fixture whose governed set equalled the printer list cannot tell those two apart, which
-     * is why this test names a third printer that is neither.
-     */
-    public function test_a_printer_outside_the_governed_set_is_preserved_until_a_caller_governs_it(): void
-    {
-        $kitchen = $this->printer();
-        $elsewhere = $this->printer();
-        $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
-        $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
-        $item = $this->item($section, 'Souvlaki', printers: [$elsewhere]);
-        $this->em->flush();
-        $this->assertTrue($elsewhere->getIsActive(), 'premise: nothing about this printer makes it special');
-        $this->assertFalse($elsewhere->getIsReceiptPrinter());
-
-        $this->write($section, [$kitchen], [$kitchen]);
-
-        $this->assertSame($this->ids([$elsewhere, $kitchen]), $this->itemRoutes($item), 'a caller only decides for what it governs');
-
-        $this->write($section, [$kitchen], [$kitchen, $elsewhere]);
-
-        $this->assertSame([$kitchen->getId()], $this->itemRoutes($item), 'and decides for it as soon as it does');
-    }
-
-    /**
-     * The inverse lookup Task 4's serializer needs for `routeNames`: deriving it outside this service would put a
-     * second routing query outside the single owner. It answers from the item table, the one that routes, so a
-     * partially routed section counts and an all-archived one does not.
-     */
-    public function test_sections_for_printer_lists_every_section_with_a_routed_item(): void
-    {
-        $f = $this->scenario();
-
-        $sections = $this->routing()->sectionsForPrinter($f['kitchen']);
-        $ids = array_map(fn (MenuSection $s) => $s->getId(), $sections);
-
-        $this->assertContains($f['all']->getId(), $ids);
-        $this->assertContains($f['some']->getId(), $ids, 'a partial section still routes here');
-        $this->assertNotContains($f['none']->getId(), $ids);
-        $this->assertNotContains($f['empty']->getId(), $ids);
-        $this->assertNotContains($f['archived']->getId(), $ids, 'an archived item does not put its section on a printer');
-        // Not "one row per section": Doctrine's object hydrator dedupes root entities whatever the SQL says, so
-        // that claim cannot fail. This one can - the list is compared with the same question asked in SQL.
-        $expected = array_map('intval', $this->em->getConnection()->fetchFirstColumn(
-            'SELECT DISTINCT mi.menu_section_id FROM menu_items_printers mip
-               JOIN menu_items mi ON mi.id = mip.menu_item_id
-              WHERE mip.station_id = ? AND mi.is_archived = false
-              ORDER BY mi.menu_section_id',
-            [$f['kitchen']->getId()]
-        ));
-        sort($ids);
-        $this->assertSame($expected, $ids, 'the same question asked in SQL');
-        $this->assertSame([], $this->routing()->sectionsForPrinter($f['bar']), 'nothing routes to the second printer yet');
-    }
-
-    public function test_printers_for_section_reports_the_routes_its_items_hold(): void
-    {
-        $f = $this->scenario();
-        $routing = $this->routing();
-
-        $this->assertSame($this->ids([$f['kitchen']]), $this->ids($routing->printersForSection($f['some'])));
-        $this->assertSame([], $routing->printersForSection($f['none']));
-        $this->assertSame([], $routing->printersForSection($f['empty']));
-        $this->assertSame([], $routing->printersForSection($f['archived']), 'archived items are not routes');
-    }
-
-    /**
-     * The service does not commit. Flushing inside it wrote routing while the caller's translations and option
-     * groups were still pending, so a later failure in the same request - duplicate translation pairs are a live
-     * shape, see migrations/dedupe_menu_item_translations.php - left routing written and APCu cleared with
-     * everything else lost. The caller flushes, and the cache clear goes with that flush.
-     */
-    public function test_the_write_does_not_commit_until_the_caller_flushes(): void
-    {
-        $f = $this->scenario();
-        $section = $f['none'];
-
-        $counts = $this->routing()->setForSection($section, [$f['kitchen']], [$f['kitchen'], $f['bar']]);
-
-        $this->assertSame(2, $counts['items'], 'the write did happen, in memory');
-        foreach ($section->getMenuItems() as $item) {
-            $this->assertSame([], $this->itemRoutes($item), 'and nothing is in the table until the caller flushes');
-        }
-        $this->assertSame([], $this->sectionRoutes($section));
-
-        $this->em->flush();
-
-        foreach ($section->getMenuItems() as $item) {
-            $this->assertSame([$f['kitchen']->getId()], $this->itemRoutes($item));
-        }
     }
 
     /**
@@ -725,16 +716,16 @@ final class CategoryRoutingTest extends ApiTestCase
     }
 
     /**
-     * The cache clear, where it now lives. setForSection() does not flush and does not clear: the clear belongs
-     * with the commit, after it and never before, or a reader in the window between them refills the cache from
-     * uncommitted state. MenuApiSupport::flush() is that commit, and every menu write already ends with it.
+     * The cache clear: it belongs with the commit, after it and never before, or a reader in the window between
+     * them refills the cache from uncommitted state. MenuApiSupport::flush() is that commit, and every menu write -
+     * routing included - ends with it.
      *
      * This is the reachability half - that the flush reaches ApcuCache - which a search of the source for
      * `apcu_clear_cache` cannot give: `if (false && function_exists(...))` would satisfy such a search. The
      * container shares one ApcuCache with every support class, so counting on it needs no double and no rebinding,
      * and it is the one mechanism for this assertion across menus, languages and strings.
      */
-    public function test_the_flush_a_routing_write_must_use_clears_the_cache(): void
+    public function test_the_flush_every_menu_write_ends_with_clears_the_cache(): void
     {
         $cache = $this->container->get(ApcuCache::class);
         $before = $cache->clears;
@@ -779,8 +770,8 @@ final class CategoryRoutingTest extends ApiTestCase
      * Copying content over an item that already exists leaves that item's routing alone (I2). It used to replace
      * the whole set from the source, so copying a section into a menu that already had it dropped every route the
      * target held and the source did not - `Pass` and `Receipts` among them - from CopySection, CopyItems and
-     * CreateMenu, and left the target section's mirror describing routing that no longer existed. Routing is not
-     * menu content; it says which station cooks the thing, and the Printers page owns it.
+     * CreateMenu, and left the target section's own list describing routing that no longer existed. Routing is not
+     * menu content; it says which station cooks the thing, and it is edited on the item and its section.
      */
     public function test_copying_over_an_existing_item_leaves_its_routes_alone(): void
     {

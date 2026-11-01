@@ -53,9 +53,9 @@ final class MenuSerializersTest extends DatabaseTestCase
 
         $section = MenuSectionSerializer::toArray($first, $languages);
         $this->assertSame(['id', 'menuId', 'position', 'isActive', 'translations', 'printerIds', 'partialPrinterIds', 'optionGroups', 'itemCount'], array_keys($section));
-        // Both read from menu_items_printers, never from the section mirror: the mirror is 0 rows on this install
-        // while the item table is 859, and a client that prefilled an editable control from it would have wiped
-        // every route in the section on the next save. CategoryRoutingTest owns that behaviour.
+        // Both read from the items' own printers (menu_items_printers), not from the section's default list in
+        // menu_sections_printers: that is a different fact, 0 rows on this install while the item table is 859.
+        // SectionRoutingTest owns the rule.
         $this->assertSame([], $section['printerIds'], 'these two items route nowhere');
         $this->assertSame([], $section['partialPrinterIds']);
         $this->assertSame($ids, array_keys($section['translations']));

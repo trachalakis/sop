@@ -83,13 +83,12 @@ final class MenuApiSupport
      * id already stored on the item is allowed to be. The item drawer resends `printerIds` verbatim on every save
      * (`menus.js` `itemDraft()`/`itemInput()`), and those ids come from the item's own `menu_items_printers` rows,
      * so filtering `isActive` here made parking a printer turn every item routed to it into a 422 `Άγνωστος
-     * εκτυπωτής` -- 572 items for `Bar`, 286 for `Pass` -- naming an id the drawer no longer shows a chip for and
-     * the routing matrix no longer draws a column for. That is spec 1.6's defect in the other dimension, created by
+     * εκτυπωτής` -- 572 items for `Bar`, 286 for `Pass` -- naming an id the drawer no longer shows a chip for.
+     * That is spec 1.6's defect in the other dimension, created by
      * the Active toggle spec 1.2 adds, and the anti-goal of 0.3 word for word.
      *
-     * `CategoryRouting::setForSection()` already assumes an item may hold a route to a printer outside the set a
-     * screen governs, and preserves it rather than refusing it. This makes the two consistent: a route to a parked
-     * printer is the owner's own existing data, and accepting it back is not the same thing as offering it.
+     * A route to a parked printer is the owner's own existing data, and accepting it back is not the same thing as
+     * offering it: the id is already stored on the item, and the drawer resends it untouched.
      */
     public function printersFor(array $ids): ?array
     {
@@ -106,10 +105,11 @@ final class MenuApiSupport
     }
 
     /**
-     * The flush every menu write ends with - and the one a routing write must use, since CategoryRouting
-     * deliberately does not flush: the cache clear belongs with the commit, after it and never before, or a reader
-     * in the window between them refills the cache from uncommitted state and the floor keeps the old routing for
-     * up to 12 hours. ApcuCache is a collaborator rather than a bare call so a test can prove this reaches it.
+     * The flush every menu write ends with, routing included - a printer list on an item or a section is part of
+     * the menu, and the floor reads it through the cached GraphQL queries. The cache clear belongs with the commit,
+     * after it and never before, or a reader in the window between them refills the cache from uncommitted state
+     * and the floor keeps the old routing for up to 12 hours. ApcuCache is a collaborator rather than a bare call
+     * so a test can prove this reaches it.
      */
     public function flush(): void
     {

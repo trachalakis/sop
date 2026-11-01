@@ -384,9 +384,11 @@ final class PrintersApiTest extends ApiTestCase
     // ---------------------------------------------------------------- what it prints
 
     /**
-     * The routes come from `menu_items_printers` through CategoryRouting -- the table that actually routes -- and
-     * never from the `menu_sections_printers` mirror, which holds 0 rows of 72 sections on this install while the
-     * item table holds 859. The second section below is mirrored and routes nothing, and must not be listed.
+     * The routes come from `SectionRouting::sectionsForPrinter()`: a category whose items name the printer, or whose
+     * own list names it over an item that names nothing and so inherits it. The second section below is the second
+     * kind -- it was the one "the mirror does not route" excluded, before an item with no printers of its own took
+     * its section's -- and a category that names the printer over items that all name their own printers would not
+     * be listed (SectionRoutingTest owns that half).
      */
     public function test_the_route_names_are_the_categories_whose_items_route_here(): void
     {
@@ -397,8 +399,7 @@ final class PrintersApiTest extends ApiTestCase
 
         $names = $this->row($printer)['routeNames'];
 
-        $this->assertSame([$this->sectionName($routed)], $names);
-        $this->assertNotContains($this->sectionName($mirroredOnly), $names, 'the mirror does not route');
+        $this->assertSame([$this->sectionName($routed), $this->sectionName($mirroredOnly)], $names);
         $this->assertNotContains($this->sectionName($elsewhere), $names);
     }
 

@@ -37,9 +37,10 @@ final class PrinterSerializer
      * @param DateTimeImmutable $now the instant the health is judged against, built by the caller in the zone the
      *        page shows its timestamps in -- nothing sets PHP's default zone (CLAUDE.md), and a bare `new
      *        DateTimeImmutable()` would make "last seen" read hours out on a host whose php.ini differs.
-     * @param MenuSection[] $routes the categories routed to this printer, from `CategoryRouting::sectionsForPrinter()`.
-     *        Routing has one owner and this is not it: the inverse lookup reads `menu_items_printers`, the table
-     *        that actually routes, where the `menu_sections_printers` mirror holds 0 rows of 72 sections.
+     * @param MenuSection[] $routes the categories routed to this printer, from `SectionRouting::sectionsForPrinter()`.
+     *        Routing has one reader and this is not it: the inverse lookup applies the rule that an item with no
+     *        printers of its own takes its section's, so a printer a category names only through its section is
+     *        listed too.
      * @param array{pending: int, failed: int, retryable: int} $queued from `PrintJobsRepository::countFor()`
      * @param ?Language $default the language a category is named in, null on an empty languages table
      */

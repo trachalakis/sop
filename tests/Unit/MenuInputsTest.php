@@ -98,8 +98,7 @@ final class MenuInputsTest extends TestCase
         $r = SectionInput::parse(['translations' => [self::EL => ['name' => 'Ψητά']], 'printerIds' => [1], 'optionGroups' => [['title' => 'Sauce', 'choices' => [['name' => 'BBQ', 'price' => 0]]]]], self::LANGS, self::EL, true);
         $this->assertSame([], $r['errors']);
         $this->assertSame([self::EL => ['name' => 'Ψητά', 'description' => null]], $r['data']['translations']);
-        // Handed on, not parsed: SectionWriter refuses the field (ruling 14) and its message must be the one the
-        // client sees, so the parser no longer competes with it.
+        // Handed on, not parsed: SectionWriter does not read the field yet, so the parser has nothing to enforce.
         $this->assertSame([1], $r['data']['printerIds']);
         $this->assertSame('Sauce', $r['data']['optionGroups'][0]['title']);
         $this->assertSame(1, $r['data']['optionGroups'][0]['maxChoices']);
@@ -107,7 +106,7 @@ final class MenuInputsTest extends TestCase
 
         $bad = SectionInput::parse(['printerIds' => 'x'], self::LANGS, self::EL, true);
         $this->assertArrayHasKey('name', $bad['errors']);
-        $this->assertArrayNotHasKey('printerIds', $bad['errors'], 'no shape complaint about a field that is gone');
+        $this->assertArrayNotHasKey('printerIds', $bad['errors'], 'no shape complaint about a field nothing consumes yet');
         $this->assertSame('x', $bad['data']['printerIds'], 'it reaches the writer, whatever shape it has, and is refused there');
     }
 

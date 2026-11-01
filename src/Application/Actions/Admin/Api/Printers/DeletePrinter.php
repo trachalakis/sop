@@ -7,7 +7,6 @@ namespace Application\Actions\Admin\Api\Printers;
 use Application\Http\JsonResponse;
 use Domain\Entities\MenuSection;
 use Domain\Entities\Printer;
-use Domain\Services\CategoryRouting;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Throwable;
@@ -25,10 +24,9 @@ use Throwable;
  * step towards this one. Completed jobs do not hold it: a completed job is a record of something that already printed.
  *
  * **When it does proceed it clears `menu_items_printers` in the same transaction**, because there is no foreign key
- * to do it either. A routing row that outlived its printer is invisible and permanent: `CategoryRouting` preserves
- * every route outside the set a caller governs, so nothing would ever remove it, and `getEffectivePrinters()`
- * would keep handing the composer an id that loads nothing. (`menu_sections_printers` has real foreign keys and
- * cascades on its own.)
+ * to do it either. A routing row that outlived its printer is invisible and permanent: nothing else would ever
+ * remove it, and `getEffectivePrinters()` would keep handing the composer an id that loads nothing.
+ * (`menu_sections_printers` has real foreign keys and cascades on its own.)
  *
  * The response says what it cost in both units, because they are different numbers: `clearedRoutes` counts
  * `menu_items_printers` ROWS -- one per item, 859 of them live across 65 categories -- and `orphanedCategories`
@@ -109,9 +107,10 @@ final class DeletePrinter
      * How many categories routed here are left with no printer at all once this one is gone.
      *
      * A different number from how many route here, and the one the removal dialog needs: a category that also
-     * routes to another printer keeps printing. Read through `CategoryRouting`, the one owner of category ->
-     * printer routing, so this cannot form a second opinion about which table routes — it is `menu_items_printers`,
-     * and only non-archived items count.
+     * routes to another printer keeps printing. The categories come from `SectionRouting::sectionsForPrinter()`; what
+     * each still prints to is read per item through `getEffectivePrinters()` - the item's own printers, or its
+     * section's when it names none - because the item-only union would count a category whose section names this
+     * printer and another, over items that inherit, as having no other printer. Only non-archived items count.
      */
     private function orphanedCategories(Printer $printer): int
     {
@@ -119,9 +118,14 @@ final class DeletePrinter
         foreach ($this->support->routing()->sectionsForPrinter($printer) as $section) {
             /** @var MenuSection $section */
             $others = 0;
-            foreach (CategoryRouting::routesOf($section) as $routed) {
-                if ($routed->getId() !== $printer->getId()) {
-                    $others++;
+            foreach ($section->getMenuItems() as $item) {
+                if ($item->getIsArchived()) {
+                    continue;
+                }
+                foreach ($item->getEffectivePrinters() as $routed) {
+                    if ($routed->getId() !== $printer->getId()) {
+                        $others++;
+                    }
                 }
             }
             if ($others === 0) {

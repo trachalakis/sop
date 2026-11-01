@@ -21,10 +21,8 @@ final class SectionInput
             $data['translations'] = $t['translations'];
         }
         if (array_key_exists('printerIds', $body)) {
-            // Handed on whatever its shape, and deliberately not validated: SectionWriter refuses the field itself
-            // (spec 2026-10-30 1.5, ruling 14), and its message - which names where routing is edited - has to be
-            // what the client sees. A shape complaint about a field that no longer exists would send them off
-            // fixing the wrong thing, and UpdateSection merges the parser's errors first.
+            // Handed on whatever its shape, and not validated here: SectionWriter does not read it yet, so a shape
+            // complaint would be about a field nothing consumes.
             $data['printerIds'] = $body['printerIds'];
         }
         if (array_key_exists('optionGroups', $body)) {

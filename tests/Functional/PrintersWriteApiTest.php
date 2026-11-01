@@ -1054,9 +1054,8 @@ final class PrintersWriteApiTest extends ApiTestCase
 
     /**
      * `menu_items_printers` has NO foreign key on either column, so nothing but this delete stops a routing row
-     * pointing at an id that is gone -- a row `CategoryRouting` would then preserve forever as "a printer this
-     * caller does not govern", and `getEffectivePrinters()` would hand the composer a printer that cannot be
-     * loaded.
+     * pointing at an id that is gone -- a row nothing else would ever remove, and `getEffectivePrinters()` would
+     * hand the composer a printer that cannot be loaded.
      *
      * Counted off the TABLE, not off the printer's absence: the whole risk is rows that survive the row they point
      * at. The second printer's rows are counted too, because a cleanup written without its WHERE clause empties
@@ -1108,6 +1107,40 @@ final class PrintersWriteApiTest extends ApiTestCase
         $this->assertSame(200, $status, json_encode($payload));
         $this->assertSame(3, $payload['clearedRoutes'], 'three item rows, not two categories');
         $this->assertSame(1, $payload['orphanedCategories'], 'and one category left with no printer at all');
+    }
+
+    /**
+     * A category that reaches this printer through its section's list, over items that name nothing, is routed
+     * here, and whether it is orphaned depends on what ELSE its items inherit. `$shared`'s section names the
+     * printer and a second one, so the second keeps it printing; `$alone`'s names only this one, and so does the
+     * third, whose second printer sits on an archived item. Counted over the
+     * items' own lists alone, both would read as orphaned, because neither item names any printer of its own.
+     */
+    public function test_a_delete_counts_a_category_served_through_its_section_by_what_it_inherits(): void
+    {
+        $printer = $this->printer();
+        $other = $this->printer();
+        $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
+        $shared = MenuEntitiesTest::makeSection($this->em, $menu, 'Shared ' . bin2hex(random_bytes(2)), 1);
+        $shared->setPrinters(new ArrayCollection([$printer, $other]));
+        MenuEntitiesTest::makeItem($this->em, $shared, 'inherits both', 5.0, 1);
+        $alone = MenuEntitiesTest::makeSection($this->em, $menu, 'Alone ' . bin2hex(random_bytes(2)), 2);
+        $alone->setPrinters(new ArrayCollection([$printer]));
+        MenuEntitiesTest::makeItem($this->em, $alone, 'inherits one', 5.0, 1);
+        // Its only other printer is on an ARCHIVED item, which does not print: still left with nothing.
+        $archivedOther = MenuEntitiesTest::makeSection($this->em, $menu, 'Archived other ' . bin2hex(random_bytes(2)), 3);
+        $archivedOther->setPrinters(new ArrayCollection([$printer]));
+        MenuEntitiesTest::makeItem($this->em, $archivedOther, 'inherits one', 5.0, 1);
+        $gone = MenuEntitiesTest::makeItem($this->em, $archivedOther, 'archived, names the other', 5.0, 2);
+        $gone->setIsArchived(true);
+        $gone->setPrinters(new ArrayCollection([$other]));
+        $this->em->flush();
+
+        [$status, $payload] = $this->delete($printer);
+
+        $this->assertSame(200, $status, json_encode($payload));
+        $this->assertSame(0, $payload['clearedRoutes'], 'no item names the printer itself: there is no item row to clear');
+        $this->assertSame(2, $payload['orphanedCategories'], 'the two categories it alone served are left with nothing; the shared one is not');
     }
 
     // ---------------------------------------------------------------- the cache

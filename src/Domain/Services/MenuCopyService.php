@@ -116,11 +116,11 @@ final class MenuCopyService
         $existing->setTrackAvailableQuantity($source->getTrackAvailableQuantity());
 
         // Routing is deliberately NOT copied onto an item that already exists. It is not menu content - it says
-        // which physical station cooks the thing - and it is owned by CategoryRouting and edited on the Printers
-        // page (spec 1.5). Replacing it here, which is what this used to do, dropped every route the target had
+        // which physical station cooks the thing - and it is edited in menu administration, on the item and
+        // its section, not here. Replacing it here, which is what this used to do, dropped every route the target had
         // and the source lacked: copying a section into a menu that already had it silently removed that menu's
         // `Pass` and `Receipts` routes, reachable from CopySection, CopyItems and CreateMenu, and left the target
-        // section's mirror describing routing that no longer existed. A brand-new item still inherits the source's
+        // section's own list describing routing that no longer existed. A brand-new item still inherits the source's
         // routes, through CloneMenuItem; what the owner already routed by hand is left alone.
 
         // Keyed by language id: pt_PT and pt_BR are two languages, and a copy must carry both.

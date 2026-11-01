@@ -13,7 +13,7 @@ use Domain\Entities\Printer;
 use Domain\Repositories\PrintJobsRepository;
 use Domain\Repositories\PrintersRepository;
 use Domain\Services\ApcuCache;
-use Domain\Services\CategoryRouting;
+use Domain\Services\SectionRouting;
 use Domain\Services\DefaultLanguage;
 
 /** Lookups, the clock and the flush+cache-clear step shared by the printers API actions. */
@@ -29,7 +29,7 @@ final class PrinterApiSupport
     public function __construct(
         private PrintersRepository $printers,
         private PrintJobsRepository $jobs,
-        private CategoryRouting $routing,
+        private SectionRouting $routing,
         private DefaultLanguage $defaultLanguage,
         private EntityManager $em,
         private ApcuCache $cache
@@ -47,7 +47,7 @@ final class PrinterApiSupport
     }
 
     /** The one owner of category -> printer routing, which the Menus page shares. */
-    public function routing(): CategoryRouting
+    public function routing(): SectionRouting
     {
         return $this->routing;
     }
@@ -95,8 +95,7 @@ final class PrinterApiSupport
      * caches for 43,200 seconds, so a write that does not clear the store takes up to 12 hours to reach the floor
      * -- the single most likely silent omission in this sub-project (spec 1.8). The order is load-bearing the other
      * way too: a reader in the window between a clear and its commit refills the cache from state the commit has
-     * not made true yet, and the floor keeps the old answer for those 12 hours anyway. `CategoryRouting`
-     * deliberately does not flush, so a routing write reaches the database through here.
+     * not made true yet, and the floor keeps the old answer for those 12 hours anyway.
      *
      * ApcuCache is a collaborator rather than a bare `apcu_clear_cache()` so a test can prove this reaches it:
      * `apc.enable_cli` is 0 under PHPUnit, so the clear itself leaves nothing to observe.

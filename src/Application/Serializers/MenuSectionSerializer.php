@@ -6,7 +6,7 @@ namespace Application\Serializers;
 
 use Domain\Entities\Language;
 use Domain\Entities\MenuSection;
-use Domain\Services\CategoryRouting;
+use Domain\Services\SectionRouting;
 
 final class MenuSectionSerializer
 {
@@ -19,18 +19,18 @@ final class MenuSectionSerializer
             $t = $section->getTranslationFor($language);
             $translations[$language->getId()] = ['name' => $t ? $t->getName() : ''];
         }
-        // The REAL routes, from the item table, never $section->getPrinters(): the mirror holds 0 rows on this
-        // install while menu_items_printers holds 859, so a client that prefilled an editable control from the
-        // mirror and resent it would have wiped every route in the section. The drawer shows these read-only and
-        // sends nothing back; routing is edited on the Printers page (spec 1.5).
+        // What the section's items route to **themselves**, from the item table, and not $section->getPrinters(),
+        // which is the section's own default list and a different fact: on this install it holds 0 rows while
+        // menu_items_printers holds 859, so a drawer that showed only the default would read as routing nothing
+        // while every item prints. The drawer shows these read-only, so nothing a client sends back can rewrite them.
         $printerIds = [];
         $partial = [];
-        foreach (CategoryRouting::routesOf($section) as $printer) {
+        foreach (SectionRouting::routesOf($section) as $printer) {
             $printerIds[] = $printer->getId();
             // `some`, not `all`: at least one non-archived item routes here and at least one does not. A reader that
             // could not tell the two apart would show a checked box for a partial route and, on the next save,
             // apply it to every item the owner never touched.
-            if (CategoryRouting::stateOf($section, $printer) === CategoryRouting::STATE_SOME) {
+            if (SectionRouting::stateOf($section, $printer) === SectionRouting::STATE_SOME) {
                 $partial[] = $printer->getId();
             }
         }
