@@ -127,12 +127,7 @@ final class PrinterSerializer
      * rather than null (the shape `PrintJob::hasCreatedAt()` exists for).
      *
      * Emptiness is judged on the TRIMMED name while the raw one is returned. A name of nothing but spaces is as
-     * blank as an empty one -- it would otherwise leave the matrix a row labelled `''`, which apply-all could then
-     * never match, since it matches on the trimmed name. The caller does the trimming, so this still answers the
-     * printer card with the owner's own text.
-     *
-     * Public because the routing matrix names its rows the same way (spec 1.5) and one rule with two
-     * implementations is one rule that will disagree with itself: `RouteMatrix` calls this and trims the answer.
+     * blank as an empty one, and the printer card is still answered with the owner's own text.
      */
     public static function sectionName(MenuSection $section, ?Language $default): string
     {

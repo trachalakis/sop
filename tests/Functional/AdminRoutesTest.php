@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
-use Application\Actions\Admin\Api\PrinterRoutes\ApplyToAllMenus as ApplyRoutesToAllMenus;
 use Application\Actions\Admin\Homepage;
 use Application\Actions\Admin\Permissions;
 use Application\Actions\Admin\Printers as PrintersPage;
@@ -231,24 +230,38 @@ final class AdminRoutesTest extends TestCase
             'POST /admin/api/printers',
             'PUT /admin/api/printers/{id:[0-9]+}',
             'DELETE /admin/api/printers/{id:[0-9]+}',
-            'GET /admin/api/printer-routes',
-            'POST /admin/api/printer-routes/apply-all',
-            'PUT /admin/api/printer-routes/{sectionId:[0-9]+}',
             'GET /admin/printers/requests',
             'GET /admin/print-jobs',
         ] as $kept) {
             $this->assertContains($kept, $routes);
         }
 
-        // `apply-all` is a fixed sub-path beside a parameterised one, so it is pinned through the router rather
-        // than by its pattern: a `{sectionId}` registered before it, or widened past digits, would swallow it.
+        // Routing is a property of the menu, so the matrix's three routes are gone. This goes through the router
+        // itself, not through a list of patterns, and for every verb: a route that came back under another verb, or
+        // under a widened pattern, would still be a way to write routing from the Printers page. The list, the
+        // `apply-all` sub-path and the `{sectionId}` write are each tried.
         $resolver = $this->app()->getRouteResolver();
-        $applyAll = $resolver->computeRoutingResults('/admin/api/printer-routes/apply-all', 'POST');
-        $this->assertSame(RoutingResults::FOUND, $applyAll->getRouteStatus());
+        foreach ([
+            '/admin/api/printer-routes',
+            '/admin/api/printer-routes/apply-all',
+            '/admin/api/printer-routes/1',
+        ] as $path) {
+            foreach (['GET', 'POST', 'PUT', 'DELETE'] as $method) {
+                $this->assertSame(
+                    RoutingResults::NOT_FOUND,
+                    $resolver->computeRoutingResults($path, $method)->getRouteStatus(),
+                    "$method $path"
+                );
+            }
+        }
+        // The check above can only fail if it can see a route that is there: the page must still resolve.
         $this->assertSame(
-            ApplyRoutesToAllMenus::class,
-            $this->app()->getRouteCollector()->lookupRoute($applyAll->getRouteIdentifier())->getCallable()
+            RoutingResults::FOUND,
+            $resolver->computeRoutingResults('/admin/printers', 'GET')->getRouteStatus()
         );
+        foreach ($routes as $route) {
+            $this->assertStringNotContainsString('printer-routes', $route);
+        }
 
         $callables = [];
         foreach ($this->app()->getRouteCollector()->getRoutes() as $route) {

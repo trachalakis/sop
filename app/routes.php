@@ -19,9 +19,6 @@ use Application\Actions\Admin\Api\Languages\ListLanguages as ApiListLanguages;
 use Application\Actions\Admin\Api\Languages\SetDefaultLanguage as ApiSetDefaultLanguage;
 use Application\Actions\Admin\Api\Languages\UpdateLanguage as ApiUpdateLanguage;
 use Application\Actions\Admin\Api\Printers\CreatePrinter as ApiCreatePrinter;
-use Application\Actions\Admin\Api\PrinterRoutes\ApplyToAllMenus as ApiApplyRoutesToAllMenus;
-use Application\Actions\Admin\Api\PrinterRoutes\ListRoutes as ApiListPrinterRoutes;
-use Application\Actions\Admin\Api\PrinterRoutes\UpdateRoute as ApiUpdatePrinterRoute;
 use Application\Actions\Admin\Api\Printers\DeletePrinter as ApiDeletePrinter;
 use Application\Actions\Admin\Api\Printers\DiscardJobs as ApiDiscardPrinterJobs;
 use Application\Actions\Admin\Api\Printers\ListPrinters as ApiListPrinters;
@@ -249,14 +246,6 @@ return function (App $app, $container) {
         $group->post('/api/printers/{id:[0-9]+}/test', ApiTestPrinter::class);
         $group->post('/api/printers/{id:[0-9]+}/retry', ApiRetryPrinterJobs::class);
         $group->post('/api/printers/{id:[0-9]+}/discard', ApiDiscardPrinterJobs::class);
-
-        // JSON API — the routing matrix. `apply-all` is a fixed sub-path and is registered before the
-        // `{sectionId}` route, so a parameter cannot swallow it. Its own permission path is
-        // `admin/api/printer-routes`, which the migration grants beside `admin/api/printers`: the two are
-        // different stored paths, since `admin/api/printers` does not match `/admin/api/printer-routes`.
-        $group->get('/api/printer-routes', ApiListPrinterRoutes::class);
-        $group->post('/api/printer-routes/apply-all', ApiApplyRoutesToAllMenus::class);
-        $group->put('/api/printer-routes/{sectionId:[0-9]+}', ApiUpdatePrinterRoute::class);
 
         // JSON API — Staff
         $group->get('/api/staff', ApiListStaff::class);

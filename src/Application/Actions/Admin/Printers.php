@@ -17,9 +17,9 @@ use Slim\Views\Twig;
  * rather than left to redirect: a redirect would mean two addresses for one screen, and the old one is what every
  * legacy page's breadcrumb already points at.
  *
- * `?tab=`, `?printer=` and `?menu=` are read by the Vue section, not here. They say which card is open and which
- * tab is showing and select nothing from the server, so there is no query to sanitise and no question the endpoint
- * could refuse -- unlike Reports, where the URL chooses the figures.
+ * `?printer=` is read by the Vue section, not here. It says which card is open and selects nothing from the
+ * server, so there is no query to sanitise and no question the endpoint could refuse -- unlike Reports, where the
+ * URL chooses the figures.
  */
 final class Printers
 {

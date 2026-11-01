@@ -815,36 +815,6 @@
    BoDrawer class but is declared in the Staff block for `PersonDrawer.vue` and named nowhere in `BoDrawer.vue`. */
 .bo-drawer__footer .bo-printer__refusal { flex: 1 0 100%; }
 
-/* The routing matrix (spec 1.5). The grid is one column for the category plus one per printer, driven by
-   --bo-matrix-cols so the header and every row cannot fall out of step. A cell is a BUTTON and never a checkbox:
-   `some` is a real third state and an <input type="checkbox"> has only two. */
-.bo-routes__toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; }
-.bo-routes { overflow: hidden; }
-.bo-routes__head,
-.bo-routes__row { display: grid; grid-template-columns: minmax(180px, 1fr) repeat(var(--bo-routes-cols, 1), minmax(120px, 1fr)); gap: 8px; align-items: center; padding: 10px 16px; }
-.bo-routes__head { background: var(--bo-bg); font-size: 12px; font-weight: 700; color: var(--bo-ink-3); text-transform: uppercase; letter-spacing: 0.4px; }
-.bo-routes__column { display: flex; align-items: center; gap: 6px; }
-.bo-routes__dot { width: 7px; height: 7px; border-radius: 4px; background: var(--bo-red); flex: none; }
-.bo-routes__row { padding: 4px 16px; border-top: 1px solid var(--bo-divider); }
-/* A category routed nowhere: the one row the owner most needs to notice, and not an error -- nothing is set. */
-.bo-routes__row.is-unrouted { background: var(--bo-unrouted-bg); }
-.bo-routes__name { display: flex; flex-direction: column; gap: 1px; min-height: var(--bo-tap); justify-content: center; font-size: 14px; font-weight: 700; }
-.bo-routes__sub { font-size: 12px; font-weight: 500; color: var(--bo-red-ink); }
-.bo-routes__cell { display: flex; align-items: center; gap: 8px; min-height: var(--bo-tap); padding: 0; border: none; background: transparent; font: inherit; font-size: 13px; color: var(--bo-ink-2); text-align: left; cursor: pointer; }
-.bo-routes__cell:disabled { cursor: default; opacity: 0.6; }
-.bo-routes__cell.is-empty { color: var(--bo-muted); cursor: default; }
-.bo-routes__box { width: 20px; height: 20px; flex: none; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--bo-input-border-strong); border-radius: 6px; background: var(--bo-surface); }
-.bo-routes__cell.is-all .bo-routes__box { background: var(--bo-accent); border-color: var(--bo-accent); color: var(--bo-surface); }
-/* Partial: a filled bar, never a tick and never blank, because this cell is a per-item pattern and not a yes/no. */
-.bo-routes__cell.is-some .bo-routes__box { border-color: var(--bo-accent); background: var(--bo-accent-bg); }
-.bo-routes__half { width: 10px; height: 3px; border-radius: 2px; background: var(--bo-accent-dark); }
-.bo-routes__cell.is-some .bo-routes__text { font-weight: 700; color: var(--bo-accent-dark); }
-.bo-routes__skipped { margin-top: 12px; gap: 8px; }
-.bo-routes__skipped-title { font-size: 14px; font-weight: 700; }
-.bo-routes__skipped-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--bo-ink-2); line-height: 1.45; }
-.bo-routes__warning { margin: 0; font-size: 14px; line-height: 1.5; color: var(--bo-red-text); }
-.bo-routes__hint { margin: 0; font-size: 13px; line-height: 1.45; color: var(--bo-ink-3); }
-
 @media print {
   .bo-shell { display: block; }
   /* Chrome and Safari print with "Background graphics" off by default, and every bar, the mid gridline and the delta

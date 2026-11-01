@@ -103,8 +103,8 @@ export function usePrinters(props) {
   /**
    * A refusal, reported where it belongs: beside the control for the expected ones, in a toast for the rest.
    *
-   * The SERVER'S OWN SENTENCE where it sent one, and `errorMessage()` only as the fallback — `refusalMessage()`,
-   * which the routing matrix shares. That order matters for the 409 that refuses a delete: its body carries the
+   * The SERVER'S OWN SENTENCE where it sent one, and `errorMessage()` only as the fallback — `refusalMessage()`.
+   * That order matters for the 409 that refuses a delete: its body carries the
    * queue counts in `fields` ("pending": "3"), and `errorMessage()` prefers a field over the message — so the
    * drawer would have shown the owner the word "3" where the sentence naming both counts and the queue belongs.
    */
