@@ -127,6 +127,7 @@ describe('PrintersApp', () => {
       name: 'Κουζίνα 2',
       role: 'kitchen',
       isActive: true,
+      isUtilityPrinter: false,
       printerType: 'server_direct_print',
       printerAddress: '10.0.0.21',
     })
@@ -179,6 +180,7 @@ describe('PrintersApp', () => {
       name: 'Μπαρ',
       role: 'bar',
       isActive: true,
+      isUtilityPrinter: false,
       printerType: 'server_direct_print',
       printerAddress: '',
     })
@@ -253,6 +255,10 @@ describe('PrintersApp', () => {
     })
 
     await w.find('.bo-printer [data-test="discard"]').trigger('click')
+    // Through the confirmation, which names the 37: Discard deletes them and nothing else holds their content.
+    expect(api.post).not.toHaveBeenCalled()
+    expect(w.find('[data-test="confirm-discard"]').text()).toContain('Να διαγραφούν 37 αποτυχημένες εκτυπώσεις;')
+    await w.find('[data-test="confirm-discard"] .bo-btn--danger').trigger('click')
     await flushPromises()
 
     expect(api.post).toHaveBeenCalledWith('/admin/api/printers/1/discard', {})

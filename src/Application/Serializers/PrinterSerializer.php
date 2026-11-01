@@ -71,11 +71,23 @@ final class PrinterSerializer
             'lastStatus' => $printer->getLastStatus(),
             'lastError' => $printer->getLastError(),
             'isActive' => $printer->getIsActive(),
+            // The shopping list's printer, which is a real flag another app reads and not a second name for the
+            // `role` label: `ShoppingListsApp\UpdateShoppingList` and `Admin\Predict` both filter on it, and the
+            // drawer is the only editor it has since the legacy form was retired (spec 1.1).
+            'isUtilityPrinter' => $printer->getIsUtilityPrinter(),
             'printerType' => $printer->getPrinterType(),
             // The transport's address, which is all the schema records: `printer_type` is the transport and not
             // the physical link, so the card says Connection and not the design's Network / USB / Bluetooth.
             'printerAddress' => $printer->getPrinterAddress(),
             'routeNames' => self::routeNames($printer, $routes, $default),
+            // How many categories really route here, for every role, beside the names rather than inside them.
+            //
+            // `routeNames` cannot answer this: for a `bill` printer it is the fixed bill line and not a category at
+            // all, so counting it over-claims and skipping it under-claims -- and the under-claim landed in the
+            // removal dialog, which told the owner "no category prints here" about the live `Receipts` printer that
+            // routes section 21 and then cleared that route silently. A destructive confirmation must not misstate
+            // the cost in either direction, so the number comes from the same rows the matrix counts.
+            'routeCount' => count($routes),
             'queued' => $queued,
         ];
     }

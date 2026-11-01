@@ -301,6 +301,36 @@ final class PrinterRoutesApiTest extends ApiTestCase
     }
 
     /**
+     * Every row says how many items a write to it would touch, which is the only number that can tell the owner what
+     * a destructive click COSTS before it happens.
+     *
+     * Clicking a cell that reads `all` removes that category's route from every one of these items -- up to 55 on
+     * the largest live category -- and the grid holds cell states and nothing else, so a confirmation can name the
+     * number only if the server publishes it. It is the WRITABLE count: the archived row's one item is routed to
+     * `$kitchen` and still does not count, which is the same rule the cell states are read by.
+     *
+     * The four rows carry four different counts, so a reader that answered any one of them for another would be
+     * caught here rather than by a single row's assertion.
+     */
+    public function test_every_row_says_how_many_items_a_write_would_touch(): void
+    {
+        $f = $this->grid();
+
+        [, $payload] = $this->list(['menu' => (string) $f['menu']->getId()]);
+
+        $counts = array_map(
+            fn (MenuSection $s) => $this->rowFor($payload, $s)['itemCount'],
+            ['all' => $f['all'], 'none' => $f['none'], 'empty' => $f['empty'], 'archived' => $f['archived']]
+        );
+        $this->assertSame(['all' => 2, 'none' => 1, 'empty' => 0, 'archived' => 0], $counts);
+        $this->assertSame(
+            0,
+            $counts['archived'],
+            'the archived row\'s only item is routed to the kitchen printer and still is not in the write set'
+        );
+    }
+
+    /**
      * The columns: active, non-`bill`. A utility printer IS a column -- `is_utility_printer` says which device the
      * shopping list prints on, not whether a menu item may route there, and 285 live items route to the utility
      * printer `Pass` (spec 1.6).
@@ -642,6 +672,10 @@ final class PrinterRoutesApiTest extends ApiTestCase
         $this->assertSame($section->getId(), $payload['sectionId']);
         $this->assertSame(2, $payload['items'], 'two items were written: the archived one is not one of them');
         $this->assertSame(1, $payload['archivedSkipped']);
+        // The row's own count, carried by the answer as well as by the list, so the redrawn row can still say what
+        // the NEXT click on it would cost. `RouteMatrix::row(...) + $counts` is an array union and `+` keeps the
+        // left operand's value for a shared key, which is why this one is not also called `items`.
+        $this->assertSame(2, $payload['itemCount'], 'the row the matrix will now draw knows its write set');
         $this->assertSame([$kitchen->getId()], $this->itemRoutes($live));
         $this->assertSame([$kitchen->getId()], $this->itemRoutes($inactive), 'an inactive item is routed: it is not archived');
         $this->assertSame([], $this->itemRoutes($gone));

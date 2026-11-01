@@ -6,7 +6,7 @@ import { t, plural } from '../../lib/i18n.js'
 /**
  * Add or edit one printer (spec 2026-10-30-printers-page-design 1.4, and the exclusions of 0.2).
  *
- * **Name, role, active, connection type, address, Remove — and nothing else.** No paper width, no beep and no model:
+ * **Name, role, active, shopping lists, connection type, address, Remove — and nothing else.** No paper width, no beep and no model:
  * nothing in this system reads any of the three (`receipt-canvas.js` has `W = 576` baked in, the buzzer is an ePOS
  * instruction the composer would have to emit, and the design has no model input anywhere). A control that does not
  * do what it says is worse than a missing control, because the owner changes it, believes it took effect, and finds
@@ -52,6 +52,10 @@ function blank() {
     // printer, and the one that means "prints the food it is routed".
     role: p ? p.role : 'kitchen',
     isActive: p ? p.isActive : true,
+    // A real flag another application reads, not a second spelling of the role: `update_printer.twig` was its only
+    // editor and this sub-project retired that form, so without this the shopping list's printer would be frozen in
+    // the database (spec 1.1). Defaulted off on a new printer, exactly as `PrinterInput::create()` defaults it.
+    isUtilityPrinter: p ? !!p.isUtilityPrinter : false,
     printerType: p ? p.printerType : 'server_direct_print',
     printerAddress: p ? p.printerAddress || '' : '',
   }
@@ -72,6 +76,18 @@ const kicker = computed(() => t(isNew.value ? 'printers.drawer.kickerNew' : 'pri
 const typeNote = computed(() => t(`printers.drawer.typeNote.${form.value.printerType}`))
 
 /**
+ * The role note, keyed on the radio the owner is looking at rather than on the role the printer arrived with.
+ *
+ * Kitchen versus bar really does change nothing but how this page groups printers. **`bill` is not like that:** it
+ * writes `is_receipt_printer` (`PrinterInput::applyRole()`), and `public/assets/js/receipt-canvas.js` branches on
+ * that flag at `:106`, `:119` and `:165` for which order entries print, whether prices print and whether a total
+ * prints. So the sentence that is true of two of the three roles is false of the third — and this is the drawer,
+ * where the radio actually is. The card gets this right; saying the card's OTHER sentence here told the owner the
+ * role changes nothing at the exact moment they selected the one role that does.
+ */
+const roleNote = computed(() => t(form.value.role === 'bill' ? 'printers.role.billNote' : 'printers.role.note'))
+
+/**
  * The rename warning, live, before the save and not after it.
  *
  * `print_jobs.printer` holds the printer's NAME, and a device's SDP `ID` must equal that name for `/printers/sdp` to
@@ -85,20 +101,20 @@ const renameWarning = computed(() =>
 )
 
 /**
- * How many categories print here — ruling 28's N, which is `routeNames.length`.
+ * How many categories print here, from the payload's own `routeCount` — the number of `menu_items_printers`
+ * categories the serializer counted, for every role.
  *
- * Except for a `bill` printer, whose `routeNames` is the serializer's fixed bill line
- * (`PrinterSerializer::BILL_ROUTE_LABEL`) and not a category at all: counting it would tell the owner that a category
- * loses its printer when none does.
+ * **Not `routeNames.length`.** For a `bill` printer that list is the serializer's fixed bill line
+ * (`PrinterSerializer::BILL_ROUTE_LABEL`) and not a category at all, so counting it over-claims; excluding `bill`
+ * from the count instead made the same dialog UNDER-claim, and said "no category prints here" about the live
+ * `Receipts` printer, which routes one — the DELETE then cleared that route and reported `clearedRoutes: 1`. A
+ * destructive confirmation must not misstate the cost in either direction, so the honest number is published beside
+ * the names rather than inferred from them.
  *
- * How many of them this is the only printer OF is deliberately not claimed here. That number exists only in the
- * DELETE response, and a destructive dialog is the one place a rounded-up number does real harm.
+ * How many of those categories this is the only printer OF is still deliberately not claimed here. That number
+ * exists only in the DELETE response, and a destructive dialog is the one place a rounded-up number does real harm.
  */
-const routeCount = computed(() => {
-  if (!props.printer || props.printer.role === 'bill') return 0
-
-  return (props.printer.routeNames || []).length
-})
+const routeCount = computed(() => (props.printer ? Number(props.printer.routeCount || 0) : 0))
 
 const confirmHint = computed(() =>
   routeCount.value > 0 ? plural('printers.drawer.confirm.routes', routeCount.value) : t('printers.drawer.confirm.none')
@@ -132,6 +148,7 @@ async function submit() {
     name: name.value,
     role: form.value.role,
     isActive: form.value.isActive,
+    isUtilityPrinter: form.value.isUtilityPrinter,
     printerType: form.value.printerType,
     printerAddress: form.value.printerAddress.trim(),
   }
@@ -160,15 +177,22 @@ async function confirmRemove() {
       <p v-if="renameWarning" class="bo-printer__warning" data-test="rename-warning">{{ renameWarning }}</p>
     </div>
 
-    <fieldset data-field="role" class="bo-role-form">
+    <!-- `.bo-printer__role-form`, not the Staff page's `.bo-role-form`: that class is the role add/edit form of
+         `sections/staff/RolesPanel.vue`, and borrowing it meant a Staff restyle silently moved this drawer. -->
+    <fieldset data-field="role" class="bo-printer__role-form">
       <legend class="bo-field__label">{{ t('printers.role.legend') }}</legend>
       <BoRadioCard v-model="form.role" name="printer-role" :options="roleOptions" />
-      <!-- Said in the drawer as well as on the card: this is where the owner is about to change it. -->
-      <p class="bo-printer__role-note">{{ t('printers.role.note') }}</p>
+      <!-- Said in the drawer as well as on the card: this is where the owner is about to change it. Keyed on the
+           SELECTION, because `bill` is the one role that changes what comes out of the device. -->
+      <p class="bo-printer__role-note" data-test="role-note">{{ roleNote }}</p>
     </fieldset>
 
     <div data-field="active">
       <BoToggleRow v-model="form.isActive" :title="t('printers.drawer.active')" :description="t('printers.drawer.activeHint')" />
+    </div>
+
+    <div data-field="utility">
+      <BoToggleRow v-model="form.isUtilityPrinter" :title="t('printers.drawer.utility')" :description="t('printers.drawer.utilityHint')" />
     </div>
 
     <div data-field="type">

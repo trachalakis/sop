@@ -562,6 +562,84 @@ final class PrintersWriteApiTest extends ApiTestCase
         $this->assertFalse($row['is_utility_printer']);
     }
 
+    /**
+     * **`is_utility_printer` is editable again, and only by its own control.**
+     *
+     * `update_printer.twig:59-63` was its only editor and this sub-project deleted that form, so between then and
+     * now `Printer::setIsUtilityPrinter()` had no production caller at all: the shopping list's printer -- live,
+     * that is `Pass` -- was frozen in the database, and replacing the device would have needed SQL. §1.1's promise
+     * that the booleans "remain editable only where they are today" was false the moment "today" was retired.
+     *
+     * The fixture starts with the flag OFF and the role `kitchen`, so turning it on cannot be confused with leaving
+     * it alone, and turning it off again cannot be confused with never writing it.
+     */
+    public function test_the_utility_flag_is_editable_and_only_by_its_own_key(): void
+    {
+        $printer = $this->printer(utility: false, role: PrinterRole::kitchen);
+
+        [$status, $payload] = $this->update($printer, ['isUtilityPrinter' => true]);
+
+        $this->assertSame(200, $status, json_encode($payload, JSON_UNESCAPED_UNICODE));
+        $row = $this->rowOf($printer->getId());
+        $this->assertTrue($row['is_utility_printer'], 'the shopping list can be pointed at a printer again');
+        $this->assertSame('kitchen', $row['role'], 'and the role is not a second name for it');
+        $this->assertFalse($row['is_receipt_printer']);
+
+        // And off again. A flag that could only be set would be half a control.
+        [$status] = $this->update($printer, ['isUtilityPrinter' => false]);
+        $this->assertSame(200, $status);
+        $this->assertFalse($this->rowOf($printer->getId())['is_utility_printer']);
+
+        // A create can ask for it too, because the drawer sends every field on a create as well -- a toggle the
+        // owner set that the save silently dropped would be a control that lies.
+        [$status, $payload] = $this->create($this->body(['isUtilityPrinter' => true]));
+        $this->assertSame(201, $status, json_encode($payload, JSON_UNESCAPED_UNICODE));
+        $this->assertTrue($this->rowOf($payload['printerId'])['is_utility_printer']);
+
+        // Still off when nothing asks: a new printer is not the shopping list's printer by accident.
+        [, $plain] = $this->create($this->body());
+        $this->assertFalse($this->rowOf($plain['printerId'])['is_utility_printer']);
+    }
+
+    /**
+     * The invariant §0.4 settled, now that there IS a second writer of the column: `role` never touches it, in
+     * either direction, whichever order the two keys arrive in.
+     *
+     * The three bodies below are the three shapes that could hide a leak -- the role alone, the flag alone, and
+     * both in one body -- and the flag's value disagrees with every role in the table, so a role that wrote it
+     * would have to write the value this test asserts is still there.
+     */
+    public function test_a_role_never_writes_the_utility_flag_even_beside_it(): void
+    {
+        $printer = $this->printer(utility: true, role: PrinterRole::kitchen);
+
+        foreach ([['role' => 'bar'], ['role' => 'bill'], ['role' => 'kitchen']] as $body) {
+            [$status] = $this->update($printer, $body);
+            $this->assertSame(200, $status);
+            $this->assertTrue(
+                $this->rowOf($printer->getId())['is_utility_printer'],
+                'role ' . $body['role'] . ' left the shopping list\'s printer alone'
+            );
+        }
+
+        // Both keys in one body: the flag wins for the flag, the role for the role, and neither reads the other.
+        [$status] = $this->update($printer, ['role' => 'bill', 'isUtilityPrinter' => false]);
+        $this->assertSame(200, $status);
+        $row = $this->rowOf($printer->getId());
+        $this->assertSame('bill', $row['role']);
+        $this->assertTrue($row['is_receipt_printer'], 'the one boolean a role does write');
+        $this->assertFalse($row['is_utility_printer'], 'written by its own key, not by the role beside it');
+
+        // A create for `bill` does not make a utility printer either, and one for `kitchen` does not clear a
+        // request for the flag.
+        [, $bill] = $this->create($this->body(['role' => 'bill']));
+        $this->assertFalse($this->rowOf($bill['printerId'])['is_utility_printer']);
+        [, $both] = $this->create($this->body(['role' => 'bill', 'isUtilityPrinter' => true]));
+        $row = $this->rowOf($both['printerId']);
+        $this->assertTrue($row['is_utility_printer']);
+        $this->assertTrue($row['is_receipt_printer']);
+    }
+
     public function test_an_unknown_role_or_type_is_422(): void
     {
         [$status, $payload] = $this->create($this->body(['role' => 'grill']));
@@ -575,6 +653,12 @@ final class PrintersWriteApiTest extends ApiTestCase
         [$status, $payload] = $this->create($this->body(['isActive' => 'yes']));
         $this->assertSame(422, $status);
         $this->assertArrayHasKey('isActive', $payload['error']['fields']);
+
+        // The same rule for the utility flag: a real boolean, never `'0'` or `'yes'`. The legacy form read every
+        // non-empty string as true, which is how `'false'` used to switch a thing on.
+        [$status, $payload] = $this->create($this->body(['isUtilityPrinter' => 'yes']));
+        $this->assertSame(422, $status);
+        $this->assertArrayHasKey('isUtilityPrinter', $payload['error']['fields']);
     }
 
     public function test_a_body_that_is_not_an_object_is_400(): void
@@ -740,6 +824,82 @@ final class PrintersWriteApiTest extends ApiTestCase
         );
     }
 
+    /**
+     * **A wildcard in a printer's name is a literal, and that is the dimension the exact-match rule is really
+     * about.**
+     *
+     * `renamePrinter()`'s docblock calls its exactness load-bearing -- *"written as a prefix or a LIKE it would
+     * sweep a neighbour's queue onto this printer's new name, which no screen would ever show"* -- and the whole
+     * 1320-test suite passed with `WHERE printer = :old` changed to `WHERE printer LIKE :old`. It is not an
+     * equivalent mutation: `PrinterName::isAddressable()` refuses only a NUL, a non-UTF-8 string, an empty one and
+     * a non-string, so `_` and `%` are ordinary characters in a printer's name. Every other rename fixture in this
+     * file uses `label-x`, `label-x2` and a trailing space -- all wildcard-free, over which `=` and `LIKE` are
+     * literally the same function. That is the coinciding population, and this is the fixture that breaks it.
+     *
+     * `_` matches any single character and `%` any run of them, so each of the two printers below has a neighbour
+     * its own name would match as a pattern, and `movedJobs` would report the inflated number as if it were right.
+     */
+    public function test_a_wildcard_in_a_name_is_matched_as_a_literal(): void
+    {
+        $base = $this->label();
+        $underscore = $this->printer($base . '_2');
+        $percent = $this->printer($base . '%');
+        // The neighbours. Real printers on this floor, not only queue rows: both names are addressable.
+        $this->printer($base . '12');
+        $this->printer($base . 'XYZ');
+
+        $mine = $this->job($base . '_2')->getId();
+        $neighbour = $this->job($base . '12')->getId();
+        $alsoMine = $this->job($base . '%')->getId();
+        $farNeighbour = $this->job($base . 'XYZ')->getId();
+
+        // Read off the fixture rather than from intent: `_2` really is a LIKE pattern that matches `12`, which is
+        // what makes the mutant inflate the count rather than merely differ from it.
+        $this->assertSame(
+            1,
+            (int) $this->em->getConnection()->fetchOne(
+                'SELECT COUNT(*) FROM print_jobs WHERE printer LIKE ?',
+                [$base . '12']
+            ),
+            'premise: one job carries the neighbour\'s name'
+        );
+
+        $renamedUnderscore = $this->label();
+        [$status, $payload] = $this->update($underscore, ['name' => $renamedUnderscore]);
+
+        $this->assertSame(200, $status, json_encode($payload, JSON_UNESCAPED_UNICODE));
+        $this->assertSame(1, $payload['movedJobs'], 'only the row whose name IS the old name, never the one `_` matches');
+        $this->assertSame(1, $this->jobsNamed($renamedUnderscore));
+        $this->assertSame(
+            $base . '12',
+            $this->em->getConnection()->fetchOne('SELECT printer FROM print_jobs WHERE id = ?', [$neighbour]),
+            'the neighbour `label-…_2` matches as a LIKE pattern kept its own queue'
+        );
+        $this->assertSame(
+            $renamedUnderscore,
+            $this->em->getConnection()->fetchOne('SELECT printer FROM print_jobs WHERE id = ?', [$mine])
+        );
+
+        // `%` is the broader half of the same hole: as a pattern it matches every name that starts with $base,
+        // which here is four of them.
+        $renamedPercent = $this->label();
+        [$status, $payload] = $this->update($percent, ['name' => $renamedPercent]);
+
+        $this->assertSame(200, $status, json_encode($payload, JSON_UNESCAPED_UNICODE));
+        $this->assertSame(1, $payload['movedJobs'], 'and `%` is a character in a name, not "everything after $base"');
+        $this->assertSame(1, $this->jobsNamed($renamedPercent));
+        $this->assertSame(
+            $base . 'XYZ',
+            $this->em->getConnection()->fetchOne('SELECT printer FROM print_jobs WHERE id = ?', [$farNeighbour])
+        );
+        $this->assertSame(
+            $renamedPercent,
+            $this->em->getConnection()->fetchOne('SELECT printer FROM print_jobs WHERE id = ?', [$alsoMine])
+        );
+        // And the first rename's own row was not swept by the second's `%` either.
+        $this->assertSame(1, $this->jobsNamed($renamedUnderscore));
+    }
+
     /** A save that does not touch the name runs no UPDATE over the queue and says so. */
     public function test_an_update_that_does_not_rename_moves_nothing(): void
     {
@@ -795,6 +955,18 @@ final class PrintersWriteApiTest extends ApiTestCase
         $this->assertSame(['pending' => '1', 'failed' => '2'], $payload['error']['fields'], 'how many, so the page can say');
         $this->assertStringContainsString('2', $payload['error']['message']);
         $this->assertStringContainsString('1', $payload['error']['message']);
+        // And only the remedy that works. The sentence used to offer "or deactivate the printer", which does not
+        // lift this guard -- it is on the pending/failed counts -- so an owner who followed the second half got the
+        // identical 409. Deactivating is an alternative to deleting, not a way through it.
+        $this->assertStringNotContainsStringIgnoringCase(
+            'απενεργοποιήσ',
+            $payload['error']['message'],
+            'the refusal offers no remedy that leaves the refusal in place'
+        );
+        [$deactivated] = $this->update($printer, ['isActive' => false]);
+        $this->assertSame(200, $deactivated);
+        [$stillRefused] = $this->delete($printer);
+        $this->assertSame(409, $stillRefused, 'read back off the endpoint: deactivating really does not lift it');
         $this->assertNotFalse($this->rowOf($printer->getId()), 'the printer is still there');
         $this->assertSame(3, $this->jobsNamed($name), 'and so is its queue');
         $this->assertSame($routes, $this->routeRows($printer->getId()), 'a refused delete clears no routing either');

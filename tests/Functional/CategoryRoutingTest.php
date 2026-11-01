@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Functional;
 
 use Application\Actions\Admin\Api\Items\UpdateItem;
+use Application\Actions\Admin\Api\Printers\UpdatePrinter;
 use Application\Actions\Admin\Api\Menus\MenuApiSupport;
 use Application\Actions\Admin\Api\Sections\SectionWriter;
 use Application\Actions\Admin\Api\Sections\UpdateSection;
@@ -376,6 +377,83 @@ final class CategoryRoutingTest extends ApiTestCase
 
         $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
         $this->assertSame($this->ids([$utility, $kitchen, $bar, $bill]), $this->itemRoutes($item));
+    }
+
+    /**
+     * **Parking a printer must not make the items routed to it unsaveable.**
+     *
+     * This is spec 1.6's defect in the other dimension, created by the Active toggle spec 1.2 adds. The Printers
+     * drawer can park a printer in one click; `MenuApiSupport::printersFor()` used to accept only ACTIVE printers,
+     * and the Menus item drawer resends `printerIds` verbatim on every save (`menus.js` `itemDraft()` /
+     * `itemInput()`) from the item's own `menu_items_printers` rows. So routing an item and then parking that
+     * printer turned every later save of the item into 422 `Άγνωστος εκτυπωτής` -- 572 items for the live `Bar`,
+     * 286 for `Pass` -- naming an id the drawer no longer shows a chip for and the matrix no longer draws a column
+     * for. The owner could neither see nor clear what was refusing the save.
+     *
+     * The park goes through the printers API rather than through the entity, because the seam is between the two
+     * pages and not inside either: the drawer the owner clicks is what has to leave the item saveable.
+     *
+     * `CategoryRouting::setForSection()` already assumes an item may hold a route to a printer outside the governed
+     * set and preserves it rather than refusing it; the assertion below is that the two now agree.
+     */
+    public function test_an_item_stays_saveable_after_its_printer_is_parked(): void
+    {
+        $parked = $this->printer();
+        $active = $this->printer(role: PrinterRole::bar);
+        $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
+        $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
+        $item = $this->item($section, 'Souvlaki', printers: [$parked, $active]);
+        $this->em->flush();
+        $id = $item->getId();
+        $printerId = $parked->getId();
+
+        $park = $this->call(
+            UpdatePrinter::class,
+            'PUT',
+            '/admin/api/printers/' . $printerId,
+            ['isActive' => false],
+            ['id' => (string) $printerId]
+        );
+        $this->assertSame(200, $park->getStatusCode(), (string) $park->getBody());
+        $this->assertFalse(
+            (bool) $this->em->getConnection()->fetchOne('SELECT is_active FROM printers WHERE id = ?', [$printerId]),
+            'premise: the printer really is parked'
+        );
+
+        // What the Menus item drawer sends: the ids the payload gave it, parked printer included, on a save of a
+        // field that has nothing to do with routing.
+        $save = $this->call(
+            UpdateItem::class,
+            'PUT',
+            '/admin/api/items/' . $id,
+            ['price' => '7.50', 'printerIds' => $this->ids([$parked, $active])],
+            ['id' => (string) $id]
+        );
+
+        $this->assertSame(200, $save->getStatusCode(), (string) $save->getBody());
+        $this->assertSame($this->ids([$parked, $active]), $this->itemRoutes($item), 'and the route to it survived');
+
+        // The chip list is a different question, and it is still answered the other way: a parked printer is not
+        // offered as a NEW choice, because the GraphQL `printers` query the waiter apps read filters `isActive`.
+        $support = $this->container->get(MenuApiSupport::class);
+        $this->assertNotContains($printerId, $this->ids($support->activePrinters()), 'not offered as a new choice');
+        $this->assertNotNull($support->printersFor([$printerId]), 'but accepted when it is already stored');
+    }
+
+    /** An id that is no printer at all is still refused: the relaxation is about parked printers, not about ids. */
+    public function test_an_unknown_printer_id_is_still_refused(): void
+    {
+        $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
+        $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
+        $item = $this->item($section, 'Souvlaki');
+        $this->em->flush();
+        $id = $item->getId();
+
+        $response = $this->call(UpdateItem::class, 'PUT', '/admin/api/items/' . $id, ['printerIds' => [999999999]], ['id' => (string) $id]);
+
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertArrayHasKey('printerIds', $this->json($response)['error']['fields']);
+        $this->assertNull($this->container->get(MenuApiSupport::class)->printersFor([999999999]));
     }
 
     /**

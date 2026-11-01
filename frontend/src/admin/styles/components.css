@@ -808,6 +808,9 @@
 .bo-printer__actions { margin-top: auto; }
 .bo-printer__warning { margin: 6px 0 0; padding: 8px 12px; border-radius: var(--bo-radius-btn); background: var(--bo-amber-bg); color: var(--bo-amber-text); font-size: 12px; line-height: 1.4; }
 .bo-printer__remove { padding-top: 8px; border-top: 1px solid var(--bo-divider); }
+/* The drawer's role fieldset. It borrowed `.bo-role-form`, which is the STAFF page's role add/edit form, so a
+   restyle two sub-projects away silently moved this drawer. Same declarations, own name. */
+.bo-printer__role-form { display: flex; flex-direction: column; gap: 12px; padding: 12px; margin-bottom: 8px; border: 0; border-radius: var(--bo-radius-btn); background: var(--bo-bg); }
 
 /* The routing matrix (spec 1.5). The grid is one column for the category plus one per printer, driven by
    --bo-matrix-cols so the header and every row cannot fall out of step. A cell is a BUTTON and never a checkbox:

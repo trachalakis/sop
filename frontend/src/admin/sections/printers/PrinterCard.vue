@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
-import { BoChip, BoIcon } from '../../components/index.js'
+import { BoChip, BoIcon, BoConfirmInline } from '../../components/index.js'
 import { t, plural } from '../../lib/i18n.js'
 import { stranded } from './printers.js'
 
@@ -33,6 +33,13 @@ const emit = defineEmits(['edit'])
 const ROUTES_SHOWN = 4
 
 const notice = ref(null)
+/**
+ * Discard deletes print jobs, and `DiscardJobs`'s own docblock says a job's content exists nowhere else. Every other
+ * destructive action on this page asks first — Remove printer, apply-all, the matrix sweep — and on this install
+ * `retryable` is 0 on every printer, so Discard is the ONLY queue button a card draws: there is no Try again beside
+ * it to mis-click away from.
+ */
+const discarding = ref(false)
 
 const queued = computed(() => props.printer.queued || { pending: 0, failed: 0, retryable: 0 })
 const retryable = computed(() => queued.value.retryable || 0)
@@ -95,7 +102,11 @@ const test = () => run(props.onTest, () => t('printers.test.queued', { name: pro
 // The response's own number, never `queued.retryable`: that is 0 the instant a retry succeeds, because the jobs it
 // moved are PENDING now — and reading it back would report "nothing was retryable" about a retry that just worked.
 const retry = () => run(props.onRetry, (r) => (r.requeued > 0 ? plural('printers.queue.requeued', r.requeued) : t('printers.queue.requeuedNone')))
-const discard = () => run(props.onDiscard, (r) => (r.discarded > 0 ? plural('printers.queue.discarded', r.discarded) : t('printers.queue.discardedNone')))
+const discard = () => {
+  discarding.value = false
+
+  return run(props.onDiscard, (r) => (r.discarded > 0 ? plural('printers.queue.discarded', r.discarded) : t('printers.queue.discardedNone')))
+}
 </script>
 
 <template>
@@ -132,13 +143,27 @@ const discard = () => run(props.onDiscard, (r) => (r.discarded > 0 ? plural('pri
 
     <p v-if="notice" class="bo-printer__notice" :class="`is-${notice.tone}`" data-test="notice" role="status">{{ notice.text }}</p>
 
+    <!-- Named, with the count, because the number is the whole cost: these rows are deleted and nothing else holds
+         their content. -->
+    <BoConfirmInline
+      v-if="discarding"
+      data-test="confirm-discard"
+      :title="plural('printers.queue.confirmDiscard.title', strandedCount)"
+      :hint="t('printers.queue.confirmDiscard.hint')"
+      :confirm-label="t('printers.queue.confirmDiscard.yes')"
+      :keep-label="t('common.keep')"
+      :busy="busy"
+      @confirm="discard"
+      @keep="discarding = false"
+    />
+
     <div class="bo-row bo-printer__actions">
       <!-- Never disabled by health: queueing a test page for a printer we have never heard from is exactly the
            diagnostic worth having, and all four printers on this install are `neverSeen`. -->
       <button type="button" class="bo-btn bo-btn--outline" data-test="test" :disabled="busy" @click="test">{{ t('printers.test.button') }}</button>
       <button type="button" class="bo-btn bo-btn--outline" data-test="edit" @click="emit('edit', printer.id)">{{ t('common.edit') }}</button>
       <button v-if="retryable" type="button" class="bo-btn bo-btn--primary" data-test="retry" :disabled="busy" @click="retry">{{ t('printers.queue.retry') }}</button>
-      <button v-if="strandedCount" type="button" class="bo-btn bo-btn--danger-outline" data-test="discard" :disabled="busy" @click="discard">{{ t('printers.queue.discard') }}</button>
+      <button v-if="strandedCount" type="button" class="bo-btn bo-btn--danger-outline" data-test="discard" :disabled="busy" @click="discarding = true">{{ t('printers.queue.discard') }}</button>
     </div>
   </section>
 </template>

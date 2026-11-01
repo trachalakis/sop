@@ -17,7 +17,7 @@ final class ItemWriter
     {
     }
 
-    /** Field errors for parsed data that the parser cannot know (unknown/inactive printers). Never mutates. */
+    /** Field errors for parsed data that the parser cannot know (an id that is no printer). Never mutates. */
     public function validate(array $data): array
     {
         $errors = [];

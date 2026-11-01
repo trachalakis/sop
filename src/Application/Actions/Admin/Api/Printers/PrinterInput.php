@@ -38,6 +38,7 @@ final class PrinterInput
     public const ROLE_INVALID = 'Άγνωστος ρόλος εκτυπωτή';
     public const TYPE_INVALID = 'Άγνωστος τύπος σύνδεσης';
     public const ACTIVE_INVALID = 'Η κατάσταση πρέπει να είναι ναι ή όχι';
+    public const UTILITY_INVALID = 'Οι λίστες αγορών πρέπει να είναι ναι ή όχι';
     public const ADDRESS_REQUIRED = 'Δώστε τη διεύθυνση του εκτυπωτή: ο server στέλνει σε αυτήν';
     public const ADDRESS_TOO_LONG = 'Η διεύθυνση δεν μπορεί να ξεπερνά τους 64 χαρακτήρες';
     public const ADDRESS_INVALID = 'Η διεύθυνση πρέπει να είναι κείμενο';
@@ -46,7 +47,7 @@ final class PrinterInput
      * @param ?Printer $printer the printer being saved, or null on a create. It is read only to answer a question
      *        the body cannot: whether the stored address satisfies the type, when one of the two is not being sent.
      * @return array{data: array, errors: array<string,string>} `data` keys: name, role (PrinterRole), isActive,
-     *         printerType (PrinterType), printerAddress
+     *         isUtilityPrinter, printerType (PrinterType), printerAddress
      */
     public static function parse(array $body, bool $create, ?Printer $printer = null): array
     {
@@ -75,6 +76,19 @@ final class PrinterInput
                 $errors['isActive'] = self::ACTIVE_INVALID;
             } else {
                 $data['isActive'] = $body['isActive'];
+            }
+        }
+
+        // `is_utility_printer` is a FLAG another application reads, not a second spelling of `role`: the
+        // shopping-lists app prints its list on the printers that carry it and `Admin\Predict` lists the same ones.
+        // `update_printer.twig` was its only editor and this sub-project retires that form, so without this key the
+        // column would be unwritable from anywhere and the shopping list's printer frozen in the database (spec
+        // 1.1). It is parsed exactly like `isActive`, and `applyRole()` still never touches it.
+        if (array_key_exists('isUtilityPrinter', $body)) {
+            if (!is_bool($body['isUtilityPrinter'])) {
+                $errors['isUtilityPrinter'] = self::UTILITY_INVALID;
+            } else {
+                $data['isUtilityPrinter'] = $body['isUtilityPrinter'];
             }
         }
 
@@ -166,10 +180,10 @@ final class PrinterInput
         $printer->setIsActive($data['isActive'] ?? true);
         $printer->setPrinterType($data['printerType']);
         $printer->setPrinterAddress($data['printerAddress'] ?? '');
-        // Never written from a role, and never left to a default that a role could be read into: the
-        // shopping-lists app picks its printer with this flag (ShoppingListsApp\UpdateShoppingList.php:57-58) and
-        // the live `Pass` is the one it finds. This page cannot make a utility printer, deliberately.
-        $printer->setIsUtilityPrinter(false);
+        // Never written from a role, and off unless the body asks for it: the shopping-lists app picks its printer
+        // with this flag (ShoppingListsApp\UpdateShoppingList.php:57-58) and the live `Pass` is the one it finds. A
+        // role can no more create one than it can clear one; only the drawer's own toggle writes it.
+        $printer->setIsUtilityPrinter($data['isUtilityPrinter'] ?? false);
         self::applyRole($printer, $data['role'] ?? PrinterRole::kitchen);
 
         return $printer;
@@ -183,6 +197,9 @@ final class PrinterInput
         }
         if (array_key_exists('isActive', $data)) {
             $printer->setIsActive($data['isActive']);
+        }
+        if (array_key_exists('isUtilityPrinter', $data)) {
+            $printer->setIsUtilityPrinter($data['isUtilityPrinter']);
         }
         if (array_key_exists('printerType', $data)) {
             $printer->setPrinterType($data['printerType']);

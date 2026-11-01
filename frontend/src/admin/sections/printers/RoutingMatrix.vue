@@ -47,9 +47,20 @@ const menuId = ref(null)
 const skipped = ref([])
 const confirmApply = ref(false)
 /**
- * The click that would flatten another partial cell in the same row, held until the owner agrees. A PUT applies
- * one set to the WHOLE category, so there is no way to touch one cell of a row and leave a partial sibling alone;
- * what there is a way to do is say so first.
+ * The click the owner has not agreed to yet, of the two kinds that cost something.
+ *
+ * **`clearing`** — the cell is `all`, so this click DELETES that category's route on every one of its non-archived
+ * items, up to 55 rows on the largest live category. Ruling 36 chose to sweep a flattened partial to `all` rather
+ * than `none` because "an extra ticket is noise; a missing one is food nobody cooks"; by that same ordering the
+ * click that removes tickets is the one that has to ask. A checkbox grid conventionally toggles on one click, and
+ * that convention is what left this unguarded while the additive click was not.
+ *
+ * **`names`** — the partial cells in the same row this click would flatten. A PUT applies one set to the WHOLE
+ * category, so there is no way to touch one cell of a row and leave a partial sibling alone; what there is a way to
+ * do is say so first.
+ *
+ * One click can be both, and then it says both things: the title is the destructive one, because that is the loss
+ * the owner has least chance of noticing afterwards.
  */
 const sweep = ref(null)
 
@@ -145,8 +156,20 @@ function click(row, printerId) {
   // `empty` is inert, so this is reachable only from a grid the server has since disagreed with.
   if (busy.value || cellState(row, printerId) === EMPTY) return
   const names = swept(row, printerId)
-  if (names.length > 0) {
-    sweep.value = { sectionId: row.sectionId, printerId, names }
+  // `all` is the only state whose click takes a route away: `none` adds one and `some` is swept up to `all`.
+  const clearing = cellState(row, printerId) === ALL
+  if (clearing || names.length > 0) {
+    sweep.value = {
+      sectionId: row.sectionId,
+      printerId,
+      names,
+      clearing,
+      category: row.name,
+      printer: (printers.value.find((p) => p.id === printerId) || {}).name || '',
+      // The row's own write set, from the server (`RouteMatrix::row()`'s `itemCount`), never counted here: this page
+      // has no items, only cell states, and a guessed number in a destructive dialog is worse than none.
+      items: Number(row.itemCount || 0),
+    }
 
     return
   }
@@ -320,13 +343,33 @@ function reasonText(reason) {
     </template>
   </BoModal>
 
-  <BoModal :open="!!sweep" :title="t('printers.routing.sweep.title')" @close="sweep = null">
-    <p class="bo-routes__warning" data-test="sweep-warning">
-      {{ t('printers.routing.sweep.body', { columns: sweep ? sweep.names.map((n) => `«${n}»`).join(', ') : '' }) }}
-    </p>
+  <BoModal
+    :open="!!sweep"
+    :title="t(sweep && sweep.clearing ? 'printers.routing.clear.title' : 'printers.routing.sweep.title')"
+    @close="sweep = null"
+  >
+    <div class="bo-stack">
+      <p v-if="sweep && sweep.clearing" class="bo-routes__warning" data-test="clear-warning">
+        {{ t('printers.routing.clear.body', { category: sweep.category, printer: sweep.printer }) }}
+      </p>
+      <p v-if="sweep && sweep.clearing && sweep.items > 0" class="bo-routes__hint" data-test="clear-items">
+        {{ plural('printers.routing.clear.items', sweep.items) }}
+      </p>
+      <p v-if="sweep && sweep.names.length" class="bo-routes__warning" data-test="sweep-warning">
+        {{ t('printers.routing.sweep.body', { columns: sweep.names.map((n) => `«${n}»`).join(', ') }) }}
+      </p>
+    </div>
     <template #actions>
       <button type="button" class="bo-btn bo-btn--outline" data-test="sweep-cancel" @click="sweep = null">{{ t('common.cancel') }}</button>
-      <button type="button" class="bo-btn bo-btn--primary" data-test="sweep-confirm" @click="confirmSweep">{{ t('printers.routing.sweep.yes') }}</button>
+      <button
+        type="button"
+        class="bo-btn"
+        :class="sweep && sweep.clearing ? 'bo-btn--danger' : 'bo-btn--primary'"
+        data-test="sweep-confirm"
+        @click="confirmSweep"
+      >
+        {{ t(sweep && sweep.clearing ? 'printers.routing.clear.yes' : 'printers.routing.sweep.yes') }}
+      </button>
     </template>
   </BoModal>
 </template>

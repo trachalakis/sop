@@ -18,9 +18,11 @@ use Throwable;
  *
  * **Refused with 409 while the printer has pending or failed jobs.** `print_jobs.printer` holds the NAME with no
  * foreign key, so nothing in the database refuses this and no screen would ever show what it cost: deleting
- * `Receipts` on this install today would strand 24 rows naming a printer that no longer exists. The owner clears
- * the queue or deactivates the printer first — deactivating is the point of the Active flag, and a parked printer
- * keeps its history. Completed jobs do not hold it: a completed job is a record of something that already printed.
+ * `Receipts` on this install today would strand 24 rows naming a printer that no longer exists. The owner clears the
+ * queue first, and that is the only way through: the guard is on the `pending`/`failed` counts, which deactivating
+ * does not change, so the message must not offer it as a second remedy. Parking the printer instead of deleting it
+ * is the point of the Active flag, and a parked printer keeps its history -- but that is a different decision, not a
+ * step towards this one. Completed jobs do not hold it: a completed job is a record of something that already printed.
  *
  * **When it does proceed it clears `menu_items_printers` in the same transaction**, because there is no foreign key
  * to do it either. A routing row that outlived its printer is invisible and permanent: `CategoryRouting` preserves
@@ -57,7 +59,11 @@ final class DeletePrinter
                 409,
                 'conflict',
                 sprintf(
-                    'Ο εκτυπωτής έχει %d εκκρεμείς και %d αποτυχημένες εκτυπώσεις — δείτε τις στις Εκτυπώσεις και καθαρίστε την ουρά ή απενεργοποιήστε τον εκτυπωτή',
+                    // Only the one remedy that works. The sentence used to offer "or deactivate the printer", which
+                    // does not lift this guard -- it is on the `pending`/`failed` counts, which deactivating does
+                    // not change -- so an owner who followed the second half got the identical 409. Deactivating is
+                    // an alternative to DELETING, not a way to get through it, and this is not the line to say so.
+                    'Ο εκτυπωτής έχει %d εκκρεμείς και %d αποτυχημένες εκτυπώσεις — δείτε τις στις Εκτυπώσεις και καθαρίστε την ουρά πρώτα',
                     $queued['pending'],
                     $queued['failed']
                 ),

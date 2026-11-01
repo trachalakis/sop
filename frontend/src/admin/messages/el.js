@@ -155,8 +155,9 @@ export default {
     printers: {
       itemHint: 'Το προϊόν εκτυπώνεται μόνο στους εκτυπωτές που επιλέγετε εδώ.',
       itemNowhere: 'Το προϊόν δεν εκτυπώνεται πουθενά. Οι εκτυπωτές της κατηγορίας ορίζονται στη σελίδα',
-      catHint: 'Τα προϊόντα της κατηγορίας εκτυπώνονται εδώ, εκτός αν ένα προϊόν ορίζει άλλους.',
-      catNone: 'Επιλέξτε τουλάχιστον έναν εκτυπωτή, αλλιώς η κατηγορία δεν εκτυπώνεται πουθενά.',
+      // `catHint` and `catNone` lived here until the category drawer stopped editing printers. `catHint` claimed a
+      // category's items inherit its printers unless they say otherwise, which ruling 17 established is untrue at
+      // print time; leaving an unused string in a catalogue is how a fiction comes back.
       catTitle: 'Εκτυπωτές κατηγορίας',
       catEmpty: 'Κανένα προϊόν της κατηγορίας δεν εκτυπώνεται κάπου.',
       catPartial: '{name} · μόνο σε μερικά προϊόντα',
@@ -774,7 +775,7 @@ export default {
     note: {
       neverSeen: 'Δεν έχει επικοινωνήσει ποτέ με τον διακομιστή.',
       notSeen: 'Τελευταία επικοινωνία: {when}.',
-      inactive: 'Είναι απενεργοποιημένος, οπότε δεν του στέλνεται τίποτα.',
+      inactive: 'Είναι απενεργοποιημένος, οπότε δεν του στέλνονται δελτία παραγγελιών — η σελίδα δοκιμής όμως μπαίνει στην ουρά κανονικά.',
       // Only when the server is keyed AND the printer has never polled: a key missing from one device's two URLs
       // makes that printer read dead for ever and every test page for it sit queued, which nothing else here can
       // tell apart from a real outage.
@@ -802,6 +803,12 @@ export default {
       link: 'Δείτε την ουρά',
       requeued: { one: '{n} εκτύπωση ξαναμπήκε στην ουρά', other: '{n} εκτυπώσεις ξαναμπήκαν στην ουρά' },
       requeuedNone: 'Καμία εκτύπωση δεν ήταν αρκετά πρόσφατη για να ξαναμπεί στην ουρά.',
+      // Discard DELETES the rows and a job's content exists nowhere else, so the dialog names the count.
+      confirmDiscard: {
+        title: { one: 'Να διαγραφεί 1 αποτυχημένη εκτύπωση;', other: 'Να διαγραφούν {n} αποτυχημένες εκτυπώσεις;' },
+        hint: 'Διαγράφονται οριστικά· το περιεχόμενό τους δεν υπάρχει πουθενά αλλού.',
+        yes: 'Ναι, διαγραφή',
+      },
       discarded: { one: '{n} εκτύπωση απορρίφθηκε', other: '{n} εκτυπώσεις απορρίφθηκαν' },
       discardedNone: 'Δεν υπήρχε καμία εκτύπωση για απόρριψη.',
     },
@@ -852,6 +859,15 @@ export default {
         body: 'Η δρομολόγηση γράφεται για όλη την κατηγορία μαζί. Στη στήλη {columns} τυπώνονται τώρα μερικά μόνο προϊόντα αυτής της κατηγορίας· μετά από αυτό θα τυπώνονται όλα, και το μοτίβο ανά προϊόν χάνεται.',
         yes: 'Συνέχεια',
       },
+      // The other direction of the same write, and the one ruling 36's own reasoning puts first: a click on a cell
+      // that is «Τυπώνεται» REMOVES the route from every non-archived item of the category. An extra ticket is
+      // noise; a missing one is food nobody cooks.
+      clear: {
+        title: 'Να πάψει να τυπώνεται;',
+        body: 'Η κατηγορία «{category}» δεν θα τυπώνεται πλέον στον «{printer}».',
+        items: { one: '1 προϊόν χάνει αυτή τη δρομολόγηση.', other: '{n} προϊόντα χάνουν αυτή τη δρομολόγηση.' },
+        yes: 'Ναι, να πάψει',
+      },
       applyAll: {
         button: 'Χρήση αυτής της δρομολόγησης σε όλα τα μενού (κατά όνομα κατηγορίας)',
         confirmTitle: 'Εφαρμογή σε όλα τα μενού;',
@@ -874,7 +890,13 @@ export default {
       name: 'Όνομα',
       nameHint: 'Το ίδιο όνομα πρέπει να είναι ρυθμισμένο στη συσκευή ως SDP ID.',
       active: 'Ενεργός',
-      activeHint: 'Ένας ανενεργός εκτυπωτής κρατά το ιστορικό του και δεν δέχεται νέες εκτυπώσεις.',
+      // Order tickets really do stop: the GraphQL `printers` query the waiter apps read filters `isActive`. The
+      // test page does NOT -- `Actions\Sdp` never checks the flag -- so the sentence used to say "accepts no new
+      // prints" three lines above a Print test page button that queues one the device will collect and print.
+      activeHint: 'Ένας ανενεργός εκτυπωτής κρατά το ιστορικό του και δεν παίρνει δελτία παραγγελιών. Η σελίδα δοκιμής μπαίνει κανονικά στην ουρά και θα τυπωθεί αν η συσκευή τη ζητήσει.',
+      // The one flag another application reads and this drawer is now the only editor of.
+      utility: 'Λίστες αγορών',
+      utilityHint: 'Οι λίστες αγορών και οι προβλέψεις τυπώνονται σε αυτόν τον εκτυπωτή. Είναι ξεχωριστή ρύθμιση από τον ρόλο: ο ρόλος δεν τη γράφει ποτέ.',
       type: 'Τύπος σύνδεσης',
       types: { server_direct_print: 'Server Direct Print', cloud_prnt: 'CloudPRNT' },
       typeNote: {

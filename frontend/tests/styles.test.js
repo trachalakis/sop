@@ -215,6 +215,45 @@ describe('design system css', () => {
     for (const [, , body] of matrix) expect(body).not.toMatch(/--bo-routes-cols|--bo-unrouted-bg/)
   })
 
+  /**
+   * The other half of that grep, in the file it did not cover: a Printers **template** that wears another section's
+   * class is the same coupling as a Printers rule that redefines one, and 1450 tests were green either way.
+   *
+   * `.bo-role-form*` is the Staff page's role add/edit form (`sections/staff/RolesPanel.vue`). The Printers drawer
+   * borrowed it for its role fieldset; it renders plausibly, which is exactly why nothing noticed. So: the Printers
+   * section names no class of another section's namespace, and the one it needed has its own.
+   */
+  it('keeps the Printers section out of other sections\' class namespaces', () => {
+    const css = read('components.css')
+    // Comments stripped FIRST, exactly as `PrinterRoleMigrationTest` strips them before its own grep: a docblock
+    // that explains which class was borrowed and why must not be the thing that fails the assertion.
+    const printers = ['PrinterCard.vue', 'PrinterDrawer.vue', 'PrintersApp.vue', 'RoutingMatrix.vue']
+      .map((f) => readFileSync(resolve(here, '../src/admin/sections/printers', f), 'utf8'))
+      .join('\n')
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/\/\*[\s\S]*?\*\//g, ' ')
+      .replace(/^[ \t]*\/\/.*$/gm, ' ')
+
+    // The namespaces the eight earlier sections own in `components.css`. Any of them in a Printers template is a
+    // borrowed style, and a restyle of that section then silently moves this page.
+    const owners = [
+      'bo-role-form', 'bo-role-grid', 'bo-role-line', 'bo-roles', 'bo-people', 'bo-matrix',
+      'bo-lang', 'bo-strings', 'bo-recipes', 'bo-recipe-list', 'bo-recipe-row', 'bo-ing', 'bo-cost-card',
+      'bo-hours', 'bo-rep-wd', 'bo-reports-bar', 'bo-supplier-card', 'bo-cats',
+    ]
+    for (const owner of owners) {
+      // Read back off the stylesheet: a name nothing declares could not couple two sections, so the list has to be
+      // true of the CSS before it can be true of the templates.
+      expect(css, `${owner} is not a declared namespace`).toContain(`.${owner}`)
+      expect(printers, `borrows .${owner}`).not.toContain(owner)
+    }
+
+    // And the class the role fieldset uses instead is declared, once, with the reset a <fieldset> needs.
+    const own = [...css.matchAll(/\.bo-printer__role-form\s*\{([^}]*)\}/g)]
+    expect(own).toHaveLength(1)
+    expect(own[0][1]).toMatch(/border:\s*0/)
+  })
+
   describe('the sales-by-hour card', () => {
     const css = () => read('components.css')
     // The declarations of the one top-level rule for `selector` (outside any @media), exactly as written.

@@ -117,13 +117,14 @@ final class PrintersApiTest extends ApiTestCase
         ?string $lastStatus = null,
         ?string $lastError = null,
         string $lead = '7',
+        bool $utility = false,
     ): Printer {
         $printer = new Printer();
         $printer->setName('label-' . $lead . substr(bin2hex(random_bytes(4)), 0, 7));
         $printer->setIsActive($active);
         $printer->setPrinterAddress('10.0.0.1');
         $printer->setPrinterType(PrinterType::SDP);
-        $printer->setIsUtilityPrinter(false);
+        $printer->setIsUtilityPrinter($utility);
         $printer->setIsReceiptPrinter($receipt);
         $printer->setRole($role);
         $printer->setLastPollAt(is_string($lastPollAt) ? $this->now($lastPollAt) : $lastPollAt);
@@ -476,6 +477,58 @@ final class PrintersApiTest extends ApiTestCase
         $this->assertNotContains($this->sectionName($routed), $this->row($bill)['routeNames']);
     }
 
+    /**
+     * `routeCount` is how many categories really route here, for every role -- the number the removal dialog needs.
+     *
+     * `routeNames` cannot answer it. For a `bill` printer that list is the fixed bill line and not a category at
+     * all, so counting it over-claims; reading 0 for every bill printer instead UNDER-claims, and that is what the
+     * removal dialog did about the live `Receipts` printer, which routes one category and whose DELETE then cleared
+     * the route and reported `clearedRoutes: 1`. A destructive confirmation must not misstate the cost in either
+     * direction, so the count is published beside the names rather than inferred from them.
+     *
+     * The bill printer and the kitchen printer are routed to DIFFERENT numbers of categories here: with both on one
+     * a count read off the wrong printer would pass.
+     */
+    public function test_the_route_count_counts_categories_for_every_role(): void
+    {
+        $bill = $this->printer(receipt: true, role: PrinterRole::bill);
+        $kitchen = $this->printer();
+        $unrouted = $this->printer(role: PrinterRole::bar);
+        $this->section('Ψητά ' . bin2hex(random_bytes(2)), printers: [$bill, $kitchen]);
+        $this->section('Σαλάτες ' . bin2hex(random_bytes(2)), printers: [$kitchen], position: 2);
+
+        $rows = $this->rows();
+
+        $this->assertSame(1, $rows[$bill->getName()]['routeCount'], 'the bill printer routes one real category');
+        $this->assertSame(
+            [PrinterSerializer::BILL_ROUTE_LABEL],
+            $rows[$bill->getName()]['routeNames'],
+            'premise: its names line is copy, so the count cannot be read off it'
+        );
+        $this->assertSame(2, $rows[$kitchen->getName()]['routeCount']);
+        $this->assertSame(0, $rows[$unrouted->getName()]['routeCount']);
+    }
+
+    /**
+     * `is_utility_printer` is published because the drawer is now its only editor: `update_printer.twig` was the
+     * other one and this sub-project retired it, so a payload that withheld the flag would leave the shopping
+     * list's printer unchangeable from anywhere (spec 1.1).
+     *
+     * It is published independently of the role: the utility printer here is `kitchen`, and the bill printer is not
+     * a utility one, so a payload that derived either from the other would be caught.
+     */
+    public function test_the_utility_flag_is_published_independently_of_the_role(): void
+    {
+        $utility = $this->printer(utility: true);
+        $bill = $this->printer(receipt: true, role: PrinterRole::bill);
+
+        $rows = $this->rows();
+
+        $this->assertTrue($rows[$utility->getName()]['isUtilityPrinter']);
+        $this->assertSame('kitchen', $rows[$utility->getName()]['role'], 'a utility printer is not a role of its own');
+        $this->assertFalse($rows[$bill->getName()]['isUtilityPrinter'], 'and a bill printer is not a utility one');
+    }
+
     // ---------------------------------------------------------------- the payload itself
 
     public function test_each_printer_publishes_the_agreed_fields(): void
@@ -486,7 +539,7 @@ final class PrintersApiTest extends ApiTestCase
 
         $this->assertSame([
             'id', 'name', 'role', 'health', 'lastSeenAt', 'lastStatus', 'lastError',
-            'isActive', 'printerType', 'printerAddress', 'routeNames', 'queued',
+            'isActive', 'isUtilityPrinter', 'printerType', 'printerAddress', 'routeNames', 'routeCount', 'queued',
         ], array_keys($row));
         $this->assertSame($printer->getId(), $row['id']);
         $this->assertSame('WARNING', $row['lastStatus']);

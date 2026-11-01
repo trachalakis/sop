@@ -36,16 +36,21 @@ const cells = (a, b, c) => [
   { printerId: 3, state: c },
 ]
 
+/**
+ * `itemCount` is `RouteMatrix::row()`'s write set — the section's non-archived items — and it is the number the
+ * confirmation for a destructive click names. Each row carries a DIFFERENT one, and the two `empty` rows carry 0,
+ * so no assertion about the dialog's number can pass by reading another row's.
+ */
 const rows = () => [
-  { sectionId: 10, name: 'Σαλάτες', cells: cells('all', 'none', 'none') },
+  { sectionId: 10, name: 'Σαλάτες', itemCount: 7, cells: cells('all', 'none', 'none') },
   // `some` on exactly one column: clicking that cell sets it to `all` and nothing else is swept.
-  { sectionId: 20, name: 'Επιδόρπια', cells: cells('all', 'some', 'none') },
-  { sectionId: 30, name: 'Κρασιά', cells: cells('none', 'none', 'none') },
-  { sectionId: 40, name: 'Ποτά', cells: cells('empty', 'empty', 'empty') },
-  { sectionId: 50, name: 'Ψητά', cells: cells('all', 'all', 'all') },
+  { sectionId: 20, name: 'Επιδόρπια', itemCount: 11, cells: cells('all', 'some', 'none') },
+  { sectionId: 30, name: 'Κρασιά', itemCount: 1, cells: cells('none', 'none', 'none') },
+  { sectionId: 40, name: 'Ποτά', itemCount: 0, cells: cells('empty', 'empty', 'empty') },
+  { sectionId: 50, name: 'Ψητά', itemCount: 55, cells: cells('all', 'all', 'all') },
   // Every item archived. The server reports `empty` for it exactly as it does for a category with no rows at all
   // (CategoryRouting counts the NON-ARCHIVED items), and the page has no other source for a cell's state.
-  { sectionId: 60, name: 'Παλιά πιάτα', cells: cells('empty', 'empty', 'empty') },
+  { sectionId: 60, name: 'Παλιά πιάτα', itemCount: 0, cells: cells('empty', 'empty', 'empty') },
 ]
 
 const payload = (over = {}) => ({
@@ -57,10 +62,24 @@ const payload = (over = {}) => ({
 })
 
 /** What a PUT answers: the recomputed row, from the database, plus the counts. */
-const written = (sectionId, name, state, over = {}) => ({ sectionId, name, cells: state, items: 4, archivedSkipped: 0, ...over })
+const written = (sectionId, name, state, over = {}) => ({ sectionId, name, itemCount: 4, cells: state, items: 4, archivedSkipped: 0, ...over })
 
 const row = (w, sectionId) => w.findAll('[data-test="row"]').find((r) => r.attributes('data-section') === String(sectionId))
 const cellsOf = (w, sectionId) => row(w, sectionId).findAll('[data-test="cell"]')
+
+/**
+ * A cell click, carried through the confirmation when the click raises one.
+ *
+ * Two kinds of click now ask first: one that REMOVES a category's route (ruling 36's own ordering — an extra ticket
+ * is noise, a missing one is food nobody cooks) and one that would flatten a partial sibling. The dialog itself is
+ * pinned by the tests named after it; everywhere else the question is what the PUT carries, so this answers it.
+ */
+async function press(w, sectionId, index) {
+  await cellsOf(w, sectionId)[index].trigger('click')
+  const confirm = w.find('[data-test="sweep-confirm"]')
+  if (confirm.exists()) await confirm.trigger('click')
+  await flushPromises()
+}
 
 /**
  * The matrix with the page's one toast beside it, which is where every count is reported: `PrintersApp` renders
@@ -121,8 +140,7 @@ describe('RoutingMatrix', () => {
     const w = await mountMatrix()
     api.put.mockResolvedValue(written(20, 'Επιδόρπια', cells('all', 'all', 'none')))
 
-    await cellsOf(w, 20)[1].trigger('click')
-    await flushPromises()
+    await press(w, 20, 1)
 
     expect(api.put).toHaveBeenCalledWith('/admin/api/printer-routes/20', { printerIds: [1, 2], columnIds: [1, 2, 3] })
     expect(cellsOf(w, 20)[1].attributes('data-state')).toBe('all')
@@ -133,8 +151,7 @@ describe('RoutingMatrix', () => {
     const w = await mountMatrix()
     api.put.mockResolvedValue(written(50, 'Ψητά', cells('all', 'none', 'all')))
 
-    await cellsOf(w, 50)[1].trigger('click')
-    await flushPromises()
+    await press(w, 50, 1)
 
     expect(api.put).toHaveBeenCalledWith('/admin/api/printer-routes/50', { printerIds: [1, 3], columnIds: [1, 2, 3] })
   })
@@ -142,13 +159,11 @@ describe('RoutingMatrix', () => {
   it('turns a category that prints nowhere on, and sends an empty selection when the last column goes off', async () => {
     const w = await mountMatrix()
     api.put.mockResolvedValue(written(30, 'Κρασιά', cells('all', 'none', 'none')))
-    await cellsOf(w, 30)[0].trigger('click')
-    await flushPromises()
+    await press(w, 30, 0)
     expect(api.put).toHaveBeenLastCalledWith('/admin/api/printer-routes/30', { printerIds: [1], columnIds: [1, 2, 3] })
 
     api.put.mockResolvedValue(written(10, 'Σαλάτες', cells('none', 'none', 'none')))
-    await cellsOf(w, 10)[0].trigger('click')
-    await flushPromises()
+    await press(w, 10, 0)
     expect(api.put).toHaveBeenLastCalledWith('/admin/api/printer-routes/10', { printerIds: [], columnIds: [1, 2, 3] })
   })
 
@@ -156,11 +171,10 @@ describe('RoutingMatrix', () => {
   // recomputes the governed set at write time and answers 409 when the two disagree, so a grid drawn before a
   // parked printer was reactivated cannot delete routes it never showed.
   it('sends every column it drew as columnIds, whatever the selection is', async () => {
-    const w = await mountMatrix(payload({ printers: [...printers(), { id: 9, name: 'Παραλαβές', health: 'seen' }], rows: [{ sectionId: 10, name: 'Σαλάτες', cells: [...cells('all', 'none', 'none'), { printerId: 9, state: 'none' }] }] }))
+    const w = await mountMatrix(payload({ printers: [...printers(), { id: 9, name: 'Παραλαβές', health: 'seen' }], rows: [{ sectionId: 10, name: 'Σαλάτες', itemCount: 7, cells: [...cells('all', 'none', 'none'), { printerId: 9, state: 'none' }] }] }))
     api.put.mockResolvedValue(written(10, 'Σαλάτες', cells('none', 'none', 'none')))
 
-    await cellsOf(w, 10)[0].trigger('click')
-    await flushPromises()
+    await press(w, 10, 0)
 
     const body = api.put.mock.calls[0][1]
     expect(body.columnIds).toEqual([1, 2, 3, 9])
@@ -217,8 +231,7 @@ describe('RoutingMatrix', () => {
     // Asked for `all` on Μπαρ; the database says `some`, because an item was archived under us.
     api.put.mockResolvedValue(written(20, 'Επιδόρπια (μετονομασμένα)', cells('none', 'some', 'all')))
 
-    await cellsOf(w, 20)[1].trigger('click')
-    await flushPromises()
+    await press(w, 20, 1)
 
     expect(cellsOf(w, 20).map((c) => c.attributes('data-state'))).toEqual(['none', 'some', 'all'])
     expect(row(w, 20).find('[data-test="row-name"]').text()).toBe('Επιδόρπια (μετονομασμένα)')
@@ -231,8 +244,7 @@ describe('RoutingMatrix', () => {
     const w = await mountMatrix()
     api.put.mockResolvedValue(written(20, 'Επιδόρπια', cells('all', 'all', 'none'), { items: 11, archivedSkipped: 3 }))
 
-    await cellsOf(w, 20)[1].trigger('click')
-    await flushPromises()
+    await press(w, 20, 1)
 
     const toast = document.querySelector('.bo-toast')
     expect(toast.getAttribute('role')).toBe('status')
@@ -244,8 +256,7 @@ describe('RoutingMatrix', () => {
     const w = await mountMatrix()
     api.put.mockResolvedValue(written(30, 'Κρασιά', cells('all', 'none', 'none'), { items: 1, archivedSkipped: 0 }))
 
-    await cellsOf(w, 30)[0].trigger('click')
-    await flushPromises()
+    await press(w, 30, 0)
 
     expect(document.querySelector('.bo-toast').textContent).toBe('«Κρασιά» · 1 προϊόν ενημερώθηκε')
   })
@@ -254,10 +265,9 @@ describe('RoutingMatrix', () => {
   it('says the page has moved on and re-reads the grid when the columns are stale', async () => {
     const w = await mountMatrix()
     api.put.mockRejectedValue(new ApiError(409, 'conflict', 'Οι εκτυπωτές άλλαξαν. Ανανεώστε τη σελίδα και δοκιμάστε ξανά'))
-    api.get.mockResolvedValue(payload({ rows: [{ sectionId: 10, name: 'Σαλάτες', cells: cells('all', 'none', 'none') }] }))
+    api.get.mockResolvedValue(payload({ rows: [{ sectionId: 10, name: 'Σαλάτες', itemCount: 7, cells: cells('all', 'none', 'none') }] }))
 
-    await cellsOf(w, 10)[0].trigger('click')
-    await flushPromises()
+    await press(w, 10, 0)
 
     expect(document.querySelector('.bo-toast').textContent).toBe('Οι εκτυπωτές άλλαξαν. Ανανεώστε τη σελίδα και δοκιμάστε ξανά')
     expect(api.get).toHaveBeenCalledTimes(2)
@@ -269,10 +279,9 @@ describe('RoutingMatrix', () => {
   it('re-reads the grid when the server refuses a category that has no items', async () => {
     const w = await mountMatrix()
     api.put.mockRejectedValue(new ApiError(409, 'conflict', 'Η κατηγορία δεν έχει προϊόντα, οπότε δεν υπάρχει τίποτα να δρομολογηθεί'))
-    api.get.mockResolvedValue(payload({ rows: [{ sectionId: 10, name: 'Σαλάτες', cells: cells('empty', 'empty', 'empty') }] }))
+    api.get.mockResolvedValue(payload({ rows: [{ sectionId: 10, name: 'Σαλάτες', itemCount: 0, cells: cells('empty', 'empty', 'empty') }] }))
 
-    await cellsOf(w, 10)[0].trigger('click')
-    await flushPromises()
+    await press(w, 10, 0)
 
     expect(document.querySelector('.bo-toast').textContent).toBe('Η κατηγορία δεν έχει προϊόντα, οπότε δεν υπάρχει τίποτα να δρομολογηθεί')
     expect(api.get).toHaveBeenCalledTimes(2)
@@ -285,8 +294,7 @@ describe('RoutingMatrix', () => {
     const w = await mountMatrix()
     api.put.mockRejectedValue(new ApiError(422, 'validation', 'Μη έγκυρα στοιχεία', { printerIds: '3' }))
 
-    await cellsOf(w, 10)[0].trigger('click')
-    await flushPromises()
+    await press(w, 10, 0)
 
     expect(document.querySelector('.bo-toast').textContent).toBe('Μη έγκυρα στοιχεία')
     expect(api.get).toHaveBeenCalledTimes(1)
@@ -329,6 +337,87 @@ describe('RoutingMatrix', () => {
 
     expect(w.find('[data-test="sweep-warning"]').exists()).toBe(false)
     expect(api.put).toHaveBeenCalledTimes(1)
+  })
+
+  /**
+   * The inverse of the sweep modal, and the click ruling 36's own sentence puts first.
+   *
+   * The sweep modal guards an operation that can only ADD tickets ("an extra ticket is noise"); clicking an `all`
+   * cell DELETES that category's route on every one of its non-archived items — up to 55 rows on the largest live
+   * category — and went straight to the PUT with no dialog and no undo ("a missing one is food nobody cooks"). A
+   * checkbox grid conventionally toggles on one click, which is why the asymmetry was invisible.
+   *
+   * The count is the server's `itemCount` for that row and never counted here: this page holds cell states, not
+   * items, and a guessed number in a destructive dialog is worse than no number.
+   */
+  it('asks before a click stops a category printing, and names the category, the printer and the items', async () => {
+    const w = await mountMatrix()
+
+    await cellsOf(w, 50)[0].trigger('click')
+
+    expect(api.put).not.toHaveBeenCalled()
+    const warning = w.find('[data-test="clear-warning"]').text()
+    expect(warning).toContain('Ψητά')
+    expect(warning).toContain('Κουζίνα')
+    // Row 50's own number, which no other row carries.
+    expect(w.find('[data-test="clear-items"]').text()).toBe('55 προϊόντα χάνουν αυτή τη δρομολόγηση.')
+    // Nothing is being swept: no sibling of this row is partial.
+    expect(w.find('[data-test="sweep-warning"]').exists()).toBe(false)
+
+    api.put.mockResolvedValue(written(50, 'Ψητά', cells('none', 'all', 'all')))
+    await w.find('[data-test="sweep-confirm"]').trigger('click')
+    await flushPromises()
+
+    expect(api.put).toHaveBeenCalledWith('/admin/api/printer-routes/50', { printerIds: [2, 3], columnIds: [1, 2, 3] })
+    expect(cellsOf(w, 50)[0].attributes('data-state')).toBe('none')
+  })
+
+  it('deletes nothing when that question is dismissed', async () => {
+    const w = await mountMatrix()
+
+    await cellsOf(w, 50)[0].trigger('click')
+    await w.find('[data-test="sweep-cancel"]').trigger('click')
+    await flushPromises()
+
+    expect(api.put).not.toHaveBeenCalled()
+    expect(w.find('[data-test="clear-warning"]').exists()).toBe(false)
+    expect(cellsOf(w, 50).map((c) => c.attributes('data-state'))).toEqual(['all', 'all', 'all'])
+  })
+
+  it('counts one item in the singular, and says nothing about items a row has none of', async () => {
+    const one = await mountMatrix(payload({ rows: [{ sectionId: 10, name: 'Σαλάτες', itemCount: 1, cells: cells('all', 'none', 'none') }] }))
+    await cellsOf(one, 10)[0].trigger('click')
+    expect(one.find('[data-test="clear-items"]').text()).toBe('1 προϊόν χάνει αυτή τη δρομολόγηση.')
+
+    // A grid drawn before the server published the count still asks; it just claims no number.
+    const silent = await mountMatrix(payload({ rows: [{ sectionId: 10, name: 'Σαλάτες', cells: cells('all', 'none', 'none') }] }))
+    await cellsOf(silent, 10)[0].trigger('click')
+    expect(silent.find('[data-test="clear-warning"]').exists()).toBe(true)
+    expect(silent.find('[data-test="clear-items"]').exists()).toBe(false)
+  })
+
+  /**
+   * One click can cost both things, and then it says both. Clicking Κουζίνα on Επιδόρπια takes that route away AND
+   * sweeps the partial Μπαρ column up to `all`; the title is the destructive one, because that is the loss the
+   * owner has least chance of noticing afterwards.
+   */
+  it('says both when a click both clears a column and sweeps a partial one', async () => {
+    const w = await mountMatrix()
+
+    await cellsOf(w, 20)[0].trigger('click')
+
+    expect(w.find('[data-test="clear-warning"]').text()).toContain('Επιδόρπια')
+    expect(w.find('[data-test="clear-items"]').text()).toBe('11 προϊόντα χάνουν αυτή τη δρομολόγηση.')
+    expect(w.find('[data-test="sweep-warning"]').text()).toContain('Μπαρ')
+    expect(w.find('.bo-modal__title').text()).toBe(copy.clear.title)
+    expect(w.find('[data-test="sweep-confirm"]').classes()).toContain('bo-btn--danger')
+
+    api.put.mockResolvedValue(written(20, 'Επιδόρπια', cells('none', 'all', 'none')))
+    await w.find('[data-test="sweep-confirm"]').trigger('click')
+    await flushPromises()
+
+    // The sweep's direction is unchanged: the partial sibling goes to `all`, never dropped.
+    expect(api.put).toHaveBeenCalledWith('/admin/api/printer-routes/20', { printerIds: [2], columnIds: [1, 2, 3] })
   })
 
   // P12 — decision 6. Copying a `none` cell CLEARS the target; this is not a merge, and the confirmation is the
@@ -458,7 +547,7 @@ describe('RoutingMatrix', () => {
   // P22
   it('re-reads the grid for another menu and puts it in the url', async () => {
     const w = await mountMatrix()
-    api.get.mockResolvedValue(payload({ menuId: 8, rows: [{ sectionId: 90, name: 'Λευκά', cells: cells('none', 'all', 'none') }] }))
+    api.get.mockResolvedValue(payload({ menuId: 8, rows: [{ sectionId: 90, name: 'Λευκά', itemCount: 3, cells: cells('none', 'all', 'none') }] }))
 
     await w.findAll('.bo-segmented__btn')[1].trigger('click')
     await flushPromises()

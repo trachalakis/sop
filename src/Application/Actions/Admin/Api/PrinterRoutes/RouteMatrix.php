@@ -89,7 +89,7 @@ final class RouteMatrix
      * @param MenuSection[] $sections in the order the matrix draws them, from MenuSectionsRepository::routingRowsFor()
      * @param Printer[] $columns
      * @param ?Language $default the language a category is named in, null on an empty languages table
-     * @return list<array{sectionId: int, name: string, cells: list<array{printerId: int, state: string}>}>
+     * @return list<array{sectionId: int, name: string, itemCount: int, cells: list<array{printerId: int, state: string}>}>
      */
     public static function rows(array $sections, array $columns, ?Language $default): array
     {
@@ -107,9 +107,20 @@ final class RouteMatrix
      * One row, which is also what a write answers with: the page redraws the cell from the database's answer rather
      * than from what it asked for, so it cannot drift (spec 1.5).
      *
+     * `itemCount` is the row's write set -- the section's non-archived items -- and it is here because the grid is
+     * the only screen that can say what a click COSTS before it happens. Clicking an `all` cell deletes that
+     * category's route on every one of them, up to 55 rows on the largest live category, and a confirmation that
+     * could not name the number would be a confirmation worth ignoring. It is published per ROW rather than per
+     * cell because a write applies one set to the whole category: the count is the row's.
+     *
+     * Spelled `itemCount` and not `items` because a write's answer is this row PLUS its counts
+     * (`UpdateRoute`: `RouteMatrix::row(...) + $counts`), and `+` on two arrays keeps the left operand's value for a
+     * shared key. The two numbers are equal by construction today, which is exactly why a collision here would
+     * never be noticed, and `items` already means "how many items this write touched".
+     *
      * @param Printer[] $columns
      * @param array<int, string> $states by printer id, from CategoryRouting::statesOf()
-     * @return array{sectionId: int, name: string, cells: list<array{printerId: int, state: string}>}
+     * @return array{sectionId: int, name: string, itemCount: int, cells: list<array{printerId: int, state: string}>}
      */
     public static function row(MenuSection $section, array $columns, ?Language $default, array $states): array
     {
@@ -124,6 +135,7 @@ final class RouteMatrix
         return [
             'sectionId' => $section->getId(),
             'name' => self::name($section, $default),
+            'itemCount' => CategoryRouting::writableCount($section),
             'cells' => $cells,
         ];
     }

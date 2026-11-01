@@ -20,9 +20,11 @@ const printer = (over = {}) => ({
   lastStatus: 'NORMAL',
   lastError: null,
   isActive: true,
+  isUtilityPrinter: false,
   printerType: 'server_direct_print',
   printerAddress: '10.0.0.21',
   routeNames: ['Σαλάτες', 'Ψητά'],
+  routeCount: 2,
   queued: { pending: 0, failed: 0, retryable: 0 },
   ...over,
 })
@@ -196,15 +198,42 @@ describe('PrinterCard', () => {
     expect(w.find('[data-test="notice"]').text()).toBe(copy.queue.requeuedNone)
   })
 
-  it('reports how many jobs a discard deleted', async () => {
+  /**
+   * Discard DELETES the rows, and `DiscardJobs`'s own docblock says a job's content exists nowhere else. Every other
+   * destructive action on this page asks first, and on this install `retryable` is 0 on every printer — so Discard
+   * is the only queue button a card draws, with no Try again beside it to mis-click away from.
+   */
+  it('asks before discarding, names the count, and deletes nothing until it is answered', async () => {
     const onDiscard = ok({ discarded: 3 })
     const w = mountCard({ queued: { pending: 0, failed: 3, retryable: 0 } }, { onDiscard })
 
     await w.find('[data-test="discard"]').trigger('click')
+    expect(onDiscard).not.toHaveBeenCalled()
+    const dialog = w.find('[data-test="confirm-discard"]')
+    expect(dialog.text()).toContain('Να διαγραφούν 3 αποτυχημένες εκτυπώσεις;')
+    expect(dialog.text()).toContain(copy.queue.confirmDiscard.hint)
+
+    await dialog.find('.bo-btn--danger').trigger('click')
     await flushPromises()
 
     expect(onDiscard).toHaveBeenCalledWith(w.props('printer'))
     expect(w.find('[data-test="notice"]').text()).toBe('3 εκτυπώσεις απορρίφθηκαν')
+    expect(w.find('[data-test="confirm-discard"]').exists()).toBe(false)
+  })
+
+  it('discards nothing when the question is dismissed, and counts one in the singular', async () => {
+    const onDiscard = ok({ discarded: 1 })
+    const w = mountCard({ queued: { pending: 0, failed: 1, retryable: 0 } }, { onDiscard })
+
+    await w.find('[data-test="discard"]').trigger('click')
+    expect(w.find('[data-test="confirm-discard"]').text()).toContain('Να διαγραφεί 1 αποτυχημένη εκτύπωση;')
+
+    await w.find('[data-test="confirm-discard"] .bo-btn--outline').trigger('click')
+    await flushPromises()
+
+    expect(onDiscard).not.toHaveBeenCalled()
+    expect(w.find('[data-test="confirm-discard"]').exists()).toBe(false)
+    expect(w.find('[data-test="discard"]').exists()).toBe(true)
   })
 
   // P9 — spec 1.1, decision 6.
