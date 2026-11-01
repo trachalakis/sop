@@ -140,7 +140,6 @@ export async function composeTestPage(printer, now = new Date()) {
   d.center(t('printers.page.title'), 40, true)
   d.separator()
   d.left(printer.name, 34, true)
-  d.left(t(`printers.role.${printer.role}`), 26)
   d.left(printer.printerAddress || t('printers.noAddress'), 26)
   d.left(now.toLocaleString('el-GR'), 26)
   d.separator()

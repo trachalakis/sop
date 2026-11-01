@@ -1,20 +1,17 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { BoDrawer, BoField, BoRadioCard, BoSegmented, BoToggleRow, BoConfirmInline } from '../../components/index.js'
+import { BoDrawer, BoField, BoSegmented, BoToggleRow, BoConfirmInline } from '../../components/index.js'
 import { t, plural } from '../../lib/i18n.js'
 
 /**
  * Add or edit one printer (spec 2026-10-30-printers-page-design 1.4, and the exclusions of 0.2).
  *
- * **Name, role, active, shopping lists, connection type, address, Remove — and nothing else.** No paper width, no beep and no model:
+ * **Name, active, bills and receipts, shopping lists, connection type, address, Remove — and nothing else.** No
+ * paper width, no beep and no model:
  * nothing in this system reads any of the three (`receipt-canvas.js` has `W = 576` baked in, the buzzer is an ePOS
  * instruction the composer would have to emit, and the design has no model input anywhere). A control that does not
  * do what it says is worse than a missing control, because the owner changes it, believes it took effect, and finds
  * out from paper.
- *
- * The field ORDER follows the API's: the role's boolean is written before the role (`PrinterInput::applyRole()`,
- * where `setRole()` reads `isReceiptPrinter` to normalise what it stores), so the drawer asks for the role, then the
- * active flag, then the transport.
  */
 const props = defineProps({
   /** The printer being edited, or null for a new one. */
@@ -32,10 +29,8 @@ const emit = defineEmits(['close'])
 /** The queue, where a delete refused over pending or failed jobs sends the owner. */
 const QUEUE_PATH = '/admin/print-jobs'
 
-const ROLES = ['kitchen', 'bar', 'bill']
 const TYPES = ['server_direct_print', 'cloud_prnt']
 
-const roleOptions = ROLES.map((id) => ({ id, title: t(`printers.role.${id}`) }))
 const typeOptions = TYPES.map((id) => ({ id, label: t(`printers.drawer.types.${id}`) }))
 
 const form = ref(blank())
@@ -48,11 +43,12 @@ function blank() {
   const p = props.printer
   return {
     name: p ? p.name : '',
-    // `kitchen` by default, as `PrinterInput::create()` defaults it: the role the migration gave every existing
-    // printer, and the one that means "prints the food it is routed".
-    role: p ? p.role : 'kitchen',
     isActive: p ? p.isActive : true,
-    // A real flag another application reads, not a second spelling of the role: `update_printer.twig` was its only
+    // Bills and receipts. It changes what comes out of the device: `public/assets/js/receipt-canvas.js` branches on
+    // this flag (`:106`, `:119`, `:165`) for which order entries print, whether prices print and whether a total
+    // prints. Off on a new printer, exactly as `PrinterInput::create()` defaults it.
+    isReceiptPrinter: p ? !!p.isReceiptPrinter : false,
+    // A real flag another application reads, independent of the one above: `update_printer.twig` was its only
     // editor and this sub-project retired that form, so without this the shopping list's printer would be frozen in
     // the database (spec 1.1). Defaulted off on a new printer, exactly as `PrinterInput::create()` defaults it.
     isUtilityPrinter: p ? !!p.isUtilityPrinter : false,
@@ -76,18 +72,6 @@ const kicker = computed(() => t(isNew.value ? 'printers.drawer.kickerNew' : 'pri
 const typeNote = computed(() => t(`printers.drawer.typeNote.${form.value.printerType}`))
 
 /**
- * The role note, keyed on the radio the owner is looking at rather than on the role the printer arrived with.
- *
- * Kitchen versus bar really does change nothing but how this page groups printers. **`bill` is not like that:** it
- * writes `is_receipt_printer` (`PrinterInput::applyRole()`), and `public/assets/js/receipt-canvas.js` branches on
- * that flag at `:106`, `:119` and `:165` for which order entries print, whether prices print and whether a total
- * prints. So the sentence that is true of two of the three roles is false of the third — and this is the drawer,
- * where the radio actually is. The card gets this right; saying the card's OTHER sentence here told the owner the
- * role changes nothing at the exact moment they selected the one role that does.
- */
-const roleNote = computed(() => t(form.value.role === 'bill' ? 'printers.role.billNote' : 'printers.role.note'))
-
-/**
  * The rename warning, live, before the save and not after it.
  *
  * `print_jobs.printer` holds the printer's NAME, and a device's SDP `ID` must equal that name for `/printers/sdp` to
@@ -102,10 +86,10 @@ const renameWarning = computed(() =>
 
 /**
  * How many categories print here, from the payload's own `routeCount` — the number of `menu_items_printers`
- * categories the serializer counted, for every role.
+ * categories the serializer counted.
  *
- * **Not `routeNames.length`.** For a `bill` printer that list is the serializer's fixed bill line
- * (`PrinterSerializer::BILL_ROUTE_LABEL`) and not a category at all, so counting it over-claims; excluding `bill`
+ * **Not `routeNames.length`.** For a receipt printer that list is the serializer's fixed bill line
+ * (`PrinterSerializer::BILL_ROUTE_LABEL`) and not a category at all, so counting it over-claims; excluding receipt printers
  * from the count instead made the same dialog UNDER-claim, and said "no category prints here" about the live
  * `Receipts` printer, which routes one — the DELETE then cleared that route and reported `clearedRoutes: 1`. A
  * destructive confirmation must not misstate the cost in either direction, so the honest number is published beside
@@ -146,8 +130,8 @@ async function submit() {
   // changed would be a second opinion about what changed.
   const body = {
     name: name.value,
-    role: form.value.role,
     isActive: form.value.isActive,
+    isReceiptPrinter: form.value.isReceiptPrinter,
     isUtilityPrinter: form.value.isUtilityPrinter,
     printerType: form.value.printerType,
     printerAddress: form.value.printerAddress.trim(),
@@ -177,18 +161,12 @@ async function confirmRemove() {
       <p v-if="renameWarning" class="bo-printer__warning" data-test="rename-warning">{{ renameWarning }}</p>
     </div>
 
-    <!-- `.bo-printer__role-form`, not the Staff page's `.bo-role-form`: that class is the role add/edit form of
-         `sections/staff/RolesPanel.vue`, and borrowing it meant a Staff restyle silently moved this drawer. -->
-    <fieldset data-field="role" class="bo-printer__role-form">
-      <legend class="bo-field__label">{{ t('printers.role.legend') }}</legend>
-      <BoRadioCard v-model="form.role" name="printer-role" :options="roleOptions" />
-      <!-- Said in the drawer as well as on the card: this is where the owner is about to change it. Keyed on the
-           SELECTION, because `bill` is the one role that changes what comes out of the device. -->
-      <p class="bo-printer__role-note" data-test="role-note">{{ roleNote }}</p>
-    </fieldset>
-
     <div data-field="active">
       <BoToggleRow v-model="form.isActive" :title="t('printers.drawer.active')" :description="t('printers.drawer.activeHint')" />
+    </div>
+
+    <div data-field="receipt">
+      <BoToggleRow v-model="form.isReceiptPrinter" :title="t('printers.drawer.receipt')" :description="t('printers.drawer.receiptHint')" />
     </div>
 
     <div data-field="utility">

@@ -63,10 +63,6 @@ final class CategoryRouting
      * created in this section later, and that item should inherit the answer this write gave rather than a
      * neighbour's preserved leftovers.
      *
-     * A caller that builds $governed from a role must read it through Printer::getRole(), never from the `role`
-     * column: normalisation happens on write, so a row written before Printer::setRole() existed can still hold a
-     * raw value that disagrees with `is_receipt_printer`. The entity is authoritative; the column is not.
-     *
      * @param Printer[] $printers this category's new routing, within the governed set
      * @param Printer[] $governed every printer this caller decides for - the matrix's columns, or the drawer's list.
      *                            A route to a printer outside it is left exactly as it was.

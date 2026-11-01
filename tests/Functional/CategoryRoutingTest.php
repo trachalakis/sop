@@ -22,7 +22,6 @@ use Domain\Entities\Menu;
 use Domain\Entities\MenuItem;
 use Domain\Entities\MenuSection;
 use Domain\Entities\Printer;
-use Domain\Enums\PrinterRole;
 use Domain\Enums\PrinterType;
 use Domain\Services\CategoryRouting;
 use ReflectionMethod;
@@ -61,10 +60,9 @@ final class CategoryRoutingTest extends ApiTestCase
 
     /**
      * A printer of this install's shape. `isReceiptPrinter` goes through `setIsReceiptPrinter()`, which replaced
-     * `setHasReceiptPrinter()` (spec 1.6: that one assigned a dynamic property), and is set before setRole(),
-     * which reads it.
+     * `setHasReceiptPrinter()` (spec 1.6: that one assigned a dynamic property).
      */
-    private function printer(bool $active = true, bool $receipt = false, bool $utility = false, PrinterRole $role = PrinterRole::kitchen): Printer
+    private function printer(bool $active = true, bool $receipt = false, bool $utility = false): Printer
     {
         $printer = new Printer();
         $printer->setName('route-' . bin2hex(random_bytes(5)));
@@ -73,7 +71,6 @@ final class CategoryRoutingTest extends ApiTestCase
         $printer->setPrinterType(PrinterType::SDP);
         $printer->setIsUtilityPrinter($utility);
         $printer->setIsReceiptPrinter($receipt);
-        $printer->setRole($role);
         $this->em->persist($printer);
 
         return $printer;
@@ -102,7 +99,7 @@ final class CategoryRoutingTest extends ApiTestCase
     private function scenario(): array
     {
         $kitchen = $this->printer();
-        $bar = $this->printer(role: PrinterRole::bar);
+        $bar = $this->printer();
         $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
 
         $all = MenuEntitiesTest::makeSection($this->em, $menu, 'All', 1);
@@ -178,7 +175,7 @@ final class CategoryRoutingTest extends ApiTestCase
     public function test_setting_a_section_routes_every_non_archived_item(): void
     {
         $kitchen = $this->printer();
-        $bar = $this->printer(role: PrinterRole::bar);
+        $bar = $this->printer();
         $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
         $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
         $live = $this->item($section, 'Active');
@@ -354,14 +351,14 @@ final class CategoryRoutingTest extends ApiTestCase
     /**
      * Spec 1.6: 285 live items are routed to the utility printer `Pass` and every save of them returned 422. A
      * printers page that can set routing the Menus page then refuses to save is incoherent, so a printer of each
-     * role - and a utility printer - is now savable.
+     * kind - and a utility printer - is now savable.
      */
     public function test_an_item_routed_to_a_utility_printer_can_be_saved(): void
     {
         $utility = $this->printer(utility: true);
         $kitchen = $this->printer();
-        $bar = $this->printer(role: PrinterRole::bar);
-        $bill = $this->printer(receipt: true, role: PrinterRole::bill);
+        $bar = $this->printer();
+        $bill = $this->printer(receipt: true);
         $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
         $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
         $item = $this->item($section, 'Souvlaki');
@@ -399,7 +396,7 @@ final class CategoryRoutingTest extends ApiTestCase
     public function test_an_item_stays_saveable_after_its_printer_is_parked(): void
     {
         $parked = $this->printer();
-        $active = $this->printer(role: PrinterRole::bar);
+        $active = $this->printer();
         $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
         $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
         $item = $this->item($section, 'Souvlaki', printers: [$parked, $active]);
@@ -463,13 +460,13 @@ final class CategoryRoutingTest extends ApiTestCase
      */
     public function test_a_write_preserves_a_route_to_a_bill_printer(): void
     {
-        $bill = $this->printer(receipt: true, role: PrinterRole::bill);
+        $bill = $this->printer(receipt: true);
         $kitchen = $this->printer();
         $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
         $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
         $item = $this->item($section, 'Souvlaki', printers: [$bill]);
         $this->em->flush();
-        $this->assertSame(PrinterRole::bill, $bill->getRole(), 'premise: a receipt printer reports the bill role');
+        $this->assertTrue($bill->getIsReceiptPrinter(), 'premise: this is a receipt printer');
 
         // The matrix governs its columns: the active non-`bill` printers. The bill printer is not one of them.
         $this->write($section, [$kitchen], [$kitchen]);
@@ -495,7 +492,7 @@ final class CategoryRoutingTest extends ApiTestCase
     public function test_a_write_removes_a_printer_the_matrix_governs(): void
     {
         $kitchen = $this->printer();
-        $bar = $this->printer(role: PrinterRole::bar);
+        $bar = $this->printer();
         $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
         $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
         $item = $this->item($section, 'Souvlaki', printers: [$kitchen, $bar]);
@@ -517,13 +514,13 @@ final class CategoryRoutingTest extends ApiTestCase
     public function test_a_printer_outside_the_governed_set_is_preserved_until_a_caller_governs_it(): void
     {
         $kitchen = $this->printer();
-        $elsewhere = $this->printer(role: PrinterRole::bar);
+        $elsewhere = $this->printer();
         $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
         $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
         $item = $this->item($section, 'Souvlaki', printers: [$elsewhere]);
         $this->em->flush();
         $this->assertTrue($elsewhere->getIsActive(), 'premise: nothing about this printer makes it special');
-        $this->assertNotSame(PrinterRole::bill, $elsewhere->getRole());
+        $this->assertFalse($elsewhere->getIsReceiptPrinter());
 
         $this->write($section, [$kitchen], [$kitchen]);
 
@@ -614,7 +611,7 @@ final class CategoryRoutingTest extends ApiTestCase
     public function test_the_section_payload_costs_the_same_whatever_the_category_holds(): void
     {
         $kitchen = $this->printer();
-        $bar = $this->printer(role: PrinterRole::bar);
+        $bar = $this->printer();
         $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
         $small = MenuEntitiesTest::makeSection($this->em, $menu, 'Small', 1);
         $large = MenuEntitiesTest::makeSection($this->em, $menu, 'Large', 2);
@@ -787,8 +784,8 @@ final class CategoryRoutingTest extends ApiTestCase
      */
     public function test_copying_over_an_existing_item_leaves_its_routes_alone(): void
     {
-        $bar = $this->printer(role: PrinterRole::bar);
-        $bill = $this->printer(receipt: true, role: PrinterRole::bill);
+        $bar = $this->printer();
+        $bill = $this->printer(receipt: true);
         $sourceMenu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
         $sourceSection = MenuEntitiesTest::makeSection($this->em, $sourceMenu, 'Grill');
         $source = $this->item($sourceSection, 'Souvlaki', printers: [$bar]);

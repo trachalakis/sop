@@ -8,16 +8,18 @@ use Application\Actions\Admin\Api\Printers\CreatePrinter;
 use Application\Actions\Admin\Api\Printers\DeletePrinter;
 use Application\Actions\Admin\Api\Printers\PrinterInput;
 use Application\Actions\Admin\Api\Printers\UpdatePrinter;
+use Application\GraphQl\Types\AdminQueryType;
 use Doctrine\Common\Collections\ArrayCollection;
 use Domain\Entities\MenuSection;
 use Domain\Entities\PrintJob;
 use Domain\Entities\Printer;
-use Domain\Enums\PrinterRole;
 use Domain\Enums\PrinterType;
 use Domain\Enums\PrintJobStatus;
 use Domain\Services\ApcuCache;
 use DateTimeImmutable;
 use DateTimeZone;
+use GraphQL\GraphQL;
+use GraphQL\Type\Schema;
 use Tests\Support\ApiTestCase;
 
 /**
@@ -59,15 +61,13 @@ final class PrintersWriteApiTest extends ApiTestCase
      *
      * `isReceiptPrinter` goes through `setIsReceiptPrinter()`, which is the setter this task added in place of
      * `setHasReceiptPrinter()` -- the one that assigned a dynamic property and left the typed one uninitialised,
-     * so that Doctrine sent NULL into `is_receipt_printer NOT NULL` and `/admin/printers/create` 500ed. It is
-     * called BEFORE `setRole()`, because `setRole()` reads it and would throw on an uninitialised property.
+     * so that Doctrine sent NULL into `is_receipt_printer NOT NULL` and `/admin/printers/create` 500ed.
      */
     private function printer(
         ?string $name = null,
         bool $active = true,
         bool $receipt = false,
         bool $utility = false,
-        PrinterRole $role = PrinterRole::kitchen,
         PrinterType $type = PrinterType::SDP,
         string $address = '10.0.0.1',
     ): Printer {
@@ -78,7 +78,6 @@ final class PrintersWriteApiTest extends ApiTestCase
         $printer->setPrinterType($type);
         $printer->setIsUtilityPrinter($utility);
         $printer->setIsReceiptPrinter($receipt);
-        $printer->setRole($role);
         $this->em->persist($printer);
         $this->em->flush();
 
@@ -164,7 +163,6 @@ final class PrintersWriteApiTest extends ApiTestCase
     {
         return array_replace([
             'name' => $this->label(),
-            'role' => 'kitchen',
             'isActive' => true,
             'printerType' => 'server_direct_print',
             'printerAddress' => '10.0.0.7',
@@ -173,11 +171,11 @@ final class PrintersWriteApiTest extends ApiTestCase
 
     // ---------------------------------------------------------------- raw reads
 
-    /** The printer row as the database holds it, including the two legacy booleans and the raw `role`. */
+    /** The printer row as the database holds it, including the two legacy booleans. */
     private function rowOf(int $id): array|false
     {
         return $this->em->getConnection()->fetchAssociative(
-            'SELECT name, role, is_receipt_printer, is_utility_printer, is_active, printer_type, printer_address
+            'SELECT name, is_receipt_printer, is_utility_printer, is_active, printer_type, printer_address
                FROM printers WHERE id = ?',
             [$id]
         );
@@ -237,7 +235,6 @@ final class PrintersWriteApiTest extends ApiTestCase
         $this->assertSame($body['name'], $row['name']);
         $this->assertFalse($row['is_receipt_printer'], 'a real false reached the NOT NULL column');
         $this->assertFalse($row['is_utility_printer'], 'and the flag the shopping-lists app reads is written false, never NULL');
-        $this->assertSame('kitchen', $row['role']);
         $this->assertTrue($row['is_active']);
         $this->assertSame('10.0.0.7', $row['printer_address'], 'the address asked for, never 0.0.0.0');
 
@@ -250,10 +247,9 @@ final class PrintersWriteApiTest extends ApiTestCase
             property_exists($printer, 'hasReceiptPrinter'),
             'and nothing created the dynamic property it used to write'
         );
-        $this->assertSame(PrinterRole::kitchen, $printer->getRole());
     }
 
-    /** A create with nothing but a name and a type: active, `kitchen`, and an address only if the type needs one. */
+    /** A create with nothing but a name and a type: active, neither flag set, and an address only if the type needs one. */
     public function test_a_create_fills_in_the_defaults_the_page_does_not_send(): void
     {
         $name = $this->label();
@@ -263,8 +259,8 @@ final class PrintersWriteApiTest extends ApiTestCase
         $this->assertSame(201, $status, json_encode($payload));
         $row = $this->rowOf($payload['printerId']);
         $this->assertTrue($row['is_active'], 'a printer is added to be used');
-        $this->assertSame('kitchen', $row['role']);
         $this->assertFalse($row['is_receipt_printer']);
+        $this->assertFalse($row['is_utility_printer']);
         $this->assertSame('cloud_prnt', $row['printer_type']);
     }
 
@@ -298,7 +294,7 @@ final class PrintersWriteApiTest extends ApiTestCase
         $this->assertTrue($this->em->isOpen());
 
         // And saving a printer under its OWN name is not a collision: the guard excludes the row being saved.
-        [$status] = $this->update($other, ['name' => $was, 'role' => 'bar']);
+        [$status] = $this->update($other, ['name' => $was, 'isActive' => false]);
         $this->assertSame(200, $status, 'its own name is not taken by someone else');
     }
 
@@ -480,121 +476,118 @@ final class PrintersWriteApiTest extends ApiTestCase
         $this->assertSame('10.0.0.5', $row['printer_address'], 'the stored address is what satisfied the rule');
     }
 
-    // ---------------------------------------------------------------- the role, and the two legacy booleans
+    // ---------------------------------------------------------------- the receipt flag, the utility flag, and no role
 
     /**
-     * Spec 2.1 and decision 2. `role` is a LABEL: the shopping-lists app picks its printer with
-     * `is_utility_printer` (ShoppingListsApp\UpdateShoppingList.php:57-58) and the live `Pass` is the one it
-     * finds, so a save that wrote that boolean from a role would leave the shopping list with no printer and
-     * nothing on screen would change.
+     * `printers.role` is gone (spec 2026-11-01-routing-moves-to-menu-admin-design 1.1): it was a label, and `bill` was
+     * `is_receipt_printer` spelled twice. The flag stays, as a plain boolean the create body carries.
      *
-     * The fixture is a UTILITY printer, which is the whole point: a non-utility fixture cannot tell "never writes
-     * the flag" from "writes false".
+     * The three printers are the three shapes of the one boolean -- asked for, asked against, and not asked -- so a
+     * create that wrote the wrong value, or ignored the key, fails one of them.
      */
-    public function test_a_role_change_leaves_both_legacy_booleans_untouched(): void
+    public function test_a_printer_is_created_with_the_receipt_flag_and_no_role(): void
     {
-        $printer = $this->printer(utility: true, role: PrinterRole::kitchen);
+        [$status, $payload] = $this->create($this->body(['isReceiptPrinter' => true]));
+        $this->assertSame(201, $status, json_encode($payload));
+        $on = $this->rowOf($payload['printerId']);
+        $this->assertTrue($on['is_receipt_printer'], 'asked for, written');
+        $this->assertFalse($on['is_utility_printer'], 'and nothing else was written');
 
-        [$status] = $this->update($printer, ['role' => 'bar']);
+        [, $payload] = $this->create($this->body(['isReceiptPrinter' => false, 'isUtilityPrinter' => true]));
+        $off = $this->rowOf($payload['printerId']);
+        $this->assertFalse($off['is_receipt_printer'], 'asked against, written');
+        $this->assertTrue($off['is_utility_printer']);
 
-        $this->assertSame(200, $status);
-        $row = $this->rowOf($printer->getId());
-        $this->assertSame('bar', $row['role']);
-        $this->assertTrue($row['is_utility_printer'], 'the shopping list still has its printer');
-        $this->assertFalse($row['is_receipt_printer'], 'and a bar printer is not a receipt printer');
+        [, $payload] = $this->create($this->body());
+        $this->assertFalse($this->rowOf($payload['printerId'])['is_receipt_printer'], 'not asked: a new printer collects no bills');
 
-        // Back again, and a body that says nothing about the role writes neither the column nor a boolean.
-        [$status] = $this->update($printer, ['role' => 'kitchen']);
-        $this->assertSame(200, $status);
-        [$status] = $this->update($printer, ['isActive' => false]);
-        $this->assertSame(200, $status);
-        $row = $this->rowOf($printer->getId());
-        $this->assertSame('kitchen', $row['role']);
-        $this->assertTrue($row['is_utility_printer']);
-        $this->assertFalse($row['is_receipt_printer']);
-        $this->assertFalse($row['is_active']);
+        // The published row says the same, under the key the drawer reads.
+        $row = array_values(array_filter(
+            $payload['printers'],
+            fn(array $p): bool => $p['id'] === $payload['printerId']
+        ))[0];
+        $this->assertFalse($row['isReceiptPrinter']);
+
+        // No role anywhere: not mapped, not accessible.
+        $metadata = $this->em->getClassMetadata(Printer::class);
+        $this->assertFalse($metadata->hasField('role'), 'the entity no longer maps the column');
+        $this->assertFalse(method_exists(Printer::class, 'getRole'));
+        $this->assertFalse(method_exists(Printer::class, 'setRole'));
     }
 
     /**
-     * The other half of spec 2.1: `role = bill` iff `is_receipt_printer`, in BOTH directions, and `bill` still
-     * writes nothing else. A utility printer promoted to `bill` must stay a utility printer.
+     * `PUT {isReceiptPrinter: true}` and nothing else: the one key that was sent is the one that moves, and neither
+     * the utility flag (which the shopping-lists app reads) nor anything else is written beside it. The fixture is a
+     * UTILITY printer, because a non-utility one cannot tell "never writes the flag" from "writes false".
      */
-    public function test_role_bill_sets_the_receipt_flag_and_never_the_utility_one(): void
+    public function test_the_receipt_flag_is_editable_on_its_own(): void
     {
-        $printer = $this->printer(utility: true, role: PrinterRole::kitchen);
+        $printer = $this->printer(utility: true, receipt: false);
 
-        [$status] = $this->update($printer, ['role' => 'bill']);
+        [$status, $payload] = $this->update($printer, ['isReceiptPrinter' => true]);
 
+        $this->assertSame(200, $status, json_encode($payload));
+        $row = $this->rowOf($printer->getId());
+        $this->assertTrue($row['is_receipt_printer']);
+        $this->assertTrue($row['is_utility_printer'], 'the shopping list still has its printer');
+        $this->assertTrue($row['is_active']);
+        $this->assertSame('10.0.0.1', $row['printer_address']);
+
+        // And off again. A flag that could only be set would be half a control.
+        [$status] = $this->update($printer, ['isReceiptPrinter' => false]);
         $this->assertSame(200, $status);
         $row = $this->rowOf($printer->getId());
-        $this->assertSame('bill', $row['role']);
-        $this->assertTrue($row['is_receipt_printer'], 'the boolean genuinely backs this role');
-        $this->assertTrue($row['is_utility_printer'], 'and nothing else was written');
-
-        // The reverse: demoting it clears the flag, so the pair can never disagree.
-        [$status] = $this->update($printer, ['role' => 'kitchen']);
-        $this->assertSame(200, $status);
-        $row = $this->rowOf($printer->getId());
-        $this->assertSame('kitchen', $row['role']);
         $this->assertFalse($row['is_receipt_printer']);
         $this->assertTrue($row['is_utility_printer']);
 
-        // **A PUT that says nothing about the role leaves `bill` alone.** This is the partial-body shape the
-        // endpoint exists for -- the live `Receipts` printer parked with `{isActive: false}` -- and a default
-        // applied here would demote it and clear `is_receipt_printer`, which the orders app reads to find the
-        // printer a bill goes to. Every other role-less PUT in this file is on a `kitchen` printer, where "leave
-        // it alone" and "reset to kitchen" write the same row and prove nothing.
-        $receipts = $this->printer(receipt: true, role: PrinterRole::bill);
+        // **A PUT that says nothing about it leaves a receipt printer alone.** This is the partial-body shape the
+        // endpoint exists for -- the live `Receipts` printer parked with `{isActive: false}` -- and a default applied
+        // here would clear `is_receipt_printer`, which the orders app reads to find the printer a bill goes to.
+        // Every other PUT in this file is on a printer where "leave it alone" and "reset to false" write the same
+        // row and prove nothing.
+        $receipts = $this->printer(receipt: true);
         [$status, $payload] = $this->update($receipts, ['isActive' => false]);
         $this->assertSame(200, $status, json_encode($payload));
         $row = $this->rowOf($receipts->getId());
-        $this->assertSame('bill', $row['role'], 'a save about something else did not demote it');
-        $this->assertTrue($row['is_receipt_printer'], 'and the flag the orders app reads is untouched');
+        $this->assertTrue($row['is_receipt_printer'], 'a save about something else did not clear it');
         $this->assertFalse($row['is_active'], 'while the key that was sent did take');
-
-        // A create asked for `bill` sets the flag the same way, and the drawer's field ordering is why it can:
-        // setRole() READS isReceiptPrinter, so the boolean is set first or the save throws.
-        [$status, $payload] = $this->create($this->body(['role' => 'bill']));
-        $this->assertSame(201, $status, json_encode($payload));
-        $row = $this->rowOf($payload['printerId']);
-        $this->assertSame('bill', $row['role']);
-        $this->assertTrue($row['is_receipt_printer']);
-        $this->assertFalse($row['is_utility_printer']);
     }
 
     /**
-     * **`is_utility_printer` is editable again, and only by its own control.**
+     * **`is_utility_printer` is editable, and only by its own control.**
      *
      * `update_printer.twig:59-63` was its only editor and this sub-project deleted that form, so between then and
      * now `Printer::setIsUtilityPrinter()` had no production caller at all: the shopping list's printer -- live,
-     * that is `Pass` -- was frozen in the database, and replacing the device would have needed SQL. §1.1's promise
-     * that the booleans "remain editable only where they are today" was false the moment "today" was retired.
+     * that is `Pass` -- was frozen in the database, and replacing the device would have needed SQL.
      *
-     * The fixture starts with the flag OFF and the role `kitchen`, so turning it on cannot be confused with leaving
-     * it alone, and turning it off again cannot be confused with never writing it.
+     * Both fixtures carry the OTHER flag in the opposite state to the one being edited, so a write of either flag
+     * that leaked into the other is caught in both directions.
      */
-    public function test_the_utility_flag_is_editable_and_only_by_its_own_key(): void
+    public function test_the_utility_flag_is_editable_on_its_own(): void
     {
-        $printer = $this->printer(utility: false, role: PrinterRole::kitchen);
+        $printer = $this->printer(utility: false, receipt: true);
 
         [$status, $payload] = $this->update($printer, ['isUtilityPrinter' => true]);
 
         $this->assertSame(200, $status, json_encode($payload, JSON_UNESCAPED_UNICODE));
         $row = $this->rowOf($printer->getId());
-        $this->assertTrue($row['is_utility_printer'], 'the shopping list can be pointed at a printer again');
-        $this->assertSame('kitchen', $row['role'], 'and the role is not a second name for it');
-        $this->assertFalse($row['is_receipt_printer']);
+        $this->assertTrue($row['is_utility_printer'], 'the shopping list can be pointed at a printer');
+        $this->assertTrue($row['is_receipt_printer'], 'and the receipt flag was not written beside it');
 
         // And off again. A flag that could only be set would be half a control.
         [$status] = $this->update($printer, ['isUtilityPrinter' => false]);
         $this->assertSame(200, $status);
-        $this->assertFalse($this->rowOf($printer->getId())['is_utility_printer']);
+        $row = $this->rowOf($printer->getId());
+        $this->assertFalse($row['is_utility_printer']);
+        $this->assertTrue($row['is_receipt_printer']);
 
         // A create can ask for it too, because the drawer sends every field on a create as well -- a toggle the
         // owner set that the save silently dropped would be a control that lies.
         [$status, $payload] = $this->create($this->body(['isUtilityPrinter' => true]));
         $this->assertSame(201, $status, json_encode($payload, JSON_UNESCAPED_UNICODE));
-        $this->assertTrue($this->rowOf($payload['printerId'])['is_utility_printer']);
+        $row = $this->rowOf($payload['printerId']);
+        $this->assertTrue($row['is_utility_printer']);
+        $this->assertFalse($row['is_receipt_printer']);
 
         // Still off when nothing asks: a new printer is not the shopping list's printer by accident.
         [, $plain] = $this->create($this->body());
@@ -602,50 +595,88 @@ final class PrintersWriteApiTest extends ApiTestCase
     }
 
     /**
-     * The invariant §0.4 settled, now that there IS a second writer of the column: `role` never touches it, in
-     * either direction, whichever order the two keys arrive in.
-     *
-     * The three bodies below are the three shapes that could hide a leak -- the role alone, the flag alone, and
-     * both in one body -- and the flag's value disagrees with every role in the table, so a role that wrote it
-     * would have to write the value this test asserts is still there.
+     * Both flags in one body, in all four combinations: each is written from its own key and neither reads the
+     * other, so there is no invariant between them -- one boolean needs none.
      */
-    public function test_a_role_never_writes_the_utility_flag_even_beside_it(): void
+    public function test_the_two_flags_are_independent_in_every_combination(): void
     {
-        $printer = $this->printer(utility: true, role: PrinterRole::kitchen);
+        $printer = $this->printer();
 
-        foreach ([['role' => 'bar'], ['role' => 'bill'], ['role' => 'kitchen']] as $body) {
-            [$status] = $this->update($printer, $body);
-            $this->assertSame(200, $status);
-            $this->assertTrue(
-                $this->rowOf($printer->getId())['is_utility_printer'],
-                'role ' . $body['role'] . ' left the shopping list\'s printer alone'
-            );
+        foreach ([[true, true], [true, false], [false, true], [false, false]] as [$receipt, $utility]) {
+            [$status, $payload] = $this->update($printer, ['isReceiptPrinter' => $receipt, 'isUtilityPrinter' => $utility]);
+            $this->assertSame(200, $status, json_encode($payload));
+            $row = $this->rowOf($printer->getId());
+            $this->assertSame($receipt, $row['is_receipt_printer'], 'receipt ' . json_encode([$receipt, $utility]));
+            $this->assertSame($utility, $row['is_utility_printer'], 'utility ' . json_encode([$receipt, $utility]));
         }
-
-        // Both keys in one body: the flag wins for the flag, the role for the role, and neither reads the other.
-        [$status] = $this->update($printer, ['role' => 'bill', 'isUtilityPrinter' => false]);
-        $this->assertSame(200, $status);
-        $row = $this->rowOf($printer->getId());
-        $this->assertSame('bill', $row['role']);
-        $this->assertTrue($row['is_receipt_printer'], 'the one boolean a role does write');
-        $this->assertFalse($row['is_utility_printer'], 'written by its own key, not by the role beside it');
-
-        // A create for `bill` does not make a utility printer either, and one for `kitchen` does not clear a
-        // request for the flag.
-        [, $bill] = $this->create($this->body(['role' => 'bill']));
-        $this->assertFalse($this->rowOf($bill['printerId'])['is_utility_printer']);
-        [, $both] = $this->create($this->body(['role' => 'bill', 'isUtilityPrinter' => true]));
-        $row = $this->rowOf($both['printerId']);
-        $this->assertTrue($row['is_utility_printer']);
-        $this->assertTrue($row['is_receipt_printer']);
     }
 
-    public function test_an_unknown_role_or_type_is_422(): void
+    /**
+     * **`is_receipt_printer` still drives the composer.** `receipt-canvas.js` branches on `printer.isReceiptPrinter`
+     * at `:106`, `:119` and `:165` -- which entries print, whether prices print, whether a total prints -- and it
+     * reads that flag from the GraphQL `printers` query every waiter app runs, not from this page's payload. So the
+     * toggle is only worth anything if what the drawer writes is what that query then answers.
+     *
+     * Written through the endpoint and read back through the schema, on two printers whose flags are opposite, so a
+     * toggle that wrote the wrong boolean, or a GraphQL field that stopped following the entity, fails. And the
+     * `Printer` type has no `role` field to read.
+     */
+    public function test_the_receipt_toggle_is_what_the_composers_graphql_query_reads(): void
     {
-        [$status, $payload] = $this->create($this->body(['role' => 'grill']));
-        $this->assertSame(422, $status);
-        $this->assertArrayHasKey('role', $payload['error']['fields']);
+        $toggled = $this->printer(receipt: false, utility: true);
+        $untouched = $this->printer(receipt: true, utility: false);
+        $this->update($toggled, ['isReceiptPrinter' => true]);
+        $this->update($untouched, ['isActive' => true]);
 
+        $schema = new Schema(['query' => new AdminQueryType()]);
+        $result = GraphQL::executeQuery(
+            $schema,
+            '{ printers { name isReceiptPrinter isUtilityPrinter } }',
+            null,
+            $this->container
+        )->toArray();
+
+        $this->assertArrayNotHasKey('errors', $result, json_encode($result));
+        $byName = array_column($result['data']['printers'], null, 'name');
+        $this->assertTrue($byName[$toggled->getName()]['isReceiptPrinter'], 'the toggle is what the composer reads');
+        $this->assertTrue($byName[$toggled->getName()]['isUtilityPrinter'], 'and the shopping-lists flag beside it was not touched');
+        $this->assertTrue($byName[$untouched->getName()]['isReceiptPrinter'], 'a save about something else left it');
+        $this->assertFalse($byName[$untouched->getName()]['isUtilityPrinter']);
+
+        $this->update($toggled, ['isReceiptPrinter' => false]);
+        $again = GraphQL::executeQuery($schema, '{ printers { name isReceiptPrinter } }', null, $this->container)->toArray();
+        $this->assertFalse(array_column($again['data']['printers'], null, 'name')[$toggled->getName()]['isReceiptPrinter']);
+
+        $printerType = $schema->getType('Printer');
+        $this->assertTrue($printerType->hasField('isReceiptPrinter'));
+        $this->assertFalse($printerType->hasField('role'), 'the composer has no role to read, and never did');
+    }
+
+    /**
+     * The exact key list of a published printer, on the write path's own response: there is no `role`, and a body that
+     * still carries one -- a browser tab opened before this deploy -- is neither an error nor written anywhere.
+     */
+    public function test_no_payload_field_is_named_role(): void
+    {
+        $printer = $this->printer(receipt: true);
+
+        [$status, $payload] = $this->update($printer, ['isActive' => false, 'role' => 'bar']);
+
+        $this->assertSame(200, $status, 'a stale body carrying role is ignored, not refused');
+        $row = array_values(array_filter(
+            $payload['printers'],
+            fn(array $p): bool => $p['id'] === $printer->getId()
+        ))[0];
+        $this->assertSame([
+            'id', 'name', 'health', 'lastSeenAt', 'lastStatus', 'lastError',
+            'isActive', 'isReceiptPrinter', 'isUtilityPrinter', 'printerType', 'printerAddress', 'routeNames', 'routeCount', 'queued',
+        ], array_keys($row));
+        $this->assertTrue($row['isReceiptPrinter'], 'the stale role did not clear the flag it used to imply');
+        $this->assertFalse($row['isActive'], 'while the key that was meant did take');
+    }
+
+    public function test_an_unknown_type_or_a_non_boolean_flag_is_422(): void
+    {
         [$status, $payload] = $this->create($this->body(['printerType' => 'bluetooth']));
         $this->assertSame(422, $status);
         $this->assertArrayHasKey('printerType', $payload['error']['fields']);
@@ -654,8 +685,12 @@ final class PrintersWriteApiTest extends ApiTestCase
         $this->assertSame(422, $status);
         $this->assertArrayHasKey('isActive', $payload['error']['fields']);
 
-        // The same rule for the utility flag: a real boolean, never `'0'` or `'yes'`. The legacy form read every
+        // The same rule for the receipt flag and the utility flag: a real boolean, never `'0'` or `'yes'`. The legacy form read every
         // non-empty string as true, which is how `'false'` used to switch a thing on.
+        [$status, $payload] = $this->create($this->body(['isReceiptPrinter' => 'yes']));
+        $this->assertSame(422, $status);
+        $this->assertArrayHasKey('isReceiptPrinter', $payload['error']['fields']);
+
         [$status, $payload] = $this->create($this->body(['isUtilityPrinter' => 'yes']));
         $this->assertSame(422, $status);
         $this->assertArrayHasKey('isUtilityPrinter', $payload['error']['fields']);
@@ -671,7 +706,7 @@ final class PrintersWriteApiTest extends ApiTestCase
     public function test_an_unknown_id_is_404_on_update_and_delete(): void
     {
         foreach (['999999999', '0', 'abc', ''] as $junk) {
-            $update = $this->call(UpdatePrinter::class, 'PUT', '/admin/api/printers/' . $junk, ['role' => 'bar'], ['id' => $junk]);
+            $update = $this->call(UpdatePrinter::class, 'PUT', '/admin/api/printers/' . $junk, ['isActive' => false], ['id' => $junk]);
             $this->assertSame(404, $update->getStatusCode(), 'update ' . var_export($junk, true));
             $this->assertSame('not_found', $this->json($update)['error']['code']);
 
@@ -911,7 +946,7 @@ final class PrintersWriteApiTest extends ApiTestCase
         $name = $printer->getName();
         $this->job($name);
 
-        [$status, $payload] = $this->update($printer, ['isActive' => false, 'role' => 'bar']);
+        [$status, $payload] = $this->update($printer, ['isActive' => false, 'isReceiptPrinter' => true]);
 
         $this->assertSame(200, $status);
         $this->assertSame(0, $payload['movedJobs']);
@@ -1100,7 +1135,7 @@ final class PrintersWriteApiTest extends ApiTestCase
         $this->assertSame($before + 1, $cache->clears, 'rename');
 
         $before = $cache->clears;
-        [$status] = $this->update($printer, ['role' => 'bar']);
+        [$status] = $this->update($printer, ['isUtilityPrinter' => true]);
         $this->assertSame(200, $status);
         $this->assertSame($before + 1, $cache->clears, 'a save with no rename');
 

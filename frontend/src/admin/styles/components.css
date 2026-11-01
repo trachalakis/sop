@@ -777,8 +777,7 @@
 /* ---------------------------------------------------------------- Printers (spec 2026-10-30-printers-page-design)
 
    Colours come from the tokens, never from the design file's hex: the page follows the shell's theme, and a
-   hard-coded #1E6B4E would look right today and stop following it silently. The two colours the design has that the
-   tokens did not are --bo-bar-bg and --bo-unrouted-bg, added in tokens.css. */
+   hard-coded #1E6B4E would look right today and stop following it silently. */
 .bo-printers__intro { margin: 0 0 14px; font-size: 14px; color: var(--bo-ink-2); }
 /* The design's auto-fill grid: a card is readable from 300px, and one card never stretches across the page. */
 .bo-printers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; align-items: start; }
@@ -788,12 +787,10 @@
 .bo-printer.is-inactive { opacity: 0.72; }
 .bo-printer__head { display: flex; align-items: flex-start; gap: 10px; }
 .bo-printer__icon { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex: none; background: var(--bo-accent-bg); color: var(--bo-accent-dark); }
-.bo-printer__icon.is-bar { background: var(--bo-bar-bg); color: var(--bo-amber-text); }
-.bo-printer__icon.is-bill { background: var(--bo-blue-bg); color: var(--bo-blue-text); }
+.bo-printer__icon.is-receipt { background: var(--bo-blue-bg); color: var(--bo-blue-text); }
 .bo-printer__titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .bo-printer__name { font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bo-printer__role { font-size: 13px; color: var(--bo-ink-3); }
-.bo-printer__role-note { margin: 0; font-size: 12px; line-height: 1.4; color: var(--bo-ink-3); }
+.bo-printer__kind { font-size: 13px; color: var(--bo-ink-3); }
 .bo-printer__grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 13px; }
 .bo-printer__grid dt { color: var(--bo-ink-3); }
 .bo-printer__grid dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
@@ -808,9 +805,6 @@
 .bo-printer__actions { margin-top: auto; }
 .bo-printer__warning { margin: 6px 0 0; padding: 8px 12px; border-radius: var(--bo-radius-btn); background: var(--bo-amber-bg); color: var(--bo-amber-text); font-size: 12px; line-height: 1.4; }
 .bo-printer__remove { padding-top: 8px; border-top: 1px solid var(--bo-divider); }
-/* The drawer's role fieldset. It borrowed `.bo-role-form`, which is the STAFF page's role add/edit form, so a
-   restyle two sub-projects away silently moved this drawer. Same declarations, own name. */
-.bo-printer__role-form { display: flex; flex-direction: column; gap: 12px; padding: 12px; margin-bottom: 8px; border: 0; border-radius: var(--bo-radius-btn); background: var(--bo-bg); }
 /* The drawer's footer refusal takes its own row above the buttons. It wore `.bo-drawer__refusal`, which reads as a
    BoDrawer class but is declared in the Staff block for `PersonDrawer.vue` and named nowhere in `BoDrawer.vue`. */
 .bo-drawer__footer .bo-printer__refusal { flex: 1 0 100%; }

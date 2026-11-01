@@ -13,7 +13,6 @@ use DateTimeZone;
 use Domain\Entities\MenuSection;
 use Domain\Entities\PrintJob;
 use Domain\Entities\Printer;
-use Domain\Enums\PrinterRole;
 use Domain\Enums\PrinterType;
 use Domain\Enums\PrintJobStatus;
 use Domain\Services\ApcuCache;
@@ -102,7 +101,7 @@ final class PrintersApiTest extends ApiTestCase
      * `$lead` is the first of those hex digits, so a test can pin an order without depending on how the database
      * collates the rest. `isReceiptPrinter` is written through `setIsReceiptPrinter()`, which replaced
      * `setHasReceiptPrinter()` -- that one assigned a dynamic property, so the typed one stayed uninitialised and a
-     * flush sent NULL into a NOT NULL column -- and it is called BEFORE setRole(), which reads it.
+     * flush sent NULL into a NOT NULL column.
      *
      * The two contact times take a string for a test that only cares which state it lands in, or an INSTANT for
      * one that asserts the published timestamp: that test has to hold the instant it seeded rather than recompute
@@ -111,7 +110,6 @@ final class PrintersApiTest extends ApiTestCase
     private function printer(
         bool $active = true,
         bool $receipt = false,
-        PrinterRole $role = PrinterRole::kitchen,
         DateTimeImmutable|string|null $lastPollAt = null,
         DateTimeImmutable|string|null $lastSeenAt = null,
         ?string $lastStatus = null,
@@ -126,7 +124,6 @@ final class PrintersApiTest extends ApiTestCase
         $printer->setPrinterType(PrinterType::SDP);
         $printer->setIsUtilityPrinter($utility);
         $printer->setIsReceiptPrinter($receipt);
-        $printer->setRole($role);
         $printer->setLastPollAt(is_string($lastPollAt) ? $this->now($lastPollAt) : $lastPollAt);
         $printer->setLastSeenAt(is_string($lastSeenAt) ? $this->now($lastSeenAt) : $lastSeenAt);
         $printer->setLastStatus($lastStatus);
@@ -274,43 +271,27 @@ final class PrintersApiTest extends ApiTestCase
         $this->assertSame($recently->format('Y-m-d H:i:s'), $rows[$reportedLast->getName()]['lastSeenAt']);
     }
 
-    // ---------------------------------------------------------------- role
-
-    public function test_a_bill_printer_publishes_its_role_as_bill(): void
-    {
-        $bill = $this->printer(receipt: true);
-        $kitchen = $this->printer();
-        $bar = $this->printer(role: PrinterRole::bar);
-
-        $rows = $this->rows();
-
-        $this->assertSame('bill', $rows[$bill->getName()]['role']);
-        $this->assertSame('kitchen', $rows[$kitchen->getName()]['role']);
-        $this->assertSame('bar', $rows[$bar->getName()]['role'], 'bar is its own label');
-    }
+    // ---------------------------------------------------------------- the receipt flag
 
     /**
-     * Read through `Printer::getRole()`, never off the `role` column: normalisation happens on write, so a row
-     * written before the column existed -- or by a legacy page that flipped the boolean -- can hold a raw value
-     * that disagrees with `is_receipt_printer`. Both disagreeing pairs are forced here in SQL.
+     * `is_receipt_printer` is published as `isReceiptPrinter`, a plain boolean read straight off the entity, and there
+     * is no `role`: the column is gone and the page describes the device. Three printers, so a payload that read the
+     * flag off the wrong row, or hard-coded it, fails.
      */
-    public function test_the_role_published_is_the_one_the_receipt_flag_backs_not_the_stored_column(): void
+    public function test_the_receipt_flag_is_published_per_printer_and_there_is_no_role(): void
     {
         $receipt = $this->printer(receipt: true);
-        $notReceipt = $this->printer();
-        $this->em->getConnection()->executeStatement(
-            'UPDATE printers SET role = :role WHERE id = :id',
-            ['role' => 'kitchen', 'id' => $receipt->getId()]
-        );
-        $this->em->getConnection()->executeStatement(
-            'UPDATE printers SET role = :role WHERE id = :id',
-            ['role' => 'bill', 'id' => $notReceipt->getId()]
-        );
+        $plain = $this->printer();
+        $utility = $this->printer(utility: true);
 
         $rows = $this->rows();
 
-        $this->assertSame('bill', $rows[$receipt->getName()]['role'], 'a receipt printer is bill whatever the column holds');
-        $this->assertSame('kitchen', $rows[$notReceipt->getName()]['role'], 'a stored bill that no boolean backs is kitchen');
+        $this->assertTrue($rows[$receipt->getName()]['isReceiptPrinter']);
+        $this->assertFalse($rows[$plain->getName()]['isReceiptPrinter']);
+        $this->assertFalse($rows[$utility->getName()]['isReceiptPrinter'], 'a utility printer is not a receipt one');
+        foreach ([$receipt, $plain, $utility] as $printer) {
+            $this->assertArrayNotHasKey('role', $rows[$printer->getName()]);
+        }
     }
 
     // ---------------------------------------------------------------- the queue
@@ -478,9 +459,9 @@ final class PrintersApiTest extends ApiTestCase
     }
 
     /**
-     * `routeCount` is how many categories really route here, for every role -- the number the removal dialog needs.
+     * `routeCount` is how many categories really route here, for every printer -- the number the removal dialog needs.
      *
-     * `routeNames` cannot answer it. For a `bill` printer that list is the fixed bill line and not a category at
+     * `routeNames` cannot answer it. For a receipt printer that list is the fixed bill line and not a category at
      * all, so counting it over-claims; reading 0 for every bill printer instead UNDER-claims, and that is what the
      * removal dialog did about the live `Receipts` printer, which routes one category and whose DELETE then cleared
      * the route and reported `clearedRoutes: 1`. A destructive confirmation must not misstate the cost in either
@@ -493,11 +474,11 @@ final class PrintersApiTest extends ApiTestCase
      *
      * The three printers are routed to three different numbers, so a count read off the wrong printer fails too.
      */
-    public function test_the_route_count_counts_categories_for_every_role(): void
+    public function test_the_route_count_counts_categories_for_every_printer(): void
     {
-        $bill = $this->printer(receipt: true, role: PrinterRole::bill);
+        $bill = $this->printer(receipt: true);
         $kitchen = $this->printer();
-        $unrouted = $this->printer(role: PrinterRole::bar);
+        $unrouted = $this->printer();
         $this->section('Ψητά ' . bin2hex(random_bytes(2)), printers: [$bill, $kitchen]);
         $this->section('Σαλάτες ' . bin2hex(random_bytes(2)), printers: [$bill], position: 2);
 
@@ -519,18 +500,18 @@ final class PrintersApiTest extends ApiTestCase
      * other one and this sub-project retired it, so a payload that withheld the flag would leave the shopping
      * list's printer unchangeable from anywhere (spec 1.1).
      *
-     * It is published independently of the role: the utility printer here is `kitchen`, and the bill printer is not
-     * a utility one, so a payload that derived either from the other would be caught.
+     * It is published independently of the receipt flag: the utility printer here is not a receipt one, and the
+     * receipt printer is not a utility one, so a payload that derived either from the other would be caught.
      */
-    public function test_the_utility_flag_is_published_independently_of_the_role(): void
+    public function test_the_utility_flag_is_published_independently_of_the_receipt_flag(): void
     {
         $utility = $this->printer(utility: true);
-        $bill = $this->printer(receipt: true, role: PrinterRole::bill);
+        $bill = $this->printer(receipt: true);
 
         $rows = $this->rows();
 
         $this->assertTrue($rows[$utility->getName()]['isUtilityPrinter']);
-        $this->assertSame('kitchen', $rows[$utility->getName()]['role'], 'a utility printer is not a role of its own');
+        $this->assertFalse($rows[$utility->getName()]['isReceiptPrinter'], 'a utility printer is not a receipt one');
         $this->assertFalse($rows[$bill->getName()]['isUtilityPrinter'], 'and a bill printer is not a utility one');
     }
 
@@ -543,8 +524,8 @@ final class PrintersApiTest extends ApiTestCase
         $row = $this->row($printer);
 
         $this->assertSame([
-            'id', 'name', 'role', 'health', 'lastSeenAt', 'lastStatus', 'lastError',
-            'isActive', 'isUtilityPrinter', 'printerType', 'printerAddress', 'routeNames', 'routeCount', 'queued',
+            'id', 'name', 'health', 'lastSeenAt', 'lastStatus', 'lastError',
+            'isActive', 'isReceiptPrinter', 'isUtilityPrinter', 'printerType', 'printerAddress', 'routeNames', 'routeCount', 'queued',
         ], array_keys($row));
         $this->assertSame($printer->getId(), $row['id']);
         $this->assertSame('WARNING', $row['lastStatus']);

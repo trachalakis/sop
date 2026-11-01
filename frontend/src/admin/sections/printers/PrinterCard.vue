@@ -46,13 +46,6 @@ const retryable = computed(() => queued.value.retryable || 0)
 const strandedCount = computed(() => stranded(queued.value))
 
 const healthLabel = computed(() => t(`printers.health.${props.printer.health}`))
-const roleLabel = computed(() => t(`printers.role.${props.printer.role}`))
-/**
- * The sentence that stops the role being a control that lies. `receipt-canvas.js` branches only on
- * `isReceiptPrinter`, so kitchen and bar are indistinguishable in anything that prints; `bill` is the one role a
- * boolean genuinely backs, so it gets the other sentence rather than this one.
- */
-const roleNote = computed(() => t(props.printer.role === 'bill' ? 'printers.role.billNote' : 'printers.role.note'))
 
 const connection = computed(() => props.printer.printerAddress || t('printers.noAddress'))
 const lastSeen = computed(() => props.printer.lastSeenAt || t('printers.noContact'))
@@ -112,15 +105,13 @@ const discard = () => {
 <template>
   <section class="bo-card bo-card--pad bo-printer" :class="{ 'is-inactive': !printer.isActive }" :aria-label="printer.name">
     <div class="bo-printer__head">
-      <span class="bo-printer__icon" :class="`is-${printer.role}`" aria-hidden="true"><BoIcon name="printer" :size="20" /></span>
+      <span class="bo-printer__icon" :class="{ 'is-receipt': printer.isReceiptPrinter }" aria-hidden="true"><BoIcon name="printer" :size="20" /></span>
       <div class="bo-printer__titles">
         <span class="bo-printer__name" data-test="name">{{ printer.name }}</span>
-        <span class="bo-printer__role" data-test="role">{{ roleLabel }}</span>
+        <span v-if="printer.isReceiptPrinter" class="bo-printer__kind" data-test="receipt">{{ t('printers.receipt') }}</span>
       </div>
       <BoChip :tone="tone" data-test="health">{{ healthLabel }}</BoChip>
     </div>
-
-    <p class="bo-printer__role-note" data-test="role-note">{{ roleNote }}</p>
 
     <dl class="bo-printer__grid">
       <dt>{{ t('printers.grid.connection') }}</dt>

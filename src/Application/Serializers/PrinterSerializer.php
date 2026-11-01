@@ -8,7 +8,6 @@ use DateTimeImmutable;
 use Domain\Entities\Language;
 use Domain\Entities\MenuSection;
 use Domain\Entities\Printer;
-use Domain\Enums\PrinterRole;
 use Domain\Services\PrinterHealth;
 
 /**
@@ -25,10 +24,9 @@ final class PrinterSerializer
     /**
      * The *Prints* line of a `bill` printer, in place of its categories.
      *
-     * `bill` is the one role with teeth, because `is_receipt_printer` genuinely backs it: what a receipt printer
-     * prints is bills, whatever menu items happen to route to it (the live `Receipts` printer has one such route).
-     * The routing matrix excludes it for the same reason, so a category list here would be an answer the owner
-     * cannot act on anywhere.
+     * What a receipt printer (`is_receipt_printer`) prints is bills, whatever menu items happen to route to it (the
+     * live `Receipts` printer has one such route), so a category list here would be an answer the owner cannot act
+     * on.
      */
     public const BILL_ROUTE_LABEL = 'Λογαριασμοί, αποδείξεις, παραστατικά';
 
@@ -55,10 +53,6 @@ final class PrinterSerializer
         return [
             'id' => $printer->getId(),
             'name' => $printer->getName(),
-            // Through getRole(), never the `role` column: normalisation happens on write, so a row written before
-            // the column existed -- or by a legacy page that flipped `is_receipt_printer` on its own -- can hold a
-            // raw value that disagrees with the boolean. The entity is authoritative; the column is not.
-            'role' => $printer->getRole()->value,
             'health' => PrinterHealth::of($printer, $now),
             // The fact under the judgement, where the chip above is an opinion. Shown in `$now`'s zone, which is
             // the zone the caller judged health in: the column is `timestamptz` and comes back in whatever zone
@@ -71,8 +65,11 @@ final class PrinterSerializer
             'lastStatus' => $printer->getLastStatus(),
             'lastError' => $printer->getLastError(),
             'isActive' => $printer->getIsActive(),
-            // The shopping list's printer, which is a real flag another app reads and not a second name for the
-            // `role` label: `ShoppingListsApp\UpdateShoppingList` and `Admin\Predict` both filter on it, and the
+            // Bills and receipts: the one printer attribute that changes what comes out of the device, because
+            // `receipt-canvas.js` branches on it for which entries print, whether prices print and the total.
+            'isReceiptPrinter' => $printer->getIsReceiptPrinter(),
+            // The shopping list's printer, which is a real flag another app reads and independent of
+            // `isReceiptPrinter`: `ShoppingListsApp\UpdateShoppingList` and `Admin\Predict` both filter on it, and the
             // drawer is the only editor it has since the legacy form was retired (spec 1.1).
             'isUtilityPrinter' => $printer->getIsUtilityPrinter(),
             'printerType' => $printer->getPrinterType(),
@@ -80,9 +77,9 @@ final class PrinterSerializer
             // the physical link, so the card says Connection and not the design's Network / USB / Bluetooth.
             'printerAddress' => $printer->getPrinterAddress(),
             'routeNames' => self::routeNames($printer, $routes, $default),
-            // How many categories really route here, for every role, beside the names rather than inside them.
+            // How many categories really route here, beside the names rather than inside them.
             //
-            // `routeNames` cannot answer this: for a `bill` printer it is the fixed bill line and not a category at
+            // `routeNames` cannot answer this: for a receipt printer it is the fixed bill line and not a category at
             // all, so counting it over-claims and skipping it under-claims -- and the under-claim landed in the
             // removal dialog, which told the owner "no category prints here" about the live `Receipts` printer that
             // routes section 21 and then cleared that route silently. A destructive confirmation must not misstate
@@ -93,7 +90,7 @@ final class PrinterSerializer
     }
 
     /**
-     * What this printer prints: the fixed bill line for a `bill` printer, else the names of the categories routed
+     * What this printer prints: the fixed bill line for a receipt printer, else the names of the categories routed
      * to it, in the order the inverse lookup gave them — by section position and then id, which is the order the
      * owner arranged the menu in rather than the order the join happened to return.
      *
@@ -102,7 +99,7 @@ final class PrinterSerializer
      */
     private static function routeNames(Printer $printer, array $routes, ?Language $default): array
     {
-        if ($printer->getRole() === PrinterRole::bill) {
+        if ($printer->getIsReceiptPrinter()) {
             return [self::BILL_ROUTE_LABEL];
         }
 

@@ -21,7 +21,6 @@ import { useToast } from '../../lib/toast.js'
 const printer = (over = {}) => ({
   id: 1,
   name: 'Κουζίνα',
-  role: 'kitchen',
   health: 'neverSeen',
   lastSeenAt: null,
   lastStatus: null,
@@ -144,9 +143,9 @@ describe('usePrinters', () => {
     const { message } = useToast()
     api.post.mockResolvedValue({ ...payload([printer(), printer({ id: 9, name: 'Μπαρ' })]), printerId: 9 })
 
-    const result = await create({ name: 'Μπαρ', role: 'bar', isActive: true, printerType: 'cloud_prnt', printerAddress: '' })
+    const result = await create({ name: 'Μπαρ', isActive: true, printerType: 'cloud_prnt', printerAddress: '' })
 
-    expect(api.post).toHaveBeenCalledWith('/admin/api/printers', { name: 'Μπαρ', role: 'bar', isActive: true, printerType: 'cloud_prnt', printerAddress: '' })
+    expect(api.post).toHaveBeenCalledWith('/admin/api/printers', { name: 'Μπαρ', isActive: true, printerType: 'cloud_prnt', printerAddress: '' })
     expect(result.ok).toBe(true)
     expect(printers.value).toHaveLength(2)
     expect(selected.value.id).toBe(9)

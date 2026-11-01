@@ -754,16 +754,9 @@ export default {
       neverSeen: 'Καμία επικοινωνία',
       inactive: 'Ανενεργός',
     },
-    role: {
-      kitchen: 'Δελτία κουζίνας',
-      bar: 'Δελτία μπαρ',
-      bill: 'Λογαριασμοί & αποδείξεις',
-      // The one sentence that stops the role being a control that lies: `receipt-canvas.js` branches only on
-      // `isReceiptPrinter`, so kitchen and bar are indistinguishable in anything that prints.
-      note: 'Κουζίνα ή μπαρ αλλάζει μόνο πώς ομαδοποιεί τους εκτυπωτές αυτή η σελίδα, όχι τι τυπώνεται.',
-      billNote: 'Ο ρόλος των λογαριασμών είναι ο μόνος που αλλάζει τι τυπώνεται: μόνο αυτός τυπώνει τιμές.',
-      legend: 'Τι τυπώνει',
-    },
+    // Shown on a card only for a printer that prints bills and receipts: the one thing about a printer's purpose that
+    // changes what comes out of it. What prints where is the menu's to say, not this page's.
+    receipt: 'Λογαριασμοί & αποδείξεις',
     grid: { connection: 'Σύνδεση', lastSeen: 'Τελευταία επικοινωνία', prints: 'Τυπώνει' },
     noAddress: 'Χωρίς διεύθυνση',
     noContact: '—',
@@ -831,8 +824,10 @@ export default {
       activeHint: 'Ένας ανενεργός εκτυπωτής κρατά το ιστορικό του, αλλά δεν του στέλνεται τίποτα: ούτε δελτία παραγγελιών, ούτε λίστες αγορών ή προβλέψεις. Μόνο η σελίδα δοκιμής μπαίνει κανονικά στην ουρά και θα τυπωθεί αν η συσκευή τη ζητήσει.',
       // The one flag another application reads and this drawer is now the only editor of. "Όσο είναι ενεργός",
       // because the readers of the flag filter `isActive` too and the toggle above can switch this off.
+      receipt: 'Λογαριασμοί και αποδείξεις',
+      receiptHint: 'Ο εκτυπωτής τυπώνει λογαριασμούς και αποδείξεις, και μόνο αυτός τυπώνει τιμές και σύνολο.',
       utility: 'Λίστες αγορών',
-      utilityHint: 'Οι λίστες αγορών και οι προβλέψεις τυπώνονται σε αυτόν τον εκτυπωτή, όσο είναι ενεργός. Είναι ξεχωριστή ρύθμιση από τον ρόλο: ο ρόλος δεν τη γράφει ποτέ.',
+      utilityHint: 'Οι λίστες αγορών και οι προβλέψεις τυπώνονται σε αυτόν τον εκτυπωτή, όσο είναι ενεργός. Είναι ξεχωριστή ρύθμιση από τους λογαριασμούς.',
       type: 'Τύπος σύνδεσης',
       types: { server_direct_print: 'Server Direct Print', cloud_prnt: 'CloudPRNT' },
       typeNote: {

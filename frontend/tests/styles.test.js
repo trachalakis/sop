@@ -195,24 +195,14 @@ describe('design system css', () => {
     expect(rule[0]).toMatch(/white-space:\s*nowrap/)
   })
 
-  // The Staff page's permission grid owns `.bo-matrix`. The routing grid redefined `.bo-matrix__row` and
-  // `.bo-matrix__cell` under it in the same file, which silently relaid out a screen two sub-projects away.
-  it('keeps the routing grid out of the Staff matrix\'s class namespace', () => {
-    const css = read('components.css')
-    const matrix = [...css.matchAll(/\.bo-matrix(__[a-z-]+)?[^{]*\{([^}]*)\}/g)]
-
-    expect(matrix.length).toBeGreaterThan(10)
-    for (const [, , body] of matrix) expect(body).not.toMatch(/--bo-routes-cols|--bo-unrouted-bg/)
-  })
-
   /**
-   * The other half of that grep, in the file it did not cover: a Printers **template** that wears another section's
-   * class is the same coupling as a Printers rule that redefines one, and 1450 tests were green either way.
+   * A Printers **template** that wears another section's class is a coupling a restyle two sub-projects away moves
+   * silently, and 1450 tests were green either way.
    *
-   * Two real borrows, of two different shapes:
+   * Two real borrows have happened, of two different shapes:
    *
    *  - `.bo-role-form*` is the Staff page's role add/edit form (`sections/staff/RolesPanel.vue`), and the drawer
-   *    wore it on its role fieldset. A list of **namespaces** catches that one.
+   *    once wore it on a fieldset that has since gone. A list of **namespaces** catches that shape.
    *  - `.bo-drawer__refusal` is the Staff page's too — its only rule is declared inside the Staff block for
    *    `PersonDrawer.vue`, and `BoDrawer.vue` names it nowhere — but it reads as a class of the shared BoDrawer,
    *    so no namespace list could ever catch it. It is listed below by its own full name, which is the only way.
@@ -224,8 +214,8 @@ describe('design system css', () => {
    */
   it('keeps the Printers templates off the section-owned classes listed here', () => {
     const css = read('components.css')
-    // Comments stripped FIRST, exactly as `PrinterRoleMigrationTest` strips them before its own grep: a docblock
-    // that explains which class was borrowed and why must not be the thing that fails the assertion.
+    // Comments stripped FIRST: a docblock that explains which class was borrowed and why must not be the thing that
+    // fails the assertion.
     const printers = ['PrinterCard.vue', 'PrinterDrawer.vue', 'PrintersApp.vue']
       .map((f) => readFileSync(resolve(here, '../src/admin/sections/printers', f), 'utf8'))
       .join('\n')
@@ -262,12 +252,8 @@ describe('design system css', () => {
       expect(printers, `borrows .${owner}`).not.toContain(owner)
     }
 
-    // And the two classes this page uses instead are declared, once each: the fieldset with the reset a <fieldset>
-    // needs, the refusal with the full-row stretch that keeps it from being squeezed between the footer buttons.
-    const fieldset = [...css.matchAll(/\.bo-printer__role-form\s*\{([^}]*)\}/g)]
-    expect(fieldset).toHaveLength(1)
-    expect(fieldset[0][1]).toMatch(/border:\s*0/)
-
+    // And the class this page uses instead of `.bo-drawer__refusal` is declared once, with the full-row stretch that
+    // keeps it from being squeezed between the footer buttons.
     const refusal = [...css.matchAll(/\.bo-drawer__footer \.bo-printer__refusal\s*\{([^}]*)\}/g)]
     expect(refusal).toHaveLength(1)
     expect(refusal[0][1]).toMatch(/flex:\s*1 0 100%/)

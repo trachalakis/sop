@@ -9,17 +9,17 @@ const copy = el.printers
 const printer = (over = {}) => ({
   id: 7,
   name: 'Κουζίνα',
-  role: 'kitchen',
   health: 'notSeen',
   lastSeenAt: '2026-10-30 21:14:02',
   lastStatus: null,
   lastError: null,
   isActive: true,
+  isReceiptPrinter: false,
   isUtilityPrinter: false,
   printerType: 'server_direct_print',
   printerAddress: '10.0.0.21',
   routeNames: ['Σαλάτες', 'Ψητά', 'Ορεκτικά'],
-  // The serializer's own count of routed categories, which is NOT `routeNames.length` for a bill printer.
+  // The serializer's own count of routed categories, which is NOT `routeNames.length` for a receipt printer.
   routeCount: 3,
   queued: { pending: 0, failed: 0, retryable: 0 },
   ...over,
@@ -41,51 +41,53 @@ function mountDrawer(over = {}, props = {}) {
 
 describe('PrinterDrawer', () => {
   // P17 and P18 — decisions 7 and 8, and the 0.2 exclusions.
-  it('holds exactly Name, role, active, shopping lists, connection and address, in that order', () => {
+  it('holds exactly Name, active, bills and receipts, shopping lists, connection and address, in that order', () => {
     const w = mountDrawer()
 
     expect(w.findAll('[data-field]').map((f) => f.attributes('data-field')))
-      .toEqual(['name', 'role', 'active', 'utility', 'type', 'address'])
+      .toEqual(['name', 'active', 'receipt', 'utility', 'type', 'address'])
 
     // The three things nothing in this system honours. A control that does not do what it says is worse than a
     // missing control, so none of them is here and none may come back.
     expect(w.text()).not.toMatch(/Χαρτί|58|80 mm|Μπιπ|βομβητή|Μοντέλο/)
+    // And no role: what prints where is the menu's to say, and this form has no radio group left to say it with.
+    expect(w.find('[data-field="role"]').exists()).toBe(false)
+    expect(w.find('.bo-radio-card').exists()).toBe(false)
   })
 
   /**
-   * **The mutant this kills.** Replacing the drawer's role note with the other sentence left all 1450 front-end
-   * tests green: nothing pinned the drawer's note at all, only the card's.
-   *
-   * It matters because `bill` is not a label. Selecting it writes `is_receipt_printer`
-   * (`PrinterInput::applyRole()`), and `public/assets/js/receipt-canvas.js` branches on that flag at `:106`, `:119`
-   * and `:165` for which order entries print, whether prices print and whether a total prints. So the drawer was
-   * saying "the role changes only how this page groups printers" at the exact moment the owner selected the one role
-   * that changes what comes out of the device.
-   *
-   * Keyed on the SELECTION, not on the printer that was opened: the radio is here, and the note has to follow it.
+   * `is_receipt_printer` is the one attribute that changes what comes out of the device: `receipt-canvas.js` branches
+   * on it for which order entries print, whether prices print and whether a total prints. It is a toggle labelled for
+   * what it does, not a role name, and it is its own control beside the shopping-lists one.
    */
-  it('tells the truth about the role the owner has selected, not the one the printer arrived with', async () => {
-    const w = mountDrawer({ role: 'kitchen' })
-    const note = () => w.find('[data-field="role"] [data-test="role-note"]').text()
+  it('edits bills and receipts as its own toggle, written as the receipt flag and nothing else', async () => {
+    const onSave = vi.fn().mockResolvedValue({ ok: true })
+    const w = mountDrawer({ isReceiptPrinter: false, isUtilityPrinter: true }, { onSave })
+    const toggle = () => w.find('[data-field="receipt"] .bo-toggle-row')
 
-    expect(note()).toBe(copy.role.note)
+    expect(w.find('[data-field="receipt"]').text()).toContain(copy.drawer.receipt)
+    expect(w.find('[data-field="receipt"]').text()).toContain(copy.drawer.receiptHint)
+    expect(w.find('[data-field="utility"]').text()).not.toContain(copy.drawer.receipt)
+    expect(toggle().attributes('aria-checked')).toBe('false')
 
-    // bar — still a label, still the grouping sentence.
-    await w.findAll('[data-field="role"] .bo-radio-card')[1].trigger('click')
-    expect(note()).toBe(copy.role.note)
+    await toggle().trigger('click')
+    expect(toggle().attributes('aria-checked')).toBe('true')
+    await w.find('[data-test="save"]').trigger('click')
+    await flushPromises()
 
-    // bill — the one role a boolean genuinely backs, before the save rather than after it.
-    await w.findAll('[data-field="role"] .bo-radio-card')[2].trigger('click')
-    expect(note()).toBe(copy.role.billNote)
-    expect(note()).not.toBe(copy.role.note)
+    // The receipt flag moved; the utility flag, which the shopping-lists app reads, was sent as it was given.
+    expect(onSave.mock.calls[0][1]).toMatchObject({ isReceiptPrinter: true, isUtilityPrinter: true })
+    expect(onSave.mock.calls[0][1]).not.toHaveProperty('role')
 
-    // And back: the note is not a one-way latch.
-    await w.findAll('[data-field="role"] .bo-radio-card')[0].trigger('click')
-    expect(note()).toBe(copy.role.note)
+    // And back: the toggle is not a one-way latch.
+    await toggle().trigger('click')
+    await w.find('[data-test="save"]').trigger('click')
+    await flushPromises()
+    expect(onSave.mock.calls[1][1].isReceiptPrinter).toBe(false)
   })
 
-  it('opens a bill printer on the bill sentence without a click', () => {
-    expect(mountDrawer({ role: 'bill' }).find('[data-field="role"] [data-test="role-note"]').text()).toBe(copy.role.billNote)
+  it('opens a receipt printer with the toggle on, without a click', () => {
+    expect(mountDrawer({ isReceiptPrinter: true }).find('[data-field="receipt"] .bo-toggle-row').attributes('aria-checked')).toBe('true')
   })
 
   /**
@@ -94,35 +96,24 @@ describe('PrinterDrawer', () => {
    * promised the booleans "remain editable only where they are today", and "today" was a form that is now gone, so
    * without this control the column would be unwritable from anywhere.
    *
-   * It is kept distinct from `role`: the role never writes it (`PrinterInput::applyRole()`), which is the decision
-   * §0.4 settled, so the drawer must not present the two as one choice either.
+   * It is kept distinct from the receipt flag: neither writes the other, so the drawer must not present the two as
+   * one choice either.
    */
-  it('edits the shopping list\'s printer, as its own control and never as a role', async () => {
+  it('edits the shopping list\'s printer, as its own control, separate from bills and receipts', async () => {
     const onSave = vi.fn().mockResolvedValue({ ok: true })
     const w = mountDrawer({ isUtilityPrinter: false }, { onSave })
 
-    // Its own row, with its own words, outside the role fieldset.
+    // Its own row, with its own words, apart from the receipt toggle's.
     expect(w.find('[data-field="utility"]').text()).toContain(copy.drawer.utility)
-    expect(w.find('[data-field="role"]').text()).not.toContain(copy.drawer.utility)
+    expect(w.find('[data-field="receipt"]').text()).not.toContain(copy.drawer.utility)
 
     await w.find('[data-field="utility"] .bo-toggle-row').trigger('click')
     await w.find('[data-test="save"]').trigger('click')
     await flushPromises()
 
     expect(onSave.mock.calls[0][1].isUtilityPrinter).toBe(true)
-    // Changing the role sends the flag it was given, never one derived from the role.
-    expect(onSave.mock.calls[0][1].role).toBe('kitchen')
-  })
-
-  it('sends the stored flag unchanged when only the role moves', async () => {
-    const onSave = vi.fn().mockResolvedValue({ ok: true })
-    const w = mountDrawer({ isUtilityPrinter: true }, { onSave })
-
-    await w.findAll('[data-field="role"] .bo-radio-card')[2].trigger('click')
-    await w.find('[data-test="save"]').trigger('click')
-    await flushPromises()
-
-    expect(onSave.mock.calls[0][1]).toMatchObject({ role: 'bill', isUtilityPrinter: true })
+    // The receipt flag is sent as it was given, never one derived from the utility flag.
+    expect(onSave.mock.calls[0][1].isReceiptPrinter).toBe(false)
   })
 
   /**
@@ -155,18 +146,16 @@ describe('PrinterDrawer', () => {
     expect(w.find('[data-field="utility"]').text()).toMatch(/όσο είναι ενεργός/)
   })
 
-  it('offers the three roles and the two connection types', () => {
+  it('offers the two connection types', () => {
     const w = mountDrawer()
-    expect(w.findAll('[data-field="role"] .bo-radio-card__title').map((r) => r.text()))
-      .toEqual([copy.role.kitchen, copy.role.bar, copy.role.bill])
     expect(w.findAll('[data-field="type"] .bo-segmented__btn').map((b) => b.text()))
       .toEqual([copy.drawer.types.server_direct_print, copy.drawer.types.cloud_prnt])
   })
 
   it('opens on the printer it was given', () => {
-    const w = mountDrawer({ role: 'bill', isActive: false, isUtilityPrinter: true, printerType: 'cloud_prnt', printerAddress: '' })
+    const w = mountDrawer({ isReceiptPrinter: true, isActive: false, isUtilityPrinter: true, printerType: 'cloud_prnt', printerAddress: '' })
     expect(w.find('[data-test="name"]').element.value).toBe('Κουζίνα')
-    expect(w.findAll('[data-field="role"] .bo-radio-card')[2].classes()).toContain('is-on')
+    expect(w.find('[data-field="receipt"] .bo-toggle-row').attributes('aria-checked')).toBe('true')
     expect(w.find('[data-field="active"] .bo-toggle-row').attributes('aria-checked')).toBe('false')
     expect(w.find('[data-field="utility"] .bo-toggle-row').attributes('aria-checked')).toBe('true')
     expect(w.findAll('[data-field="type"] .bo-segmented__btn')[1].attributes('aria-selected')).toBe('true')
@@ -200,8 +189,8 @@ describe('PrinterDrawer', () => {
     const w = mountDrawer({}, { onSave })
 
     await w.find('[data-test="name"]').setValue('Ψητά')
-    await w.findAll('[data-field="role"] .bo-radio-card')[1].trigger('click')
     await w.find('[data-field="active"] .bo-toggle-row').trigger('click')
+    await w.find('[data-field="receipt"] .bo-toggle-row').trigger('click')
     await w.findAll('[data-field="type"] .bo-segmented__btn')[1].trigger('click')
     await w.find('[data-test="address"]').setValue('printer.local')
     await w.find('[data-test="save"]').trigger('click')
@@ -209,8 +198,8 @@ describe('PrinterDrawer', () => {
 
     expect(onSave).toHaveBeenCalledWith(7, {
       name: 'Ψητά',
-      role: 'bar',
       isActive: false,
+      isReceiptPrinter: true,
       isUtilityPrinter: false,
       printerType: 'cloud_prnt',
       printerAddress: 'printer.local',
@@ -232,8 +221,8 @@ describe('PrinterDrawer', () => {
 
     expect(onCreate).toHaveBeenCalledWith({
       name: 'Μπαρ',
-      role: 'kitchen',
       isActive: true,
+      isReceiptPrinter: false,
       isUtilityPrinter: false,
       printerType: 'server_direct_print',
       printerAddress: '10.0.0.30',
@@ -293,16 +282,16 @@ describe('PrinterDrawer', () => {
   })
 
   /**
-   * The honest number for a `bill` printer too.
+   * The honest number for a receipt printer too.
    *
    * Its `routeNames` is the serializer's fixed bill line (`PrinterSerializer::BILL_ROUTE_LABEL`) and not a list of
    * categories, so counting that list over-claims — but reading `0` for every bill printer UNDER-claims, and said
    * "no category prints here" about the live `Receipts` printer, which routes one and whose DELETE then cleared it
    * and answered `clearedRoutes: 1`. The count comes from the payload's `routeCount`, which counts the real rows
-   * whatever the role, so neither direction of the lie is reachable.
+   * whatever the printer, so neither direction of the lie is reachable.
    */
-  it('counts a bill printer\'s real categories, not its fixed bill line', async () => {
-    const w = mountDrawer({ role: 'bill', routeNames: ['Λογαριασμοί, αποδείξεις, παραστατικά'], routeCount: 1 })
+  it('counts a receipt printer\'s real categories, not its fixed bill line', async () => {
+    const w = mountDrawer({ isReceiptPrinter: true, routeNames: ['Λογαριασμοί, αποδείξεις, παραστατικά'], routeCount: 1 })
     await w.find('[data-test="remove"]').trigger('click')
     const hint = w.find('[data-test="confirm-remove"]').text()
     expect(hint).toContain(copy.drawer.confirm.routes.one)
@@ -316,7 +305,7 @@ describe('PrinterDrawer', () => {
     await w.find('[data-test="remove"]').trigger('click')
     expect(w.find('[data-test="confirm-remove"]').text()).toContain(copy.drawer.confirm.none)
 
-    const bill = mountDrawer({ role: 'bill', routeNames: ['Λογαριασμοί, αποδείξεις, παραστατικά'], routeCount: 0 })
+    const bill = mountDrawer({ isReceiptPrinter: true, routeNames: ['Λογαριασμοί, αποδείξεις, παραστατικά'], routeCount: 0 })
     await bill.find('[data-test="remove"]').trigger('click')
     expect(bill.find('[data-test="confirm-remove"]').text()).toContain(copy.drawer.confirm.none)
   })

@@ -6,7 +6,6 @@ namespace Domain\Entities;
 
 use DateTimeImmutable;
 use Doctrine\ORM\Mapping as ORM;
-use Domain\Enums\PrinterRole;
 use Domain\Enums\PrinterType;
 use Domain\Repositories\PrintersRepository;
 
@@ -36,13 +35,6 @@ class Printer
 
     #[ORM\Column(type: 'boolean', name: 'is_utility_printer')]
     private bool $isUtilityPrinter = false;
-
-    /**
-     * A label for how the Printers page groups this printer. It never writes `is_receipt_printer` or
-     * `is_utility_printer`; see PrinterRole. getRole() agrees with the boolean, so read it through that, never the property.
-     */
-    #[ORM\Column(type: 'string', length: 16, name: 'role', enumType: PrinterRole::class, options: ['default' => 'kitchen'])]
-    private PrinterRole $role = PrinterRole::kitchen;
 
     // Health (spec 2026-10-29-printer-liveness 1.2). All nullable: "we have never heard from this device" is a real
     // and common state, so every one of them reads null until the device first polls.
@@ -106,59 +98,19 @@ class Printer
         return $this->isUtilityPrinter;
     }
 
-    /**
-     * The role this printer reports. `bill` iff `is_receipt_printer`, in both directions, enforced HERE so that no
-     * caller can see an illegal pair: a receipt printer is `bill` whatever `role` holds (a legacy page can change the
-     * boolean without touching the column), and a stored `bill` on a printer that is not a receipt printer is
-     * reported as `kitchen`. setRole() normalises the same way on write, so a row loaded from a database that legacy pages edited is the only way to meet a disagreeing pair, and this accessor still reports the legal one.
-     */
-    public function getRole(): PrinterRole
-    {
-        if ($this->isReceiptPrinter) {
-            return PrinterRole::bill;
-        }
-
-        return $this->role === PrinterRole::bill ? PrinterRole::kitchen : $this->role;
-    }
-
-    /**
-     * Stores the label, normalised toward `is_receipt_printer` so the column, DQL, GROUP BY and getRole() all agree:
-     * `bill` when this is a receipt printer whatever was asked for, and `kitchen` in place of a `bill` asked for on a
-     * printer that is not one. The normalisation only ever moves `role` toward the boolean. It writes neither
-     * `is_receipt_printer` nor `is_utility_printer`; see PrinterRole.
-     */
-    public function setRole(PrinterRole $role): void
-    {
-        if ($this->isReceiptPrinter) {
-            $this->role = PrinterRole::bill;
-
-            return;
-        }
-
-        $this->role = $role === PrinterRole::bill ? PrinterRole::kitchen : $role;
-    }
-
     public function setName(string $name): void
     {
         $this->name = $name;
     }
 
     /**
-     * Whether this printer prints bills, which is the one legacy boolean a role genuinely backs.
+     * Whether this printer prints bills and receipts. It genuinely changes what comes out of the device:
+     * `receipt-canvas.js` branches on it for which order entries print, whether prices print and whether a total does.
      *
-     * It replaces `setHasReceiptPrinter()`, which assigned `$this->hasReceiptPrinter` -- a DYNAMIC property, not
-     * the typed one -- so `isReceiptPrinter` stayed uninitialised, Doctrine sent NULL into `is_receipt_printer NOT
-     * NULL` and every `/admin/printers/create` was a 500 (spec 2026-10-30-printers-page-design 1.6).
-     *
-     * **Call it before the first setRole(), and on a new printer call it at all.** `setRole()` and `getRole()` both
-     * READ this property, so on a bare `new Printer()` they throw on an uninitialised property rather than
-     * answering; the write path (`Api\Printers\PrinterInput`) sets the boolean first for exactly that reason.
-     *
-     * It never touches `is_utility_printer`, and nothing may derive that flag from a role: the shopping-lists app
-     * picks its printer with it (ShoppingListsApp\UpdateShoppingList.php:57-58) and the live `Pass` is the one it
-     * finds. `PrinterInput` is the only writer of this pair, and it keeps `role = bill` iff this boolean; a row
-     * that disagrees -- written by a legacy page, or before the column existed -- is still reported legally,
-     * because getRole() reads the boolean rather than the column.
+     * Required on a new printer: it replaces `setHasReceiptPrinter()`, which assigned a DYNAMIC property rather than
+     * the typed one, so `isReceiptPrinter` stayed uninitialised and every create was a 500 (spec
+     * 2026-10-30-printers-page-design 1.6). It is independent of `is_utility_printer`, which the shopping-lists app
+     * reads (ShoppingListsApp\UpdateShoppingList.php:57-58).
      */
     public function setIsReceiptPrinter(bool $isReceiptPrinter): void
     {

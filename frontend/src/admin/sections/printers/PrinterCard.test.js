@@ -14,12 +14,12 @@ const copy = el.printers
 const printer = (over = {}) => ({
   id: 7,
   name: 'Κουζίνα',
-  role: 'kitchen',
   health: 'seen',
   lastSeenAt: '2026-10-30 21:14:02',
   lastStatus: 'NORMAL',
   lastError: null,
   isActive: true,
+  isReceiptPrinter: false,
   isUtilityPrinter: false,
   printerType: 'server_direct_print',
   printerAddress: '10.0.0.21',
@@ -78,7 +78,7 @@ describe('PrinterCard', () => {
   // P10 — what it prints is the server's answer, bill line included.
   it('lists the routed categories, and says so when nothing is routed', () => {
     expect(mountCard().find('[data-test="prints"]').text()).toBe('Σαλάτες, Ψητά')
-    expect(mountCard({ role: 'bill', routeNames: ['Λογαριασμοί, αποδείξεις, παραστατικά'] }).find('[data-test="prints"]').text())
+    expect(mountCard({ isReceiptPrinter: true, routeNames: ['Λογαριασμοί, αποδείξεις, παραστατικά'] }).find('[data-test="prints"]').text())
       .toBe('Λογαριασμοί, αποδείξεις, παραστατικά')
     expect(mountCard({ routeNames: [] }).find('[data-test="prints"]').text()).toBe(copy.routes.none)
   })
@@ -248,18 +248,19 @@ describe('PrinterCard', () => {
     expect(w.find('[data-test="discard"]').exists()).toBe(true)
   })
 
-  // P9 — spec 1.1, decision 6.
-  it('says kitchen versus bar changes grouping, not what prints', () => {
-    for (const role of ['kitchen', 'bar']) {
-      const w = mountCard({ role })
-      expect(w.find('[data-test="role"]').text()).toBe(copy.role[role])
-      expect(w.find('[data-test="role-note"]').text()).toBe(copy.role.note)
-    }
+  // The card says what a printer is for only where that changes what comes out of it: bills and receipts. No
+  // role, and no sentence explaining that a role changes nothing.
+  it('labels a receipt printer as one, and says nothing of a role on any printer', () => {
+    const plain = mountCard()
+    expect(plain.find('[data-test="receipt"]').exists()).toBe(false)
+    expect(plain.find('[data-test="role"]').exists()).toBe(false)
+    expect(plain.find('[data-test="role-note"]').exists()).toBe(false)
+    expect(plain.find('.bo-printer__icon').classes()).not.toContain('is-receipt')
 
-    // `bill` is the one role a boolean genuinely backs, so it gets the other sentence.
-    const bill = mountCard({ role: 'bill' })
-    expect(bill.find('[data-test="role"]').text()).toBe(copy.role.bill)
-    expect(bill.find('[data-test="role-note"]').text()).toBe(copy.role.billNote)
+    const receipt = mountCard({ isReceiptPrinter: true })
+    expect(receipt.find('[data-test="receipt"]').text()).toBe(copy.receipt)
+    expect(receipt.find('[data-test="role"]').exists()).toBe(false)
+    expect(receipt.find('.bo-printer__icon').classes()).toContain('is-receipt')
   })
 
   it('asks the page to edit this printer', async () => {

@@ -4,21 +4,26 @@
 declare(strict_types=1);
 
 /*
- * Printers page, permissions: grants `/admin/printers`, `admin/api/printers` and `admin/api/printer-routes` to the
+ * Printers page, permissions: grants `/admin/printers` and `admin/api/printers` to the
  * roles allowed on `/admin/printers` (spec docs/superpowers/specs/2026-10-30-printers-page-design.md 1.8).
  *
  * The page took the legacy path rather than a new one, so unlike the Reports migration there is no old page to copy
- * roles FROM: the source and the page target are the same path. What the roles have to reach is the two API paths,
+ * roles FROM: the source and the page target are the same path. What the roles have to reach is the API path,
  * which the Authorization middleware checks in their own right -- a role that can open the page would otherwise get
  * a 403 from every read and every write the Vue section makes.
  *
  * On this install `user_permissions` holds nine rows and **none of them matches /admin/printers**, so no role is
  * allowed on the printers page at all: it is webmaster-only (webmaster bypasses every check). There is nobody to
- * copy roles from, yet all three paths still get a row each, with NO roles. Access is unchanged -- an empty list
+ * copy roles from, yet both paths still get a row each, with NO roles. Access is unchanged -- an empty list
  * admits only `webmaster`, exactly as a missing row does -- but the row is what makes the path a cell on the Staff
  * page's permission matrix: that page builds the matrix from the rows that exist, and
  * `PUT /admin/api/permissions/{id}` 404s on a row that does not, so with no row there would be nothing to grant.
  * A NULL is what Doctrine's simple_array writes for an empty list, so it is what is written here.
+ *
+
+ * `admin/api/printer-routes` used to be a third path here. Its routes were deleted with the routing matrix (spec
+ * 2026-11-01-routing-moves-to-menu-admin-design.md 1.5) and `remove_printer_routes_permission.php` removes the row,
+ * so this script must not create it again: it is in the documented deploy order and gets re-run.
  *
  * Idempotent: a path that already has a row is only ever merged into, never blanked and never duplicated, and a
  * role that can already reach a path through an unanchored regex row is not granted a second time. --dry-run runs
@@ -29,7 +34,7 @@ declare(strict_types=1);
 
 $sourcePath = '/admin/printers';
 // The page path first: the order the lines are printed in is the order the owner reads them.
-$targetPaths = ['/admin/printers', 'admin/api/printers', 'admin/api/printer-routes'];
+$targetPaths = ['/admin/printers', 'admin/api/printers'];
 
 $splitRoles = fn(string $csv): array => array_values(array_filter(array_map('trim', explode(',', $csv))));
 

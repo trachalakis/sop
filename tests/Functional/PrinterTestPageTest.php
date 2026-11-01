@@ -9,7 +9,6 @@ use Application\Actions\Admin\Api\Printers\RetryJobs;
 use Application\Actions\Admin\Api\Printers\TestPrinter;
 use Domain\Entities\PrintJob;
 use Domain\Entities\Printer;
-use Domain\Enums\PrinterRole;
 use Domain\Enums\PrinterType;
 use Domain\Enums\PrintJobStatus;
 use Domain\Services\ApcuCache;
@@ -59,7 +58,6 @@ final class PrinterTestPageTest extends ApiTestCase
         $printer->setPrinterType(PrinterType::SDP);
         $printer->setIsUtilityPrinter(false);
         $printer->setIsReceiptPrinter(false);
-        $printer->setRole(PrinterRole::kitchen);
         $this->em->persist($printer);
         $this->em->flush();
 

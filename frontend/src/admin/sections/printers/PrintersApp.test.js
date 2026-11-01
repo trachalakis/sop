@@ -23,12 +23,13 @@ const copy = el.printers
 const printer = (over = {}) => ({
   id: 1,
   name: 'Κουζίνα',
-  role: 'kitchen',
   health: 'neverSeen',
   lastSeenAt: null,
   lastStatus: null,
   lastError: null,
   isActive: true,
+  isReceiptPrinter: false,
+  isUtilityPrinter: false,
   printerType: 'server_direct_print',
   printerAddress: '10.0.0.21',
   routeNames: ['Σαλάτες', 'Ψητά'],
@@ -40,7 +41,7 @@ const printer = (over = {}) => ({
 const fourStates = () => [
   printer({ id: 1, name: 'Κουζίνα', health: 'seen', lastSeenAt: '2026-10-30 21:00:00' }),
   printer({ id: 2, name: 'Ψητά', health: 'notSeen', lastSeenAt: '2026-10-29 10:00:00' }),
-  printer({ id: 3, name: 'Μπαρ', health: 'neverSeen', role: 'bar' }),
+  printer({ id: 3, name: 'Μπαρ', health: 'neverSeen' }),
   printer({ id: 4, name: 'Pass', health: 'inactive', isActive: false }),
 ]
 
@@ -125,8 +126,8 @@ describe('PrintersApp', () => {
 
     expect(api.put).toHaveBeenCalledWith('/admin/api/printers/1', {
       name: 'Κουζίνα 2',
-      role: 'kitchen',
       isActive: true,
+      isReceiptPrinter: false,
       isUtilityPrinter: false,
       printerType: 'server_direct_print',
       printerAddress: '10.0.0.21',
@@ -168,18 +169,18 @@ describe('PrintersApp', () => {
 
   it('adds a printer', async () => {
     const w = mountApp([])
-    api.post.mockResolvedValue({ printers: [printer({ id: 9, name: 'Μπαρ', role: 'bar' })], endpointKeyed: false, printerId: 9 })
+    api.post.mockResolvedValue({ printers: [printer({ id: 9, name: 'Μπαρ', isReceiptPrinter: true })], endpointKeyed: false, printerId: 9 })
 
     await w.find('[data-test="add"]').trigger('click')
     await w.find('.bo-drawer [data-test="name"]').setValue('Μπαρ')
-    await w.findAll('[data-field="role"] .bo-radio-card')[1].trigger('click')
+    await w.find('.bo-drawer [data-field="receipt"] .bo-toggle-row').trigger('click')
     await w.find('.bo-drawer [data-test="save"]').trigger('click')
     await flushPromises()
 
     expect(api.post).toHaveBeenCalledWith('/admin/api/printers', {
       name: 'Μπαρ',
-      role: 'bar',
       isActive: true,
+      isReceiptPrinter: true,
       isUtilityPrinter: false,
       printerType: 'server_direct_print',
       printerAddress: '',

@@ -109,7 +109,7 @@ describe('printers.js — the test page', () => {
     const ctx = fakeContext()
     stubCanvas(ctx)
 
-    const xml = await composeTestPage({ id: 7, name: 'Κουζίνα', role: 'kitchen', printerAddress: '10.0.0.21' })
+    const xml = await composeTestPage({ id: 7, name: 'Κουζίνα', printerAddress: '10.0.0.21' })
 
     expect(xml).toBe('<epos-print>…</epos-print>')
     expect(window.ReceiptBuilder.canvasToEposXml).toHaveBeenCalledTimes(1)
@@ -129,7 +129,7 @@ describe('printers.js — the test page', () => {
 
   it('refuses rather than posting an empty document when the browser has no canvas', async () => {
     HTMLCanvasElement.prototype.getContext = vi.fn(() => null)
-    await expect(composeTestPage({ id: 7, name: 'Κουζίνα', role: 'kitchen' })).rejects.toThrow()
+    await expect(composeTestPage({ id: 7, name: 'Κουζίνα' })).rejects.toThrow()
     expect(window.ReceiptBuilder.canvasToEposXml).not.toHaveBeenCalled()
   })
 
@@ -137,7 +137,7 @@ describe('printers.js — the test page', () => {
     stubCanvas(fakeContext())
     api.post.mockResolvedValue({ printers: [], endpointKeyed: false, printerId: 7, jobId: 12 })
 
-    const answer = await sendTestPage({ id: 7, name: 'Κουζίνα', role: 'kitchen', printerAddress: '10.0.0.21' })
+    const answer = await sendTestPage({ id: 7, name: 'Κουζίνα', printerAddress: '10.0.0.21' })
 
     expect(api.post).toHaveBeenCalledWith('/admin/api/printers/7/test', { xml: '<epos-print>…</epos-print>' })
     expect(answer.jobId).toBe(12)
@@ -161,7 +161,7 @@ describe('printers.js — loading the composer', () => {
     const ctx = fakeContext()
     const getContext = HTMLCanvasElement.prototype.getContext
     stubCanvas(ctx)
-    const pending = fresh.composeTestPage({ id: 7, name: 'Κουζίνα', role: 'kitchen', printerAddress: '10.0.0.21' })
+    const pending = fresh.composeTestPage({ id: 7, name: 'Κουζίνα', printerAddress: '10.0.0.21' })
 
     const first = document.head.querySelector('script[src="/assets/js/epos-2.24.0.js"]')
     expect(first).not.toBeNull()

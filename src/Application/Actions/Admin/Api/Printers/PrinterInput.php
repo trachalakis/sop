@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Application\Actions\Admin\Api\Printers;
 
 use Domain\Entities\Printer;
-use Domain\Enums\PrinterRole;
 use Domain\Enums\PrinterType;
 use Domain\Services\PrinterName;
 
@@ -35,9 +34,9 @@ final class PrinterInput
     public const NAME_INVALID = 'Δώστε ένα όνομα για τον εκτυπωτή';
     public const NAME_TOO_LONG = 'Το όνομα δεν μπορεί να ξεπερνά τους 64 χαρακτήρες';
     public const NAME_TAKEN = 'Υπάρχει ήδη εκτυπωτής με αυτό το όνομα';
-    public const ROLE_INVALID = 'Άγνωστος ρόλος εκτυπωτή';
     public const TYPE_INVALID = 'Άγνωστος τύπος σύνδεσης';
     public const ACTIVE_INVALID = 'Η κατάσταση πρέπει να είναι ναι ή όχι';
+    public const RECEIPT_INVALID = 'Οι λογαριασμοί και οι αποδείξεις πρέπει να είναι ναι ή όχι';
     public const UTILITY_INVALID = 'Οι λίστες αγορών πρέπει να είναι ναι ή όχι';
     public const ADDRESS_REQUIRED = 'Δώστε τη διεύθυνση του εκτυπωτή: ο server στέλνει σε αυτήν';
     public const ADDRESS_TOO_LONG = 'Η διεύθυνση δεν μπορεί να ξεπερνά τους 64 χαρακτήρες';
@@ -46,7 +45,7 @@ final class PrinterInput
     /**
      * @param ?Printer $printer the printer being saved, or null on a create. It is read only to answer a question
      *        the body cannot: whether the stored address satisfies the type, when one of the two is not being sent.
-     * @return array{data: array, errors: array<string,string>} `data` keys: name, role (PrinterRole), isActive,
+     * @return array{data: array, errors: array<string,string>} `data` keys: name, isActive, isReceiptPrinter,
      *         isUtilityPrinter, printerType (PrinterType), printerAddress
      */
     public static function parse(array $body, bool $create, ?Printer $printer = null): array
@@ -56,17 +55,6 @@ final class PrinterInput
 
         if ($create || array_key_exists('name', $body)) {
             self::readName($body['name'] ?? null, $data, $errors);
-        }
-
-        if (array_key_exists('role', $body)) {
-            // A LABEL and nothing else: `role` never writes `is_utility_printer`, and `bill` is the one role a
-            // boolean genuinely backs (see apply()).
-            $role = is_string($body['role'] ?? null) ? PrinterRole::tryFrom($body['role']) : null;
-            if ($role === null) {
-                $errors['role'] = self::ROLE_INVALID;
-            } else {
-                $data['role'] = $role;
-            }
         }
 
         if (array_key_exists('isActive', $body)) {
@@ -79,11 +67,20 @@ final class PrinterInput
             }
         }
 
-        // `is_utility_printer` is a FLAG another application reads, not a second spelling of `role`: the
-        // shopping-lists app prints its list on the printers that carry it and `Admin\Predict` lists the same ones.
-        // `update_printer.twig` was its only editor and this sub-project retires that form, so without this key the
-        // column would be unwritable from anywhere and the shopping list's printer frozen in the database (spec
-        // 1.1). It is parsed exactly like `isActive`, and `applyRole()` still never touches it.
+        // `is_receipt_printer`: bills and receipts. A plain boolean, independent of the next one; there is no
+        // invariant between the two. Parsed exactly like `isActive`.
+        if (array_key_exists('isReceiptPrinter', $body)) {
+            if (!is_bool($body['isReceiptPrinter'])) {
+                $errors['isReceiptPrinter'] = self::RECEIPT_INVALID;
+            } else {
+                $data['isReceiptPrinter'] = $body['isReceiptPrinter'];
+            }
+        }
+
+        // `is_utility_printer` is a FLAG another application reads: the shopping-lists app prints its list on the
+        // printers that carry it and `Admin\Predict` lists the same ones. `update_printer.twig` was its only editor
+        // and this sub-project retires that form, so without this key the column would be unwritable from anywhere
+        // and the shopping list's printer frozen in the database (spec 1.1). It is parsed exactly like `isActive`.
         if (array_key_exists('isUtilityPrinter', $body)) {
             if (!is_bool($body['isUtilityPrinter'])) {
                 $errors['isUtilityPrinter'] = self::UTILITY_INVALID;
@@ -102,7 +99,7 @@ final class PrinterInput
         }
 
         if (array_key_exists('printerAddress', $body)) {
-            // A non-string is reported, not blanked. `role`, `printerType` and `isActive` all refuse one, and
+            // A non-string is reported, not blanked. `printerType` and `isActive` both refuse one, and
             // blanking this key silently is the worse answer of the two anyway: it is how an SDP printer loses the
             // address the server pushes to while the save answers 200.
             if (!is_string($body['printerAddress'])) {
@@ -169,9 +166,9 @@ final class PrinterInput
     /**
      * A new printer from validated create data.
      *
-     * Active unless the body says otherwise, because a printer is added to be used; `kitchen` unless the body says
-     * otherwise, because it is the role the migration gave every existing printer and the one that means "prints
-     * the food it is routed".
+     * Active unless the body says otherwise, because a printer is added to be used. Neither the receipt flag nor the
+     * utility flag is on unless the body asks for it: both change what the device is given, and a new printer should
+     * not collect bills or shopping lists by default.
      */
     public static function create(array $data): Printer
     {
@@ -180,11 +177,10 @@ final class PrinterInput
         $printer->setIsActive($data['isActive'] ?? true);
         $printer->setPrinterType($data['printerType']);
         $printer->setPrinterAddress($data['printerAddress'] ?? '');
-        // Never written from a role, and off unless the body asks for it: the shopping-lists app picks its printer
-        // with this flag (ShoppingListsApp\UpdateShoppingList.php:57-58) and the live `Pass` is the one it finds. A
-        // role can no more create one than it can clear one; only the drawer's own toggle writes it.
+        // The shopping-lists app picks its printer with the utility flag (ShoppingListsApp\UpdateShoppingList.php:57-58)
+        // and the live `Pass` is the one it finds, so only the drawer's own toggle writes it.
+        $printer->setIsReceiptPrinter($data['isReceiptPrinter'] ?? false);
         $printer->setIsUtilityPrinter($data['isUtilityPrinter'] ?? false);
-        self::applyRole($printer, $data['role'] ?? PrinterRole::kitchen);
 
         return $printer;
     }
@@ -198,6 +194,11 @@ final class PrinterInput
         if (array_key_exists('isActive', $data)) {
             $printer->setIsActive($data['isActive']);
         }
+        // Each flag only when the body carries it: this endpoint takes PARTIAL bodies, so the live `Receipts` printer
+        // saved with `{isActive: false}` must come back with `is_receipt_printer` still true.
+        if (array_key_exists('isReceiptPrinter', $data)) {
+            $printer->setIsReceiptPrinter($data['isReceiptPrinter']);
+        }
         if (array_key_exists('isUtilityPrinter', $data)) {
             $printer->setIsUtilityPrinter($data['isUtilityPrinter']);
         }
@@ -207,29 +208,5 @@ final class PrinterInput
         if (array_key_exists('printerAddress', $data)) {
             $printer->setPrinterAddress($data['printerAddress']);
         }
-        // Only when the body asked for one: a body that says nothing about the role writes neither the column nor
-        // either boolean. This endpoint takes PARTIAL bodies, so the live `Receipts` printer saved with
-        // `{isActive: false}` must come back `bill` with `is_receipt_printer` still true -- a default applied here
-        // would demote it and clear the flag the orders app reads, with nothing on screen to say so.
-        if (array_key_exists('role', $data)) {
-            self::applyRole($printer, $data['role']);
-        }
-    }
-
-    /**
-     * The role, and the one boolean it is allowed to write.
-     *
-     * `role = bill` iff `is_receipt_printer`, in both directions, so the two can never disagree: `bill` sets the
-     * flag and every other role clears it. `is_utility_printer` is NEVER written from a role — see create().
-     *
-     * **The order of these two lines is load-bearing.** `Printer::setRole()` READS `isReceiptPrinter` to normalise
-     * what it stores, and that property is uninitialised on a bare `new Printer()`, so calling setRole() first
-     * throws on an uninitialised property exactly as getRole() does. The boolean goes first, and the drawer's field
-     * ordering follows from it.
-     */
-    private static function applyRole(Printer $printer, PrinterRole $role): void
-    {
-        $printer->setIsReceiptPrinter($role === PrinterRole::bill);
-        $printer->setRole($role);
     }
 }
