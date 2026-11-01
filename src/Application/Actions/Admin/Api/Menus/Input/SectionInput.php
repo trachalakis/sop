@@ -22,6 +22,15 @@ final class SectionInput
         }
         // `printerIds` is deliberately not read: on a section it is an output-only derived field (what the items
         // route to), so a client echoing a GET payload back is ignored like any unknown key rather than refused.
+        // `ownPrinterIds` is the section's own list, the one thing here that writes `menu_sections_printers`.
+        if (array_key_exists('ownPrinterIds', $body)) {
+            $ids = IdList::parse($body['ownPrinterIds']);
+            if ($ids === null) {
+                $errors['ownPrinterIds'] = 'Αναμενόταν λίστα εκτυπωτών';
+            } else {
+                $data['ownPrinterIds'] = $ids;
+            }
+        }
         if (array_key_exists('optionGroups', $body)) {
             $g = OptionGroupsInput::parse($body['optionGroups']);
             if ($g['error'] !== null) {

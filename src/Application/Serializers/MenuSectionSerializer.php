@@ -34,6 +34,17 @@ final class MenuSectionSerializer
                 $partial[] = $printer->getId();
             }
         }
+        // The section's OWN list, which is the other fact and has its own key: `ownPrinterIds` is what the category's
+        // drawer edits, and the default an item with no printers of its own inherits. It is not `printerIds` under
+        // a new spelling - the two are read from different tables and routinely disagree - and `printerIds` keeps
+        // meaning "what the items route to" because a shipped consumer reads it under that key. No extra query:
+        // MenuSectionsRepository::primeForMenu() already fetch-joins s.printers.
+        //
+        // Which items each figure counts: `itemCount` is EVERY item, archived included (it is what DeleteSection
+        // refuses on), while `printerIds` and `partialPrinterIds` are derived from the non-archived items only
+        // (SectionRouting::liveItems()). An archived item that names a printer is in the first number and not the others.
+        $own = $section->getPrinters()->toArray();
+        usort($own, fn ($a, $b) => [$a->getName(), $a->getId()] <=> [$b->getName(), $b->getId()]);
         return [
             'id' => $section->getId(),
             'menuId' => $section->getMenu()->getId(),
@@ -42,6 +53,7 @@ final class MenuSectionSerializer
             'translations' => $translations,
             'printerIds' => $printerIds,
             'partialPrinterIds' => $partial,
+            'ownPrinterIds' => array_map(fn ($printer) => $printer->getId(), $own),
             'optionGroups' => OptionGroupSerializer::collection($section->getOptionGroups()),
             'itemCount' => $section->getMenuItems()->count(),
         ];
