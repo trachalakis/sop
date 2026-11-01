@@ -247,7 +247,7 @@
 		                        	menuItem {
 		                        		id, isDrink, price, priceUnit, translations { name, language }, menuPosition,
 		                        		extras: allExtras { id, name, price },
-		                        		printers { id, name, printerAddress }
+		                        		printers: effectivePrinters { id, name, printerAddress }
 		                        	},
 		                        	orderEntryExtras { name, price },
 		                        	orderEntryCancellations { id, createdAt, cancellationReason }

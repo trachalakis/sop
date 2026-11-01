@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Application\GraphQl\Types;
 
 use Application\GraphQl\Resolvers\FieldResolver;
+use Domain\Repositories\MenuSectionsRepository;
 use Domain\Repositories\OrdersRepository;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
@@ -40,6 +41,13 @@ class OrderType extends ObjectType
 
     public function resolveType($rootValue, $args, $context, $info)
     {
-        return $context->get(OrdersRepository::class)->find($args['id']);
+        $order = $context->get(OrdersRepository::class)->find($args['id']);
+        if ($order !== null) {
+            // Every floor query now asks each entry's item for its effective printers, which reads the item's section's
+            // list when the item has none of its own. One query for all of them, instead of one per section.
+            $context->get(MenuSectionsRepository::class)->primePrintersForOrder($order);
+        }
+
+        return $order;
     }
 }

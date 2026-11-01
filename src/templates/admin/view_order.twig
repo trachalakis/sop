@@ -203,6 +203,7 @@
 				this.canvasCtx = document.getElementById('receipt-canvas').getContext('2d');
 				const id = new URLSearchParams(window.location.search).get('id');
 
+				// Inert: this page prints through ReceiptBuilder, which has no printer logic, so this list routes nothing. Aliased to match the live queries.
 				axios.post('/admin/graph-ql', `{
 					order (id: ${id}) {
 						id, uuid
@@ -212,7 +213,7 @@
 							createdAt, notes
 							orderEntries {
 								id, discount, timing, family, quantity, notes, menuItemPrice, weight, isPaid
-								menuItem { id, price, translations { name, language, languageId }, printers { id, name, printerAddress } },
+								menuItem { id, price, translations { name, language, languageId }, printers: effectivePrinters { id, name, printerAddress } },
 								orderEntryExtras { name, price },
 								orderEntryCancellations { id, createdAt, cancellationReason }
 							}

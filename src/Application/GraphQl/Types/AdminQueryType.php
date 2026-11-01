@@ -46,10 +46,7 @@ class AdminQueryType extends ObjectType
                         if ($menu != null) {
                             return $context
                                 ->get(MenuSectionsRepository::class)
-                                ->findBy(
-                                    ['isActive' => true, 'menu' => $menu], 
-                                    ['position' => 'asc']
-                                );
+                                ->findActiveWithPrinters($menu);
                         } else {
                             return [];
                         }

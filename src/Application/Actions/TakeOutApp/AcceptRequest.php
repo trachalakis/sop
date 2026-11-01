@@ -112,7 +112,9 @@ final class AcceptRequest
             }
 
             $printers = [];
-            foreach ($menuItem->getPrinters() as $printer) {
+            // The effective list, as the GraphQL queries now publish it under this same key: the item's own printers,
+            // or its category's when it has none. getPrinters() would ignore the category's default at print time.
+            foreach ($menuItem->getEffectivePrinters() as $printer) {
                 // String id to match the GraphQL `ID` type the client compares against
                 // (receipt-canvas does a strict `p.id === printer.id`)
                 $printers[] = ['id' => (string) $printer->getId()];
