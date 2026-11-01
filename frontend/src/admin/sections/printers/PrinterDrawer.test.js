@@ -125,6 +125,36 @@ describe('PrinterDrawer', () => {
     expect(onSave.mock.calls[0][1]).toMatchObject({ role: 'bill', isUtilityPrinter: true })
   })
 
+  /**
+   * What parking a printer actually stops, and the one thing it does not.
+   *
+   * **Three** readers filter `isActive`, not one: the GraphQL `printers` query the waiter apps read, the shopping
+   * list (`UpdateShoppingList.php:27`) and the predictions (`Predict.php:55`). The first version of this hint said
+   * an inactive printer "accepts no new prints", which was false of the test page; naming only order tickets fixed
+   * that and under-claimed the other two — and it contradicted the Λίστες αγορών row three lines below, which
+   * promised those lists print here whatever the toggle above says. A parked utility printer made both sentences
+   * wrong at once.
+   *
+   * Asserted as literal substrings rather than against the catalogue, which is the only way copy can be pinned:
+   * comparing a message to itself passes whatever it says.
+   */
+  it('says everything parking a printer stops, and keeps the lists row from contradicting it', () => {
+    const w = mountDrawer({ isActive: true, isUtilityPrinter: true })
+    const active = w.find('[data-field="active"]').text()
+
+    expect(active).toMatch(/δελτία παραγγελιών/)
+    expect(active).toMatch(/λίστες αγορών/)
+    expect(active).toMatch(/προβλέψεις/)
+    // The exception, which has to be named: `Actions\Sdp` never checks `is_active`, so the always-enabled Print
+    // test page button on this printer's card queues a job the device will collect and print.
+    expect(active).toMatch(/σελίδα δοκιμής/)
+    // And it no longer claims nothing is sent at all, which was false of exactly that page.
+    expect(active).not.toMatch(/δεν δέχεται νέες εκτυπώσεις/)
+
+    // The row below is conditional on the toggle above, so the two cannot both be read as true of a parked one.
+    expect(w.find('[data-field="utility"]').text()).toMatch(/όσο είναι ενεργός/)
+  })
+
   it('offers the three roles and the two connection types', () => {
     const w = mountDrawer()
     expect(w.findAll('[data-field="role"] .bo-radio-card__title').map((r) => r.text()))

@@ -853,15 +853,19 @@ final class PrintersWriteApiTest extends ApiTestCase
         $alsoMine = $this->job($base . '%')->getId();
         $farNeighbour = $this->job($base . 'XYZ')->getId();
 
-        // Read off the fixture rather than from intent: `_2` really is a LIKE pattern that matches `12`, which is
-        // what makes the mutant inflate the count rather than merely differ from it.
+        // Read off the database rather than from intent: the OLD NAME, used as a LIKE pattern, matches two jobs --
+        // its own and the neighbour's. That is what makes the mutant inflate the count rather than merely differ
+        // from it, and it is the whole premise of this test.
+        //
+        // The pattern has to be the old name for this to say anything. `LIKE '<neighbour literal>'` carries no
+        // wildcard at all, so it is `=` in disguise and would only have established "one job carries that name".
         $this->assertSame(
-            1,
+            2,
             (int) $this->em->getConnection()->fetchOne(
                 'SELECT COUNT(*) FROM print_jobs WHERE printer LIKE ?',
-                [$base . '12']
+                [$base . '_2']
             ),
-            'premise: one job carries the neighbour\'s name'
+            'premise: the old name IS a pattern, and it matches the neighbour as well as its own job'
         );
 
         $renamedUnderscore = $this->label();

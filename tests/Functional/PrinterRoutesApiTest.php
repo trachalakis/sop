@@ -672,10 +672,14 @@ final class PrinterRoutesApiTest extends ApiTestCase
         $this->assertSame($section->getId(), $payload['sectionId']);
         $this->assertSame(2, $payload['items'], 'two items were written: the archived one is not one of them');
         $this->assertSame(1, $payload['archivedSkipped']);
-        // The row's own count, carried by the answer as well as by the list, so the redrawn row can still say what
-        // the NEXT click on it would cost. `RouteMatrix::row(...) + $counts` is an array union and `+` keeps the
-        // left operand's value for a shared key, which is why this one is not also called `items`.
-        $this->assertSame(2, $payload['itemCount'], 'the row the matrix will now draw knows its write set');
+        // The row's own count, carried by the answer as well as by the list. That is what lets the REDRAWN row say
+        // what the next click on it would cost -- but only the server half is this test's business: whether the
+        // client keeps the number through `replace()` is pinned in Vitest ("still knows the row's item count after
+        // a write to that row"), because it was dropped there once and nothing here could see it.
+        //
+        // `RouteMatrix::row(...) + $counts` is an array union and `+` keeps the left operand's value for a shared
+        // key, which is why this one is not also called `items`.
+        $this->assertSame(2, $payload['itemCount'], 'the answer carries the row\'s write set');
         $this->assertSame([$kitchen->getId()], $this->itemRoutes($live));
         $this->assertSame([$kitchen->getId()], $this->itemRoutes($inactive), 'an inactive item is routed: it is not archived');
         $this->assertSame([], $this->itemRoutes($gone));

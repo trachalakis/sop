@@ -116,7 +116,13 @@ final class RouteMatrix
      * Spelled `itemCount` and not `items` because a write's answer is this row PLUS its counts
      * (`UpdateRoute`: `RouteMatrix::row(...) + $counts`), and `+` on two arrays keeps the left operand's value for a
      * shared key. The two numbers are equal by construction today, which is exactly why a collision here would
-     * never be noticed, and `items` already means "how many items this write touched".
+     * never be noticed -- **no test can catch it**, since a shadowing `items` would hold the same value, so this
+     * name is the only defence -- and `items` already means "how many items this write touched".
+     *
+     * The client half has to keep it too, and that is pinned on the other side of the wire:
+     * `RoutingMatrix.vue`'s `replace()` copies `itemCount` out of a write's answer, under the Vitest case *"still
+     * knows the row's item count after a write to that row"*. Dropping it there left the SECOND destructive click
+     * on a row confirming with no number, which nothing else on the page would have shown.
      *
      * @param Printer[] $columns
      * @param array<int, string> $states by printer id, from CategoryRouting::statesOf()

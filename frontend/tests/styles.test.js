@@ -219,11 +219,20 @@ describe('design system css', () => {
    * The other half of that grep, in the file it did not cover: a Printers **template** that wears another section's
    * class is the same coupling as a Printers rule that redefines one, and 1450 tests were green either way.
    *
-   * `.bo-role-form*` is the Staff page's role add/edit form (`sections/staff/RolesPanel.vue`). The Printers drawer
-   * borrowed it for its role fieldset; it renders plausibly, which is exactly why nothing noticed. So: the Printers
-   * section names no class of another section's namespace, and the one it needed has its own.
+   * Two real borrows, of two different shapes:
+   *
+   *  - `.bo-role-form*` is the Staff page's role add/edit form (`sections/staff/RolesPanel.vue`), and the drawer
+   *    wore it on its role fieldset. A list of **namespaces** catches that one.
+   *  - `.bo-drawer__refusal` is the Staff page's too — its only rule is declared inside the Staff block for
+   *    `PersonDrawer.vue`, and `BoDrawer.vue` names it nowhere — but it reads as a class of the shared BoDrawer,
+   *    so no namespace list could ever catch it. It is listed below by its own full name, which is the only way.
+   *
+   * **This is not every namespace in `components.css`,** and the list is not pretending to be: it is the
+   * section-owned prefixes plus the specific names known to have been borrowed. Shared design-system classes
+   * (`bo-card`, `bo-row`, `bo-drawer`, `bo-field`, …) are deliberately absent, because this page is meant to use
+   * them.
    */
-  it('keeps the Printers section out of other sections\' class namespaces', () => {
+  it('keeps the Printers templates off the section-owned classes listed here', () => {
     const css = read('components.css')
     // Comments stripped FIRST, exactly as `PrinterRoleMigrationTest` strips them before its own grep: a docblock
     // that explains which class was borrowed and why must not be the thing that fails the assertion.
@@ -234,24 +243,44 @@ describe('design system css', () => {
       .replace(/\/\*[\s\S]*?\*\//g, ' ')
       .replace(/^[ \t]*\/\/.*$/gm, ' ')
 
-    // The namespaces the eight earlier sections own in `components.css`. Any of them in a Printers template is a
-    // borrowed style, and a restyle of that section then silently moves this page.
     const owners = [
-      'bo-role-form', 'bo-role-grid', 'bo-role-line', 'bo-roles', 'bo-people', 'bo-matrix',
-      'bo-lang', 'bo-strings', 'bo-recipes', 'bo-recipe-list', 'bo-recipe-row', 'bo-ing', 'bo-cost-card',
-      'bo-hours', 'bo-rep-wd', 'bo-reports-bar', 'bo-supplier-card', 'bo-cats',
+      // Staff
+      'bo-role-form', 'bo-role-grid', 'bo-role-line', 'bo-roles', 'bo-people', 'bo-matrix', 'bo-avatar',
+      'bo-pin', 'bo-scope', 'bo-table--people', 'bo-drawer__refusal',
+      // Languages
+      'bo-lang', 'bo-strings', 'bo-table--languages', 'bo-table--strings',
+      // Recipes
+      'bo-recipes', 'bo-recipe-list', 'bo-recipe-row', 'bo-ing', 'bo-cost-card', 'bo-table--ingredients',
+      'bo-editor', 'bo-qty',
+      // Reports
+      'bo-hours', 'bo-kpi', 'bo-rep-banner', 'bo-rep-body', 'bo-rep-cancels', 'bo-rep-cats', 'bo-rep-note',
+      'bo-rep-open', 'bo-rep-page', 'bo-rep-pair', 'bo-rep-panel', 'bo-rep-waiters', 'bo-rep-wd',
+      'bo-reports-bar',
+      // Supplies
+      'bo-supplier-card', 'bo-pack-qty', 'bo-pack-unit', 'bo-day-chips', 'bo-table--suppliers',
+      'bo-table--supplies', 'bo-apply-box',
+      // Menus
+      'bo-cats', 'bo-bulkbar', 'bo-group-card', 'bo-table--items', 'bo-col-active', 'bo-col-cost',
+      'bo-col-options', 'bo-col-stock', 'bo-reorder',
+      // Tables
+      'bo-table--tables', 'bo-target', 'bo-picker',
     ]
     for (const owner of owners) {
       // Read back off the stylesheet: a name nothing declares could not couple two sections, so the list has to be
       // true of the CSS before it can be true of the templates.
-      expect(css, `${owner} is not a declared namespace`).toContain(`.${owner}`)
+      expect(css, `${owner} is not a declared class`).toContain(`.${owner}`)
       expect(printers, `borrows .${owner}`).not.toContain(owner)
     }
 
-    // And the class the role fieldset uses instead is declared, once, with the reset a <fieldset> needs.
-    const own = [...css.matchAll(/\.bo-printer__role-form\s*\{([^}]*)\}/g)]
-    expect(own).toHaveLength(1)
-    expect(own[0][1]).toMatch(/border:\s*0/)
+    // And the two classes this page uses instead are declared, once each: the fieldset with the reset a <fieldset>
+    // needs, the refusal with the full-row stretch that keeps it from being squeezed between the footer buttons.
+    const fieldset = [...css.matchAll(/\.bo-printer__role-form\s*\{([^}]*)\}/g)]
+    expect(fieldset).toHaveLength(1)
+    expect(fieldset[0][1]).toMatch(/border:\s*0/)
+
+    const refusal = [...css.matchAll(/\.bo-drawer__footer \.bo-printer__refusal\s*\{([^}]*)\}/g)]
+    expect(refusal).toHaveLength(1)
+    expect(refusal[0][1]).toMatch(/flex:\s*1 0 100%/)
   })
 
   describe('the sales-by-hour card', () => {

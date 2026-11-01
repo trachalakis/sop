@@ -112,6 +112,18 @@ describe('PrinterCard', () => {
     }
   })
 
+  // The same three stops and the same exception as the drawer's Active hint, said on the card. A parked printer
+  // is not merely "sending nothing": the test page button two rows down still queues a job `Sdp` will serve.
+  it('says what a parked printer stops, and that the test page is not one of those things', () => {
+    const note = mountCard({ health: 'inactive', isActive: false }).find('[data-test="note"]').text()
+
+    expect(note).toMatch(/δελτία παραγγελιών/)
+    expect(note).toMatch(/λίστες αγορών/)
+    expect(note).toMatch(/προβλέψεις/)
+    expect(note).toMatch(/σελίδα δοκιμής/)
+    expect(note).not.toMatch(/δεν του στέλνεται τίποτα/)
+  })
+
   it('leaves a healthy printer without a note, and keeps the device\'s warning when it has one', () => {
     expect(mountCard().find('[data-test="note"]').exists()).toBe(false)
     expect(mountCard({ lastStatus: 'WARNING', lastError: 'Λίγο χαρτί' }).find('[data-test="note"]').text()).toContain('Λίγο χαρτί')

@@ -811,6 +811,9 @@
 /* The drawer's role fieldset. It borrowed `.bo-role-form`, which is the STAFF page's role add/edit form, so a
    restyle two sub-projects away silently moved this drawer. Same declarations, own name. */
 .bo-printer__role-form { display: flex; flex-direction: column; gap: 12px; padding: 12px; margin-bottom: 8px; border: 0; border-radius: var(--bo-radius-btn); background: var(--bo-bg); }
+/* The drawer's footer refusal takes its own row above the buttons. It wore `.bo-drawer__refusal`, which reads as a
+   BoDrawer class but is declared in the Staff block for `PersonDrawer.vue` and named nowhere in `BoDrawer.vue`. */
+.bo-drawer__footer .bo-printer__refusal { flex: 1 0 100%; }
 
 /* The routing matrix (spec 1.5). The grid is one column for the category plus one per printer, driven by
    --bo-matrix-cols so the header and every row cannot fall out of step. A cell is a BUTTON and never a checkbox:

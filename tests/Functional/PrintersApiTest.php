@@ -486,8 +486,12 @@ final class PrintersApiTest extends ApiTestCase
      * the route and reported `clearedRoutes: 1`. A destructive confirmation must not misstate the cost in either
      * direction, so the count is published beside the names rather than inferred from them.
      *
-     * The bill printer and the kitchen printer are routed to DIFFERENT numbers of categories here: with both on one
-     * a count read off the wrong printer would pass.
+     * **The bill printer routes TWO categories**, which is what makes this fixture able to fail. Its `routeNames` is
+     * one fixed string whatever it routes, so with one routed category `count($routes)` and
+     * `count(routeNames(...))` are the same number and a reader that counted the copy would pass -- the populations
+     * would coincide on exactly the predicate under test. Two categories against one bill line separates them.
+     *
+     * The three printers are routed to three different numbers, so a count read off the wrong printer fails too.
      */
     public function test_the_route_count_counts_categories_for_every_role(): void
     {
@@ -495,17 +499,18 @@ final class PrintersApiTest extends ApiTestCase
         $kitchen = $this->printer();
         $unrouted = $this->printer(role: PrinterRole::bar);
         $this->section('Ψητά ' . bin2hex(random_bytes(2)), printers: [$bill, $kitchen]);
-        $this->section('Σαλάτες ' . bin2hex(random_bytes(2)), printers: [$kitchen], position: 2);
+        $this->section('Σαλάτες ' . bin2hex(random_bytes(2)), printers: [$bill], position: 2);
 
         $rows = $this->rows();
 
-        $this->assertSame(1, $rows[$bill->getName()]['routeCount'], 'the bill printer routes one real category');
-        $this->assertSame(
-            [PrinterSerializer::BILL_ROUTE_LABEL],
+        $this->assertSame(2, $rows[$bill->getName()]['routeCount'], 'the bill printer routes two real categories');
+        $this->assertCount(
+            1,
             $rows[$bill->getName()]['routeNames'],
-            'premise: its names line is copy, so the count cannot be read off it'
+            'premise: its names line is ONE string whatever it routes, so the count cannot be read off it'
         );
-        $this->assertSame(2, $rows[$kitchen->getName()]['routeCount']);
+        $this->assertSame([PrinterSerializer::BILL_ROUTE_LABEL], $rows[$bill->getName()]['routeNames']);
+        $this->assertSame(1, $rows[$kitchen->getName()]['routeCount']);
         $this->assertSame(0, $rows[$unrouted->getName()]['routeCount']);
     }
 

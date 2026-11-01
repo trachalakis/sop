@@ -775,7 +775,7 @@ export default {
     note: {
       neverSeen: 'Δεν έχει επικοινωνήσει ποτέ με τον διακομιστή.',
       notSeen: 'Τελευταία επικοινωνία: {when}.',
-      inactive: 'Είναι απενεργοποιημένος, οπότε δεν του στέλνονται δελτία παραγγελιών — η σελίδα δοκιμής όμως μπαίνει στην ουρά κανονικά.',
+      inactive: 'Είναι απενεργοποιημένος: δεν του στέλνονται δελτία παραγγελιών, λίστες αγορών ή προβλέψεις — η σελίδα δοκιμής όμως μπαίνει στην ουρά κανονικά.',
       // Only when the server is keyed AND the printer has never polled: a key missing from one device's two URLs
       // makes that printer read dead for ever and every test page for it sit queued, which nothing else here can
       // tell apart from a real outage.
@@ -890,13 +890,21 @@ export default {
       name: 'Όνομα',
       nameHint: 'Το ίδιο όνομα πρέπει να είναι ρυθμισμένο στη συσκευή ως SDP ID.',
       active: 'Ενεργός',
-      // Order tickets really do stop: the GraphQL `printers` query the waiter apps read filters `isActive`. The
-      // test page does NOT -- `Actions\Sdp` never checks the flag -- so the sentence used to say "accepts no new
-      // prints" three lines above a Print test page button that queues one the device will collect and print.
-      activeHint: 'Ένας ανενεργός εκτυπωτής κρατά το ιστορικό του και δεν παίρνει δελτία παραγγελιών. Η σελίδα δοκιμής μπαίνει κανονικά στην ουρά και θα τυπωθεί αν η συσκευή τη ζητήσει.',
-      // The one flag another application reads and this drawer is now the only editor of.
+      // Everything parking a printer stops, and the one thing it does not.
+      //
+      // THREE readers filter `isActive`, not one: the GraphQL `printers` query the waiter apps read
+      // (`AdminQueryType.php:71`), the shopping list (`UpdateShoppingList.php:27`) and the predictions
+      // (`Predict.php:55`). Naming only order tickets under-claims, which is the same defect as the "accepts no
+      // new prints" this replaced, in the other direction -- and it contradicted the Λίστες αγορών row three
+      // lines below, which used to promise those lists print here whatever the flag above says.
+      //
+      // The test page is the exception and has to be named: `Actions\Sdp` never checks `is_active`, so the
+      // always-enabled Print test page button on this printer's card queues a job the device will collect.
+      activeHint: 'Ένας ανενεργός εκτυπωτής κρατά το ιστορικό του, αλλά δεν του στέλνεται τίποτα: ούτε δελτία παραγγελιών, ούτε λίστες αγορών ή προβλέψεις. Μόνο η σελίδα δοκιμής μπαίνει κανονικά στην ουρά και θα τυπωθεί αν η συσκευή τη ζητήσει.',
+      // The one flag another application reads and this drawer is now the only editor of. "Όσο είναι ενεργός",
+      // because the readers of the flag filter `isActive` too and the toggle above can switch this off.
       utility: 'Λίστες αγορών',
-      utilityHint: 'Οι λίστες αγορών και οι προβλέψεις τυπώνονται σε αυτόν τον εκτυπωτή. Είναι ξεχωριστή ρύθμιση από τον ρόλο: ο ρόλος δεν τη γράφει ποτέ.',
+      utilityHint: 'Οι λίστες αγορών και οι προβλέψεις τυπώνονται σε αυτόν τον εκτυπωτή, όσο είναι ενεργός. Είναι ξεχωριστή ρύθμιση από τον ρόλο: ο ρόλος δεν τη γράφει ποτέ.',
       type: 'Τύπος σύνδεσης',
       types: { server_direct_print: 'Server Direct Print', cloud_prnt: 'CloudPRNT' },
       typeNote: {

@@ -208,10 +208,23 @@ async function write(sectionId, printerId) {
   }
 }
 
-/** The row the database now reports, in place of the one that was there. */
+/**
+ * The row the database now reports, in place of the one that was there.
+ *
+ * `itemCount` is carried over with the rest of it. It was dropped here at first, which cost nothing visible and
+ * exactly one thing: after the first write to a row, the next click that CLEARS a column on it showed the
+ * confirmation with no number in it, because the one source of that number is the row. Rebuilt field by field
+ * rather than spread, so a field the server adds has to be thought about here -- which is the same property that
+ * lost this one.
+ */
 function replace(answer) {
   rows.value = rows.value.map((r) => (r.sectionId === answer.sectionId
-    ? { sectionId: answer.sectionId, name: answer.name, cells: (answer.cells || []).map((c) => ({ ...c })) }
+    ? {
+      sectionId: answer.sectionId,
+      name: answer.name,
+      itemCount: answer.itemCount,
+      cells: (answer.cells || []).map((c) => ({ ...c })),
+    }
     : r))
 }
 

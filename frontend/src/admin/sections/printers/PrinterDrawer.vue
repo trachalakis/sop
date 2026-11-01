@@ -233,7 +233,11 @@ async function confirmRemove() {
     </div>
 
     <template #footer>
-      <span v-if="refusal" class="bo-drawer__refusal bo-error" data-test="refusal">{{ refusal }}</span>
+      <!-- `.bo-printer__refusal`, not `.bo-drawer__refusal`: that one looks like a BoDrawer class and is not. Its
+           only rule lives in the Staff block, put there for `sections/staff/PersonDrawer.vue`, and `BoDrawer.vue`
+           never names it -- so it is a Staff class squatting in a shared component's prefix, which is why no list
+           of section namespaces could have caught the borrow. -->
+      <span v-if="refusal" class="bo-printer__refusal bo-error" data-test="refusal">{{ refusal }}</span>
       <span class="bo-drawer__footer-hint" />
       <button type="button" class="bo-btn bo-btn--outline" data-test="cancel" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button type="button" class="bo-btn bo-btn--primary" data-test="save" :disabled="busy || name === ''" @click="submit">

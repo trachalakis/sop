@@ -71,8 +71,22 @@ const cellsOf = (w, sectionId) => row(w, sectionId).findAll('[data-test="cell"]'
  * A cell click, carried through the confirmation when the click raises one.
  *
  * Two kinds of click now ask first: one that REMOVES a category's route (ruling 36's own ordering — an extra ticket
- * is noise, a missing one is food nobody cooks) and one that would flatten a partial sibling. The dialog itself is
- * pinned by the tests named after it; everywhere else the question is what the PUT carries, so this answers it.
+ * is noise, a missing one is food nobody cooks) and one that would flatten a partial sibling. Everywhere else the
+ * question is what the PUT carries, so this answers it.
+ *
+ * **Four tests below must never be rewritten to use this helper**, because they are the only thing standing
+ * between the guard and its own absence. Removing `clearing` from `click()`'s condition reddens exactly these:
+ *
+ *   - *asks before a click stops a category printing, and names the category, the printer and the items*
+ *   - *deletes nothing when that question is dismissed*
+ *   - *counts one item in the singular, and says nothing about items a row has none of*
+ *   - *still knows the row's item count after a write to that row* (its second click is a clearing one)
+ *
+ * The realistic way the guard dies is not someone deleting it past three red tests. It is someone editing
+ * `click()` and then adjusting every test in this file together — which is exactly the move that produced this
+ * helper. If a change makes one of those three awkward, the change is wrong, not the test. (*says both when a
+ * click both clears a column and sweeps a partial one* is NOT on that list: its row has a partial sibling, so the
+ * additive branch would raise the modal anyway and it survives the guard's removal.)
  */
 async function press(w, sectionId, index) {
   await cellsOf(w, sectionId)[index].trigger('click')
@@ -309,6 +323,14 @@ describe('RoutingMatrix', () => {
     await cellsOf(w, 20)[2].trigger('click')
     expect(api.put).not.toHaveBeenCalled()
     expect(w.find('[data-test="sweep-warning"]').text()).toContain('Μπαρ')
+    // The additive dialog's own words. Asserted here as well as on the destructive one, because a swap of the two
+    // labels is only visible from both sides: each alone passes with whichever label it was given.
+    expect(w.find('.bo-modal__title').text()).toBe(copy.sweep.title)
+    expect(w.find('[data-test="sweep-confirm"]').text()).toBe(copy.sweep.yes)
+    expect(w.find('[data-test="sweep-confirm"]').text()).not.toBe(copy.clear.yes)
+    expect(w.find('[data-test="sweep-confirm"]').classes()).toContain('bo-btn--primary')
+    // Nothing is being cleared: Pass is `none` on this row, so this click only adds.
+    expect(w.find('[data-test="clear-warning"]').exists()).toBe(false)
 
     api.put.mockResolvedValue(written(20, 'Επιδόρπια', cells('all', 'all', 'all')))
     await w.find('[data-test="sweep-confirm"]').trigger('click')
@@ -364,12 +386,41 @@ describe('RoutingMatrix', () => {
     // Nothing is being swept: no sibling of this row is partial.
     expect(w.find('[data-test="sweep-warning"]').exists()).toBe(false)
 
+    // **The words on the button, not only its colour.** On a destructive dialog the words ARE the control: the two
+    // labels could be swapped and every other assertion in this file would still pass, and the owner would click
+    // «Συνέχεια» believing they had agreed to the additive thing.
+    expect(w.find('.bo-modal__title').text()).toBe(copy.clear.title)
+    expect(w.find('[data-test="sweep-confirm"]').text()).toBe(copy.clear.yes)
+    expect(w.find('[data-test="sweep-confirm"]').text()).not.toBe(copy.sweep.yes)
+    expect(w.find('[data-test="sweep-confirm"]').classes()).toContain('bo-btn--danger')
+
     api.put.mockResolvedValue(written(50, 'Ψητά', cells('none', 'all', 'all')))
     await w.find('[data-test="sweep-confirm"]').trigger('click')
     await flushPromises()
 
     expect(api.put).toHaveBeenCalledWith('/admin/api/printer-routes/50', { printerIds: [2, 3], columnIds: [1, 2, 3] })
     expect(cellsOf(w, 50)[0].attributes('data-state')).toBe('none')
+  })
+
+  /**
+   * The count survives a write to the same row.
+   *
+   * `replace()` rebuilds the row from the PUT's answer, and `itemCount` was not among the fields it copied: the
+   * server published the number, the client dropped it, and the SECOND destructive click on a row showed the
+   * confirmation with no number at all. Nothing else on this page would have shown it — the cells were right, the
+   * toast was right, and only the dialog was quietly poorer.
+   */
+  it('still knows the row\'s item count after a write to that row', async () => {
+    const w = await mountMatrix()
+
+    // Write once: turn Μπαρ on for Σαλάτες, which is additive and asks nothing.
+    api.put.mockResolvedValue(written(10, 'Σαλάτες', cells('all', 'all', 'none'), { itemCount: 9 }))
+    await press(w, 10, 1)
+
+    // Now clear a column on the row that was just rewritten. The number comes from the ANSWER, which is why it is
+    // 9 here and 7 in the payload the grid was first drawn from.
+    await cellsOf(w, 10)[0].trigger('click')
+    expect(w.find('[data-test="clear-items"]').text()).toBe('9 προϊόντα χάνουν αυτή τη δρομολόγηση.')
   })
 
   it('deletes nothing when that question is dismissed', async () => {
@@ -409,7 +460,10 @@ describe('RoutingMatrix', () => {
     expect(w.find('[data-test="clear-warning"]').text()).toContain('Επιδόρπια')
     expect(w.find('[data-test="clear-items"]').text()).toBe('11 προϊόντα χάνουν αυτή τη δρομολόγηση.')
     expect(w.find('[data-test="sweep-warning"]').text()).toContain('Μπαρ')
+    // Both costs in one dialog, and the destructive words win: that is the loss the owner has least chance of
+    // noticing afterwards.
     expect(w.find('.bo-modal__title').text()).toBe(copy.clear.title)
+    expect(w.find('[data-test="sweep-confirm"]').text()).toBe(copy.clear.yes)
     expect(w.find('[data-test="sweep-confirm"]').classes()).toContain('bo-btn--danger')
 
     api.put.mockResolvedValue(written(20, 'Επιδόρπια', cells('none', 'all', 'none')))
