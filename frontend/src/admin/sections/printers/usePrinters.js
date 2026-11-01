@@ -2,7 +2,7 @@ import { ref, computed } from 'vue'
 import { t, plural } from '../../lib/i18n.js'
 import { useToast } from '../../lib/toast.js'
 import { useUrlState } from '../../lib/urlState.js'
-import { errorMessage } from '../../lib/errors.js'
+import { errorMessage, refusalMessage } from '../../lib/errors.js'
 import {
   createPrinter,
   discardJobs,
@@ -103,14 +103,13 @@ export function usePrinters(props) {
   /**
    * A refusal, reported where it belongs: beside the control for the expected ones, in a toast for the rest.
    *
-   * The SERVER'S OWN SENTENCE where it sent one, and `errorMessage()` only as the fallback. That order matters for
-   * the 409 that refuses a delete: its body carries the queue counts in `fields` ("pending": "3"), and
-   * `errorMessage()` prefers a field over the message — so the drawer would have shown the owner the word "3" where
-   * the sentence naming both counts and the queue belongs.
+   * The SERVER'S OWN SENTENCE where it sent one, and `errorMessage()` only as the fallback — `refusalMessage()`,
+   * which the routing matrix shares. That order matters for the 409 that refuses a delete: its body carries the
+   * queue counts in `fields` ("pending": "3"), and `errorMessage()` prefers a field over the message — so the
+   * drawer would have shown the owner the word "3" where the sentence naming both counts and the queue belongs.
    */
   function refused(e) {
-    const own = e && typeof e.message === 'string' ? e.message : ''
-    const message = own !== '' ? own : errorMessage(e)
+    const message = refusalMessage(e)
     if (!EXPECTED.has(e && e.status)) show(message)
 
     return { ok: false, status: (e && e.status) || 0, message, fields: (e && e.fields) || {} }

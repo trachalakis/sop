@@ -734,6 +734,7 @@ export default {
   printers: {
     title: 'Εκτυπωτές',
     intro: 'Κάθε εκτυπωτής στον οποίο μπορεί να στείλει η εφαρμογή.',
+    tabs: { printers: 'Εκτυπωτές', routing: 'Πού τυπώνεται κάθε κατηγορία' },
     add: 'Προσθήκη εκτυπωτή',
     refresh: 'Ανανέωση',
     empty: 'Δεν έχει καταγραφεί κανένας εκτυπωτής ακόμη.',
@@ -803,6 +804,68 @@ export default {
       requeuedNone: 'Καμία εκτύπωση δεν ήταν αρκετά πρόσφατη για να ξαναμπεί στην ουρά.',
       discarded: { one: '{n} εκτύπωση απορρίφθηκε', other: '{n} εκτυπώσεις απορρίφθηκαν' },
       discardedNone: 'Δεν υπήρχε καμία εκτύπωση για απόρριψη.',
+    },
+    /**
+     * The routing matrix (spec 1.5). Three things in here are load-bearing rather than decorative:
+     *
+     *  - `cell.some` is a sentence and not a tick, because a partial cell is a per-item pattern. 9 of the 144 live
+     *    cells are partial and a checkbox would rewrite them on the first click.
+     *  - `applyAll.confirmBody` says the copy **deletes** routing. Copying a `none` cell clears the target, so this
+     *    is not a merge, and a confirmation that did not say so would be the destructive click's only warning.
+     *  - `toast.*` say **ενημερώθηκαν**, never άλλαξαν: the endpoints count what was WRITTEN, not what changed.
+     *
+     * `reason.*` are keyed by the machine keys `ApplyToAllMenus` publishes, which carries no copy of its own. Each
+     * one names its own remedy, because the three ask different things of the owner: route the items individually,
+     * decide which pattern wins, or rename one of two namesakes.
+     */
+    routing: {
+      intro: 'Όταν στέλνεται μια παραγγελία, το δελτίο κάθε προϊόντος πηγαίνει στους εκτυπωτές της κατηγορίας του. Μια κατηγορία μπορεί να τυπώνεται σε περισσότερα από ένα σημεία.',
+      menuLabel: 'Μενού',
+      category: 'Κατηγορία',
+      nowhere: 'Δεν τυπώνεται πουθενά',
+      noMenus: 'Δεν υπάρχει κανένα μενού, οπότε δεν υπάρχει καμία κατηγορία να δρομολογηθεί.',
+      noColumns: 'Δεν υπάρχει ενεργός εκτυπωτής δελτίων, οπότε δεν υπάρχει τίποτα να δρομολογηθεί.',
+      noRows: 'Αυτό το μενού δεν έχει κατηγορίες.',
+      offline: 'Αυτός ο εκτυπωτής δεν έχει επικοινωνήσει',
+      cell: {
+        all: 'Τυπώνεται',
+        // A real third state. "Μερικά" is the whole point: it is not a half-ticked box, it is a per-item pattern.
+        some: 'Μερικά προϊόντα',
+        none: 'Δεν τυπώνεται',
+        // Inert: a vacuous «τυπώνεται παντού» would be a lie about a category with nothing in it.
+        empty: 'Χωρίς προϊόντα',
+      },
+      cellAria: '«{category}» στον «{printer}»',
+      toast: {
+        saved: '«{name}» · {items}',
+        items: { one: '1 προϊόν ενημερώθηκε', other: '{n} προϊόντα ενημερώθηκαν' },
+        // The write set is the non-archived items, so an archived one keeps the routing it had.
+        archived: { one: '1 αρχειοθετημένο προϊόν έμεινε ως ήταν', other: '{n} αρχειοθετημένα προϊόντα έμειναν ως ήταν' },
+        applied: '{sections} · {items}',
+        sections: { one: '1 κατηγορία ενημερώθηκε', other: '{n} κατηγορίες ενημερώθηκαν' },
+        nothing: 'Καμία κατηγορία δεν ενημερώθηκε.',
+      },
+      // A write applies ONE set to the whole category, so touching any cell of a row flattens every partial cell in
+      // it. That is the API's shape and not a choice; what is a choice is saying so before it happens.
+      sweep: {
+        title: 'Θα αλλάξει και άλλη στήλη',
+        body: 'Η δρομολόγηση γράφεται για όλη την κατηγορία μαζί. Στη στήλη {columns} τυπώνονται τώρα μερικά μόνο προϊόντα αυτής της κατηγορίας· μετά από αυτό θα τυπώνονται όλα, και το μοτίβο ανά προϊόν χάνεται.',
+        yes: 'Συνέχεια',
+      },
+      applyAll: {
+        button: 'Χρήση αυτής της δρομολόγησης σε όλα τα μενού (κατά όνομα κατηγορίας)',
+        confirmTitle: 'Εφαρμογή σε όλα τα μενού;',
+        confirmBody: 'Κάθε κατηγορία με το ίδιο όνομα στα άλλα μενού παίρνει τη δρομολόγηση που έχει εδώ. Αυτό σβήνει δρομολογήσεις: όπου εδώ η κατηγορία δεν τυπώνεται σε έναν εκτυπωτή, θα πάψει να τυπώνεται σε αυτόν και στα άλλα μενού. Δεν είναι συγχώνευση.',
+        confirmHint: 'Οι κατηγορίες που τυπώνονται μόνο σε μερικά προϊόντα δεν αντιγράφονται· θα δείτε παρακάτω ποιες και γιατί.',
+        yes: 'Ναι, εφαρμογή σε όλα τα μενού',
+        skippedTitle: 'Δεν αντιγράφηκαν:',
+      },
+      reason: {
+        partial_source: 'σε αυτό το μενού τυπώνεται μόνο σε μερικά προϊόντα, οπότε δεν υπάρχει ένα μοτίβο για αντιγραφή — δρομολογήστε τα προϊόντα της ένα-ένα.',
+        partial_target: 'σε άλλο μενού μια κατηγορία με το ίδιο όνομα τυπώνεται μόνο σε μερικά προϊόντα — αποφασίστε ποιο από τα δύο μοτίβα κρατάτε και φτιάξτε το εκεί.',
+        disagreeing_namesakes: 'σε αυτό το μενού δύο κατηγορίες έχουν αυτό το όνομα και δεν συμφωνούν για το πού τυπώνονται — μετονομάστε τη μία.',
+        unknown: 'παραλείφθηκε.',
+      },
     },
     drawer: {
       kickerNew: 'Νέος εκτυπωτής',

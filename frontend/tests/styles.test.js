@@ -195,6 +195,26 @@ describe('design system css', () => {
     expect(rule[0]).toMatch(/white-space:\s*nowrap/)
   })
 
+  // Decision 8: the matrix takes the existing tokens, and `--bo-unrouted-bg` is the one Task 8 added for it.
+  it('tints a category routed nowhere from the token, and spells no colour out', () => {
+    const css = read('components.css')
+    const rules = [...css.matchAll(/\.bo-routes[^{]*\{([^}]*)\}/g)].map((m) => m[1])
+
+    expect(rules.length).toBeGreaterThan(10)
+    expect(css).toMatch(/\.bo-routes__row\.is-unrouted\s*\{[^}]*background:\s*var\(--bo-unrouted-bg\)/)
+    for (const body of rules) expect(body, `spells a colour out: ${body}`).not.toMatch(/#[0-9a-f]{3,8}/i)
+  })
+
+  // The Staff page's permission grid owns `.bo-matrix`. The routing grid redefined `.bo-matrix__row` and
+  // `.bo-matrix__cell` under it in the same file, which silently relaid out a screen two sub-projects away.
+  it('keeps the routing grid out of the Staff matrix\'s class namespace', () => {
+    const css = read('components.css')
+    const matrix = [...css.matchAll(/\.bo-matrix(__[a-z-]+)?[^{]*\{([^}]*)\}/g)]
+
+    expect(matrix.length).toBeGreaterThan(10)
+    for (const [, , body] of matrix) expect(body).not.toMatch(/--bo-routes-cols|--bo-unrouted-bg/)
+  })
+
   describe('the sales-by-hour card', () => {
     const css = () => read('components.css')
     // The declarations of the one top-level rule for `selector` (outside any @media), exactly as written.
