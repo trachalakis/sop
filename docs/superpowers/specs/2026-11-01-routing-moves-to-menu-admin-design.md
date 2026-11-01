@@ -67,9 +67,17 @@ Cannot query field "hasReceiptPrinter" on type "Printer". Did you mean "isReceip
 ```
 
 graphql-php rejects the **whole document**, and `menuItems` is in that document — so `this.menuItems` is
-undefined too, and `print()` fires on the next line. **That screen prints a blank sheet to a malformed URL.**
-One word, in a file this change touches anyway. Fixed here, and called out because nothing in the owner's
-request would otherwise have found it.
+undefined too, and `print()` fires on the next line.
+
+**Amended during Task 5 (2026-11-01): the paragraph above understated it — the screen does not even get that
+far.** The action itself (`OrdersApp\CatchOfTheDay`) calls `findBy(['isPricePerKg' => true])`, and `MenuItem`
+has no such field, so the route **500s before any GraphQL is sent**; the implementer confirmed the
+`UnrecognizedField` throw in the container. The page has three defects, not one — the dead action, `isPricePerKg`
+inside the GraphQL document too, and a `printer.hasReceiptPrinter` property read in the script — and it was dead
+before this branch. Task 5 still fixed the one word named here (it is in a file the change touches anyway, and
+leaves the document one error from valid), and `GraphQlQueryValidationTest` pins the remaining document error and
+the stale property read, so whoever revives the page is pointed at all three. Reviving it is a feature decision,
+not a routing one, and stays out of this sub-project.
 
 ### 0.3 Goals, non-goals, anti-goals
 
@@ -210,7 +218,12 @@ where Task 8 left it before Task 9 wrapped it.
 Read-only, and its meaning widens: *what would print here* is the items whose own list names this printer,
 **plus** the items with no list whose section names it. The card's *Prints* line and the delete dialog's count
 both read through that rule. Expressible as the existing DQL `OR`'d with
-`:printer MEMBER OF ms.printers AND SIZE(mi.printers) = 0`.
+a "has no resolvable printer of its own" branch — **but not literally**: the existing query reaches printers
+through an **inner** `JOIN mi.printers`, which drops exactly the items the new branch describes before the
+`WHERE` is read, so the join must become a `LEFT JOIN` with the two branches bracketed and `mi.isArchived =
+false` outside them (Task 3, ruling 7). And `SIZE(mi.printers)` counts join-table **rows** while hydration counts
+rows that resolve to a real printer — `menu_items_printers` has no FK on either column — so the branch is a
+resolve-aware `NOT EXISTS (… MEMBER OF mi.printers)` rather than `SIZE() = 0` (ruling 10).
 
 One service keeps that inverse lookup — `CategoryRouting` renamed to `SectionRouting`, read-only, holding
 `sectionsForPrinter()` and the union rule. Deleting a printer still clears `menu_items_printers` explicitly (no
@@ -226,7 +239,9 @@ item's own printers and its section's are the **same printer** cannot tell inher
 whose own list is empty — and must assert the **payload the composer receives**, not the entity.
 
 1. **Day one is byte-identical.** With `menu_sections_printers` empty, the aliased `printers` equals today's for
-   every one of the 853 live routed items. This is the claim the floor rests on.
+   every one of the 853 live routed items. This is the claim the floor rests on. *(As built: the GraphQL half of
+   the comparison runs over active items only, because the top-level `menuItems` resolver filters `isActive`; a
+   PHP half compares all non-archived items, inactive included, against the same rule.)*
 2. **Inheritance reaches all seven consumers** in §0.1's live table — six queries and `AcceptRequest` — each
    asserted at its own payload. A test that covers two and passes is the first draft's failure mode.
 3. **An override wins**, with a different printer from its section's.
@@ -236,10 +251,13 @@ whose own list is empty — and must assert the **payload the composer receives*
 7. **A category change on an inheriting item warns**, and the warning names the new printers.
 8. **`role` is gone** and no code path reads it; `is_receipt_printer` still drives the composer's three branches.
 9. **The matrix's routes resolve for no verb**; its permission row is gone.
-10. **The per-item queries we touch validate against the live schema** — a test holding those query strings and
-    running `DocumentValidator` over them. Scoped to the queries this change edits: a general extractor for
-    template-literal queries with `${…}` interpolation is real tooling and is **not** in this sub-project. This
-    is the test that would have caught §0.2.
+10. **The per-item queries we touch validate against the live schema**, running `DocumentValidator` over them.
+    *(Amended at review: as built, the test does not hold copies of the query strings — it reads each document
+    out of its template at test time through `tests/Support/FloorQueries.php`, a fixed list of nine anchored
+    sites where each anchor must occur exactly once, only `${id}`/`${this.menuName}` are substituted and anything
+    else is refused. A held copy is a second source of truth, and the §0.2 bug lived in a template where a held
+    copy would have stayed green. The scope limit this line was protecting — no general extractor for
+    template-literal queries — still stands.)* This is the test that would have caught §0.2.
 
 ---
 
