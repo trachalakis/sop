@@ -260,6 +260,34 @@ final class SectionsApiTest extends ApiTestCase
         $this->assertSame($ids, $this->sectionRows($id));
     }
 
+    /**
+     * The order the payload publishes the own list in, which no other test pins: by printer NAME, then id.
+     *
+     * Three orders have to differ for this to say anything, so the fixture makes them differ. `$zed` is persisted
+     * first and so holds the LOWER id while sorting LAST by name, and the body sends it first -- so name order is
+     * the reverse of both the id order and the order the client sent. An unsorted serializer would answer the
+     * client's order and an id-sorted one the storage order; only the name sort answers [$ay, $zed].
+     *
+     * It matters because the category drawer renders these as chips in payload order: an order that moves between
+     * saves would reshuffle the row under the owner's cursor for no reason they could see.
+     */
+    public function test_the_own_list_is_published_in_printer_name_order(): void
+    {
+        $zed = $this->printer();
+        $zed->setName('label-z' . bin2hex(random_bytes(4)));
+        $ay = $this->printer();
+        $ay->setName('label-a' . bin2hex(random_bytes(4)));
+        $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
+        $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Order', 1);
+        $this->em->flush();
+        $this->assertLessThan($ay->getId(), $zed->getId(), 'the fixture needs name order to disagree with id order');
+
+        $response = $this->put($section->getId(), ['ownPrinterIds' => [$zed->getId(), $ay->getId()]]);
+
+        $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertSame([$ay->getId(), $zed->getId()], $this->json($response)['section']['ownPrinterIds']);
+    }
+
     /** The read-only line keeps its partial marker, and it is independent of the section's own list. */
     public function test_the_derived_line_still_reports_a_partial_section(): void
     {
