@@ -20,11 +20,8 @@ final class SectionInput
             $errors += $t['errors'];
             $data['translations'] = $t['translations'];
         }
-        if (array_key_exists('printerIds', $body)) {
-            // Handed on whatever its shape, and not validated here: SectionWriter does not read it yet, so a shape
-            // complaint would be about a field nothing consumes.
-            $data['printerIds'] = $body['printerIds'];
-        }
+        // `printerIds` is deliberately not read: on a section it is an output-only derived field (what the items
+        // route to), so a client echoing a GET payload back is ignored like any unknown key rather than refused.
         if (array_key_exists('optionGroups', $body)) {
             $g = OptionGroupsInput::parse($body['optionGroups']);
             if ($g['error'] !== null) {

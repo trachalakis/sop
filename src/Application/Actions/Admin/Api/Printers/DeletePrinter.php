@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Application\Actions\Admin\Api\Printers;
 
 use Application\Http\JsonResponse;
+use Domain\Entities\MenuItem;
 use Domain\Entities\MenuSection;
 use Domain\Entities\Printer;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -107,10 +108,15 @@ final class DeletePrinter
      * How many categories routed here are left with no printer at all once this one is gone.
      *
      * A different number from how many route here, and the one the removal dialog needs: a category that also
-     * routes to another printer keeps printing. The categories come from `SectionRouting::sectionsForPrinter()`; what
-     * each still prints to is read per item through `getEffectivePrinters()` - the item's own printers, or its
-     * section's when it names none - because the item-only union would count a category whose section names this
-     * printer and another, over items that inherit, as having no other printer. Only non-archived items count.
+     * routes to another printer keeps printing. The categories come from `SectionRouting::sectionsForPrinter()`.
+     *
+     * What each still prints to is the effective list **as it will be after the delete**, not as it is now, and
+     * that is the whole difficulty: the delete empties every item's own list of this printer, so an item that names
+     * it today and nothing else will *inherit its section's* list tomorrow. Read through `getEffectivePrinters()`
+     * before the delete, that item reports only this printer and the category is counted as stranded while it
+     * still prints on the section's other printer - a wrong number in a toast that follows an irreversible action.
+     * So the item's own list is taken minus this printer, and only when that leaves nothing does the section's list
+     * (also minus this printer: its rows cascade) stand in. Only non-archived items count.
      */
     private function orphanedCategories(Printer $printer): int
     {
@@ -122,11 +128,7 @@ final class DeletePrinter
                 if ($item->getIsArchived()) {
                     continue;
                 }
-                foreach ($item->getEffectivePrinters() as $routed) {
-                    if ($routed->getId() !== $printer->getId()) {
-                        $others++;
-                    }
-                }
+                $others += count(self::printersAfterRemoving($item, $printer));
             }
             if ($others === 0) {
                 $orphaned++;
@@ -134,5 +136,22 @@ final class DeletePrinter
         }
 
         return $orphaned;
+    }
+
+    /**
+     * The printers this item will print on once `$gone` is deleted: its own list without it, else its section's
+     * list without it - the rule of `MenuItem::getEffectivePrinters()` applied to the state after the delete.
+     *
+     * @return Printer[]
+     */
+    private static function printersAfterRemoving(MenuItem $item, Printer $gone): array
+    {
+        $without = fn (iterable $printers): array => array_values(array_filter(
+            is_array($printers) ? $printers : iterator_to_array($printers, false),
+            fn (Printer $p) => $p->getId() !== $gone->getId()
+        ));
+        $own = $without($item->getPrinters());
+
+        return $own !== [] ? $own : $without($item->getMenuSection()->getPrinters());
     }
 }

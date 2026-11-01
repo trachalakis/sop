@@ -1143,6 +1143,43 @@ final class PrintersWriteApiTest extends ApiTestCase
         $this->assertSame(2, $payload['orphanedCategories'], 'the two categories it alone served are left with nothing; the shared one is not');
     }
 
+    /**
+     * The count is of what is left **after** the delete, and the delete empties each item's own list of this
+     * printer - so an item that names only this printer today inherits its section's list tomorrow. Four categories,
+     * each a different shape, because each kills a different wrong answer:
+     * - `$fallsBack`: the item names only `$printer`, the section names `$survivor`. Read before the delete, the item
+     *   reports `$printer` alone and the category is counted stranded while it still prints.
+     * - `$noFallback`: the item names only `$printer` and the section names nothing - stranded.
+     * - `$fallbackIsItself`: the section names only `$printer`, so the fallback is also deleted - stranded.
+     * - `$keepsOwn`: the item names `$printer` and `$survivor`, the section nothing, so it keeps its own - not stranded.
+     */
+    public function test_a_delete_counts_what_each_item_prints_on_after_it_not_before(): void
+    {
+        $printer = $this->printer();
+        $survivor = $this->printer();
+        $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
+        $shapes = [
+            'fallsBack' => [[$survivor], [$printer]],
+            'noFallback' => [[], [$printer]],
+            'fallbackIsItself' => [[$printer], [$printer]],
+            'keepsOwn' => [[], [$printer, $survivor]],
+        ];
+        $position = 0;
+        foreach ($shapes as $name => [$sectionList, $itemList]) {
+            $section = MenuEntitiesTest::makeSection($this->em, $menu, $name . ' ' . bin2hex(random_bytes(2)), ++$position);
+            $section->setPrinters(new ArrayCollection($sectionList));
+            $item = MenuEntitiesTest::makeItem($this->em, $section, $name . ' item', 5.0, 1);
+            $item->setPrinters(new ArrayCollection($itemList));
+        }
+        $this->em->flush();
+
+        [$status, $payload] = $this->delete($printer);
+
+        $this->assertSame(200, $status, json_encode($payload));
+        $this->assertSame(4, $payload['clearedRoutes'], 'premise: all four items named the printer themselves');
+        $this->assertSame(2, $payload['orphanedCategories'], 'only noFallback and fallbackIsItself are left with nothing');
+    }
+
     // ---------------------------------------------------------------- the cache
 
     /**

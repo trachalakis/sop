@@ -46,7 +46,7 @@ final class PrinterApiSupport
         return $this->jobs;
     }
 
-    /** The one owner of category -> printer routing, which the Menus page shares. */
+    /** The reader of category -> printer routing; it writes nothing, and the Menus page reaches it through its static methods. */
     public function routing(): SectionRouting
     {
         return $this->routing;

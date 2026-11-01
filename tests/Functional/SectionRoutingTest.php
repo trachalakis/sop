@@ -370,6 +370,40 @@ final class SectionRoutingTest extends ApiTestCase
         }
     }
 
+    /**
+     * `menu_items_printers` has no foreign key on `station_id` either, so a row can name a printer that is gone (none
+     * live today; a save committing after DeletePrinter's cleanup would make one). `getEffectivePrinters()` never
+     * sees it - hydrating the collection joins `printers` - so the item inherits, and the query must say the same:
+     * `SIZE(mi.printers)` counts join-table rows and would call it "has its own". Both are read from a cleared
+     * EntityManager, so the item's collection is hydrated from the database and not the fixture's ArrayCollection.
+     * The second item has a dangling row **and** a real printer of its own, so it does not inherit.
+     */
+    public function test_a_dangling_station_row_is_not_an_items_own_printer(): void
+    {
+        $q = $this->printer();
+        $r = $this->printer();
+        $inherits = $this->section('Dangling inheritor', [$q]);
+        $item = $this->item($inherits, 'inherits');
+        $overrides = $this->section('Dangling overrider', [$q]);
+        $own = $this->item($overrides, 'own', printers: [$r]);
+        $this->em->flush();
+
+        $connection = $this->em->getConnection();
+        $missing = (int) $connection->fetchOne('SELECT COALESCE(MAX(id), 0) + 1000000 FROM printers');
+        foreach ([$item, $own] as $row) {
+            $connection->executeStatement('INSERT INTO menu_items_printers (menu_item_id, station_id) VALUES (?, ?)', [$row->getId(), $missing]);
+        }
+        [$qId, $rId, $itemId, $ownId, $inheritsId, $overridesId] = [$q->getId(), $r->getId(), $item->getId(), $own->getId(), $inherits->getId(), $overrides->getId()];
+        $this->em->clear();
+
+        $effective = fn (int $id) => array_map(fn (Printer $p) => $p->getId(), $this->em->find(MenuItem::class, $id)->getEffectivePrinters());
+        $this->assertSame([$qId], $effective($itemId), 'premise: the dangling row is invisible, so the item inherits the section\'s list');
+        $this->assertSame([$rId], $effective($ownId), 'premise: and a real own printer still overrides');
+
+        $this->assertSame([$inheritsId], $this->servedBy($this->em->find(Printer::class, $qId)), 'the query agrees: the inheritor is served by the section\'s printer');
+        $this->assertSame([$overridesId], $this->servedBy($this->em->find(Printer::class, $rId)));
+    }
+
     // ---------------------------------------------------------------- stateOf / routesOf: the derived line
 
     public function test_the_four_cell_states_are_still_distinguished(): void
@@ -431,6 +465,30 @@ final class SectionRoutingTest extends ApiTestCase
         $this->assertSame([], SectionRouting::routesOf($section));
         $this->assertSame('none', SectionRouting::stateOf($section, $p));
         $this->assertSame([$section->getId()], $this->servedBy($p), 'while the inverse lookup does credit it');
+    }
+
+    /**
+     * The wire, not the service: `printerIds` and `partialPrinterIds` keep their derived meaning - what the items
+     * name themselves - while the section carries a non-empty list of its own. Every other payload fixture has an
+     * empty section list, where "own" and "effective" coincide; here the section names `$default`, one item
+     * inherits it, and the other names `$own`, so a serializer that reported effective printers would add `$default`.
+     */
+    public function test_the_section_payload_reports_what_items_name_not_the_sections_default(): void
+    {
+        $default = $this->printer();
+        $own = $this->printer();
+        $section = $this->section('Payload', [$default]);
+        $this->item($section, 'inherits');
+        $this->item($section, 'names its own', printers: [$own]);
+        $this->em->flush();
+        $id = $section->getId();
+
+        $response = $this->call(UpdateSection::class, 'PUT', '/admin/api/sections/' . $id, ['isActive' => true], ['id' => (string) $id]);
+
+        $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        $payload = $this->json($response)['section'];
+        $this->assertSame([$own->getId()], $payload['printerIds'], 'the items\' own printers, and not the default the section names');
+        $this->assertSame([$own->getId()], $payload['partialPrinterIds'], 'on one of two items, so partial');
     }
 
     // ---------------------------------------------------------------- not about the queries above

@@ -60,6 +60,38 @@ final class SectionsApiTest extends ApiTestCase
         $this->assertArrayHasKey('name', $this->json($bad)['error']['fields']);
     }
 
+    /**
+     * `printerIds` on a section is what its items route to, an output-only field: a client that echoes a GET payload
+     * back into a PUT is ignored on that key rather than refused, and nothing it names is written.
+     */
+    public function test_an_echoed_printer_ids_key_is_ignored_and_writes_nothing(): void
+    {
+        $printer = new \Domain\Entities\Printer();
+        $printer->setName('label-' . bin2hex(random_bytes(4)));
+        $printer->setIsActive(true);
+        $printer->setPrinterAddress('10.0.0.1');
+        $printer->setPrinterType(\Domain\Enums\PrinterType::SDP);
+        $printer->setIsUtilityPrinter(false);
+        $printer->setIsReceiptPrinter(false);
+        $this->em->persist($printer);
+        $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
+        $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Echo', 1);
+        $this->em->flush();
+        $id = $section->getId();
+
+        $response = $this->call(UpdateSection::class, 'PUT', '/admin/api/sections/' . $id, [
+            'isActive' => true,
+            'printerIds' => [$printer->getId()],
+        ], ['id' => (string) $id]);
+
+        $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertSame(
+            0,
+            (int) $this->em->getConnection()->fetchOne('SELECT COUNT(*) FROM menu_sections_printers WHERE menu_section_id = ?', [$id]),
+            'the section\'s own list was not written'
+        );
+    }
+
     public function test_delete_conflicts_while_items_exist(): void
     {
         $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));

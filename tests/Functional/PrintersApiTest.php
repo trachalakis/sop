@@ -7,7 +7,6 @@ namespace Tests\Functional;
 use Application\Actions\Admin\Api\Printers\ListPrinters;
 use Application\Actions\Admin\Api\Printers\PrinterApiSupport;
 use Application\Actions\Admin\Printers;
-use Application\Serializers\PrinterSerializer;
 use DateTimeImmutable;
 use DateTimeZone;
 use Domain\Entities\MenuSection;
@@ -155,8 +154,14 @@ final class PrintersApiTest extends ApiTestCase
         return $job;
     }
 
+    /**
+     * The bill printer's whole Prints line, written out here and not read off the serializer's constant: it crosses
+     * the wire and is rendered on the card, so an edit to the Greek has to fail a test.
+     */
+    private const BILL_LINE = 'Λογαριασμοί, αποδείξεις, παραστατικά';
+
     /** A section of its own menu, at `$position`, with one item routed to each of `$printers`. */
-    private function section(string $name, array $printers = [], array $mirror = [], int $position = 1): MenuSection
+    private function section(string $name, array $printers = [], array $sectionDefault = [], int $position = 1): MenuSection
     {
         $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
         $section = MenuEntitiesTest::makeSection($this->em, $menu, $name, $position);
@@ -164,8 +169,8 @@ final class PrintersApiTest extends ApiTestCase
         if ($printers !== []) {
             $item->setPrinters(new ArrayCollection($printers));
         }
-        if ($mirror !== []) {
-            $section->setPrinters(new ArrayCollection($mirror));
+        if ($sectionDefault !== []) {
+            $section->setPrinters(new ArrayCollection($sectionDefault));
         }
         $this->em->flush();
 
@@ -386,20 +391,19 @@ final class PrintersApiTest extends ApiTestCase
     /**
      * The routes come from `SectionRouting::sectionsForPrinter()`: a category whose items name the printer, or whose
      * own list names it over an item that names nothing and so inherits it. The second section below is the second
-     * kind -- it was the one "the mirror does not route" excluded, before an item with no printers of its own took
-     * its section's -- and a category that names the printer over items that all name their own printers would not
+     * kind, and a category that names the printer over items that all name their own printers would not
      * be listed (SectionRoutingTest owns that half).
      */
     public function test_the_route_names_are_the_categories_whose_items_route_here(): void
     {
         $printer = $this->printer();
         $routed = $this->section('Ψητά ' . bin2hex(random_bytes(2)), printers: [$printer]);
-        $mirroredOnly = $this->section('Καθρέφτης ' . bin2hex(random_bytes(2)), mirror: [$printer]);
+        $inheriting = $this->section('Κληρονομεί ' . bin2hex(random_bytes(2)), sectionDefault: [$printer]);
         $elsewhere = $this->section('Αλλού ' . bin2hex(random_bytes(2)));
 
         $names = $this->row($printer)['routeNames'];
 
-        $this->assertSame([$this->sectionName($routed), $this->sectionName($mirroredOnly)], $names);
+        $this->assertSame([$this->sectionName($routed), $this->sectionName($inheriting)], $names);
         $this->assertNotContains($this->sectionName($elsewhere), $names);
     }
 
@@ -455,7 +459,7 @@ final class PrintersApiTest extends ApiTestCase
         $bill = $this->printer(receipt: true);
         $routed = $this->section('Ψητά ' . bin2hex(random_bytes(2)), printers: [$bill]);
 
-        $this->assertSame([PrinterSerializer::BILL_ROUTE_LABEL], $this->row($bill)['routeNames']);
+        $this->assertSame([self::BILL_LINE], $this->row($bill)['routeNames']);
         $this->assertNotContains($this->sectionName($routed), $this->row($bill)['routeNames']);
     }
 
@@ -491,7 +495,7 @@ final class PrintersApiTest extends ApiTestCase
             $rows[$bill->getName()]['routeNames'],
             'premise: its names line is ONE string whatever it routes, so the count cannot be read off it'
         );
-        $this->assertSame([PrinterSerializer::BILL_ROUTE_LABEL], $rows[$bill->getName()]['routeNames']);
+        $this->assertSame([self::BILL_LINE], $rows[$bill->getName()]['routeNames']);
         $this->assertSame(1, $rows[$kitchen->getName()]['routeCount']);
         $this->assertSame(0, $rows[$unrouted->getName()]['routeCount']);
     }

@@ -84,7 +84,7 @@ final class PrinterSerializer
             // all, so counting it over-claims and skipping it under-claims -- and the under-claim landed in the
             // removal dialog, which told the owner "no category prints here" about the live `Receipts` printer that
             // routes section 21 and then cleared that route silently. A destructive confirmation must not misstate
-            // the cost in either direction, so the number comes from the same rows the matrix counts.
+            // the cost in either direction, so the number is the length of the same list the names come from.
             'routeCount' => count($routes),
             'queued' => $queued,
         ];

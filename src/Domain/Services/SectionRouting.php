@@ -104,9 +104,13 @@ final class SectionRouting
      *
      * The printer join is a LEFT join, because the inheriting branch is exactly the population that has no rows in
      * `menu_items_printers`: an inner join would remove them before the WHERE was read, and the branch could never
-     * match. The archived filter sits **outside** both branches, so it applies to each. A `menu_items_printers` row
-     * whose `menu_item_id` points at no item (the table has no foreign key; 5 such rows exist live) cannot reach
-     * this query, since it starts from `menu_items`.
+     * match. The archived filter sits **outside** both branches, so it applies to each. `menu_items_printers` has no
+     * foreign key on either column, and the query is immune to both kinds of dangling row. A row whose
+     * `menu_item_id` points at no item (5 exist live) cannot reach it, since it starts from `menu_items`. A row
+     * whose `station_id` points at no printer is not an item's own printer - `getEffectivePrinters()` never sees
+     * it, because hydrating the collection joins `printers` - so "has none of its own" is asked as `NOT EXISTS` over
+     * `printers`, which resolves the row, and not as `SIZE(mi.printers) = 0`, which counts join-table rows alone
+     * and would call such an item "has its own" while the floor prints its section's list.
      *
      * @return MenuSection[]
      */
@@ -119,7 +123,8 @@ final class SectionRouting
             'SELECT DISTINCT ms FROM ' . MenuSection::class . ' ms
                JOIN ms.menuItems mi
                LEFT JOIN mi.printers p
-              WHERE (p = :printer OR (:printer MEMBER OF ms.printers AND SIZE(mi.printers) = 0))
+              WHERE (p = :printer OR (:printer MEMBER OF ms.printers
+                                      AND NOT EXISTS (SELECT 1 FROM ' . Printer::class . ' px WHERE px MEMBER OF mi.printers)))
                 AND mi.isArchived = false
               ORDER BY ms.position ASC, ms.id ASC'
         )->setParameter('printer', $printer)->getResult();

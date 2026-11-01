@@ -98,16 +98,16 @@ final class MenuInputsTest extends TestCase
         $r = SectionInput::parse(['translations' => [self::EL => ['name' => 'Ψητά']], 'printerIds' => [1], 'optionGroups' => [['title' => 'Sauce', 'choices' => [['name' => 'BBQ', 'price' => 0]]]]], self::LANGS, self::EL, true);
         $this->assertSame([], $r['errors']);
         $this->assertSame([self::EL => ['name' => 'Ψητά', 'description' => null]], $r['data']['translations']);
-        // Handed on, not parsed: SectionWriter does not read the field yet, so the parser has nothing to enforce.
-        $this->assertSame([1], $r['data']['printerIds']);
+        // `printerIds` is an output-only derived field on a section: not read, so it never reaches the writer.
+        $this->assertArrayNotHasKey('printerIds', $r['data']);
         $this->assertSame('Sauce', $r['data']['optionGroups'][0]['title']);
         $this->assertSame(1, $r['data']['optionGroups'][0]['maxChoices']);
         $this->assertFalse($r['data']['optionGroups'][0]['isRequired']);
 
         $bad = SectionInput::parse(['printerIds' => 'x'], self::LANGS, self::EL, true);
         $this->assertArrayHasKey('name', $bad['errors']);
-        $this->assertArrayNotHasKey('printerIds', $bad['errors'], 'no shape complaint about a field nothing consumes yet');
-        $this->assertSame('x', $bad['data']['printerIds'], 'it reaches the writer, whatever shape it has, and is refused there');
+        $this->assertArrayNotHasKey('printerIds', $bad['errors'], 'no shape complaint about a field nothing consumes');
+        $this->assertArrayNotHasKey('printerIds', $bad['data'], 'whatever its shape, it is ignored like any unknown key');
     }
 
     public function test_malformed_translation_entries_and_array_values_are_rejected(): void
