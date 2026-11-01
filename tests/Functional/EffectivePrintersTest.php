@@ -176,10 +176,13 @@ final class EffectivePrintersTest extends DatabaseTestCase
     }
 
     /**
-     * What the composer would print, where. A line-for-line copy of `receipt-canvas.js:106-114`: a receipt printer
-     * prints priced entries, every other printer prints the entries whose `menuItem.printers` names it. Only ACTIVE
-     * printers get a ticket at all, because the floor loops over the top-level `printers` query, which filters
-     * `is_active`.
+     * What the kitchen and bar printers would print, where. This copies the routing half of `receipt-canvas.js:106-114`
+     * and deliberately NOT the receipt branch: the composer gives a receipt printer every priced entry whatever the
+     * item's list says (on the real floor the live Receipts printer draws an item even when its effective list is
+     * empty), so this skips receipt printers. "Prints nowhere" in this file therefore means "is on no kitchen or bar
+     * ticket", which is the subject here (routing), not bill composition. Every other printer prints the entries whose
+     * `menuItem.printers` names it, and only ACTIVE printers get a ticket at all, because the floor loops over the
+     * top-level `printers` query, which filters `is_active`.
      *
      * @param array<int, array<string, mixed>> $floorPrinters the top-level `printers` the app received
      * @param array<int, string[]> $itemPrinters item id => the `printers` ids the app received for it
@@ -232,6 +235,7 @@ final class EffectivePrintersTest extends DatabaseTestCase
         $this->assertSame([(string) $mine->getId()], array_column($overrider['printers'], 'id'), 'and the comparison is not of empty against empty');
 
         // The live population. Selected in SQL, not by asking an entity, so the subset is not defined by the rule under test.
+        // This GraphQL half is ACTIVE items only because the top-level `menuItems` resolver is; the PHP half after it covers the rest.
         $conn = $this->em->getConnection();
         $ids = array_map('intval', $conn->fetchFirstColumn(
             'SELECT i.id FROM menu_items i WHERE i.is_active AND NOT EXISTS (SELECT 1 FROM menu_sections_printers sp WHERE sp.menu_section_id = i.menu_section_id) ORDER BY i.id'
@@ -246,6 +250,29 @@ final class EffectivePrintersTest extends DatabaseTestCase
         $this->assertGreaterThanOrEqual(count($ids), count($pick($ownLive)), 'every selected item was in the payload');
         $routed = array_filter($pick($ownLive), fn(array $r) => $r['printers'] !== []);
         $this->assertNotEmpty($routed, 'and at least one of them routes somewhere, so equal is not the same as both empty');
+
+        // Every non-archived live item, INACTIVE ones included, read through the entity: no resolver on this path filters
+        // `is_active`, and `order(id:)` still reaches an item that was deactivated after it was ordered. Read-only.
+        $all = array_map('intval', $conn->fetchFirstColumn(
+            'SELECT i.id FROM menu_items i WHERE NOT i.is_archived AND NOT EXISTS (SELECT 1 FROM menu_sections_printers sp WHERE sp.menu_section_id = i.menu_section_id) ORDER BY i.id'
+        ));
+        $inactive = (int) $conn->fetchOne(
+            'SELECT COUNT(*) FROM menu_items i WHERE NOT i.is_archived AND NOT i.is_active AND NOT EXISTS (SELECT 1 FROM menu_sections_printers sp WHERE sp.menu_section_id = i.menu_section_id)'
+        );
+        $this->em->clear();
+        $ownById = [];
+        $effectiveById = [];
+        $routedAll = 0;
+        foreach ($this->em->createQuery('SELECT i FROM Domain\Entities\MenuItem i WHERE i.id IN (:ids) ORDER BY i.id')->setParameter('ids', $all)->getResult() as $item) {
+            $own = array_map(fn(Printer $p) => $p->getId(), $item->getPrinters()->toArray());
+            $effective = array_map(fn(Printer $p) => $p->getId(), $item->getEffectivePrinters());
+            $ownById[$item->getId()] = json_encode($own);
+            $effectiveById[$item->getId()] = json_encode($effective);
+            $routedAll += $own === [] ? 0 : 1;
+        }
+        $this->assertCount(count($all), $ownById, 'every selected item was loaded');
+        $this->assertSame($ownById, $effectiveById, sprintf('%d live non-archived items (%d of them inactive) with no section printers', count($all), $inactive));
+        $this->assertGreaterThan(0, $routedAll, 'and some of them route, so equal is not both empty');
     }
 
     public function test_an_item_with_no_printers_inherits_its_sections(): void

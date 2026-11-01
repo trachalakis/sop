@@ -42,19 +42,8 @@ final class GraphQlQueryValidationTest extends TestCase
         );
     }
 
-    /** @return array<string, array{0: array{file: string, anchor: string, kind: string}}> */
+    /** The six live and three dead routing queries: every document a floor template sends per item. @return array<string, array{0: array{file: string, anchor: string, kind: string}}> */
     public static function everySite(): array
-    {
-        $cases = [];
-        foreach (FloorQueries::LIVE + FloorQueries::DEAD as $name => $site) {
-            $cases[$name] = [$site];
-        }
-
-        return $cases;
-    }
-
-    /** @return array<string, array{0: array{file: string, anchor: string, kind: string}}> */
-    public static function routingSites(): array
     {
         $cases = [];
         foreach (FloorQueries::LIVE + FloorQueries::DEAD as $name => $site) {
@@ -79,7 +68,7 @@ final class GraphQlQueryValidationTest extends TestCase
      * feature, not about routing: the page's own action (`OrdersApp\CatchOfTheDay`) calls
      * `findBy(['isPricePerKg' => true])`, which Doctrine refuses (`UnrecognizedField`), so `/orders-app/catch-of-the-day`
      * answers 500 before this document is ever sent, and its script still reads `printer.hasReceiptPrinter`. The screen
-     * is dead three ways over; this task removed the one the spec named.
+     * is dead three ways over (the action, the document's `isPricePerKg`, the script's `hasReceiptPrinter`); this task removed the one the spec named.
      *
      * Pinned to the exact message so that whoever revives the page - fixing the action, the field and the script -
      * has this test fail and turn it into the clean case above, instead of a list of "known" errors growing silently.
@@ -89,6 +78,12 @@ final class GraphQlQueryValidationTest extends TestCase
         $errors = $this->errorsOf(FloorQueries::document(FloorQueries::CATCH_OF_THE_DAY));
 
         $this->assertSame(['Cannot query field "isPricePerKg" on type "MenuItem".'], $errors);
+
+        // The third defect is not in the document, so no validator sees it: the script still reads the printer's OLD field
+        // name, which is always undefined, so even with the action and the field fixed the page would find no printer
+        // address. A reviver must fix this read too (it is `isReceiptPrinter`); when they do, this assertion goes red and
+        // the whole trap becomes the clean case.
+        $this->assertStringContainsString('printer.hasReceiptPrinter', FloorQueries::source('orders_app/catch_of_the_day.twig'));
     }
 
     /**
@@ -104,7 +99,7 @@ final class GraphQlQueryValidationTest extends TestCase
         $this->assertStringContainsString('isReceiptPrinter', $errors[0], 'and it says what the field is called');
     }
 
-    #[DataProvider('routingSites')]
+    #[DataProvider('everySite')]
     public function test_a_routing_document_asks_for_the_effective_list_under_the_name_the_composer_reads(array $site): void
     {
         $document = FloorQueries::document($site);
@@ -152,5 +147,84 @@ final class GraphQlQueryValidationTest extends TestCase
         $this->assertStringNotContainsString('effectivePrinters', $document);
         $this->assertSame(1, preg_match_all('/(?<![\w:])printers\s*\{/', $document), 'one top-level printers selection');
         $this->assertStringNotContainsString('printers:', $document, 'and it carries no alias');
+    }
+
+    /**
+     * The tenth-query guard. Nothing else fails when someone adds a NEW per-item `printers { ... }` read that skips the
+     * alias: inheriting items would print nothing on that path while every other test here stays green, because they
+     * all start from the nine sites FloorQueries lists. So this counts in the template FILES, not through the
+     * extractor, and therefore also sees a query the extractor has never heard of.
+     *
+     * Two rules. `printers: effectivePrinters` occurs exactly as often as FloorQueries lists a site, per file (nine in
+     * all). And every other `printers {` is a TOP-LEVEL list of devices, which is named here, per file: a top-level list
+     * has no item to inherit for, and must not be aliased.
+     */
+    public function test_every_printers_selection_in_a_template_is_aliased_or_a_known_top_level_list(): void
+    {
+        // Top-level `printers { ... }`: the list of devices the composer loops over. Not per item, never aliased.
+        $topLevel = [
+            'admin/view_order.twig' => 1,
+            'orders_app/catch_of_the_day.twig' => 1,
+            'orders_app/create_order.twig' => 1,
+            'orders_app/print_order_receipt.twig' => 1,
+            'orders_app/update_order.twig' => 1,
+            'take_out_app/create_order.twig' => 1,
+            'take_out_app/homepage.twig' => 1,
+            'take_out_app/update_order.twig' => 1,
+            'users_app/create_order.twig' => 1,
+        ];
+        $aliased = [];
+        foreach (FloorQueries::LIVE + FloorQueries::DEAD as $site) {
+            $aliased[$site['file']] = ($aliased[$site['file']] ?? 0) + 1;
+        }
+        ksort($aliased);
+        ksort($topLevel);
+
+        $foundAliased = [];
+        $foundOther = [];
+        $root = realpath(__DIR__ . '/../../src/templates');
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS)) as $file) {
+            if (!$file->isFile()) {
+                continue;
+            }
+            $name = str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
+            $text = (string) file_get_contents($file->getPathname());
+            if (($n = preg_match_all('/\bprinters:\s*effectivePrinters\b/', $text)) > 0) {
+                $foundAliased[$name] = $n;
+            }
+            // Every `printers {` that is not the alias's `effectivePrinters {`: the word on its own, then a brace.
+            if (($n = preg_match_all('/(?<![\w])printers\s*\{/', $text)) > 0) {
+                $foundOther[$name] = $n;
+            }
+        }
+        ksort($foundAliased);
+        ksort($foundOther);
+
+        $advice = ' A per-item `printers { ... }` that is not `printers: effectivePrinters { ... }` makes an item that inherits its '
+            . 'category\'s printers print nowhere on that screen. If you added a query that routes paper: alias it, and add it to '
+            . 'FloorQueries::LIVE so the other tests run it. If it is a top-level list of devices, name it in $topLevel here.';
+        $this->assertSame($aliased, $foundAliased, 'the aliased reads in src/templates are not the ones FloorQueries lists.' . $advice);
+        $this->assertSame(9, array_sum($foundAliased));
+        $this->assertSame($topLevel, $foundOther, 'a `printers {` selection appeared (or vanished) that is not a known top-level list.' . $advice);
+    }
+
+    /** Failures of the reader read as "this template broke", not as a GraphQL syntax error from deep inside the parser. */
+    public function test_a_template_the_reader_cannot_cut_cleanly_is_refused_by_name(): void
+    {
+        $site = ['file' => 'made/up.twig', 'anchor' => 'order (id: ${id})', 'kind' => 'order'];
+        $escaped = 'axios(`{ order (id: ${id}) { id, note: "a \\` b" } }`)';
+        $nested = 'axios(`{ order (id: ${id}) { id, x: "${ `${id}` }" } }`)';
+        $unknown = 'axios(`{ order (id: ${id}) { id, x: "${other}" } }`)';
+        $clean = 'axios(`{ order (id: ${id}) { id } }`)';
+
+        $this->assertSame('{ order (id: 7) { id } }', FloorQueries::fromSource($clean, $site, 'M', 7));
+        foreach (['escaped backtick' => $escaped, 'nested template literal' => $nested, 'unknown interpolation' => $unknown] as $what => $source) {
+            try {
+                FloorQueries::fromSource($source, $site);
+                $this->fail($what . ' was accepted');
+            } catch (\RuntimeException $e) {
+                $this->assertStringContainsString('made/up.twig', $e->getMessage(), $what);
+            }
+        }
     }
 }

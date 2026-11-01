@@ -60,6 +60,13 @@ final class FloorQueries
         if ($source === false) {
             throw new \RuntimeException('cannot read ' . $site['file']);
         }
+
+        return self::fromSource($source, $site, $menu, $orderId);
+    }
+
+    /** The reading itself, on text given: how a test constructs a template that breaks it. */
+    public static function fromSource(string $source, array $site, string $menu = 'Default', int|string $orderId = 1): string
+    {
         $seen = substr_count($source, $site['anchor']);
         if ($seen !== 1) {
             throw new \RuntimeException(sprintf('anchor %s occurs %d times in %s; it must occur exactly once', $site['anchor'], $seen, $site['file']));
@@ -74,8 +81,14 @@ final class FloorQueries
 
         $document = str_replace('${this.menuName}', $menu, $document);
         $document = str_replace('${id}', (string) $orderId, $document);
-        if (preg_match('/\$\{[^}]*\}/', $document, $m) === 1) {
-            throw new \RuntimeException(sprintf('%s holds an interpolation this reader does not know: %s', $site['file'], $m[0]));
+        // Any `${` left is one this reader does not know. Tested on its own, not as a balanced `${...}`: a nested template
+        // literal or an escaped backtick inside an interpolation cuts the slice short, and the cut one has no closing brace.
+        if (str_contains($document, '${')) {
+            throw new \RuntimeException(sprintf('%s: the query holds an interpolation this reader does not know (or a nested or escaped backtick cut it short): %s', $site['file'], trim(substr($document, (int) strpos($document, '${'), 60))));
+        }
+        $trimmed = trim($document);
+        if (!str_starts_with($trimmed, '{') || !str_ends_with($trimmed, '}')) {
+            throw new \RuntimeException(sprintf('%s: the text around the anchor %s is not a GraphQL selection ({ ... }); the template literal was probably cut short by an escaped or nested backtick', $site['file'], $site['anchor']));
         }
         if ($site['kind'] === 'menu') {
             // The queries name their menu as a literal ('Default', 'Stuff', 'Take Out'): point it at the test's own.
