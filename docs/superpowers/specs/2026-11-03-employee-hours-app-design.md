@@ -81,8 +81,11 @@ write path).
   mock): ending a shift less than 60 s after it started deletes the row** — it is a double-tap, not work; the
   answer says so and nothing is recorded. Answers the refreshed GET payload + `{result: started|ended|discarded,
   shift: {...}}`. Write requests carry `X-Requested-With` (house rule). A toggle while another device already
-  toggled (double submit) acts on current state — no 409 needed: the button is idempotent in intent (it ends up
-  with the user's actual state on screen either way).
+  toggled (double submit) acts on current state. *(Amended at Task 3's review: 409s DO exist — `stale`,
+  `two_open`, and `changed` for a true race — the "no 409 needed" clause is superseded. The reviewer's further
+  idea, an optional `expect: open|closed` body answering 409 `changed` on a mismatch so a doubled Start cannot
+  silently discard, is recorded but NOT built: the button disables in flight and the toast says what happened;
+  the owner can ask for `expect` if two-device toggling turns out real.)*
 - **A forgotten open scan**: no auto-anything, and **past 24 h the button gates** (owner's decision,
   2026-11-03): the card still shows the shift with its date but stops showing elapsed money, says the shift was
   left open and the manager must fix it, and the toggle is disabled — End included. **The flow consequence,
