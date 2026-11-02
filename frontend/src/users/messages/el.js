@@ -1,2 +1,61 @@
-// Greek copy for the employee app. Empty until the Hours section (Task 5) adds its strings.
-export default {}
+// Greek copy for the employee app (spec 2026-11-03 §1.4). `{name}` placeholders; plurals are `.one` / `.other`.
+export default {
+  common: {
+    error: {
+      generic: 'Κάτι πήγε στραβά. Δοκιμάστε ξανά.',
+      network: 'Δεν υπάρχει σύνδεση. Δοκιμάστε ξανά.',
+    },
+  },
+  hours: {
+    title: 'Οι ώρες μου',
+    home: 'Αρχική',
+    toggle: {
+      start: 'Έναρξη βάρδιας',
+      end: 'Λήξη βάρδιας',
+    },
+    state: {
+      off: 'Εκτός βάρδιας',
+      on: 'Σε βάρδια από {time}',
+      stale: 'Ανοιχτή βάρδια από {date}',
+    },
+    card: {
+      earnedSoFar: 'κερδισμένα ως τώρα {amount}',
+      lastShift: 'Τελευταία βάρδια · {day} · {span}',
+      noShiftsYet: 'Καμία βάρδια αυτόν τον μήνα ακόμη',
+      startedAt: 'Ξεκίνησε {day} στις {time}',
+      noteOff: 'Πατήστε όταν ξεκινάτε δουλειά · θα καταγραφεί στις {time}',
+      noteOn: 'Πατήστε όταν φεύγετε · η ώρα θα καταγραφεί στις {time}',
+      staleManager: 'Η βάρδιά σας έμεινε ανοιχτή για πάνω από 24 ώρες. Ενημερώστε τον διαχειριστή για να τη διορθώσει.',
+      noRate: 'Δεν έχει οριστεί ωρομίσθιο — ενημερώστε τον διαχειριστή',
+    },
+    toast: {
+      started: 'Η βάρδια ξεκίνησε στις {time}',
+      ended: 'Η βάρδια αποθηκεύτηκε · {duration} · {amount}',
+      endedNoRate: 'Η βάρδια αποθηκεύτηκε · {duration} · χωρίς ωρομίσθιο — ενημερώστε τον διαχειριστή',
+      discarded: 'Δεν καταγράφηκε τίποτα — η βάρδια κράτησε λιγότερο από ένα λεπτό',
+    },
+    month: {
+      soFar: '{month} μέχρι τώρα',
+      rate: 'Τρέχον ωρομίσθιο: {rate} / ώρα',
+      noRate: 'Δεν έχει οριστεί ωρομίσθιο',
+      hours: 'Ώρες',
+      shifts: 'Βάρδιες',
+      earned: 'Κέρδη',
+      noteRunning: 'Η βάρδια που τρέχει δεν μετράει ακόμη.',
+      noteIdle: 'Μέχρι και την τελευταία σας βάρδια.',
+    },
+    months: {
+      heading: 'Μήνας με μήνα',
+      shifts: {
+        one: '{n} βάρδια',
+        other: '{n} βάρδιες',
+      },
+      current: 'ως τώρα',
+      year: 'Σύνολο {year}',
+      foot: 'Τα ποσά είναι προ φόρων · το ωρομίσθιο το ορίζει ο διαχειριστής. Ξεχάσατε να κλείσετε μια βάρδια; Ζητήστε από τον διαχειριστή να τη διορθώσει.',
+    },
+    monthView: {
+      back: 'Πίσω στις ώρες μου',
+    },
+  },
+}

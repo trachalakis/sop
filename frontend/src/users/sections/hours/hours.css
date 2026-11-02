@@ -1,0 +1,87 @@
+/* The employee Hours page (design/07-employee-apps/Hours.dc.html). Tokens are the back office's, copied: the two
+   namespaces share a palette, not a stylesheet. The skeleton loads no web fonts, so the stacks fall back to system-ui. */
+:root {
+  --hr-accent: #1E6B4E;
+  --hr-accent-dark: #14503A;
+  --hr-accent-bg: #E8F0EC;
+  --hr-bg: #F5F4F0;
+  --hr-surface: #FFFFFF;
+  --hr-ink: #17191C;
+  --hr-ink-2: #3E4146;
+  --hr-ink-3: #5B5E63;
+  --hr-muted: #8A8C8F;
+  --hr-border: #E3E1DA;
+  --hr-input-border: #D9D7D0;
+  --hr-divider: #ECEAE4;
+  --hr-chip: #F0EEE8;
+  --hr-amber: #F2C46B;
+  --hr-amber-bg: #FCEFD9;
+  --hr-amber-text: #6E4206;
+  --hr-red: #B4412C;
+  --hr-red-bg: #F6E3DF;
+  --hr-red-text: #7E2A1B;
+  --hr-font-title: 'Bricolage Grotesque', system-ui, sans-serif;
+  --hr-font-ui: 'DM Sans', system-ui, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--hr-bg); color: var(--hr-ink); font-family: var(--hr-font-ui); font-size: 14px; line-height: 1.4; -webkit-font-smoothing: antialiased; }
+button { font-family: inherit; cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+
+.hr-app { max-width: 480px; min-height: 100vh; margin: 0 auto; display: flex; flex-direction: column; }
+.hr-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 24px 20px 14px; background: var(--hr-surface); border-bottom: 1px solid var(--hr-border); }
+.hr-top__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hr-top__line { font-size: 13px; color: var(--hr-ink-3); }
+.hr-top h1 { margin: 0; font-family: var(--hr-font-title); font-size: 28px; font-weight: 700; letter-spacing: -0.5px; }
+.hr-top__home, .hr-top__back { flex: none; width: 44px; height: 44px; border-radius: 22px; border: 1px solid var(--hr-input-border); background: var(--hr-bg); color: var(--hr-ink); display: flex; align-items: center; justify-content: center; text-decoration: none; font-size: 20px; }
+.hr-top__back { margin-right: 4px; }
+.hr-monthview .hr-top { justify-content: flex-start; }
+
+.hr-body { flex: 1; padding: 16px 20px 24px; display: flex; flex-direction: column; gap: 14px; }
+
+.hr-card { background: var(--hr-surface); border: 1px solid var(--hr-border); border-radius: 20px; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.hr-card--on { border-color: var(--hr-amber); }
+.hr-card--stale { border-color: #E8C3BC; }
+.hr-pill { display: flex; align-items: center; gap: 7px; height: 26px; padding: 0 11px; border-radius: 13px; background: var(--hr-chip); color: var(--hr-ink-2); font-size: 12px; font-weight: 700; }
+.hr-pill__dot { width: 8px; height: 8px; border-radius: 4px; background: var(--hr-muted); }
+.hr-card--on .hr-pill { background: var(--hr-amber-bg); color: var(--hr-amber-text); }
+.hr-card--on .hr-pill__dot { background: #C2641B; }
+.hr-card--stale .hr-pill { background: var(--hr-red-bg); color: var(--hr-red-text); }
+.hr-card--stale .hr-pill__dot { background: var(--hr-red); }
+.hr-card__big { font-family: var(--hr-font-title); font-size: 46px; font-weight: 700; line-height: 1; color: var(--hr-ink-3); font-variant-numeric: tabular-nums; }
+.hr-card--on .hr-card__big { color: var(--hr-ink); }
+.hr-card--stale .hr-card__big { font-size: 34px; color: var(--hr-red-text); }
+.hr-card__earned { font-size: 15px; font-weight: 700; color: var(--hr-accent-dark); text-align: center; font-variant-numeric: tabular-nums; }
+.hr-card__sub, .hr-card__note { font-size: 13px; color: var(--hr-ink-3); text-align: center; }
+.hr-card__note { font-size: 12px; }
+.hr-card__manager { font-size: 13px; font-weight: 700; color: var(--hr-red-text); text-align: center; }
+.hr-card__norate { font-size: 12px; font-weight: 700; color: var(--hr-amber-text); background: var(--hr-amber-bg); border-radius: 10px; padding: 6px 10px; text-align: center; }
+.hr-card__button { width: 100%; min-height: 62px; border-radius: 18px; border: none; background: var(--hr-accent); color: #fff; font-size: 18px; font-weight: 700; }
+.hr-card__button--end { background: var(--hr-red); }
+.hr-card__button:disabled { opacity: 0.45; }
+
+.hr-toast { display: flex; align-items: center; padding: 12px 14px; border-radius: 14px; background: var(--hr-accent-bg); color: var(--hr-accent-dark); font-size: 13px; font-weight: 500; }
+.hr-toast--error { background: var(--hr-red-bg); color: var(--hr-red-text); }
+
+.hr-month { background: var(--hr-surface); border: 1px solid var(--hr-border); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.hr-month__head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.hr-month h2 { margin: 0; font-size: 15px; font-weight: 700; }
+.hr-month__rate, .hr-month__note { font-size: 12px; color: var(--hr-ink-3); }
+.hr-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.hr-tile { padding: 10px; border-radius: 12px; background: var(--hr-bg); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hr-tile__label { font-size: 11px; color: var(--hr-ink-3); }
+.hr-tile__value { font-family: var(--hr-font-title); font-size: 17px; font-weight: 700; line-height: 1.1; }
+
+.hr-heading { padding-top: 2px; font-size: 12px; font-weight: 700; color: var(--hr-ink-3); text-transform: uppercase; letter-spacing: 0.5px; }
+.hr-months { background: var(--hr-surface); border: 1px solid var(--hr-border); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; }
+.hr-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; width: 100%; padding: 13px 14px; border: none; border-top: 1px solid var(--hr-divider); background: var(--hr-surface); color: var(--hr-ink); text-align: left; }
+.hr-row:first-child { border-top: none; }
+.hr-row__name, .hr-row__figures { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.hr-row__figures { align-items: flex-end; }
+.hr-row strong { font-size: 15px; font-weight: 700; }
+.hr-row small { font-size: 12px; color: var(--hr-ink-3); }
+.hr-row em { font-style: normal; font-size: 12px; color: var(--hr-accent-dark); font-weight: 700; }
+.hr-row__chev { color: var(--hr-muted); font-size: 16px; }
+.hr-year { display: flex; justify-content: space-between; gap: 10px; padding: 0 2px; font-size: 13px; color: var(--hr-ink-3); }
+.hr-year strong { color: var(--hr-ink); }
+.hr-foot { font-size: 11px; color: var(--hr-muted); text-align: center; }

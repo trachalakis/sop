@@ -1,3 +1,5 @@
-// Placeholder: Task 5 of the employee Hours app replaces this with the Vue section. It exists now so that
-// `vite_asset('src/users/sections/hours/main.js')` resolves and /users-app/hours renders instead of throwing.
-export {}
+import { createApp } from 'vue'
+import HoursApp from './HoursApp.vue'
+
+const el = document.getElementById('users-app')
+createApp(HoursApp, JSON.parse(el.dataset.props)).mount(el)
