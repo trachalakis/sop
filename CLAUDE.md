@@ -196,7 +196,14 @@ legacy actions (`Admin\Scans`, `Admin\UserScans`, `UsersApp\Homepage` — which 
 `getMinutes()`; only the retiring `UsersApp\Scans` still drops days. Writes beware: the column is `timestamptz`
 with a timezone-less Doctrine mapping, so build every stored `Datetime` in `Europe/Athens` or a UTC-default
 server stores instants 2–3 h early; and a toggle must create ONE `$now` for the check-out and the figures, or a
-just-ended shift answers €0.
+just-ended shift answers €0. **The Hours API**: `GET /users-app/api/hours?month=` through
+`Api\UsersApp\ListHours::payload(User, ?month, ?now)` — the session user's rows only, **no user parameter
+exists anywhere**; staleness is owned by `HoursSupport::STALE_AFTER_SECONDS` (86400, strict `>`) and a structural
+test bans any second spelling; `earnedSoFar` is **absent** when stale, never zero; rows flag with `reason`
+`inverted` | `future` | `no_rate`; months are the trailing 12, day detail the current month and two before, an
+out-of-window `month` opens the current one (which also keeps the 2021 NULL-rate rows unfetched). Note the
+middleware gap until the toggle closes it: `Authentication` enforces `X-Requested-With` and JSON 401s only under
+`/admin/api/` — `/users-app/api/*` writes must bring their own.
 
 ## Architecture
 
