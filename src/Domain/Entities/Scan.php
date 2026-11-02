@@ -22,10 +22,13 @@ class Scan
     #[ORM\GeneratedValue]
     private int $id;
 
-    #[ORM\Column(type: 'datetime', name: 'check_in')]
+    // The scans' timestamps travel WITH offsets, both directions: the columns are timestamptz, so `datetimetz` writes
+    // the instant (not wall digits that the session zone would then reinterpret) and reads the offset back. Every
+    // other query on these columns binds offset-carrying values too (ScansRepository), so no php/pg zone pair matters.
+    #[ORM\Column(type: 'datetimetz', name: 'check_in')]
     private Datetime $checkIn;
 
-    #[ORM\Column(type: 'datetime', name: 'check_out')]
+    #[ORM\Column(type: 'datetimetz', name: 'check_out')]
     private ?Datetime $checkOut;
 
     #[ORM\Column(type: 'float', name: 'hourly_rate')]

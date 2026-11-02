@@ -110,8 +110,9 @@ final class StaffApiTest extends ApiTestCase
         $this->assertSame(['at', 'onShift'], array_keys($person['lastActive']));
         $this->assertTrue($person['lastActive']['onShift']);
         $this->assertSame(
-            (new DateTimeImmutable('2030-01-01 09:00:00'))->format(DATE_ATOM),
-            (new DateTimeImmutable($person['lastActive']['at']))->format(DATE_ATOM)
+            (new DateTimeImmutable('2030-01-01 09:00:00'))->getTimestamp(),
+            (new DateTimeImmutable($person['lastActive']['at']))->getTimestamp(),
+            'the same instant, whatever zone the string is spelled in'
         );
         $this->assertSame(['scans' => 1, 'shifts' => 0, 'orders' => 0, 'tokens' => 0], $person['blockers']);
 

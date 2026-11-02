@@ -9,6 +9,7 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use Domain\Entities\Scan;
 use Domain\Entities\User;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityRepository;
 
 class ScansRepository extends EntityRepository
@@ -58,8 +59,9 @@ class ScansRepository extends EntityRepository
                 )
             )
             ->setParameter(':user', $user)
-            ->setParameter(':startDate', $datePeriod->getStartDate())
-            ->setParameter(':endDate', $datePeriod->getEndDate())
+            // datetimetz, not the type a DateTime infers (datetime, wall digits): the window must be the instants it names
+            ->setParameter(':startDate', \DateTime::createFromInterface($datePeriod->getStartDate()), Types::DATETIMETZ_MUTABLE)
+            ->setParameter(':endDate', \DateTime::createFromInterface($datePeriod->getEndDate()), Types::DATETIMETZ_MUTABLE)
             ->orderBy('s.checkIn', 'asc');
 
         return $qb->getQuery()->getResult();

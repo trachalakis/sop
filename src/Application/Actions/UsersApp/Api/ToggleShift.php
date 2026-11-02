@@ -35,9 +35,8 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * **One `$now`.** {@see HoursSupport::write()} builds it once, in Athens, after the lock is held; the check-in or
  * check-out is set from it and the very same instant goes to every figure of the answer. A second clock would
  * answer a just-ended shift as a check-out "in the future" - zero minutes, €0 (Task 1's caution). The stored
- * `Datetime` is therefore Athens-built too: the `scans` column is timestamptz and the mapping zone-less, so the
- * driver sends the wall-clock digits and Postgres reads them in the session zone, which
- * {@see \Application\Database\PinnedSessionZone} pins to Athens on every connection.
+ * `Datetime` is therefore Athens-built too, and the `scans` timestamps are mapped `datetimetz`, so the driver
+ * sends the instant WITH its offset: what is stored does not depend on the PHP or the PostgreSQL session zone.
  *
  * The stale line is {@see HoursSupport::isStale()} and the double-tap line is {@see HoursSupport::isDoubleTap()};
  * neither number is written here, so the gate and the payload's `openShift.stale` cannot disagree.

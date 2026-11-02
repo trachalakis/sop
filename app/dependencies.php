@@ -163,9 +163,8 @@ return function (ContainerBuilder $containerBuilder) {
             $config->enableNativeLazyObjects(true);
             $config->addCustomDatetimeFunction('DATE', DoctrineExtensions\Query\Postgresql\Date::class);
             
-            // Every connection runs in Athens time, so a stored Athens wall time is the instant it names whatever
-            // the database's own default says (see PinnedSessionZone).
-            $config->setMiddlewares([new Application\Database\PinnedSessionZone()]);
+            // `datetimetz` (the scans' timestamps) reads a fractional-second timestamptz instead of throwing on it.
+            Doctrine\DBAL\Types\Type::overrideType('datetimetz', Application\Database\LenientDateTimeTzType::class);
 
             $eventManager = new Doctrine\Common\EventManager();
             $eventManager->addEventListener(
