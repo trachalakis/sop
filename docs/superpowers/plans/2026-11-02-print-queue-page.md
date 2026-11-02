@@ -228,7 +228,12 @@ it('refetches the open job on each poll tick')
 
 ## Manual checklist (owner)
 
-- Open `/admin/print-jobs`: the badge and Failed chip read **37**; bulk-cancel the backlog and watch both go to 0.
+*(Corrected at the final review: the badge reads **38** — 37 failed + 1 pending — and the page has no bulk
+cancel; the two-click path for the backlog is the Printers page's Discard on each card.)*
+
+- Open `/admin/print-jobs`: the badge reads **38** and the Failed chip **37**. Clear the backlog with Discard on
+  the Pass card (13 jobs) and the Receipts card (24) on the Printers page, then cancel `#35249` (Bar) once from
+  the queue drawer — Bar never polls, so nothing else will ever strand it. The badge drops on the next page load.
 - Print a test page from the Printers drawer and watch it appear here Pending within 5 s; pause, print another, see the banner count it.
 - With a device online: retry a failed job standing at the printer and watch Τυπώνεται → Εκτυπώθηκε.
 - Paste a `?job=` link into another tab: the drawer opens on it.

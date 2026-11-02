@@ -138,7 +138,7 @@ ddev exec php migrations/add_print_job_failed_at.php          # not optional: th
 
 The first adds the health columns to `printers` and the attempt columns to `print_jobs`, makes `printer_type` NOT NULL, puts a unique index on `printers.name` (the entity declared `unique: true` and the database had no index), and marks every `pending` job older than 48 hours as `failed` with a reason. On this install that was **37 jobs** spanning five months — the whole queue, because nothing had ever retried, expired or reported a failure.
 
-The second adds a nullable `failed_at` and **backfills nothing**, so those 37 rows keep it NULL and stay off the queue page. Rollback is `ALTER TABLE print_jobs DROP COLUMN failed_at`.
+The second adds a nullable `failed_at` and **backfills nothing**, so those 37 rows keep it NULL. (They stayed off the LEGACY page's failed window; the new queue page's Failed chip lists every failed row, so they show — and count in the badge — until cancelled.) Rollback is `ALTER TABLE print_jobs DROP COLUMN failed_at`.
 
 Printers page (2026-10-30, amended 2026-11-01) — each supports `--dry-run` and is idempotent:
 
@@ -154,10 +154,12 @@ The permissions script copies the roles allowed on `/admin/printers` — which o
 
 `drop_printer_role.php` is the **one migration on this repo that runs after its code, not before**: `Printer` no longer maps `role`, so the column is inert the moment the new code is live, whereas dropping it first would be harmless only by luck. It prints the per-role counts before dropping, so the data survives in its own output, and every value is derivable from `is_receipt_printer` (bill iff receipt, else kitchen — no `bar` row has ever existed here), which makes re-adding the column lossless. On this install the rehearsal counted **2 bill, 2 kitchen, 0 bar, and 0 rows whose role disagreed with the boolean**.
 
-Print-queue page (2026-11-02), in progress on this branch:
+Print-queue page (2026-11-02) — run in this order:
 
 ```bash
-ddev exec php migrations/add_print_job_title_cancel_and_retention.php   # BEFORE the code (nullable columns); idempotent; backfills nothing
+ddev exec php migrations/add_print_job_title_cancel_and_retention.php   # BEFORE the code (nullable columns); idempotent; backfills nothing — run it immediately after the pull, outside service hours: until it runs, every floor POST to /admin/print-jobs/create fails and tickets are lost
+ddev exec php migrations/add_api_permissions_for_print_queue.php        # inserts /admin/print-jobs and admin/api/print-jobs; roleless on this install, so the page is webmaster-only until the Staff matrix grants both
+ddev exec php migrations/sync_po_strings.php                            # the renamed sidebar literal ('Ουρά εκτύπωσης')
 ```
 
 It adds `print_jobs.title`, `created_by`, `cancelled_at`, `cancelled_by` and the `print_jobs_status_idx` index.
@@ -178,9 +180,9 @@ The queue retries, and it also **refuses to print history**: a `pending` job old
 
 `PRINTER_ENDPOINT_KEY` guards both endpoints and is **inert while unset** — they behave exactly as before and say once per process that they are unauthenticated (once per process, not per request: the throttle takes an exclusive file lock, and that must not sit on the happy path of every poll). Set it **only after both of every device's URLs carry `?k=<key>`**; the SDP and status URLs are configured separately on the hardware, and a set key stops all printing or makes a working printer report as dead. See `app/.env.example`.
 
-`/admin/print-jobs` lists the last 24 hours, plus every `pending` job regardless of age, plus `failed` jobs from the last 7 days. The failed window counts from **`failed_at`**, not `created_at`, so a job that sat pending through a three-week outage and was then failed is still listed — keying it on creation made rows vanish at the moment they stopped being recoverable. The 37 rows the first migration failed are excluded because their `failed_at` is NULL: nothing recorded when they failed, and NULL is the honest answer rather than a backfilled guess. GraphQL publishes `lastPollAt`, `lastSeenAt`, `lastStatus`, `lastError` and a derived `health` on `Printer`, and `attempts`, `error` and `isStranded` on `PrintJob`.
+`/admin/print-jobs` lists per chip: every `pending` and every `failed` row whatever its age (the 37 NULL-`failed_at` backlog rows included), `completed` within 24 h by `COALESCE(last_attempted_at, created_at)`, `cancelled` while retention keeps it. The legacy page's 24-hour/7-day windows died with it.
 
-**Fixed, and worth knowing because the shape recurs:** `MenuApiSupport::printersFor()` once filtered its ids by `is_utility_printer` and then by `is_active`, so an item routed to a printer in either state could not be saved from the Menus page at all — a 422 `Άγνωστος εκτυπωτής` naming an id that, by then, appeared on no screen. It now accepts **any** id that exists, because those ids are the owner's own stored rows; `activePrinters()` stays active-only, because that is the list a drawer *offers as a new choice* and the waiter apps' GraphQL query filters `is_active`, so a fresh route to a parked printer would carry no ticket. Re-pending a job goes through `PrintJob::requeue()`, which resets `attempts`, `last_attempted_at`, `error` and `failed_at` together — a status change alone left the attempt count spent, so the next poll failed the job again and the owner's "back to pending" did nothing. It deliberately does **not** fire when the job is already pending: zeroing `last_attempted_at` on a job in flight would let the next poll hand the same bill out twice. A job older than `PrinterHealth::STRANDED_AFTER_SECONDS` still cannot be served whatever its attempt count, so `PrintJob::isRetryable()` is what decides whether retrying is worth offering — the Printers page offers Discard instead, while the legacy form at `/admin/print-jobs/update` will requeue it and let the next poll strand it again with a fresh `failed_at`.
+**Fixed, and worth knowing because the shape recurs:** `MenuApiSupport::printersFor()` once filtered its ids by `is_utility_printer` and then by `is_active`, so an item routed to a printer in either state could not be saved from the Menus page at all — a 422 `Άγνωστος εκτυπωτής` naming an id that, by then, appeared on no screen. It now accepts **any** id that exists, because those ids are the owner's own stored rows; `activePrinters()` stays active-only, because that is the list a drawer *offers as a new choice* and the waiter apps' GraphQL query filters `is_active`, so a fresh route to a parked printer would carry no ticket. Re-pending a job goes through `PrintJob::requeue()`, which resets `attempts`, `last_attempted_at`, `error` and `failed_at` together — a status change alone left the attempt count spent, so the next poll failed the job again and the owner's "back to pending" did nothing. It deliberately does **not** fire when the job is already pending: zeroing `last_attempted_at` on a job in flight would let the next poll hand the same bill out twice. The legacy requeue form is deleted; *Try again* on either page is the gated path.
 
 ## Architecture
 
