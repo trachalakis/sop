@@ -30,13 +30,19 @@ use Throwable;
  * the work) rolls back and prunes nothing. The prune is `PrintJobRetention`'s raw DELETE on the same connection, so it
  * joins this transaction.
  *
- * **Jobs are read under `FOR UPDATE`, refreshed from the database.** "Nothing moves or cancels a job in flight" is a
- * claim about the state of the row at the moment of the write, and the device's `claim()` is an UPDATE that can land
- * between an unlocked read and our flush: Move would then reset `last_attempted_at` on a job another printer is
- * printing (a dish cooked twice). Locking the row serialises the two - the claim waits for our commit and then finds
- * the job no longer pending/claimable, or we wait for its commit and see the in-flight stamp. The same lock stops a late
- * device success (`Sdp` writes `completed`) racing Retry into a re-pended, already-printed job. The refresh hint makes
- * the read authoritative even when the unit of work already holds the entity.
+ * **Jobs are read `SELECT ... FOR UPDATE`, refreshed from the database.** "Nothing moves or cancels a job in flight" is
+ * a claim about the state of the row at the moment of the write, and the device's `claim()` is an UPDATE that can land
+ * between an unlocked read and our flush. With the lock the two orders are safe in the direction that matters: if the
+ * claim commits first our read sees the in-flight stamp and answers 409 (without it, Move's flush would zero a held
+ * job's stamp and the target printer would claim it at once - a duplicate ticket); if we commit first the claim waits and
+ * then re-evaluates its WHERE against the new row. For Cancel that finds `cancelled` and matches nothing. For Move of a
+ * PENDING job it finds a pending, unstamped row and still matches, because `claim()` has no `printer` predicate: the OLD
+ * printer, whose poll had already selected the job, may print it once (wrong paper, not a duplicate). Closing that is
+ * `AND printer = :printer` in `PrintJobsRepository::claim()`, a device-path change deliberately left out of this task.
+ * The same lock stops a late device success (`Sdp` writes `completed`) racing Retry into a re-pended, already-printed
+ * job. The refresh hint makes the read authoritative even when the unit of work already holds the entity.
+ *
+ * **Printers a job is aimed at are read `FOR SHARE`** (`freshPrinter()`, `freshPrinterNamed()`), see there.
  *
  * **APCu is not cleared by any of this**, deliberately: the 12-hour cache serves the waiter apps' `useCachedResults`
  * queries (menus, printers, routes), and no cached query reads `print_jobs`. The one reader of jobs over GraphQL is the
@@ -150,11 +156,29 @@ final class QueueSupport
         return $query->getResult();
     }
 
-    /** The printer with this id as the database has it now, or null: the move re-reads its target inside the transaction. */
+    /**
+     * The printer with this id as the database has it now, or null: the move re-reads its target inside the transaction.
+     *
+     * Read `FOR SHARE` because a rename or a delete writes the `printers` row, so it waits for our commit instead of
+     * landing between this read and the write: a job addressed to a name that was renamed away or deleted in that gap is
+     * polled by no device and, never being polled, never stranded - pending for ever.
+     */
     public function freshPrinter(int $id): ?Printer
     {
-        return $this->em->createQuery('SELECT p FROM Domain\Entities\Printer p WHERE p.id = :id')
-            ->setParameter('id', $id)
+        return $this->sharedPrinterQuery('p.id = :key', $id);
+    }
+
+    /** The same read, by the NAME a job holds (print-again aims a new job at its original's printer); null if none has it. */
+    public function freshPrinterNamed(string $name): ?Printer
+    {
+        return $this->sharedPrinterQuery('p.name = :key', $name);
+    }
+
+    private function sharedPrinterQuery(string $where, int|string $key): ?Printer
+    {
+        return $this->em->createQuery('SELECT p FROM Domain\Entities\Printer p WHERE ' . $where)
+            ->setParameter('key', $key)
+            ->setLockMode(LockMode::PESSIMISTIC_READ)
             ->setHint(Query::HINT_REFRESH, true)
             ->getOneOrNullResult();
     }

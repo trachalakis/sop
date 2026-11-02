@@ -229,7 +229,7 @@ describe('PrinterCard', () => {
     await flushPromises()
 
     expect(onDiscard).toHaveBeenCalledWith(w.props('printer'))
-    expect(w.find('[data-test="notice"]').text()).toBe('3 εκτυπώσεις απορρίφθηκαν')
+    expect(w.find('[data-test="notice"]').text()).toBe('3 εκτυπώσεις αφαιρέθηκαν από την ουρά')
     expect(w.find('[data-test="confirm-discard"]').exists()).toBe(false)
   })
 

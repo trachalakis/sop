@@ -177,6 +177,8 @@ final class PrintQueueApiTest extends ApiTestCase
             'printed' => $before['printed'] + 3,
             'cancelled' => $before['cancelled'] + 1,
             'all' => $before['all'] + 7,
+            // Every completed row in the table, past the Printed window too: the six of mine, not the three on the chip.
+            'completedInTable' => $before['completedInTable'] + 6,
         ];
         foreach (['pending', 'failed', 'printed', 'cancelled', 'all'] as $chip) {
             $this->assertSame($expected, $this->payload('chip=' . $chip)['counts'], 'counts under ?chip=' . $chip);
@@ -289,7 +291,7 @@ final class PrintQueueApiTest extends ApiTestCase
         $payload = $this->payload();
 
         $this->assertSame(['counts', 'jobs', 'printers', 'serverNow'], $this->sortedKeys($payload));
-        $this->assertSame(['all', 'cancelled', 'failed', 'pending', 'printed'], $this->sortedKeys($payload['counts']));
+        $this->assertSame(['all', 'cancelled', 'completedInTable', 'failed', 'pending', 'printed'], $this->sortedKeys($payload['counts']));
 
         $serverNow = DateTimeImmutable::createFromFormat(DATE_ATOM, $payload['serverNow']);
         $this->assertNotFalse($serverNow);

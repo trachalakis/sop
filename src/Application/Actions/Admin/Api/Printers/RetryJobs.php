@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Application\Actions\Admin\Api\Printers;
 
+use Application\Actions\Admin\Api\PrintQueue\QueueSupport;
 use Application\Http\JsonResponse;
-use Domain\Enums\PrintJobStatus;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
@@ -28,7 +28,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  */
 final class RetryJobs
 {
-    public function __construct(private PrinterApiSupport $support, private ListPrinters $list)
+    public function __construct(private PrinterApiSupport $support, private ListPrinters $list, private QueueSupport $queue)
     {
     }
 
@@ -39,15 +39,21 @@ final class RetryJobs
             return JsonResponse::error($response, 404, 'not_found', 'Ο εκτυπωτής δεν βρέθηκε');
         }
 
-        // One instant for the whole decision, built in the zone the application keeps its clock in.
-        $now = $this->support->now();
-        $requeued = 0;
-        foreach ($this->support->jobs()->findBy(['printer' => $printer->getName(), 'status' => PrintJobStatus::failed]) as $job) {
-            if ($job->isRetryable($now)) {
-                $job->requeue();
-                $requeued++;
+        // The failed rows are read under a row lock and re-read (QueueSupport::lockedFailed), in one transaction with the
+        // write, like Discard: an unlocked read-modify-write here could re-pend a job the queue page cancelled a moment
+        // earlier (the cancel would be undone into paper) or one a device has just confirmed. No retention prune: this is
+        // the Printers page's button, as it is for Discard. One instant for the whole decision, in the application's zone.
+        $requeued = $this->queue->write(function ($now) use ($printer): int {
+            $requeued = 0;
+            foreach ($this->queue->lockedFailed($printer->getName()) as $job) {
+                if ($job->isRetryable($now)) {
+                    $job->requeue();
+                    $requeued++;
+                }
             }
-        }
+
+            return $requeued;
+        }, prune: false);
 
         // Nothing to requeue writes nothing, so it clears nothing: emptying the 12-hour APCu store for a no-op
         // sends every waiter app back to the database for an answer that did not change.

@@ -263,7 +263,7 @@ describe('PrintersApp', () => {
     await flushPromises()
 
     expect(api.post).toHaveBeenCalledWith('/admin/api/printers/1/discard', {})
-    expect(w.find('[data-test="notice"]').text()).toBe('37 εκτυπώσεις απορρίφθηκαν')
+    expect(w.find('[data-test="notice"]').text()).toBe('37 εκτυπώσεις αφαιρέθηκαν από την ουρά')
     expect(w.find('.bo-printer [data-test="discard"]').exists()).toBe(false)
   })
 })

@@ -390,7 +390,13 @@ class PrintJobsRepository extends EntityRepository
 	 * The size of every chip, in one statement, whichever chip is being viewed. `all` is the sum of the other four,
 	 * which is what `findForChip('all')` lists.
 	 *
-	 * @return array{pending: int, failed: int, printed: int, cancelled: int, all: int}
+	 * `completedInTable` is NOT a chip and is not part of `all`: it is every `completed` row in the table, past the Printed
+	 * window and up to the second the payload's `serverNow` shows, which is what Clear printed deletes. The confirmation
+	 * names this number and posts that `serverNow` back as `before`, so the count the owner is shown and the rows that die
+	 * are the same set (`clearCompleted()`). It is bound to the whole second `serverNow` prints, not to the microsecond
+	 * `$now` carries, so a row completing in the fraction after the printed second is in neither.
+	 *
+	 * @return array{pending: int, failed: int, printed: int, cancelled: int, all: int, completedInTable: int}
 	 */
 	public function chipCounts(DateTimeImmutable $now): array
 	{
@@ -400,6 +406,7 @@ class PrintJobsRepository extends EntityRepository
 				'SUM(CASE WHEN p.status = :failed THEN 1 ELSE 0 END) AS failed',
 				'SUM(CASE WHEN p.status = :completed AND COALESCE(p.lastAttemptedAt, p.createdAt) >= :printedSince THEN 1 ELSE 0 END) AS printed',
 				'SUM(CASE WHEN p.status = :cancelled THEN 1 ELSE 0 END) AS cancelled',
+				'SUM(CASE WHEN p.status = :completed AND COALESCE(p.lastAttemptedAt, p.createdAt) <= :asOf THEN 1 ELSE 0 END) AS completedInTable',
 			)
 			// The enum's VALUE: the CASEs sit in the SELECT, where Doctrine infers no type from a mapped field.
 			->setParameter('pending', PrintJobStatus::pending->value)
@@ -407,6 +414,7 @@ class PrintJobsRepository extends EntityRepository
 			->setParameter('completed', PrintJobStatus::completed->value)
 			->setParameter('cancelled', PrintJobStatus::cancelled->value)
 			->setParameter('printedSince', $this->printedCutoff($now), Types::DATETIMETZ_IMMUTABLE)
+			->setParameter('asOf', $now->setTime((int) $now->format('H'), (int) $now->format('i'), (int) $now->format('s')), Types::DATETIMETZ_IMMUTABLE)
 			->getQuery()
 			->getSingleResult();
 
@@ -418,6 +426,7 @@ class PrintJobsRepository extends EntityRepository
 			'cancelled' => (int) ($row['cancelled'] ?? 0),
 		];
 		$counts['all'] = array_sum($counts);
+		$counts['completedInTable'] = (int) ($row['completedInTable'] ?? 0);
 
 		return $counts;
 	}

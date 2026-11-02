@@ -6,6 +6,7 @@ namespace Tests\Functional;
 
 use Application\Actions\Admin\Api\Printers\DeletePrinter;
 use Application\Actions\Admin\Api\Printers\DiscardJobs;
+use Application\Actions\Admin\Api\Printers\RetryJobs as RetryPrinterJobs;
 use Application\Actions\Admin\Api\PrintQueue\CancelJob;
 use Application\Actions\Admin\Api\PrintQueue\ClearPrinted;
 use Application\Actions\Admin\Api\PrintQueue\ListJobs;
@@ -256,6 +257,14 @@ final class PrintQueueWriteApiTest extends ApiTestCase
     private function move(PrintJob $job, mixed $printer): array
     {
         return $this->act(MoveJob::class, 'move', $job->getId(), ['printer' => $printer instanceof Printer ? $printer->getId() : $printer]);
+    }
+
+    /** Clear printed, as the dialog posts it: `before` is the instant the confirmation was drawn at (default: after everything seeded). */
+    private function clear(mixed $before = 'default'): array
+    {
+        $body = $before === 'default' ? ['before' => $this->now('+1 minute')->format(DATE_ATOM)] : ($before === null ? [] : ['before' => $before]);
+
+        return $this->act(ClearPrinted::class, 'clear-printed', null, $body);
     }
 
     private function again(PrintJob $job): array
@@ -822,7 +831,7 @@ final class PrintQueueWriteApiTest extends ApiTestCase
         ];
         $keptBefore = $this->rows($this->ids(...$kept));
 
-        [$status, $body] = $this->act(ClearPrinted::class, 'clear-printed', null);
+        [$status, $body] = $this->clear();
 
         $this->assertSame(200, $status);
         $this->assertSame($completedBefore + 5, $body['deleted'], 'the whole table, not the chip');
@@ -833,6 +842,71 @@ final class PrintQueueWriteApiTest extends ApiTestCase
         }
         $this->assertSame($keptBefore, $this->rows($this->ids(...$kept)), 'only completed rows go');
         $this->assertSame(0, $body['counts']['printed']);
+    }
+
+    public function test_the_dialogs_number_is_what_clear_printed_deletes(): void
+    {
+        $printer = $this->healthyPrinter();
+        foreach (['-1 hour', '-3 days', '-6 days', '-9 days'] as $age) {
+            $this->job($printer->getName(), PrintJobStatus::completed, $age, $age, 1);
+        }
+        $this->job($printer->getName(), PrintJobStatus::failed, '-2 days', '-2 days', 5, 'x');
+
+        // What the page holds when it draws the dialog: the payload, and its serverNow.
+        $payload = $this->own->get(ListJobs::class)->payload('printed');
+        $named = $payload['counts']['completedInTable'];
+        $this->assertGreaterThan($payload['counts']['printed'], $named, 'fixture: the table holds more than the Printed chip lists');
+        $this->assertSame($this->tally("status = 'completed'"), $named, 'the figure is the whole table, any age');
+
+        [$status, $body] = $this->clear($payload['serverNow']);
+
+        $this->assertSame(200, $status);
+        $this->assertSame($named, $body['deleted'], 'the number the owner confirmed is the number that died');
+        $this->assertSame(0, $this->tally("status = 'completed'"));
+        $this->assertSame(0, $body['counts']['completedInTable']);
+    }
+
+    public function test_a_job_that_completes_after_the_dialog_was_drawn_is_not_deleted(): void
+    {
+        $printer = $this->healthyPrinter();
+        $before = $this->now('-1 hour');
+        $stamp = $before->format('Y-m-d H:i:s.uP');
+        $confirmed = $this->job($printer->getName(), PrintJobStatus::completed, '-3 hours', '-2 hours', 1);
+        $atTheLine = $this->job($printer->getName(), PrintJobStatus::completed, '-3 hours', '-1 hour', 1);
+        $after = $this->job($printer->getName(), PrintJobStatus::completed, '-3 hours', '-30 minutes', 1);
+        $afterCreatedOnly = $this->job($printer->getName(), PrintJobStatus::completed, '-10 minutes');
+        // Make the line exact for the middle row: its clock IS `before`, and the bound is inclusive.
+        $this->em->getConnection()->executeStatement('UPDATE print_jobs SET last_attempted_at = ? WHERE id = ?', [$stamp, $atTheLine->getId()]);
+        $survivors = $this->ids($after, $afterCreatedOnly);
+        $survivorsBefore = $this->rows($survivors);
+        $baseline = $this->tally("status = 'completed' AND COALESCE(last_attempted_at, created_at) <= ?", [$stamp]);
+
+        [, $body] = $this->clear($before->format(DATE_ATOM));
+
+        // DATE_ATOM drops the microseconds, so a row at exactly the stamp may sit a fraction past the posted instant: the
+        // line row is the only one allowed to go either way, and the bound itself is pinned by the other three.
+        $this->assertContains($body['deleted'], [$baseline, $baseline - 1], 'only the rows at or before the instant the dialog named');
+        $this->assertFalse($this->row($confirmed->getId()));
+        $this->assertSame($survivorsBefore, $this->rows($survivors), 'completed after the dialog was drawn: not confirmed, not deleted');
+    }
+
+    public function test_clear_printed_needs_the_instant_it_was_confirmed_at(): void
+    {
+        $printer = $this->healthyPrinter();
+        $done = $this->job($printer->getName(), PrintJobStatus::completed, '-1 hour', '-1 hour', 1);
+        $before = $this->tally("status = 'completed'");
+
+        foreach ([null, '', 'yesterday', '2026-11-02', '2026-11-02T10:00:00', 1762070000, ['x'], true] as $bad) {
+            [$status, $body] = $this->clear($bad);
+            $this->assertSame(422, $status, var_export($bad, true));
+            $this->assertSame('validation', $body['error']['code']);
+            $this->assertArrayHasKey('before', $body['error']['fields']);
+        }
+        $this->assertSame(400, $this->act(ClearPrinted::class, 'clear-printed', null, null)[0], 'no JSON body');
+        $this->assertSame($before, $this->tally("status = 'completed'"), 'a bound-less clear never ran');
+        $this->assertNotFalse($this->row($done->getId()));
+        // With fractional seconds (RFC 3339 extended) is a valid instant too.
+        $this->assertSame(200, $this->clear($this->now('+1 minute')->format('Y-m-d\TH:i:s.vP'))[0]);
     }
 
     // ---------------------------------------------------------------- retention rides on every write
@@ -886,7 +960,7 @@ final class PrintQueueWriteApiTest extends ApiTestCase
                 return fn () => $this->again($job);
             },
             'retry-all' => fn () => fn () => $this->act(RetryAllFailed::class, 'retry-all', null),
-            'clear-printed' => fn () => fn () => $this->act(ClearPrinted::class, 'clear-printed', null),
+            'clear-printed' => fn () => fn () => $this->clear(),
         ];
 
         foreach ($actions as $verb => $arrange) {
@@ -921,6 +995,121 @@ final class PrintQueueWriteApiTest extends ApiTestCase
         foreach ($gone as $job) {
             $this->assertNotFalse($this->row($job->getId()), 'a refusal is a rollback: nothing was written, nothing pruned');
         }
+    }
+
+    public function test_a_refusal_rolls_the_transaction_back_and_the_next_write_works(): void
+    {
+        $connection = $this->em->getConnection();
+        $baseline = $connection->getTransactionNestingLevel();
+        $stranded = $this->job($this->healthyPrinter()->getName(), PrintJobStatus::failed, '-49 hours');
+        $next = $this->job($this->healthyPrinter()->getName(), PrintJobStatus::failed, '-1 hour');
+        $target = $this->printer();
+
+        foreach ([
+            'stranded retry' => $this->retry($stranded),
+            'unknown job' => $this->act(CancelJob::class, 'cancel', 999999999),
+            'stranded move' => $this->move($stranded, $target),
+        ] as $what => [$status]) {
+            $this->assertContains($status, [404, 409], $what);
+            $this->assertSame($baseline, $connection->getTransactionNestingLevel(), "$what leaves no transaction open");
+        }
+        $this->assertSame(200, $this->cancel($next)[0], 'and a write after the refusals still works');
+        $this->assertSame($baseline, $connection->getTransactionNestingLevel(), 'a success closes its own too');
+    }
+
+    public function test_the_printers_pages_try_again_cannot_undo_a_cancel(): void
+    {
+        $printer = $this->healthyPrinter();
+        $job = $this->job($printer->getName(), PrintJobStatus::failed, '-2 hours', '-2 hours', 5, 'x');
+        $this->assertSame(200, $this->cancel($job)[0]);
+        $cancelled = $this->row($job->getId());
+
+        $response = $this->own->get(RetryPrinterJobs::class)(
+            (new ServerRequestFactory())->createServerRequest('POST', '/x')->withParsedBody([]),
+            new Response(),
+            ['id' => (string) $printer->getId()]
+        );
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(0, $this->json($response)['requeued']);
+        $this->assertSame($cancelled, $this->row($job->getId()), 'the cancel stands, down to every column');
+    }
+
+    /** A container whose EntityManager logs its SQL, inside the transaction this test already holds. */
+    private function loggingContainer(QueryLog $log): Container
+    {
+        $builder = new ContainerBuilder();
+        (require __DIR__ . '/../../app/settings.php')($builder);
+        (require __DIR__ . '/../../app/dependencies.php')($builder);
+        $container = $builder->build();
+        $logging = $log->em();
+        $container->set(EntityManager::class, $logging);
+        // The logging EntityManager shares the test's PDO handle, which is already inside the test transaction; tell its
+        // Connection so, because Doctrine refuses a pessimistic lock outside one. Test-only, brittle against DBAL internals.
+        (new ReflectionProperty($logging->getConnection(), 'transactionNestingLevel'))->setValue($logging->getConnection(), 1);
+
+        return $container;
+    }
+
+    public function test_the_printers_pages_try_again_reads_its_rows_under_a_lock(): void
+    {
+        $printer = $this->healthyPrinter();
+        $job = $this->job($printer->getName(), PrintJobStatus::failed, '-2 hours', '-2 hours', 5, 'x');
+        $log = new QueryLog($this->em);
+
+        $response = $this->loggingContainer($log)->get(RetryPrinterJobs::class)(
+            (new ServerRequestFactory())->createServerRequest('POST', '/x')->withParsedBody([]),
+            new Response(),
+            ['id' => (string) $printer->getId()]
+        );
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('pending', $this->row($job->getId())['status'], 'and it still retries');
+        $locking = array_filter($log->selects(), fn ($sql) => str_contains($sql, 'FOR UPDATE') && str_contains($sql, 'print_jobs'));
+        $this->assertNotEmpty($locking, "Try again reads the failed rows FOR UPDATE:\n" . $log->dump());
+    }
+
+    public function test_the_printers_a_job_is_aimed_at_are_read_under_a_share_lock(): void
+    {
+        $printer = $this->printer();
+        $log = new QueryLog($this->em);
+        $support = $this->loggingContainer($log)->get(QueueSupport::class);
+
+        $this->assertNotNull($support->freshPrinter($printer->getId()));
+        $this->assertNotNull($support->freshPrinterNamed($printer->getName()));
+        $this->assertNull($support->freshPrinterNamed('label-' . bin2hex(random_bytes(4))));
+
+        $shared = array_filter($log->selects(), fn ($sql) => str_contains($sql, 'FOR SHARE') && str_contains($sql, 'printers'));
+        $this->assertCount(3, $shared, "a rename or a delete waits for the move:\n" . $log->dump());
+    }
+
+    public function test_print_again_refuses_a_printer_that_is_parked_or_gone(): void
+    {
+        $parked = $this->printer(false);
+        $gone = 'label-' . bin2hex(random_bytes(4));
+        $live = $this->printer();
+        $staleParked = $this->printer();
+        $onParked = $this->job($parked->getName(), PrintJobStatus::completed, '-1 hour', '-1 hour', 1);
+        $onGone = $this->job($gone, PrintJobStatus::cancelled);
+        $onLive = $this->job($live->getName(), PrintJobStatus::completed, '-1 hour', '-1 hour', 1);
+        $onStale = $this->job($staleParked->getName(), PrintJobStatus::completed, '-1 hour', '-1 hour', 1);
+        // Parked in the database since the entity was loaded: the check sees the row, not the identity map.
+        $this->em->getConnection()->executeStatement('UPDATE printers SET is_active = FALSE WHERE id = ?', [$staleParked->getId()]);
+        $total = $this->tally();
+
+        foreach ([$onParked, $onGone, $onStale] as $i => $job) {
+            [$status, $body] = $this->again($job);
+            $this->assertSame(422, $status, "case $i");
+            $this->assertSame('validation', $body['error']['code']);
+            $this->assertArrayHasKey('printer', $body['error']['fields']);
+            $this->assertStringContainsString('«', $body['error']['fields']['printer'], 'it names the printer');
+            $this->assertSame($total, $this->tally(), 'a refusal creates nothing');
+        }
+        $this->assertStringContainsString('ανενεργός', $this->again($onParked)[1]['error']['fields']['printer']);
+        $this->assertStringContainsString('δεν υπάρχει', $this->again($onGone)[1]['error']['fields']['printer']);
+
+        $this->assertSame(201, $this->again($onLive)[0], 'an active printer still reprints');
+        $this->assertSame($total + 1, $this->tally());
     }
 
     // ---------------------------------------------------------------- the answer
