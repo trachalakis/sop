@@ -186,13 +186,16 @@ describe('drafts', () => {
   })
 
   it('sectionDraft / sectionInput and itemsMissingGroups', () => {
-    const draft = sectionDraft({ ...sections[0], printerIds: [1], optionGroups: [{ title: 'Μέγεθος', isRequired: true, maxChoices: 1, choices: [{ name: 'Μικρό', price: 0 }] }] }, languages)
+    // printerIds (the items' derived union, [1]) and ownPrinterIds (the category's own default, [2]) differ on purpose.
+    const draft = sectionDraft({ ...sections[0], printerIds: [1], ownPrinterIds: [2], optionGroups: [{ title: 'Μέγεθος', isRequired: true, maxChoices: 1, choices: [{ name: 'Μικρό', price: 0 }] }] }, languages)
     expect(draft.translations).toEqual({ 2: { name: 'Σαλάτες' }, 1: { name: 'Salads' } })
     expect(draft.printerIds).toBeUndefined()
-    // No printerIds, even though the section payload carries them: they are read-only in the drawer, and resending
-    // them is what would have wiped the section's routing on a rename.
+    expect(draft.ownPrinterIds).toEqual([2])
+    // ownPrinterIds is sent; printerIds never is, even though the section payload carries it: it is the items'
+    // derived union, output-only, and the API ignores it.
     expect(sectionInput(draft)).toEqual({
       translations: { 2: { name: 'Σαλάτες' }, 1: { name: 'Salads' } },
+      ownPrinterIds: [2],
       optionGroups: [{ title: 'Μέγεθος', isRequired: true, maxChoices: 1, choices: [{ name: 'Μικρό', price: 0 }] }],
     })
     expect(Object.keys(sectionInput(draft))).not.toContain('printerIds')

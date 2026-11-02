@@ -19,8 +19,7 @@ export function errorMessage(e) {
 
 /**
  * The message for a refusal whose `fields` may carry **data rather than field errors**, as the Printers API's do:
- * the 409 that refuses a delete puts the queue counts in them (`"pending": "3"`), and the routing matrix's
- * refusals put none of their meaning there at all.
+ * the 409 that refuses a delete puts the queue counts in them (`"pending": "3"`).
  *
  * `errorMessage()` prefers a field over the message, which in those cases shows the owner the bare word "3" where
  * the sentence belongs. So this prefers the **server's own sentence** and falls back to `errorMessage()` only when

@@ -5,6 +5,7 @@ import { t, plural } from '../../lib/i18n.js'
 import { sectionDraft, sectionInput, itemsMissingGroups, nameOf } from './menus.js'
 import TranslationsFields from './TranslationsFields.vue'
 import OptionGroupsEditor from './OptionGroupsEditor.vue'
+import PrinterChips from './PrinterChips.vue'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -54,17 +55,28 @@ const applyEnabled = computed(() => missing.value > 0 && !props.busy && !applyin
 const canDelete = computed(() => allItems.value.length === 0 && !props.busy)
 const canSave = computed(() => draftName.value !== '' && !props.busy && !saving.value)
 /**
- * The category's real routes, read-only. They come from the item table now, and a route can hold for only some of
- * the category's items - which a checkbox cannot express and whose next save would have applied to all of them. So
- * this lists what is true and points at the page that edits it.
+ * What the category's items actually route to, read-only. This is the items' derived union (`printerIds`) and the
+ * ones only some of them hold (`partialPrinterIds`) - a different fact from the category's own default, which is
+ * `draft.ownPrinterIds` and is edited above. A partial route cannot be a checkbox: it is true of some items and not
+ * others, and saving it would have applied it to all of them.
  */
 const routes = computed(() => (props.section.printerIds || []).map((id) => ({
   id,
   name: (props.printers.find((p) => p.id === id) || {}).name || String(id),
   partial: (props.section.partialPrinterIds || []).includes(id),
 })))
-// printerIds is in here although this drawer has no such field: a client running cached JS still sends it and the
-// API refuses it, and a refusal the owner cannot see is as bad as a silent drop - the drawer would just stay open.
+/**
+ * Live items with no printers of their own: the ones that print to this category's default, and so the ones that
+ * print nowhere once it is emptied. Archived items are out (they never reach a ticket); an item with its own list
+ * is out (it does not read the default).
+ */
+const inheritingCount = computed(() => liveItems.value.filter((i) => (i.printerIds || []).length === 0).length)
+// Only the act of EMPTYING a default that exists warns: an already-empty one strands nothing new, and reducing it
+// to fewer printers still leaves the inheritors somewhere to print.
+const emptyingDefault = computed(() => (props.section.ownPrinterIds || []).length > 0 && draft.value.ownPrinterIds.length === 0 && inheritingCount.value > 0)
+// printerIds is in here although this drawer has no such field: a client running cached JS can still be refused on
+// it, and a refusal the owner cannot see is as bad as a silent drop - the drawer would just stay open. The
+// editable default's own refusal (ownPrinterIds) is shown beside its chips instead.
 const shownError = computed(() => errorText.value || fieldErrors.value.translations || fieldErrors.value.printerIds || '')
 const translationErrors = computed(() => ({ name: fieldErrors.value.name || '', translations: fieldErrors.value.translations || '' }))
 
@@ -111,13 +123,18 @@ async function remove() {
   <BoDrawer :open="open" :title="title" :kicker="t('menus.cat.kicker', { menu: menu.name })" :width="520" @close="emit('close')">
     <div class="bo-stack">
       <TranslationsFields v-model="draft.translations" :languages="languages" :default-language-id="defaultLanguageId" :errors="translationErrors" id-prefix="cat" />
+      <div class="bo-stack" style="gap: 6px" data-test="cat-default">
+        <span class="bo-field__label">{{ t('menus.printers.catDefaultTitle') }}</span>
+        <PrinterChips v-model="draft.ownPrinterIds" :printers="printers" :show-nowhere="false" :hint="fieldErrors.ownPrinterIds || t('menus.printers.catDefaultHint')" />
+        <span v-if="emptyingDefault" class="bo-field__hint" style="color: var(--bo-red-text)" data-test="cat-default-warning">{{ plural('menus.printers.catDefaultEmptyWarning', inheritingCount) }}</span>
+      </div>
       <div class="bo-stack" style="gap: 6px" data-test="cat-printers">
         <span class="bo-field__label">{{ t('menus.printers.catTitle') }}</span>
         <div v-if="routes.length > 0" class="bo-row">
           <BoChip v-for="r in routes" :key="r.id" :data-test="`cat-printer-${r.id}`">{{ r.partial ? t('menus.printers.catPartial', { name: r.name }) : r.name }}</BoChip>
         </div>
         <span v-else class="bo-field__hint" data-test="cat-printers-empty">{{ t('menus.printers.catEmpty') }}</span>
-        <span class="bo-field__hint">{{ t('menus.printers.catWhere') }} <a href="/admin/printers">{{ t('menus.printers.catLink') }}</a></span>
+        <span class="bo-field__hint">{{ t('menus.printers.catDerivedHint') }}</span>
       </div>
       <OptionGroupsEditor v-model="draft.optionGroups" :title="t('menus.groups.defaultsTitle')" />
       <span v-if="fieldErrors.optionGroups" class="bo-field__hint" style="color: var(--bo-red-text)" data-test="groups-error">{{ fieldErrors.optionGroups }}</span>

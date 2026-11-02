@@ -17,6 +17,8 @@ const props = defineProps({
   modelValue: { type: Array, required: true },
   printers: { type: Array, required: true },
   hint: { type: String, default: '' },
+  // The "prints nowhere" line is about an ITEM; the category drawer reuses these chips for the category's default.
+  showNowhere: { type: Boolean, default: true },
 })
 const emit = defineEmits(['update:modelValue'])
 
@@ -30,7 +32,7 @@ function toggle(id) {
     <div class="bo-row">
       <BoChip v-for="p in printers" :key="p.id" filter :tone="modelValue.includes(p.id) ? 'on' : 'default'" class="bo-chip--toggle" :data-test="`printer-${p.id}`" @click="toggle(p.id)">{{ p.name }}</BoChip>
     </div>
-    <span v-if="modelValue.length === 0" class="bo-field__hint" data-test="prints-nowhere">{{ t('menus.printers.itemNowhere') }} <a href="/admin/printers">{{ t('menus.printers.catLink') }}</a></span>
+    <span v-if="showNowhere && modelValue.length === 0" class="bo-field__hint" data-test="prints-nowhere">{{ t('menus.printers.itemNowhere') }} <a href="/admin/printers">{{ t('menus.printers.catLink') }}</a></span>
     <span v-if="hint" class="bo-field__hint">{{ hint }}</span>
   </div>
 </template>

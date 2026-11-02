@@ -158,10 +158,20 @@ export default {
       // `catHint` and `catNone` lived here until the category drawer stopped editing printers. `catHint` claimed a
       // category's items inherit its printers unless they say otherwise, which ruling 17 established is untrue at
       // print time; leaving an unused string in a catalogue is how a fiction comes back.
-      catTitle: 'Εκτυπωτές κατηγορίας',
+      // The category drawer shows TWO different facts and the labels are what keep them apart: the category's own
+      // default (editable, what an item with no printers of its own inherits) and what its items actually print to
+      // today (derived from the items, read-only).
+      catDefaultTitle: 'Προεπιλογή κατηγορίας',
+      catDefaultHint: 'Τα προϊόντα χωρίς δικούς τους εκτυπωτές εκτυπώνονται εδώ.',
+      catDefaultEmptyWarning: {
+        one: '{n} προϊόν κληρονομεί αυτή την προεπιλογή και δεν θα εκτυπώνεται πουθενά αν την αδειάσετε.',
+        other: '{n} προϊόντα κληρονομούν αυτή την προεπιλογή και δεν θα εκτυπώνονται πουθενά αν την αδειάσετε.',
+      },
+      catTitle: 'Πού εκτυπώνονται σήμερα τα προϊόντα',
+      catDerivedHint: 'Μόνο ανάγνωση: προκύπτει από τους εκτυπωτές κάθε προϊόντος και δεν αλλάζει από εδώ.',
       catEmpty: 'Κανένα προϊόν της κατηγορίας δεν εκτυπώνεται κάπου.',
       catPartial: '{name} · μόνο σε μερικά προϊόντα',
-      catWhere: 'Η δρομολόγηση αλλάζει από τη σελίδα Εκτυπωτές.',
+      // Still used by the item drawer's "prints nowhere" line, which points at the Printers page.
       catLink: 'Εκτυπωτές'
     },
     groups: {

@@ -251,21 +251,26 @@ export function itemInput(draft) {
 export function sectionDraft(section, languages) {
   return {
     id: section.id, translations: translationsDraft(section, languages, false),
+    // The category's OWN default - what an item with no printers of its own inherits. Not section.printerIds, which
+    // is the items' derived union and has nothing to seed from.
+    ownPrinterIds: [...(section.ownPrinterIds || [])],
     optionGroups: groupsFromApi(section.optionGroups),
   }
 }
 
 /**
- * No printerIds. A category's routing is per item and three-state - `all`, `some` or `none` of its items route to a
- * printer - and a binary checkbox cannot edit that: this draft used to prefill from section.printerIds, which was
- * the empty section mirror, and resend it on every save, so fixing a typo in a name would have cleared the whole
- * section's routing once the API started writing items. The Printers page's matrix edits it; the API refuses the
- * field rather than accepting one it cannot honour.
+ * `ownPrinterIds` is the category's own default and the one routing field this body writes, replaced wholesale
+ * (`[]` clears it). It touches `menu_sections_printers` only, never an item, so resending it on a rename is safe -
+ * the old reason this body carried no printers (the prefill came from a mirror and the write went through to
+ * items) no longer exists.
+ *
+ * `printerIds` is deliberately never sent: it is the items' derived union (with `partialPrinterIds`), output-only,
+ * and the API ignores it. Sending it would suggest the owner could edit what the items actually print to from here.
  */
 export function sectionInput(draft) {
   const translations = {}
   for (const [languageId, tr] of Object.entries(draft.translations)) translations[languageId] = { name: tr.name.trim() }
-  return { translations, optionGroups: groupsToInput(draft.optionGroups) }
+  return { translations, ownPrinterIds: [...draft.ownPrinterIds], optionGroups: groupsToInput(draft.optionGroups) }
 }
 
 /** How many non-archived items lack at least one of the given group titles (case- and accent-insensitive). */

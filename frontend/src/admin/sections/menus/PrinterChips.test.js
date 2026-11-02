@@ -38,4 +38,10 @@ describe('PrinterChips', () => {
     expect(w.findAll('.bo-chip')).toHaveLength(2)
     expect(w.find('.bo-field__hint').text()).toBe('σφάλμα')
   })
+
+  it('can drop the item-specific "nowhere" line, for the category default', () => {
+    const w = mount(PrinterChips, { props: { modelValue: [], printers, hint: '', showNowhere: false } })
+    expect(w.find('[data-test="prints-nowhere"]').exists()).toBe(false)
+    expect(w.text()).not.toContain('Το προϊόν δεν εκτυπώνεται πουθενά')
+  })
 })
