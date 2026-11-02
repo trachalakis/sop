@@ -10,6 +10,7 @@ final class ScansReportService
      * Compute all scan-derived metrics for a set of scans.
      *
      * @param iterable $scans  Scan entities for the period.
+     * @param \DateTimeInterface|null $now  the instant a check-out is compared against (a later one counts zero); defaults to Athens-now.
      * @return array{
      *   manHours: int,
      *   manMinutes: int,
@@ -18,8 +19,10 @@ final class ScansReportService
      *   salariesPerRole: array<string, float>,
      * }
      */
-    public function buildReport(iterable $scans): array
+    public function buildReport(iterable $scans, ?\DateTimeInterface $now = null): array
     {
+        // One instant for the whole report, so two scans cannot disagree about what is "the future".
+        $now             = $now ?? new \DateTimeImmutable('now', new \DateTimeZone('Europe/Athens'));
         $totalMinutes    = 0;
         $salaries        = 0.0;
         $salariesPerRole = [];
@@ -27,7 +30,7 @@ final class ScansReportService
         foreach ($scans as $scan) {
             // The entity owns the arithmetic (whole days included, an inverted row counted as zero); an open shift
             // has no span yet and contributes nothing.
-            $minutes = $scan->getMinutes();
+            $minutes = $scan->getMinutes($now);
 
             if ($minutes === null) {
                 continue;
@@ -35,7 +38,7 @@ final class ScansReportService
 
             $totalMinutes += $minutes;
 
-            $salary    = $scan->getSalary();
+            $salary    = $scan->getSalary($now);
             $salaries += $salary;
 
             if ($scan->getRoles() !== null) {

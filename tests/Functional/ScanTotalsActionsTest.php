@@ -45,12 +45,12 @@ final class ScanTotalsActionsTest extends DatabaseTestCase
 
     public function test_the_admin_day_page_total_counts_the_days(): void
     {
-        // A date with no live rows, so the page holds exactly these scans.
+        // A date before the earliest live check-in (2021) and in the past, so the page holds exactly these scans and a check-out is never "in the future".
         $user = StaffEntitiesTest::makeUser($this->em, 'Day Total', $this->email());
-        StaffEntitiesTest::makeScan($this->em, $user, '2031-03-10 08:00:00', '2031-03-12 07:48:00'); // 47 h 48
-        StaffEntitiesTest::makeScan($this->em, $user, '2031-03-10 09:00:00', '2031-03-10 10:30:00'); // 1 h 30
+        StaffEntitiesTest::makeScan($this->em, $user, '2015-03-10 08:00:00', '2015-03-12 07:48:00'); // 47 h 48
+        StaffEntitiesTest::makeScan($this->em, $user, '2015-03-10 09:00:00', '2015-03-10 10:30:00'); // 1 h 30
 
-        $html = $this->get(Scans::class, '/admin/scans', ['date' => '2031-03-10']);
+        $html = $this->get(Scans::class, '/admin/scans', ['date' => '2015-03-10']);
 
         // 2868 + 90 = 2958 min = 49 h 18 min; the old h/i arithmetic printed 25h:18m.
         $this->assertStringContainsString('49h:18m:0s', $html);
@@ -62,10 +62,10 @@ final class ScanTotalsActionsTest extends DatabaseTestCase
     public function test_the_admin_user_page_total_counts_the_days(): void
     {
         $user = StaffEntitiesTest::makeUser($this->em, 'Month Total', $this->email());
-        StaffEntitiesTest::makeScan($this->em, $user, '2031-03-10 08:00:00', '2031-03-12 07:48:00'); // 47 h 48
-        StaffEntitiesTest::makeScan($this->em, $user, '2031-03-15 09:00:00', '2031-03-15 10:30:00'); // 1 h 30
+        StaffEntitiesTest::makeScan($this->em, $user, '2015-03-10 08:00:00', '2015-03-12 07:48:00'); // 47 h 48
+        StaffEntitiesTest::makeScan($this->em, $user, '2015-03-15 09:00:00', '2015-03-15 10:30:00'); // 1 h 30
 
-        $html = $this->get(UserScans::class, '/admin/scans/user', ['id' => (string) $user->getId(), 'date' => '2031-03-10']);
+        $html = $this->get(UserScans::class, '/admin/scans/user', ['id' => (string) $user->getId(), 'date' => '2015-03-10']);
 
         $this->assertStringContainsString('49h:18m:0s', $html);
         $this->assertStringNotContainsString('25h:18m', $html);
@@ -75,8 +75,8 @@ final class ScanTotalsActionsTest extends DatabaseTestCase
     {
         // An open shift used to 500 here: getInterval() is null and was dereferenced.
         $user = StaffEntitiesTest::makeUser($this->em, 'Open Shift', $this->email());
-        StaffEntitiesTest::makeScan($this->em, $user, '2031-03-10 08:00:00', '2031-03-10 10:00:00'); // 2 h
-        StaffEntitiesTest::makeScan($this->em, $user, '2031-03-11 08:00:00', null);
+        StaffEntitiesTest::makeScan($this->em, $user, '2015-03-10 08:00:00', '2015-03-10 10:00:00'); // 2 h
+        StaffEntitiesTest::makeScan($this->em, $user, '2015-03-11 08:00:00', null);
 
         // Reading ->h off the null interval is a PHP warning, which PHPUnit only reports; make it fail the test the
         // way an error handler turns it into a 500 in production.
@@ -84,7 +84,7 @@ final class ScanTotalsActionsTest extends DatabaseTestCase
             throw new \ErrorException($message, 0, $no);
         });
         try {
-            $html = $this->get(UserScans::class, '/admin/scans/user', ['id' => (string) $user->getId(), 'date' => '2031-03-10']);
+            $html = $this->get(UserScans::class, '/admin/scans/user', ['id' => (string) $user->getId(), 'date' => '2015-03-10']);
         } finally {
             restore_error_handler();
         }
@@ -92,45 +92,81 @@ final class ScanTotalsActionsTest extends DatabaseTestCase
         $this->assertStringContainsString('2h:0m:0s', $html);
     }
 
-    /** The window UsersApp\Homepage reads: today's midnight, or yesterday until 04:59. */
-    private function homepageWindowStart(): DateTime
+    private function athens(string $when): DateTime
     {
-        $start = (new DateTime())->modify('today midnight');
-        if ((new DateTime())->format('G') <= 4) {
-            $start = new DateTime('yesterday');
-        }
-
-        return $start;
+        return new DateTime($when, new \DateTimeZone('Europe/Athens'));
     }
 
-    private function homepage(\Domain\Entities\User $user): string
+    /**
+     * The employee homepage with a fixed clock. Its window is today's midnight, or yesterday's until 04:59, so an
+     * employee whose shift crosses 24 h is only visible before 05:00 - which is why the clock has to be injectable.
+     */
+    private function homepage(\Domain\Entities\User $user, string $now): string
     {
         $_SESSION['user'] = $user;
+        $clock = fn() => $this->athens($now);
+        $action = new Homepage(
+            $this->container->get(\Domain\Repositories\OrdersRepository::class),
+            $this->container->get(\Domain\Repositories\ScansRepository::class),
+            $this->container->get(Twig::class),
+            $clock
+        );
+        $response = $action((new ServerRequestFactory())->createServerRequest('GET', '/users-app'), new Response());
+        $this->assertSame(200, $response->getStatusCode());
 
-        return $this->get(Homepage::class, '/users-app');
+        return (string) $response->getBody();
     }
 
     public function test_the_employee_homepage_total_counts_the_days(): void
     {
-        $user  = StaffEntitiesTest::makeUser($this->em, 'Home Total', $this->email());
-        $start = $this->homepageWindowStart()->modify('+1 hour');
-        $out   = (clone $start)->modify('+47 hours 48 minutes');
-        StaffEntitiesTest::makeScan($this->em, $user, $start->format('Y-m-d H:i:s'), $out->format('Y-m-d H:i:s'));
+        // Now is 04:00, so the window is yesterday 00:00 -> today 00:00. 00:30 -> 03:30 next day is 27 h, which the
+        // old h/i arithmetic printed as 3h 0m.
+        $user = StaffEntitiesTest::makeUser($this->em, 'Home Total', $this->email());
+        StaffEntitiesTest::makeScan($this->em, $user, '2015-03-11 00:30:00', '2015-03-12 03:30:00');
 
-        $html = $this->homepage($user);
+        $html = $this->homepage($user, '2015-03-12 04:00:00');
 
-        // The old arithmetic printed 23h 48m.
-        $this->assertMatchesRegularExpression('/47h\s+48m/', $html);
+        $this->assertMatchesRegularExpression('/27h\s+0m/', $html);
     }
 
-    public function test_the_employee_homepage_counts_an_open_shift_up_to_now(): void
+    public function test_the_employee_homepage_counts_an_open_shift_up_to_now_past_24_hours(): void
     {
-        $user = StaffEntitiesTest::makeUser($this->em, 'Home Open', $this->email());
-        $in   = (new DateTime())->modify('-2 hours');
-        StaffEntitiesTest::makeScan($this->em, $user, $in->format('Y-m-d H:i:s'), null);
+        // Open since yesterday 00:30, now 04:00: 27 h 30 min of running time. The old `(now)->diff(checkIn)` h/i said 3h 30m.
+        $user = StaffEntitiesTest::makeUser($this->em, 'Home Open Long', $this->email());
+        StaffEntitiesTest::makeScan($this->em, $user, '2015-03-11 00:30:00', null);
 
-        $html = $this->homepage($user);
+        $html = $this->homepage($user, '2015-03-12 04:00:00');
 
-        $this->assertMatchesRegularExpression('/(1h\s+59m|2h\s+0m|2h\s+1m)/', $html);
+        $this->assertMatchesRegularExpression('/27h\s+30m/', $html);
+        $this->assertDoesNotMatchRegularExpression('/\b3h\s+30m/', $html);
+    }
+
+    public function test_the_employee_homepage_counts_a_short_open_shift_in_the_daytime_window(): void
+    {
+        // Now 12:00: the window is today. The check-in is built from that rule (today's midnight + 10 h), never from "now minus a bit".
+        $user = StaffEntitiesTest::makeUser($this->em, 'Home Open Short', $this->email());
+        StaffEntitiesTest::makeScan($this->em, $user, '2015-03-12 10:00:00', null);
+
+        $html = $this->homepage($user, '2015-03-12 12:00:00');
+
+        $this->assertMatchesRegularExpression('/2h\s+0m/', $html);
+    }
+
+    public function test_the_employee_homepage_ignores_a_check_out_in_the_future(): void
+    {
+        // Now is 04:00, so the window is yesterday 00:00 -> today 00:00. Checked in at 23:00 yesterday (inside it),
+        // "checked out" at 09:00 - five hours after the clock, though long before the real now. Counts nothing.
+        $user = StaffEntitiesTest::makeUser($this->em, 'Home Future', $this->email());
+        StaffEntitiesTest::makeScan($this->em, $user, '2015-03-11 23:00:00', '2015-03-12 09:00:00');
+
+        $html = $this->homepage($user, '2015-03-12 04:00:00');
+
+        $this->assertMatchesRegularExpression('/\b0h\s+0m/', $html);
+    }
+
+    public function test_the_container_still_builds_the_homepage_with_the_real_clock(): void
+    {
+        // The optional Closure clock must not trip autowiring: production resolves the action with no clock at all.
+        $this->assertInstanceOf(Homepage::class, $this->container->make(Homepage::class));
     }
 }

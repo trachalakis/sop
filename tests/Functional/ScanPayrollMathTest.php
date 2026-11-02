@@ -149,6 +149,102 @@ final class ScanPayrollMathTest extends DatabaseTestCase
         $this->assertSame(2 * 1440, $scan2->getInterval()->d * 1440 + $scan2->getInterval()->h * 60 + $scan2->getInterval()->i, 'the trap this fixture exists to avoid');
     }
 
+    private function athensInstant(string $when): DateTime
+    {
+        return $this->athens($when);
+    }
+
+    public function test_a_check_out_in_the_future_counts_zero_and_flags_unaccountable(): void
+    {
+        // The live #13393 shape: a 2028 check-out typo on a 2025 check-in. Whole-span arithmetic would pay
+        // 26,312.5 h x 7.50 = 197,343.75; the row cannot back that, so it pays nothing.
+        $now  = $this->athensInstant('2026-11-03 12:00:00');
+        $scan = $this->scan('2025-05-17 13:00:00', '2028-05-17 21:30:00', 7.5);
+
+        $this->assertTrue($scan->endsInFuture($now));
+        $this->assertTrue($scan->isUnaccountable($now));
+        $this->assertSame(0, $scan->getMinutes($now));
+        $this->assertSame(0.0, $scan->getSalary($now));
+        $this->assertNotEqualsWithDelta(197343.75, $scan->getSalary($now), 1.0);
+        $this->assertFalse($scan->isInverted(), 'isInverted() keeps its strict meaning');
+    }
+
+    public function test_both_sides_of_now(): void
+    {
+        $now = $this->athensInstant('2026-11-03 12:00:00');
+
+        $justAfter = $this->scan('2026-11-03 08:00:00', '2026-11-03 12:00:01');
+        $this->assertTrue($justAfter->endsInFuture($now));
+        $this->assertSame(0, $justAfter->getMinutes($now));
+
+        $atNow = $this->scan('2026-11-03 08:00:00', '2026-11-03 12:00:00');
+        $this->assertFalse($atNow->endsInFuture($now));
+        $this->assertFalse($atNow->isUnaccountable($now));
+        $this->assertSame(240, $atNow->getMinutes($now));
+        $this->assertEqualsWithDelta(36.0, $atNow->getSalary($now), 0.0001);
+
+        $before = $this->scan('2026-11-03 08:00:00', '2026-11-03 11:59:59');
+        $this->assertFalse($before->endsInFuture($now));
+        $this->assertSame(239, $before->getMinutes($now));
+    }
+
+    public function test_inverted_and_future_are_different_flags_of_the_same_unaccountable(): void
+    {
+        $now      = $this->athensInstant('2026-11-03 12:00:00');
+        $inverted = $this->scan('2026-11-01 18:00:00', '2026-11-01 10:00:00');
+        $future   = $this->scan('2026-11-03 08:00:00', '2026-11-04 08:00:00');
+        $normal   = $this->scan('2026-11-01 08:00:00', '2026-11-01 16:00:00');
+        $open     = $this->scan('2026-11-03 08:00:00', null);
+
+        $this->assertSame([true, false, true], [$inverted->isInverted(), $inverted->endsInFuture($now), $inverted->isUnaccountable($now)]);
+        $this->assertSame([false, true, true], [$future->isInverted(), $future->endsInFuture($now), $future->isUnaccountable($now)]);
+        $this->assertSame([false, false, false], [$normal->isInverted(), $normal->endsInFuture($now), $normal->isUnaccountable($now)]);
+        $this->assertSame([false, false, false], [$open->isInverted(), $open->endsInFuture($now), $open->isUnaccountable($now)]);
+    }
+
+    public function test_the_default_clock_is_the_real_now(): void
+    {
+        $realNow = new DateTime('now', new DateTimeZone('Europe/Athens'));
+
+        $tomorrow = new Scan(self::RATE, (clone $realNow)->modify('-1 hour'), (clone $realNow)->modify('+1 day'), $this->user());
+        $this->assertTrue($tomorrow->isUnaccountable());
+        $this->assertSame(0, $tomorrow->getMinutes());
+
+        $lastHour = new Scan(self::RATE, (clone $realNow)->modify('-3 hours'), (clone $realNow)->modify('-1 hour'), $this->user());
+        $this->assertFalse($lastHour->isUnaccountable());
+        $this->assertContains($lastHour->getMinutes(), [119, 120, 121]);
+    }
+
+    public function test_the_report_service_counts_a_future_check_out_as_nothing(): void
+    {
+        $now    = $this->athensInstant('2026-11-03 12:00:00');
+        $typo   = $this->scan('2025-05-17 13:00:00', '2028-05-17 21:30:00', 7.5, ['waiter']);
+        $honest = $this->scan('2026-11-02 08:00:00', '2026-11-02 10:30:00', 10.0, ['waiter']);
+
+        $report = (new ScansReportService())->buildReport([$typo, $honest], $now);
+
+        $this->assertSame(2, $report['manHours']);
+        $this->assertSame(30, $report['manMinutes']);
+        $this->assertEqualsWithDelta(25.0, $report['salaries'], 0.0001);
+        $this->assertEqualsWithDelta(25.0, $report['salariesPerRole']['waiter'], 0.0001);
+    }
+
+    public function test_the_report_service_honours_the_clock_it_is_given(): void
+    {
+        // Past by the real clock, future by the injected one: 26 h that the report must not count at the earlier "now"...
+        $shift = $this->scan('2026-09-30 08:00:00', '2026-10-01 10:00:00', 10.0, ['waiter']);
+
+        $early = (new ScansReportService())->buildReport([$shift], $this->athensInstant('2026-09-30 20:00:00'));
+        $this->assertSame(0, $early['manHours']);
+        $this->assertSame(0.0, $early['salaries']);
+        $this->assertSame(0.0, $early['salariesPerRole']['waiter']);
+
+        // ...and counts at a later one.
+        $late = (new ScansReportService())->buildReport([$shift], $this->athensInstant('2026-10-01 10:00:00'));
+        $this->assertSame(26, $late['manHours']);
+        $this->assertEqualsWithDelta(260.0, $late['salaries'], 0.0001);
+    }
+
     public function test_the_report_service_agrees_with_the_entity(): void
     {
         $long     = $this->scan('2026-07-01 08:00:00', '2026-07-03 07:48:00', 9.0, ['waiter']);         // 2868 min

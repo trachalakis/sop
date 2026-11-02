@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Domain\Entities;
 
 use DateInterval;
+use DateTimeImmutable;
+use DateTimeInterface;
+use DateTimeZone;
 use Datetime;
 use Domain\Entities\User;
 use Domain\Repositories\ScansRepository;
@@ -89,32 +92,63 @@ class Scan
     }
 
     /**
+     * True when the shift ends after "now" - a check-out that cannot have happened yet, i.e. a typo in the year or
+     * month (live scan #13393 checks out in 2028). Its span is as unknowable as a backwards row's. Strict: a backwards
+     * row is not in the future and a future row is not inverted. A check-out exactly at "now" is not in the future.
+     *
+     * @param DateTimeInterface|null $now the instant to compare against; defaults to Athens-now. Only the instant
+     *        matters (comparison is by timestamp), the zone is for readability.
+     */
+    public function endsInFuture(?DateTimeInterface $now = null): bool
+    {
+        return $this->checkOut !== null && $this->checkOut > ($now ?? self::athensNow());
+    }
+
+    /**
+     * True when the recorded span cannot be believed and counts as zero: the shift runs backwards (isInverted()) or
+     * ends in the future (endsInFuture()). This, not isInverted(), is what getMinutes()/getSalary() obey and what a
+     * screen should flag. An open shift is not unaccountable - it simply has no span yet.
+     */
+    public function isUnaccountable(?DateTimeInterface $now = null): bool
+    {
+        return $this->isInverted() || $this->endsInFuture($now);
+    }
+
+    /**
      * The worked time in whole minutes, the one figure payroll and every screen derive from. Null while the shift is
-     * open; 0 for an inverted row (the honest span is unknowable, and it must never pay negative money).
+     * open; 0 for an unaccountable row (inverted, or checking out after "now": the honest span is unknowable, and it
+     * must never pay negative money or tens of thousands for a year typo).
      *
      * It counts the WHOLE span - DateInterval::$h and ::$i alone drop every full day, so a 47.8 h shift paid as 23.8
      * (spec 2026-11-03 §0). It is taken from the two instants' timestamps rather than days*1440 + h*60 + i because
      * the days component is wall-clock: a two-day shift across the Athens clock change is 49 real hours, and the
      * interval would say 48. Seconds are dropped, never rounded up.
+     *
+     * @param DateTimeInterface|null $now see endsInFuture(); callers that already hold a clock pass it.
      */
-    public function getMinutes(): ?int
+    public function getMinutes(?DateTimeInterface $now = null): ?int
     {
         if ($this->checkOut === null) {
             return null;
         }
 
-        if ($this->isInverted()) {
+        if ($this->isUnaccountable($now)) {
             return 0;
         }
 
         return intdiv($this->checkOut->getTimestamp() - $this->checkIn->getTimestamp(), 60);
     }
 
-    public function getSalary(): float
+    public function getSalary(?DateTimeInterface $now = null): float
     {
-        $minutes = $this->getMinutes();
+        $minutes = $this->getMinutes($now);
 
         return $minutes === null ? 0.0 : ($minutes / 60) * $this->hourlyRate;
+    }
+
+    private static function athensNow(): DateTimeImmutable
+    {
+        return new DateTimeImmutable('now', new DateTimeZone('Europe/Athens'));
     }
 
     public function getUser(): User

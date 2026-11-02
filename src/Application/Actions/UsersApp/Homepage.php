@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Application\Actions\UsersApp;
 
+use Closure;
 use Datetime;
 use DateInterval;
 use DatePeriod;
@@ -18,7 +19,8 @@ final class Homepage
     public function __construct(
         private OrdersRepository $ordersRepository,
         private ScansRepository $scansRepository,
-        private Twig $twig
+        private Twig $twig,
+        private ?Closure $clock = null
     ) {
     }
 
@@ -30,9 +32,13 @@ final class Homepage
         $hours = 0;
         $minutes = 0;
 
-        $startDate = (new Datetime)->modify('today midnight');
-        if ((new Datetime)->format('G') <= 4) {
-            $startDate = new Datetime('yesterday');
+        // One instant for the window, the open-shift clock and the future-check-out rule. Athens, because that is
+        // the zone the trading day and the scans' timestamptz columns are read in; a test injects a fixed one.
+        $now = $this->clock !== null ? ($this->clock)() : new Datetime('now', new \DateTimeZone('Europe/Athens'));
+
+        $startDate = (clone $now)->modify('today midnight');
+        if ((int) $now->format('G') <= 4) {
+            $startDate = (clone $now)->modify('yesterday midnight');
         }
         $interval = new DateInterval('P1D');
         $endDate = (clone $startDate)->add($interval);
@@ -44,8 +50,8 @@ final class Homepage
         // running time up to now, by timestamps, so it is not capped at 24 h either.
         $totalMinutes = 0;
         foreach($todaysScans as $scan) {
-            $scanMinutes = $scan->getMinutes()
-                ?? intdiv(max(0, time() - $scan->getCheckIn()->getTimestamp()), 60);
+            $scanMinutes = $scan->getMinutes($now)
+                ?? intdiv(max(0, $now->getTimestamp() - $scan->getCheckIn()->getTimestamp()), 60);
 
             $totalMinutes += $scanMinutes;
         }
