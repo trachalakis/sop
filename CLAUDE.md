@@ -154,6 +154,15 @@ The permissions script copies the roles allowed on `/admin/printers` — which o
 
 `drop_printer_role.php` is the **one migration on this repo that runs after its code, not before**: `Printer` no longer maps `role`, so the column is inert the moment the new code is live, whereas dropping it first would be harmless only by luck. It prints the per-role counts before dropping, so the data survives in its own output, and every value is derivable from `is_receipt_printer` (bill iff receipt, else kitchen — no `bar` row has ever existed here), which makes re-adding the column lossless. On this install the rehearsal counted **2 bill, 2 kitchen, 0 bar, and 0 rows whose role disagreed with the boolean**.
 
+Print-queue page (2026-11-02), in progress on this branch:
+
+```bash
+ddev exec php migrations/add_print_job_title_cancel_and_retention.php   # BEFORE the code (nullable columns); idempotent; backfills nothing
+```
+
+It adds `print_jobs.title`, `created_by`, `cancelled_at`, `cancelled_by` and the `print_jobs_status_idx` index.
+The entity rules that came with it: `PrintJob::cancel()` is the **only** setter of cancelled/`cancelled_at`/`cancelled_by` (a tripwire test greps `src/` for `setStatus(PrintJobStatus::cancelled)`); `isInFlight()` reads `PrintJobRetry::IN_FLIGHT_SECONDS` and nothing holds a second copy of the 60; `Domain\Services\PrintJobRetention::prune()` deletes `completed` rows older than 7 days by `COALESCE(last_attempted_at, created_at)` and `cancelled` rows by `cancelled_at`, never touches `pending`/`failed`, and runs only inside write transactions — never from `Sdp`/`PrinterStatus`.
+
 Shared helpers: `migrations/lib/migration_bootstrap.php` (env, PDO, `--dry-run`) and `migrations/lib/permission_roles.php` (the roles-allowed-on-a-path rule, which mirrors `Middleware\Authorization`'s unanchored regex and is unit-tested against it).
 
 ## Printers and the print queue
