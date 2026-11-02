@@ -329,8 +329,11 @@ return function (ContainerBuilder $containerBuilder) {
             return new PrintJobCreator(
                 $c->get(EntityManager::class),
                 $c->get(PrintJobRetention::class),
-                // Read lazily: the session user is only known once the request is being handled.
-                fn() => $c->get('SessionUser')
+                // Read from $_SESSION at call time, NOT through the 'SessionUser' entry: PHP-DI caches that once, and on
+                // /api/graph-ql the first resolution happens while the routes are registered (ApiTokenService ->
+                // EntityManager -> OnFlushListener), before TokenAuthentication has filled $_SESSION['user'], so the
+                // cached value is NULL for the whole request and every iOS job got created_by NULL.
+                fn() => $_SESSION['user'] ?? null
             );
         },
         QueueSupport::class => function (ContainerInterface $c) {
@@ -339,8 +342,11 @@ return function (ContainerBuilder $containerBuilder) {
                 $c->get(EntityManager::class),
                 $c->get(PrintJobRetention::class),
                 $c->get(ListJobs::class),
-                // Read lazily: the session user is only known once the request is being handled.
-                fn() => $c->get('SessionUser')
+                // Read from $_SESSION at call time, NOT through the 'SessionUser' entry: PHP-DI caches that once, and on
+                // /api/graph-ql the first resolution happens while the routes are registered (ApiTokenService ->
+                // EntityManager -> OnFlushListener), before TokenAuthentication has filled $_SESSION['user'], so the
+                // cached value is NULL for the whole request and every iOS job got created_by NULL.
+                fn() => $_SESSION['user'] ?? null
             );
         },
         PoStringsRepository::class => function (ContainerInterface $c) {

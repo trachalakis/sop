@@ -370,7 +370,7 @@ describe('JobDrawer', () => {
       await w.find('[data-printer="2"]').trigger('click')
       await flushPromises()
       expect(api.post).toHaveBeenCalledWith('/admin/api/print-jobs/12/move?chip=pending', { printer: 2 })
-      expect(useToast().message.value).toBe('Η εργασία #12 στάλθηκε στον εκτυπωτή «Μπαρ»')
+      expect(useToast().message.value).toBe('Η εργασία #12 μπήκε στην ουρά για τον εκτυπωτή «Μπαρ»')
       expect($(w, 'd-printer').text()).toContain('Μπαρ')
       // The new own printer drops out of the targets, the old one returns.
       expect(texts(w, 'move-target')).toEqual(['Κουζίνα', 'Ψητά(ανενεργός)', 'Pass'])
@@ -435,7 +435,7 @@ describe('JobDrawer', () => {
       // The request lands: a NEW row, named in the toast; the drawer stays on the original; the button is free again.
       resolve(payload({ jobs: [job(99)], job: job(99), fromJobId: 12 }))
       await flushPromises()
-      expect(useToast().message.value).toBe('Η εργασία #12 στάλθηκε για εκτύπωση ξανά ως #99')
+      expect(useToast().message.value).toBe('Η εργασία #12 μπήκε στην ουρά ξανά ως #99')
       expect(window.location.search).toBe('?job=12')
       expect($(w, 'd-print-again').attributes('disabled')).toBeUndefined()
       w.unmount()

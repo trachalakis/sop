@@ -14,9 +14,9 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * 2026-10-30-printers-page-design 1.7).
  *
  * **Only failures younger than `PrinterHealth::STRANDED_AFTER_SECONDS` move**, which is `PrintJob::isRetryable()`.
- * The guard is here and not in `PrintJob::requeue()` because `requeue()` is also how `UpdatePrintJob` reprints a
- * COMPLETED job, which `isRetryable()` refuses; the entity cannot hold a rule one of its callers legitimately
- * breaks. Re-queueing an older failure would either do nothing (`nextFor()` refuses it and `strandedFor()` re-fails
+ * The guard is here and not in `PrintJob::requeue()` because `requeue()` is also how the queue page's Move re-pends a
+ * PENDING job, which `isRetryable()` refuses (it takes failures only); the entity cannot hold a rule one of its callers
+ * legitimately breaks. Re-queueing an older failure would either do nothing (`nextFor()` refuses it and `strandedFor()` re-fails
  * it on the next poll) or, if nothing polls, leave it `pending` for ever. The live queue is 37 failures all months
  * old, so on this install this endpoint requeues none, says so, and `DiscardJobs` is the button that applies.
  *

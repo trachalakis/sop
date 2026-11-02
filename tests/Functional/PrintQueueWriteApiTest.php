@@ -483,6 +483,38 @@ final class PrintQueueWriteApiTest extends ApiTestCase
         $this->assertSame($total, $this->tally(), 'no row was deleted');
     }
 
+    public function test_cancelled_by_is_read_from_the_session_at_call_time_not_from_a_cached_container_entry(): void
+    {
+        // Same ordering as a token request: the container's 'SessionUser' is resolved while nobody is in $_SESSION, PHP-DI
+        // caches that NULL, and the user arrives afterwards. The actor must still be the user.
+        unset($_SESSION['user']);
+        $builder = new ContainerBuilder();
+        (require __DIR__ . '/../../app/settings.php')($builder);
+        (require __DIR__ . '/../../app/dependencies.php')($builder);
+        $this->own = $builder->build();
+        $this->own->set(EntityManager::class, $this->em);
+        $this->assertNull($this->own->get('SessionUser'));
+        $this->own->get(QueueSupport::class);
+
+        $_SESSION['user'] = StaffEntitiesTest::makeUser($this->em, 'Late Canceller', 'queue-' . bin2hex(random_bytes(4)) . '@example.test');
+        $this->assertNull($this->own->get('SessionUser'), 'the cached entry is stale');
+        $job = $this->job($this->healthyPrinter()->getName(), PrintJobStatus::failed);
+
+        $this->cancel($job);
+
+        $this->assertSame('Late Canceller', $this->row($job->getId())['cancelled_by']);
+    }
+
+    public function test_the_conflict_names_a_failed_job_by_the_chips_word(): void
+    {
+        $failed = $this->job($this->healthyPrinter()->getName(), PrintJobStatus::failed);
+
+        $refusal = $this->own->get(QueueSupport::class)->wrongState($failed, $this->now());
+        $body = json_decode((string) $refusal->respond(new Response())->getBody(), true);
+
+        $this->assertSame('Η ενέργεια δεν είναι δυνατή: η εργασία είναι «Απέτυχε»', $body['error']['message']);
+    }
+
     public function test_cancelled_by_is_the_full_name_cut_to_its_column(): void
     {
         $this->signIn(str_repeat('Ω', 70));

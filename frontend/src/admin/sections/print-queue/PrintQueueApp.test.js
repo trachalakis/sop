@@ -267,7 +267,7 @@ describe('PrintQueueApp', () => {
       // The Pending chip lists no failed row at all; the banner follows the count.
       const w = mountApp(payload({ jobs: [job(1)], counts: { ...COUNTS, failed: 3 } }))
       expect(w.find('[data-test="failed-banner"]').exists()).toBe(true)
-      expect(w.find('[data-test="failed-note"]').text()).toBe('3 εργασίες απέτυχαν. Δεν τυπώθηκε τίποτα — οι παραγγελίες βρίσκονται ακόμη στην εφαρμογή.')
+      expect(w.find('[data-test="failed-note"]').text()).toBe('3 εργασίες απέτυχαν. Οι παραγγελίες βρίσκονται ακόμη στην εφαρμογή.')
       expect(w.find('[data-test="retry-all"]').text()).toBe('Επανάληψη όλων')
       w.unmount()
     })
@@ -288,7 +288,7 @@ describe('PrintQueueApp', () => {
       expect(api.post).toHaveBeenCalledWith('/admin/api/print-jobs/retry-all?chip=pending', {})
       expect(ids(w)).toEqual([1])
       expect(w.find('[data-test="failed-note"]').text()).toContain('2 εργασίες απέτυχαν')
-      expect(useToast().message.value).toBe('4 εργασίες στάλθηκαν ξανά · 2 δεν μπορούν (παλιές — ακυρώστε τις)')
+      expect(useToast().message.value).toBe('4 εργασίες μπήκαν ξανά στην ουρά · 2 δεν μπορούν (παλιές — ακυρώστε τις)')
       w.unmount()
     })
 
@@ -297,7 +297,7 @@ describe('PrintQueueApp', () => {
       const w = mountApp()
       await w.find('[data-test="retry-all"]').trigger('click')
       await flushPromises()
-      expect(useToast().message.value).toBe('Καμία εργασία δεν στάλθηκε ξανά · 1 δεν μπορεί (παλιά — ακυρώστε την)')
+      expect(useToast().message.value).toBe('Καμία εργασία δεν μπήκε ξανά στην ουρά · 1 δεν μπορεί (παλιά — ακυρώστε την)')
       w.unmount()
     })
   })
@@ -334,7 +334,7 @@ describe('PrintQueueApp', () => {
       await flushPromises()
       expect(api.post).toHaveBeenLastCalledWith('/admin/api/print-jobs/3/retry?chip=pending', {})
       expect(ids(w)).toEqual([1])
-      expect(useToast().message.value).toBe('Η εργασία #3 στάλθηκε ξανά')
+      expect(useToast().message.value).toBe('Η εργασία #3 μπήκε ξανά στην ουρά')
 
       await w.find('[data-job="1"] [data-test="cancel"]').trigger('click')
       await flushPromises()
@@ -367,6 +367,27 @@ describe('PrintQueueApp', () => {
       slow(payload({ jobs: [plain] })) // the old answer, arriving late
       await flushPromises()
       expect(ids(w)).toEqual([])
+      w.unmount()
+    })
+
+    it('a write answered after a chip switch never shows its chip\'s rows under the new one', async () => {
+      const w = mountApp(payload({ jobs: [plain] }))
+      let answerCancel
+      api.post.mockReturnValue(new Promise((r) => { answerCancel = r }))
+      await w.find('[data-job="1"] [data-test="cancel"]').trigger('click')
+      expect(api.post).toHaveBeenLastCalledWith('/admin/api/print-jobs/1/cancel?chip=pending', {})
+
+      // The owner moves to Failed before the cancel answers; that chip's own read is on its way.
+      api.get.mockResolvedValue(payload({ jobs: [job(30, { status: 'failed', displayStatus: 'failed' })] }))
+      await w.find('[data-test="chip-failed"]').trigger('click')
+
+      // The cancel answers with PENDING's rows: they are not Failed's, and are not applied under that label.
+      answerCancel(payload({ jobs: [job(5), job(6)], counts: { ...COUNTS, pending: 2 } }))
+      await flushPromises()
+
+      expect(ids(w)).toEqual([30])
+      expect(api.get).toHaveBeenLastCalledWith('/admin/api/print-jobs?chip=failed')
+      expect(useToast().message.value).toBe('Η εργασία #1 ακυρώθηκε')
       w.unmount()
     })
 

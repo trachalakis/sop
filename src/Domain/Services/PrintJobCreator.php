@@ -19,8 +19,9 @@ use Domain\Enums\PrintJobStatus;
  *
  * **`created_by` is the session user, read here and never from a request body.** The name is the person's full name,
  * cut to the column's 64 characters; with nobody signed in (or something other than a User in the session) it stays
- * NULL rather than being invented. It is read lazily, per job: the session is only known once a request is handled,
- * and every path that reaches here (cookie session, or `TokenAuthentication`, which fills `$_SESSION['user']`) has it.
+ * NULL rather than being invented. It is read at create time, per job, from `$_SESSION['user']` (app/dependencies.php wires
+ * a closure over it, deliberately NOT the cached 'SessionUser' entry): on `/api/graph-ql` that entry is resolved while the
+ * routes are registered, before `TokenAuthentication` fills `$_SESSION['user']`, and would stay NULL for the request.
  *
  * **The title is data from a client, so it is never a reason to refuse a job.** A non-string is ignored; invalid UTF-8
  * is scrubbed and NUL bytes dropped (PostgreSQL refuses both in a varchar, which would turn a bad label into a 500
@@ -39,8 +40,8 @@ final class PrintJobCreator
     private Closure $sessionUser;
 
     /**
-     * @param (callable(): mixed)|null $sessionUser the signed-in user (app/dependencies.php passes the 'SessionUser'
-     *        entry); without one nobody is recorded as the creator.
+     * @param (callable(): mixed)|null $sessionUser the signed-in user (app/dependencies.php passes a closure over
+     *        `$_SESSION['user']`); without one nobody is recorded as the creator.
      */
     public function __construct(
         private EntityManager $em,

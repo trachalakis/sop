@@ -46,7 +46,7 @@ use Throwable;
  *
  * **APCu is not cleared by any of this**, deliberately: the 12-hour cache serves the waiter apps' `useCachedResults`
  * queries (menus, printers, routes), and no cached query reads `print_jobs`. The one reader of jobs over GraphQL is the
- * retiring legacy page, which never asks for the cache. The Printers page's own Discard keeps its clear, because it
+ * `printJobs` query, which has no consumer now that the legacy page is deleted, and never asked for the cache anyway. The Printers page's own Discard keeps its clear, because it
  * always had one.
  */
 final class QueueSupport
@@ -61,7 +61,7 @@ final class QueueSupport
     private Closure $sessionUser;
 
     /**
-     * @param (callable(): mixed)|null $sessionUser the signed-in user (app/dependencies.php passes the 'SessionUser' entry)
+     * @param (callable(): mixed)|null $sessionUser the signed-in user (app/dependencies.php passes a closure over `$_SESSION['user']`, not the cached 'SessionUser' entry)
      */
     public function __construct(
         private PrintJobsRepository $jobs,
@@ -202,7 +202,7 @@ final class QueueSupport
     private const STATE_LABELS = [
         'pending' => 'Σε αναμονή',
         'printing' => 'Τυπώνεται',
-        'failed' => 'Αποτυχία',
+        'failed' => 'Απέτυχε',
         'completed' => 'Εκτυπώθηκε',
         'cancelled' => 'Ακυρώθηκε',
     ];

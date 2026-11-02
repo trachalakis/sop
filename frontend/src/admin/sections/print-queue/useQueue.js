@@ -220,13 +220,22 @@ export function useQueue(props) {
   onMounted(start)
   onBeforeUnmount(stop)
 
+  /**
+   * Run one write. `fn` receives the chip the page was on when the button was pressed, and the request carries it, so
+   * the answer's rows are THAT chip's. If the owner has switched chips since, those rows must not be shown under the new
+   * label (Pending's rows under Failed, for up to a poll, or until Refresh while paused): the answer is not applied, and
+   * the current chip is read afresh instead. Counts and printers come back with that read.
+   */
   async function write(fn, done) {
     writes.value++
+    const asked = chip.value
     try {
-      const answer = await fn()
-      // The answer is the newest truth there is: apply it, and let nothing older overwrite it.
+      const answer = await fn(asked)
+      // The answer is the newest truth there is for the chip it was asked about: apply it, and let nothing older
+      // overwrite it. For another chip it is only a reason to read again.
       token++
-      apply(answer, chip.value)
+      if (chip.value === asked) apply(answer, asked)
+      else tick(true)
       failing.value = false
       const message = done(answer)
       if (message) show(message)
@@ -250,17 +259,17 @@ export function useQueue(props) {
     }
   }
 
-  const retry = (job) => write(() => retryJob(job.id, chip.value), () => t('printQueue.toast.retried', { id: job.id }))
-  const cancel = (job) => write(() => cancelJob(job.id, chip.value), () => t('printQueue.toast.cancelled', { id: job.id }))
+  const retry = (job) => write((c) => retryJob(job.id, c), () => t('printQueue.toast.retried', { id: job.id }))
+  const cancel = (job) => write((c) => cancelJob(job.id, c), () => t('printQueue.toast.cancelled', { id: job.id }))
 
-  const move = (job, target) => write(() => moveJob(job.id, target.id, chip.value), () => t('printQueue.toast.moved', { id: job.id, printer: target.name }))
+  const move = (job, target) => write((c) => moveJob(job.id, target.id, c), () => t('printQueue.toast.moved', { id: job.id, printer: target.name }))
   // Stays on the job it was pressed on (history is not rewritten); the toast names the NEW row's id.
   const printAgain = (job) =>
-    write(() => printJobAgain(job.id, chip.value), (a) => t('printQueue.toast.printedAgain', { from: a.fromJobId ?? job.id, id: a.job ? a.job.id : '' }))
+    write((c) => printJobAgain(job.id, c), (a) => t('printQueue.toast.printedAgain', { from: a.fromJobId ?? job.id, id: a.job ? a.job.id : '' }))
 
   const retryAll = () =>
     write(
-      () => retryAllFailed(chip.value),
+      (c) => retryAllFailed(c),
       (a) => {
         const retried = a.retried || 0
         const skipped = a.skippedStranded || 0
@@ -288,7 +297,7 @@ export function useQueue(props) {
     clearing.value = null
 
     return write(
-      () => clearPrinted(snapshot.before, chip.value),
+      (c) => clearPrinted(snapshot.before, c),
       (a) => (a.deleted > 0 ? plural('printQueue.toast.cleared', a.deleted) : t('printQueue.toast.clearedNone'))
     )
   }

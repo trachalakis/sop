@@ -435,7 +435,7 @@ class PrintJobsRepository extends EntityRepository
 	 * What the sidebar badge shows (spec 2026-11-02-print-queue-page 1.1): the jobs that need a person's attention, which
 	 * is `pending` and `failed` and nothing else -- not `cancelled`, not `completed`, and not the chip windows. A failed
 	 * job counts at ANY age, so the 37 rows the stranding migration failed count until someone cancels them (spec claim 6):
-	 * the badge is the honest size of the queue, and the Failed chip's seven-day window is a view, not the queue.
+	 * the badge is the honest size of the queue, and the page's chip windows (Pending, Failed and the rest, see `ListJobs`) are views of it, not the queue.
 	 *
 	 * One grouped query over `print_jobs_status_idx`, run on every back-office page load, so it selects nothing but the
 	 * status and the count.

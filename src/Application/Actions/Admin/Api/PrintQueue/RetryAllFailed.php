@@ -11,7 +11,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 /**
  * `POST /admin/api/print-jobs/retry-all`: retry every failed job that can work (spec 2026-11-02-print-queue-page 1.6).
  *
- * Answers `{retried, skippedStranded}` beside the refreshed list: the page says "X στάλθηκαν ξανά · Y δεν μπορούν
+ * Answers `{retried, skippedStranded}` beside the refreshed list: the page says "X μπήκαν ξανά στην ουρά · Y δεν μπορούν
  * (παλιές — ακυρώστε τις)". **Only `failed` rows are read at all**, so a pending job (possibly in flight), a completed
  * or a cancelled one cannot be requeued by this; of the failed ones only those that `isRetryable()` move, and the rest
  * are counted as stranded and left exactly as they are. The failed rows are locked and re-read, so a late device success

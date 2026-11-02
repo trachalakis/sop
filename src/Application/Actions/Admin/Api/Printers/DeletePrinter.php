@@ -6,7 +6,6 @@ namespace Application\Actions\Admin\Api\Printers;
 
 use Application\Http\JsonResponse;
 use Doctrine\DBAL\LockMode;
-use Doctrine\ORM\EntityNotFoundException;
 use Domain\Entities\MenuItem;
 use Domain\Entities\MenuSection;
 use Domain\Entities\Printer;
@@ -59,6 +58,10 @@ final class DeletePrinter
         // has just committed - pending for ever, on a name no device polls. With the lock taken first, whichever came
         // first wins cleanly: the Move commits and the guard counts it (409), or the delete commits and the Move's read
         // finds no printer (404).
+        //
+        // A delete that races another DELETE of the same printer is not an error and answers 200: `refresh()` of a row
+        // that is already gone hydrates nothing and does not throw, the guard counts zero, and the `DELETE`s match no
+        // row. Nothing is orphaned, and the second caller wanted the printer gone.
         $connection = $this->support->em()->getConnection();
         $connection->beginTransaction();
         try {
@@ -97,13 +100,6 @@ final class DeletePrinter
             $this->support->em()->remove($printer);
             $this->support->em()->flush();
             $connection->commit();
-        } catch (EntityNotFoundException) {
-            // Deleted by someone else between the lookup and the lock: nothing left to delete.
-            if ($connection->isTransactionActive()) {
-                $connection->rollBack();
-            }
-
-            return JsonResponse::error($response, 404, 'not_found', 'Ο εκτυπωτής δεν βρέθηκε');
         } catch (Throwable $e) {
             if ($connection->isTransactionActive()) {
                 $connection->rollBack();

@@ -49,8 +49,9 @@ class PrintJob
 
     /**
      * When this job became `failed`, which is NOT when it was created: a job that sat pending through a long outage is
-     * failed weeks after it was queued, and `/admin/print-jobs` shows a failure for a week after it FAILED
-     * (PrintJobsRepository::findSince). Null on every row that was failed before this column existed — the migration
+     * failed weeks after it was queued, and the GraphQL `printJobs` reader (PrintJobsRepository::findSince, which has no
+     * consumer left) windows a failure from when it FAILED. The queue page's chips window by their own rules
+     * (PrintJobsRepository::findForChip). Null on every row that was failed before this column existed — the migration
      * that failed them recorded no time, and a guess written here would be a fiction the window then displays.
      */
     #[ORM\Column(type: 'datetimetz_immutable', name: 'failed_at', nullable: true)]

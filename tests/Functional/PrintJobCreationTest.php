@@ -350,6 +350,28 @@ final class PrintJobCreationTest extends DatabaseTestCase
         $this->assertSame($user->getFullName(), $row['created_by']);
     }
 
+    public function test_the_iOS_graphql_path_records_the_creator_though_the_container_resolved_before_the_token_did(): void
+    {
+        // The order /api/graph-ql really has: routes.php builds ApiTokenService while registering routes, which builds the
+        // EntityManager, whose OnFlushListener resolves 'SessionUser' -- with nobody in $_SESSION yet, so PHP-DI caches
+        // NULL. TokenAuthentication fills $_SESSION['user'] only afterwards. A creator wired through that cached entry
+        // wrote created_by NULL for every iOS bill.
+        unset($_SESSION['user']);
+        $container = $this->freshContainer();
+        $this->assertNull($container->get('SessionUser'), 'the entry is resolved, and cached, before anyone is signed in');
+        $creator = $container->get(PrintJobCreator::class);
+        $this->assertInstanceOf(PrintJobCreator::class, $creator);
+
+        $user = $this->signIn('Token Waiter', ['terminal']);
+        $this->assertNull($container->get('SessionUser'), 'and the container still hands out the stale NULL');
+        $printer = $this->printer();
+
+        $result = $this->mutate($container, 'mutation { createPrintJob(printer: "' . $printer->getName() . '", xml: "<x/>") }');
+
+        $this->assertArrayNotHasKey('errors', $result, json_encode($result));
+        $this->assertSame($user->getFullName(), $this->rowFor($printer->getName())['created_by']);
+    }
+
     // ---------------------------------------------------------------- retention
 
     public function test_every_creation_path_prunes(): void
