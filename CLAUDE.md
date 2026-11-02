@@ -193,12 +193,17 @@ The queue retries, and it also **refuses to print history**: a `pending` job old
 `getInterval()` diffs in-from-out, so PHP flags every NORMAL row inverted (a test pins the trap). Screens flag on
 `isUnaccountable()`, not `isInverted()`, or a future-dated row shows €0 unexplained. `ScansReportService` and the
 legacy actions (`Admin\Scans`, `Admin\UserScans`, `UsersApp\Homepage` — which has an injectable clock) sum
-`getMinutes()`; every consumer sums it (the legacy `UsersApp\Scans` that still dropped days is deleted). Writes beware: the columns are `timestamptz`
-with timezone-less Doctrine mappings, so offset-less writes are read in the DATABASE SESSION ZONE — which is why
-`Application\Database\PinnedSessionZone` (attached once, in `app/dependencies.php` via `setMiddlewares()`) runs
-`SET TIME ZONE 'Europe/Athens'` on every connect: before it, correctness hung on an `ALTER DATABASE` living in no
-repo file (PHP's default zone was never the risk — the session zone was). Build stored `Datetime`s in Athens
-anyway, and a toggle creates ONE `$now` for the check-out and the figures, or a just-ended shift answers €0.
+`getMinutes()`; every consumer sums it (the legacy `UsersApp\Scans` that still dropped days is deleted). Writes beware: `Scan::$checkIn`/`$checkOut`
+are mapped **`datetimetz`** (the columns ARE `timestamptz`), so **scans timestamps travel WITH offsets, both
+directions** — the toggle and the admin scan editors are correct under ANY php/pg zone pair, proven by
+`SessionZoneTest`'s zone matrix, and the whole PHP suite passes under `-d date.timezone=UTC`. Hydrated values
+carry a FIXED OFFSET, not a named zone: `format()` shows session-zone wall time, so Athens display goes through
+`HoursSupport::athens()`. `findUserScans` binds `Types::DATETIMETZ_MUTABLE`; `LenientDateTimeTzType` overrides
+DBAL's strict `datetimetz` parser so a fractional-second read falls back instead of throwing (insurance — 0 such
+rows live; it also makes `Invoice::$scannedAt` reads tolerant). **The rest of the app still writes offset-less
+wall digits read in the database session zone** — correct because production's PHP default and PG session zones
+agree, as they always have; that consistent-host assumption is pre-existing and documented here, not this
+branch's doing. A toggle creates ONE `$now` for the check-out and the figures, or a just-ended shift answers €0.
 Test-fixture rule: build scan fixtures from Athens instants (`StaffEntitiesTest::makeScan` takes default-zone
 strings and the identity-mapped entity keeps the object you gave it — the stored digits can be right while
 in-memory durations run 2 h off). **The Hours API**: `GET /users-app/api/hours?month=` through
