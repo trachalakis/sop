@@ -88,6 +88,10 @@ final class HoursSupport
      * else waits. `$work` receives the request's ONE `$now`, built AFTER the lock is held: a toggle that waited
      * for the first one must not stamp a check-out earlier than the check-in it is closing.
      *
+     * It relies on READ COMMITTED (the default, and DDEV's): each statement after the lock sees what the toggle that
+     * held it committed. REPEATABLE READ would take its snapshot at the lock statement, before the wait, and quietly
+     * undo the serialisation.
+     *
      * A {@see HoursRefusal} thrown by `$work` rolls back whatever it wrote and propagates for the action to answer;
      * so does any other throwable. `$work` flushes nothing itself - this does, before the commit.
      *

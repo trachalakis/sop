@@ -48,6 +48,16 @@ final class JsonResponseTest extends TestCase
         $this->assertFalse(JsonResponse::isApiRequest($factory->createServerRequest('GET', '/api/graph-ql')));
     }
 
+    public function test_is_api_request_reads_the_decoded_path_like_the_router(): void
+    {
+        $factory = new ServerRequestFactory();
+        $this->assertTrue(JsonResponse::isApiRequest($factory->createServerRequest('POST', '/users-app/%61pi/hours/toggle')));
+        $this->assertTrue(JsonResponse::isApiRequest($factory->createServerRequest('POST', '/admin/%61pi/tables')));
+        $this->assertTrue(JsonResponse::isApiRequest($factory->createServerRequest('POST', '/users-app/api%2Fhours')));
+        $this->assertFalse(JsonResponse::isApiRequest($factory->createServerRequest('GET', '/users-app/%61piary')));
+        $this->assertFalse(JsonResponse::isApiRequest($factory->createServerRequest('GET', '/users-app/%2561pi/hours')), 'decoded once, as the router does');
+    }
+
     public function test_is_api_request_covers_the_users_app_api_and_only_it(): void
     {
         $factory = new ServerRequestFactory();

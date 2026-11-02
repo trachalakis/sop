@@ -43,7 +43,9 @@ final class JsonResponse
 
     public static function isApiRequest(Request $request): bool
     {
-        $path = $request->getUri()->getPath();
+        // Slim routes on the DECODED path (RouteResolver rawurldecode()s it), so this must test the same string:
+        // /users-app/%61pi/hours/toggle reaches the toggle, and must not slip past the API guards as a "page".
+        $path = rawurldecode($request->getUri()->getPath());
         foreach (self::API_PREFIXES as $prefix) {
             if (str_starts_with($path, $prefix)) {
                 return true;

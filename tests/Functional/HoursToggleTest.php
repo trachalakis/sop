@@ -254,6 +254,22 @@ final class HoursToggleTest extends DatabaseTestCase
         }
     }
 
+    public function test_a_sub_second_old_double_tap_discards_cleanly(): void
+    {
+        // The check-in carries a fraction (a raw-SQL writer, the legacy clock) and "now" is in the same second:
+        // PHP floors both to the second and says double-tap, so the DELETE must floor the stored value too, or the
+        // user sees a spurious «changed» 409 for a second.
+        $user = $this->user('Fraction', 15.0);
+        $scan = $this->scan($user, $this->ago(0), null);
+        $this->em->getConnection()->executeStatement("UPDATE scans SET check_in = check_in + interval '0.4 seconds' WHERE id = ?", [$scan->getId()]);
+
+        [$status, $body] = $this->toggle($user, '2026-11-15 12:00:00.7');
+
+        $this->assertSame(200, $status, json_encode($body));
+        $this->assertSame('discarded', $body['result']);
+        $this->assertSame([], $this->rows($user));
+    }
+
     public function test_only_the_callers_young_scan_is_ever_deleted(): void
     {
         $caller = $this->user('Caller', 15.0);
@@ -427,6 +443,14 @@ final class HoursToggleTest extends DatabaseTestCase
             );
             $this->assertTrue($held($user->getId()), "a second connection cannot take this user's lock: it would have to wait");
             $this->assertFalse($held($other->getId()), "another user's lock is free: toggles of different people never wait on each other");
+
+            // Exclusive, not shared: two shared holders never wait for each other (and a shared holder refuses the
+            // exclusive probe above just the same), so the mode is read off pg_locks.
+            $modes = $second->fetchFirstColumn(
+                'SELECT mode FROM pg_locks WHERE locktype = \'advisory\' AND classid = ? AND objid = ? AND objsubid = 2 AND granted',
+                [HoursSupport::LOCK_NAMESPACE, $user->getId()]
+            );
+            $this->assertSame(['ExclusiveLock'], $modes);
             $second->rollBack();
         } finally {
             if ($second->isTransactionActive()) {
@@ -444,7 +468,7 @@ final class HoursToggleTest extends DatabaseTestCase
         $_SESSION['user'] = $user;
 
         $clock = function () use ($log): DateTimeImmutable {
-            $log->sql[] = '-- the clock is read';
+            $log->record('-- the clock is read');
 
             return $this->now();
         };
@@ -467,6 +491,11 @@ final class HoursToggleTest extends DatabaseTestCase
         $this->assertNotNull($lock, "the toggle takes pg_advisory_xact_lock:\n" . $log->dump());
         $this->assertNotNull($read, "and reads the open scans:\n" . $log->dump());
         $this->assertLessThan($read, $lock, 'the lock comes BEFORE the read, or the second toggle reads stale state');
+        $this->assertSame('SELECT pg_advisory_xact_lock(?, ?)', $log->sql[$lock], 'the EXCLUSIVE form; the _shared one would let two toggles hold it together');
+        // The test's own transaction is level 1 and hides a lock taken outside write()'s transaction (it holds the lock
+        // either way). In production a transaction-scoped lock taken in autocommit dies with its own statement.
+        $this->assertSame(2, $log->levels[$lock], 'the lock is taken INSIDE the transaction write() opened');
+        $this->assertSame(2, $log->levels[$read]);
         $this->assertLessThan($clockRead, $lock, 'and the one $now is read AFTER the lock: a toggle that waited must not stamp a check-out earlier than the check-in it closes');
     }
 
@@ -510,6 +539,22 @@ final class HoursToggleTest extends DatabaseTestCase
         $this->assertSame(1, $scans->deleteOpenScanYoungerThan($justUnder, $now, 60), '59 s goes');
         $same = $this->scan($this->user('Del 0', 15.0), $this->ago(0), null);
         $this->assertSame(1, $scans->deleteOpenScanYoungerThan($same, $now, 60), 'the same second goes');
+
+        // The window is in absolute instants: a UTC "now" (an offset-less spelling would be read as Athens, two
+        // hours off) draws the same lines.
+        $utc = new \DateTimeZone('UTC');
+        $sixty = $this->scan($this->user('Del UTC 60', 15.0), $this->ago(60), null);
+        $this->assertSame(0, $scans->deleteOpenScanYoungerThan($sixty, $now->setTimezone($utc), 60), '60 s is a shift in any zone');
+        $fiftyNine = $this->scan($this->user('Del UTC 59', 15.0), $this->ago(59), null);
+        $this->assertSame(1, $scans->deleteOpenScanYoungerThan($fiftyNine, $now->setTimezone($utc), 60), '59 s goes in any zone');
+
+        // A fraction is floored to its second on BOTH sides, as PHP's whole-second verdict floors it.
+        $below = $this->scan($this->user('Del Frac 60', 15.0), $this->ago(60), null);
+        $this->em->getConnection()->executeStatement("UPDATE scans SET check_in = check_in + interval '0.5 seconds' WHERE id = ?", [$below->getId()]);
+        $this->assertSame(0, $scans->deleteOpenScanYoungerThan($below, $now, 60), '60.5 s old floors to 60 s: a shift');
+        $above = $this->scan($this->user('Del Frac 0', 15.0), $this->ago(0), null);
+        $this->em->getConnection()->executeStatement("UPDATE scans SET check_in = check_in + interval '0.5 seconds' WHERE id = ?", [$above->getId()]);
+        $this->assertSame(1, $scans->deleteOpenScanYoungerThan($above, $now, 60), 'checked in half a second after the whole second of now: still the same second');
 
         // And the young, open, own scan - the one case that deletes - deletes exactly itself.
         $this->assertSame(1, $scans->deleteOpenScanYoungerThan($fresh($young), $now, 60));
@@ -576,6 +621,22 @@ final class HoursToggleTest extends DatabaseTestCase
         $this->assertSame(403, $response->getStatusCode());
         $this->assertSame('forbidden', json_decode((string) $response->getBody(), true)['error']['code']);
         $this->assertSame([], $this->rows($user), 'refused before the action: nothing written');
+    }
+
+    public function test_an_encoded_path_does_not_slip_past_the_header_guard(): void
+    {
+        // Slim routes on the decoded path, so these reach the toggle: the guard must see the same string.
+        $user = $this->employee('Encoded');
+        $_SESSION['user'] = $user;
+        $app = $this->app();
+
+        foreach (['/users-app/%61pi/hours/toggle', '/users-app/api%2Fhours/toggle', '/users-app/%61%70%69/hours/toggle'] as $path) {
+            $response = $app->handle((new ServerRequestFactory())->createServerRequest('POST', $path));
+
+            $this->assertSame(403, $response->getStatusCode(), $path);
+            $this->assertSame('forbidden', json_decode((string) $response->getBody(), true)['error']['code'], $path);
+        }
+        $this->assertSame([], $this->rows($user), 'nothing was written');
     }
 
     public function test_a_toggle_post_with_the_header_runs_through_the_real_middleware(): void

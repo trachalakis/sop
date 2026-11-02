@@ -145,4 +145,20 @@ final class AuthenticationMiddlewareTest extends TestCase
         (new Authentication())->process((new ServerRequestFactory())->createServerRequest('POST', '/users-app/apiary'), $handler);
         $this->assertTrue($handler->called);
     }
+
+    public function test_percent_encoded_api_paths_are_api_paths_too(): void
+    {
+        // Slim routes on the decoded path; the guards must agree or an encoded spelling skips them.
+        foreach (['/users-app/%61pi/hours/toggle', '/admin/%61pi/tables/1', '/users-app/api%2Fhours/toggle'] as $path) {
+            $_SESSION['user'] = new \stdClass();
+            $handler = new RecordingHandler();
+            $response = (new Authentication())->process((new ServerRequestFactory())->createServerRequest('POST', $path), $handler);
+            $this->assertFalse($handler->called, $path);
+            $this->assertSame(403, $response->getStatusCode(), $path);
+
+            $_SESSION = [];
+            $anonymous = (new Authentication())->process((new ServerRequestFactory())->createServerRequest('GET', $path), new RecordingHandler());
+            $this->assertSame(401, $anonymous->getStatusCode(), $path);
+        }
+    }
 }

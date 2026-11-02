@@ -37,7 +37,7 @@ final class QueryLog
             public function log($level, string|\Stringable $message, array $context = []): void
             {
                 if (isset($context['sql'])) {
-                    $this->log->sql[] = $context['sql'];
+                    $this->log->record($context['sql']);
                 }
             }
         };
@@ -55,6 +55,15 @@ final class QueryLog
             }
         };
         $this->em = new EntityManager(new Connection([], (new LoggingMiddleware($logger))->wrap($driver), $config), $config);
+    }
+
+    /** @var int[] the logging connection's transaction nesting level when each statement in $sql ran */
+    public array $levels = [];
+
+    public function record(string $sql): void
+    {
+        $this->sql[] = $sql;
+        $this->levels[] = isset($this->em) ? $this->em->getConnection()->getTransactionNestingLevel() : 0;
     }
 
     /** The logging EntityManager; build repositories and services from this one. */

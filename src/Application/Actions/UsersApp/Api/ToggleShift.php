@@ -109,6 +109,9 @@ final class ToggleShift
         }
 
         if (HoursSupport::isDoubleTap($scan, $now)) {
+            // The DELETE floors the check-in the way isDoubleTap() does, so a sub-second-old scan discards cleanly.
+            // Zero rows is therefore a true race only (an admin edit between our read and here, outside the lock);
+            // that is why this branch has no deterministic test.
             if ($this->scans->deleteOpenScanYoungerThan($scan, $now, HoursSupport::DOUBLE_TAP_SECONDS) !== 1) {
                 throw new HoursRefusal(409, 'conflict', self::MESSAGE_CHANGED, ['status' => 'changed']);
             }
