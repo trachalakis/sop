@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Back office — Print queue</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&amp;family=DM+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E6B4E}a:hover{color:#14503A}
+button{font-family:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed}
+input,select{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 820px; position: relative; display: flex; flex-wrap: wrap; background: #F5F4F0; color: #17191C; font-family: 'DM Sans', system-ui, sans-serif">
+
+<nav aria-label="Back office" style="flex: 1 1 200px; max-width: 100%; box-sizing: border-box; padding: 24px 14px; background: #17191C; color: #F2F1EC; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 10px">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 19px; font-weight: 700">[RESTAURANT NAME]</span>
+<span style="font-size: 12px; color: #A3A6AB; text-transform: uppercase; letter-spacing: 0.6px">Back office</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<a href="BOMenu.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6"></path></svg>Menus</a>
+<a href="BORecipes.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 0 1 16 0v1H4z"></path><path d="M3 12h18v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 3v2M8 20h8"></path></svg>Recipes</a>
+<a href="BOSupplies.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4M12 11v10"></path></svg>Supplies</a>
+<a href="BOTables.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>Floor &amp; tables</a>
+<a href="BOStaff.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Staff</a>
+<a href="BOPrinters.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5"></path><rect x="3" y="8" width="18" height="9" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg>Printers</a>
+<a href="#" aria-current="page" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; background: #2C2F33; color: #FFFFFF; font-weight: 700; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"></path><path d="M3 13l9 5 9-5"></path></svg>Print queue<sc-if value="{{ navBadge }}" hint-placeholder-val="{{ true }}"><span style="margin-left: auto; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: {{navBadgeBg}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{navBadgeText}}</span></sc-if></a>
+<a href="BOReports.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"></path></svg>Reports</a>
+<a href="BOLanguages.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"></path></svg>Languages</a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg>Settings</a>
+</div>
+<div style="margin-top: auto; padding: 0 10px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 700">[OWNER NAME]</span><span style="font-size: 12px; color: #A3A6AB">Owner · signed in</span></div>
+</nav>
+
+<main style="flex: 999 1 720px; min-width: 0; display: flex; flex-direction: column">
+<div style="padding: 22px 28px 0; background: #FFFFFF; border-bottom: 1px solid #E3E1DA; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700">Print queue</h1>
+<span style="font-size: 13px; color: #5B5E63">{{summary}}</span>
+<sc-if value="{{ hasStatus }}" hint-placeholder-val="{{ false }}"><span role="status" style="margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #14503A"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>{{status}}</span></sc-if>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-bottom: 14px">
+<div role="tablist" aria-label="Filter by status" style="display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{ chips }}" as="c" hint-placeholder-count="5">
+<button role="tab" aria-selected="{{c.sel}}" onClick="{{ c.pick }}" style="min-height: 40px; padding: 0 13px; border-radius: 20px; border: 1.5px solid {{c.bd}}; background: {{c.bg}}; color: {{c.fg}}; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 7px">{{c.name}}<span style="min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: {{c.numBg}}; color: {{c.numFg}}; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{c.count}}</span></button>
+</sc-for>
+</div>
+<div style="margin-left: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+<span aria-live="polite" style="display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 11px; border-radius: 16px; background: {{liveBg}}; color: {{liveFg}}; font-size: 13px; font-weight: 700"><span style="width: 8px; height: 8px; border-radius: 5px; background: {{liveDot}}"></span>{{liveText}}</span>
+<button onClick="{{ togglePause }}" aria-pressed="{{pausePressed}}" style="min-height: 40px; padding: 0 14px; border-radius: 12px; border: 1.5px solid {{pauseBd}}; background: {{pauseBg}}; color: {{pauseFg}}; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 7px">
+<sc-if value="{{ live }}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="5" width="3.5" height="14" rx="1"></rect><rect x="13.5" y="5" width="3.5" height="14" rx="1"></rect></svg></sc-if>
+<sc-if value="{{ paused }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5l11 7-11 7z"></path></svg></sc-if>
+{{pauseLabel}}</button>
+</div>
+</div>
+</div>
+
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 20px 28px 28px; display: flex; flex-direction: column; gap: 14px">
+
+<sc-if value="{{ paused }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: 14px; background: #FCEFD9; border: 1px solid #F2C46B; color: #6E4206">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16.5v.01"></path></svg>
+<span style="flex: 1; min-width: 240px; font-size: 14px; font-weight: 500">{{pausedNote}}</span>
+<button onClick="{{ refreshOnce }}" style="min-height: 40px; padding: 0 13px; border-radius: 12px; border: 1.5px solid #6E4206; background: transparent; color: #6E4206; font-size: 13px; font-weight: 700">Refresh once</button>
+<button onClick="{{ togglePause }}" style="min-height: 40px; padding: 0 13px; border-radius: 12px; border: none; background: #6E4206; color: #FFFFFF; font-size: 13px; font-weight: 700">Resume auto-update</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ hasFailed }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: 14px; background: #F6E3DF; border: 1px solid #E3BBB2; color: #7E2A1B">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 4l9 16H3z"></path><path d="M12 10v4M12 17v.01"></path></svg>
+<span style="flex: 1; min-width: 240px; font-size: 14px; font-weight: 500">{{failedNote}}</span>
+<button onClick="{{ retryAll }}" style="min-height: 40px; padding: 0 13px; border-radius: 12px; border: none; background: #B4412C; color: #FFFFFF; font-size: 13px; font-weight: 700">Retry all failed</button>
+</div>
+</sc-if>
+
+<div style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; overflow: hidden">
+<div style="display: grid; grid-template-columns: minmax(220px, 1.6fr) minmax(130px, 0.9fr) 140px minmax(150px, 0.9fr) minmax(150px, 0.8fr); gap: 10px; align-items: center; padding: 11px 18px; background: #F5F4F0; font-size: 12px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.4px">
+<span>Job</span>
+<span>Printer</span>
+<span>Status</span>
+<span>Created</span>
+<span style="text-align: right">{{rowsCount}}</span>
+</div>
+<sc-for list="{{ rows }}" as="j" hint-placeholder-count="7">
+<div style="display: grid; grid-template-columns: minmax(220px, 1.6fr) minmax(130px, 0.9fr) 140px minmax(150px, 0.9fr) minmax(150px, 0.8fr); gap: 10px; align-items: center; padding: 8px 18px; border-top: 1px solid #ECEAE4; background: {{j.bg}}">
+<button onClick="{{ j.open }}" style="min-height: 52px; padding: 4px 0; border: none; background: transparent; text-align: left; display: flex; flex-direction: column; gap: 2px; justify-content: center">
+<span style="font-family: 'DM Mono', monospace; font-size: 14px; font-weight: 500; color: #17191C">{{j.id}}</span>
+<span style="font-size: 13px; color: #5B5E63">{{j.what}}</span>
+</button>
+<span style="display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 500; color: {{j.prFg}}"><sc-if value="{{ j.prOffline }}" hint-placeholder-val="{{ false }}"><span title="Printer offline" style="width: 8px; height: 8px; border-radius: 5px; background: #B4412C; flex: none"></span></sc-if>{{j.printer}}</span>
+<span style="height: 26px; padding: 0 10px; border-radius: 13px; background: {{j.stBg}}; color: {{j.stFg}}; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; justify-self: start"><span style="width: 7px; height: 7px; border-radius: 4px; background: {{j.stFg}}"></span>{{j.statusText}}</span>
+<span style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px">{{j.created}}</span><span style="font-size: 12px; color: #8A8C8F">{{j.rel}}</span></span>
+<span style="display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap">
+<sc-for list="{{ j.acts }}" as="a" hint-placeholder-count="1">
+<button onClick="{{ a.run }}" style="min-height: 38px; padding: 0 11px; border-radius: 10px; border: {{a.bd}}; background: {{a.bg}}; color: {{a.fg}}; font-size: 13px; font-weight: 700">{{a.label}}</button>
+</sc-for>
+</span>
+</div>
+</sc-for>
+<sc-if value="{{ listEmpty }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 40px 18px; display: flex; flex-direction: column; align-items: center; gap: 6px; border-top: 1px solid #ECEAE4">
+<span style="font-size: 16px; font-weight: 700">{{emptyTitle}}</span>
+<span style="font-size: 14px; color: #5B5E63">{{emptyNote}}</span>
+</div>
+</sc-if>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: #5B5E63">
+<span>{{footNote}}</span>
+<button onClick="{{ clearDone }}" style="min-height: 36px; padding: 0 11px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700">Clear printed jobs from the list</button>
+<a href="BOPrinters.dc.html" style="font-size: 13px; font-weight: 700">Printer settings</a>
+</div>
+</div>
+</main>
+
+<sc-if value="{{ hasJob }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 20; display: flex; justify-content: flex-end">
+<div aria-hidden="true" onClick="{{ closeJob }}" style="position: absolute; inset: 0; background: rgba(23, 25, 28, 0.4)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="pq-title" style="position: relative; width: 460px; max-width: 100%; height: 100%; background: #FFFFFF; box-shadow: -8px 0 24px rgba(23,25,28,0.12); display: flex; flex-direction: column">
+<div style="padding: 20px 24px 14px; border-bottom: 1px solid #E3E1DA; display: flex; align-items: flex-start; gap: 12px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 13px; color: #5B5E63">{{d.what}}</span>
+<h2 id="pq-title" style="margin: 0; font-family: 'DM Mono', monospace; font-size: 22px; font-weight: 500">{{d.id}}</h2>
+</div>
+<button onClick="{{ closeJob }}" aria-label="Close" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: #F0EEE8; color: #17191C; display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 18px 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: grid; grid-template-columns: 110px 1fr; gap: 8px 12px; font-size: 14px; align-items: center">
+<span style="color: #5B5E63">Status</span><span style="height: 26px; padding: 0 10px; border-radius: 13px; background: {{d.stBg}}; color: {{d.stFg}}; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; justify-self: start"><span style="width: 7px; height: 7px; border-radius: 4px; background: {{d.stFg}}"></span>{{d.statusText}}</span>
+<span style="color: #5B5E63">Printer</span><span style="font-weight: 500">{{d.printer}}</span>
+<span style="color: #5B5E63">Created</span><span>{{d.created}} · {{d.rel}}</span>
+<span style="color: #5B5E63">Sent by</span><span>{{d.by}}</span>
+<span style="color: #5B5E63">Attempts</span><span>{{d.tries}}</span>
+<span style="color: #5B5E63">Copies</span><span>{{d.copies}}</span>
+</div>
+<sc-if value="{{ d.hasError }}" hint-placeholder-val="{{ true }}">
+<div style="padding: 12px 14px; border-radius: 12px; background: #F6E3DF; color: #7E2A1B; font-size: 13px; font-weight: 500">{{d.error}}</div>
+</sc-if>
+<section aria-label="Ticket" style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 700">What will print</span>
+<div style="padding: 14px; background: #F5F4F0; border-radius: 12px; font-family: 'DM Mono', monospace; font-size: 12px; line-height: 1.55; color: #17191C; display: flex; flex-direction: column; gap: 1px">
+<sc-for list="{{ d.lines }}" as="l" hint-placeholder-count="6">
+<div style="display: flex; justify-content: space-between; gap: 10px; text-align: {{l.align}}; font-weight: {{l.weight}}; color: {{l.fg}}; border-top: {{l.rule}}; padding-top: {{l.pad}}"><span style="flex: 1">{{l.a}}</span><span>{{l.b}}</span></div>
+</sc-for>
+</div>
+</section>
+<section aria-label="History" style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; font-weight: 700">History</span>
+<sc-for list="{{ d.log }}" as="e" hint-placeholder-count="3">
+<div style="display: flex; gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid #ECEAE4; font-size: 13px">
+<span style="font-family: 'DM Mono', monospace; font-size: 12px; color: #5B5E63; flex: none">{{e.at}}</span>
+<span style="flex: 1; color: {{e.fg}}">{{e.text}}</span>
+</div>
+</sc-for>
+</section>
+<section aria-label="Send elsewhere" style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 700">Send to another printer</span>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{ d.others }}" as="p" hint-placeholder-count="3">
+<button onClick="{{ p.pick }}" disabled="{{ p.offline }}" style="min-height: 40px; padding: 0 13px; border-radius: 20px; border: 1.5px solid #D9D7D0; background: #FFFFFF; color: {{p.fg}}; font-size: 13px; font-weight: 700">{{p.name}}</button>
+</sc-for>
+</div>
+</section>
+</div>
+<div style="padding: 12px 24px 20px; border-top: 1px solid #E3E1DA; display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
+<sc-for list="{{ d.acts }}" as="a" hint-placeholder-count="2">
+<button onClick="{{ a.run }}" style="min-height: 48px; padding: 0 16px; border-radius: 12px; border: {{a.bd}}; background: {{a.bg}}; color: {{a.fg}}; font-size: 14px; font-weight: 700">{{a.label}}</button>
+</sc-for>
+<button onClick="{{ closeJob }}" style="margin-left: auto; min-height: 48px; padding: 0 16px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 14px; font-weight: 700">Close</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1E6B4E","options":["#1E6B4E","#1F4E8C","#9C3D24","#17191C"]},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.seq = 1052;
+    this.printers = [
+      { id: 'p1', name: 'Kitchen', online: true },
+      { id: 'p2', name: 'Grill station', online: false },
+      { id: 'p3', name: 'Bar', online: true },
+      { id: 'p4', name: 'Front desk', online: true }
+    ];
+    this.statusDefs = {
+      queued: { text: 'Pending', bg: '#FCEFD9', fg: '#6E4206' },
+      printing: { text: 'Printing', bg: '#E5ECF6', fg: '#1F3E66' },
+      failed: { text: 'Failed', bg: '#F6E3DF', fg: '#B4412C' },
+      printed: { text: 'Printed', bg: '#E8F0EC', fg: '#14503A' },
+      cancelled: { text: 'Cancelled', bg: '#F0EEE8', fg: '#5B5E63' }
+    };
+    const J = (id, what, by, pr, st, at, tries, copies, lines, log, err) => ({ id: 'PJ-' + id, what: what, by: by, pr: pr, st: st, at: at, day: '', tries: tries, copies: copies, lines: lines, log: log, err: err || '' });
+    const T = (a, b, o) => Object.assign({ a: a, b: b || '', align: 'left', weight: '400', fg: '#17191C', rule: 'none', pad: '0' }, o || {});
+    const head = (t, sub) => [T(t, '', { align: 'center', weight: '500' }), T(sub, '', { align: 'center', fg: '#5B5E63' }), T('', '', { rule: '1px dashed #B9B7B0', pad: '6px' })];
+    this.state = {
+      now: 21 * 60 + 47, filter: 'pending', live: true, pausedAt: 0, status: '', open: null, arrived: 0,
+      jobs: [
+        J(1051, 'Kitchen ticket · Table 7 · round 2', 'Maria', 'p1', 'queued', 21 * 60 + 47, 0, 1,
+          head('TABLE 7 · ROUND 2', '4 adults · Maria · 21:47').concat([T('2×', 'Grilled chicken'), T('1×', 'Greek salad'), T('', '  no onion', { fg: '#5B5E63' }), T('1×', 'Fries')]),
+          [{ at: '21:47', text: 'Created — waiting for Kitchen', fg: '#17191C' }]),
+        J(1050, 'Bar ticket · Table 7 · round 2', 'Maria', 'p3', 'printing', 21 * 60 + 46, 1, 1,
+          head('TABLE 7 · ROUND 2', 'Bar · Maria · 21:46').concat([T('2×', 'Mythos 500ml'), T('1×', 'Still water 1L')]),
+          [{ at: '21:46', text: 'Created', fg: '#5B5E63' }, { at: '21:47', text: 'Sending to Bar…', fg: '#17191C' }]),
+        J(1049, 'Kitchen ticket · Table 12 · round 1', 'Kostas', 'p2', 'failed', 21 * 60 + 45, 3, 1,
+          head('TABLE 12 · ROUND 1', '2 adults · Kostas · 21:45').concat([T('2×', 'Lamb chops'), T('1×', 'Grilled octopus')]),
+          [{ at: '21:45', text: 'Created', fg: '#5B5E63' }, { at: '21:45', text: 'Attempt 1 failed — no answer', fg: '#B4412C' }, { at: '21:46', text: 'Attempt 2 failed — no answer', fg: '#B4412C' }, { at: '21:46', text: 'Attempt 3 failed — gave up', fg: '#B4412C' }],
+          'Grill station is not reachable at 192.168.1.23. Nothing printed — retry once it is back, or send the ticket to Kitchen.'),
+        J(1048, 'Take-away ticket · #5', 'Nikos', 'p2', 'failed', 21 * 60 + 44, 3, 2,
+          head('TAKE-AWAY #5', 'Not paid · 21:44').concat([T('1×', 'Burger menu'), T('1×', 'Fries'), T('', '', { rule: '1px dashed #B9B7B0', pad: '6px' }), T('COLLECT', '€13.40', { weight: '500' })]),
+          [{ at: '21:44', text: 'Created', fg: '#5B5E63' }, { at: '21:44', text: 'Attempt 1 failed — no answer', fg: '#B4412C' }, { at: '21:45', text: 'Attempt 2 failed — no answer', fg: '#B4412C' }, { at: '21:45', text: 'Attempt 3 failed — gave up', fg: '#B4412C' }],
+          'Grill station is not reachable at 192.168.1.23. The customer is waiting for this ticket — send it to Kitchen or Front desk.'),
+        J(1047, 'Bill · Table 4', 'Maria', 'p4', 'printed', 21 * 60 + 41, 1, 1,
+          head('[RESTAURANT NAME]', 'Table 4 · 21:41').concat([T('TOTAL', '€64.80', { weight: '500' }), T('Not a tax receipt', '', { align: 'center', fg: '#8A8C8F' })]),
+          [{ at: '21:41', text: 'Created', fg: '#5B5E63' }, { at: '21:41', text: 'Printed on Front desk', fg: '#14503A' }]),
+        J(1046, 'Kitchen ticket · Table 4 · round 3', 'Maria', 'p1', 'printed', 21 * 60 + 39, 1, 1,
+          head('TABLE 4 · ROUND 3', '2 adults · Maria · 21:39').concat([T('2×', 'Baklava')]),
+          [{ at: '21:39', text: 'Created', fg: '#5B5E63' }, { at: '21:39', text: 'Printed on Kitchen', fg: '#14503A' }]),
+        J(1045, 'Delivery ticket · #3', 'Nikos', 'p1', 'printed', 21 * 60 + 36, 1, 1,
+          head('DELIVERY #3', 'Dimitris · 694 333 4444').concat([T('1×', 'Mixed grill'), T('COLLECT', '€33.50', { weight: '500' })]),
+          [{ at: '21:36', text: 'Created', fg: '#5B5E63' }, { at: '21:36', text: 'Printed on Kitchen', fg: '#14503A' }]),
+        J(1044, 'Bar ticket · Table 9 · round 1', 'Kostas', 'p3', 'printed', 21 * 60 + 33, 1, 1,
+          head('TABLE 9 · ROUND 1', 'Bar · Kostas · 21:33').concat([T('4×', 'House wine 250ml')]),
+          [{ at: '21:33', text: 'Created', fg: '#5B5E63' }, { at: '21:33', text: 'Printed on Bar', fg: '#14503A' }]),
+        J(1043, 'Shopping list · 19 Oct', 'Giannis', 'p4', 'cancelled', 21 * 60 + 12, 0, 1,
+          head('SHOPPING LIST', 'For 19 Oct · 3 suppliers').concat([T('12 kg', 'Potatoes'), T('6 kg', 'Tomatoes')]),
+          [{ at: '21:12', text: 'Created', fg: '#5B5E63' }, { at: '21:14', text: 'Cancelled by Giannis', fg: '#5B5E63' }]),
+        J(1042, 'Kitchen ticket · Table 2 · round 2', 'Maria', 'p1', 'printed', 21 * 60 + 8, 1, 1,
+          head('TABLE 2 · ROUND 2', '3 adults · Maria · 21:08').concat([T('1×', 'Moussaka'), T('2×', 'Souvlaki')]),
+          [{ at: '21:08', text: 'Created', fg: '#5B5E63' }, { at: '21:08', text: 'Printed on Kitchen', fg: '#14503A' }])
+      ],
+      waiting: [
+        J(1052, 'Kitchen ticket · Table 9 · round 2', 'Kostas', 'p1', 'queued', 21 * 60 + 48, 0, 1,
+          head('TABLE 9 · ROUND 2', '2 adults · Kostas · 21:48').concat([T('1×', 'Seafood pasta')]),
+          [{ at: '21:48', text: 'Created — waiting for Kitchen', fg: '#17191C' }]),
+        J(1053, 'Bar ticket · Table 3 · round 1', 'Maria', 'p3', 'queued', 21 * 60 + 49, 0, 1,
+          head('TABLE 3 · ROUND 1', 'Bar · Maria · 21:49').concat([T('2×', 'Freddo espresso')]),
+          [{ at: '21:49', text: 'Created — waiting for Bar', fg: '#17191C' }])
+    ]
+    };
+  }
+  hm(min) { const h = Math.floor(min / 60) % 24, m = min % 60; return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m; }
+  rel(min) { const d = this.state.now - min; if (d < 1) { return 'just now'; } if (d < 60) { return d + ' min ago'; } const h = Math.floor(d / 60); return h + (h === 1 ? ' hour ago' : ' hours ago'); }
+  prName(id) { const p = this.printers.filter((x) => x.id === id)[0]; return p ? p.name : '—'; }
+  prOff(id) { const p = this.printers.filter((x) => x.id === id)[0]; return p ? !p.online : false; }
+  patch(id, patch, entry, toast) {
+    const jobs = this.state.jobs.map((j) => {
+      if (j.id !== id) { return j; }
+      const n = Object.assign({}, j, patch);
+      if (entry) { n.log = j.log.concat([entry]); }
+      return n;
+    });
+    this.setState({ jobs: jobs, status: toast || '' });
+  }
+  retry(j, toast) {
+    const off = this.prOff(j.pr);
+    this.patch(j.id, { st: off ? 'failed' : 'queued', tries: j.tries + (off ? 1 : 0), err: off ? j.err : '' },
+      { at: this.hm(this.state.now), text: off ? 'Retry failed — ' + this.prName(j.pr) + ' still not reachable' : 'Sent again to ' + this.prName(j.pr), fg: off ? '#B4412C' : '#17191C' },
+      toast !== false ? (off ? this.prName(j.pr) + ' is still offline' : j.id + ' sent again to ' + this.prName(j.pr)) : '');
+  }
+  renderVals() {
+    const s = this.state;
+    const accent = this.props.accent ?? '#1E6B4E';
+    const sd = this.statusDefs;
+    const count = (f) => s.jobs.filter(f).length;
+    const nPending = count((j) => j.st === 'queued' || j.st === 'printing');
+    const nFailed = count((j) => j.st === 'failed');
+    const nPrinted = count((j) => j.st === 'printed');
+    const nAll = s.jobs.length;
+    const match = (j) => s.filter === 'all' ? true : (s.filter === 'pending' ? (j.st === 'queued' || j.st === 'printing') : (s.filter === 'failed' ? j.st === 'failed' : (s.filter === 'printed' ? j.st === 'printed' : j.st === 'cancelled')));
+    const shown = s.jobs.filter(match).slice().sort((a, b) => b.at - a.at);
+    const act = (label, run, primary) => ({ label: label, run: run, bd: primary ? 'none' : '1px solid #D9D7D0', bg: primary ? accent : '#FFFFFF', fg: primary ? '#FFFFFF' : '#17191C' });
+    const actsFor = (j) => {
+      if (j.st === 'failed') { return [act('Retry', () => this.retry(j), true), act('Cancel', () => this.patch(j.id, { st: 'cancelled' }, { at: this.hm(s.now), text: 'Cancelled by [OWNER NAME]', fg: '#5B5E63' }, j.id + ' cancelled'))]; }
+      if (j.st === 'queued') { return [act('Cancel', () => this.patch(j.id, { st: 'cancelled' }, { at: this.hm(s.now), text: 'Cancelled by [OWNER NAME]', fg: '#5B5E63' }, j.id + ' cancelled'))]; }
+      if (j.st === 'printing') { return []; }
+      return [act('Print again', () => this.retry(j))];
+    };
+    const rows = shown.map((j) => Object.assign({
+      id: j.id, what: j.what, printer: this.prName(j.pr), prOffline: this.prOff(j.pr), prFg: this.prOff(j.pr) ? '#8A2E1E' : '#17191C',
+      statusText: sd[j.st].text, stBg: sd[j.st].bg, stFg: sd[j.st].fg,
+      created: (j.day || 'Today') + ' ' + this.hm(j.at), rel: j.day ? '' : this.rel(j.at),
+      bg: j.st === 'failed' ? '#FDF6F4' : '#FFFFFF', acts: actsFor(j), open: () => this.setState({ open: j.id, status: '' })
+    }));
+    const oj = s.jobs.filter((j) => j.id === s.open)[0];
+    let dv = { hasJob: false, d: { lines: [], log: [], others: [], acts: [] } };
+    if (oj) {
+      dv = { hasJob: true, closeJob: () => this.setState({ open: null }),
+        d: { id: oj.id, what: oj.what, by: oj.by + ' · ' + this.hm(oj.at), printer: this.prName(oj.pr) + (this.prOff(oj.pr) ? ' · offline' : ''),
+          statusText: sd[oj.st].text, stBg: sd[oj.st].bg, stFg: sd[oj.st].fg,
+          created: (oj.day || 'Today') + ' ' + this.hm(oj.at), rel: oj.day ? 'earlier' : this.rel(oj.at),
+          tries: oj.tries === 0 ? 'Not tried yet' : oj.tries + (oj.tries === 1 ? ' attempt' : ' attempts'),
+          copies: oj.copies + (oj.copies === 1 ? ' copy' : ' copies'),
+          hasError: !!oj.err, error: oj.err, lines: oj.lines, log: oj.log.slice().reverse(),
+          others: this.printers.filter((p) => p.id !== oj.pr).map((p) => ({ name: p.name + (p.online ? '' : ' · offline'), offline: !p.online, fg: p.online ? '#17191C' : '#A3A6AB',
+            pick: () => this.patch(oj.id, { pr: p.id, st: 'queued', err: '' }, { at: this.hm(s.now), text: 'Moved to ' + p.name + ' by [OWNER NAME]', fg: '#17191C' }, oj.id + ' moved to ' + p.name) })),
+          acts: actsFor(oj) } };
+    }
+    const resume = () => {
+      const arrivals = s.waiting;
+      const jobs = s.jobs.map((j) => j.st === 'printing' ? Object.assign({}, j, { st: 'printed', log: j.log.concat([{ at: this.hm(s.now + 1), text: 'Printed on ' + this.prName(j.pr), fg: '#14503A' }]) }) : j);
+      this.setState({ live: true, waiting: [], arrived: 0, now: s.now + 2, jobs: arrivals.concat(jobs), status: arrivals.length ? 'Up to date · ' + arrivals.length + ' new ' + (arrivals.length === 1 ? 'job' : 'jobs') : 'Up to date' });
+    };
+    return Object.assign({
+      accent: accent,
+      summary: nPending + (nPending === 1 ? ' job pending' : ' jobs pending') + ' · ' + nFailed + ' failed · ' + nPrinted + ' printed today',
+      hasStatus: !!s.status, status: s.status,
+      navBadge: nPending + nFailed > 0, navBadgeText: '' + (nPending + nFailed), navBadgeBg: nFailed ? '#B4412C' : '#2C2F33',
+      rowsCount: shown.length + (shown.length === 1 ? ' job' : ' jobs'),
+      chips: [['pending', 'Pending', nPending], ['failed', 'Failed', nFailed], ['printed', 'Printed', nPrinted], ['cancelled', 'Cancelled', count((j) => j.st === 'cancelled')], ['all', 'All', nAll]].map((c) => {
+        const on = s.filter === c[0];
+        return { name: c[1], count: c[2], sel: on ? 'true' : 'false', bd: on ? accent : '#D9D7D0', bg: on ? accent : '#FFFFFF', fg: on ? '#FFFFFF' : '#17191C',
+          numBg: on ? 'rgba(255,255,255,0.22)' : '#F0EEE8', numFg: on ? '#FFFFFF' : '#5B5E63', pick: () => this.setState({ filter: c[0], status: '' }) };
+      }),
+      live: s.live, paused: !s.live, pausePressed: s.live ? 'false' : 'true',
+      liveBg: s.live ? '#E8F0EC' : '#FCEFD9', liveFg: s.live ? '#14503A' : '#6E4206', liveDot: s.live ? '#1baf7a' : '#F2C46B',
+      liveText: s.live ? 'Live · refreshes every 5 seconds' : 'Paused at ' + this.hm(s.pausedAt),
+      pauseLabel: s.live ? 'Pause auto-update' : 'Resume',
+      pauseBd: s.live ? '1px solid #D9D7D0' : 'none', pauseBg: s.live ? '#FFFFFF' : '#17191C', pauseFg: s.live ? '#17191C' : '#FFFFFF',
+      togglePause: () => { if (s.live) { this.setState({ live: false, pausedAt: s.now, status: 'Auto-update paused — the list will not change on its own' }); } else { resume(); } },
+      pausedNote: s.waiting.length ? s.waiting.length + (s.waiting.length === 1 ? ' new job has' : ' new jobs have') + ' arrived since ' + this.hm(s.pausedAt) + ' and are not shown. Printing carries on as normal — only this list is frozen.' : 'The list is frozen at ' + this.hm(s.pausedAt) + '. Printing carries on as normal.',
+      refreshOnce: () => { const arrivals = s.waiting; this.setState({ waiting: [], jobs: arrivals.concat(s.jobs), now: s.now + 1, status: arrivals.length ? arrivals.length + (arrivals.length === 1 ? ' new job added' : ' new jobs added') + ' · still paused' : 'Nothing new · still paused' }); },
+      hasFailed: nFailed > 0,
+      failedNote: nFailed + (nFailed === 1 ? ' job failed' : ' jobs failed') + ' — ' + this.printers.filter((p) => !p.online).map((p) => p.name).join(', ') + ' is not answering. Nothing was printed; the orders are still in the app.',
+      retryAll: () => { const f = s.jobs.filter((j) => j.st === 'failed'); let ok = 0; f.forEach((j) => { if (!this.prOff(j.pr)) { ok = ok + 1; } this.retry(j, false); }); const stuck = f.length - ok; this.setState({ status: (ok ? ok + (ok === 1 ? ' job sent again' : ' jobs sent again') : 'Nothing could be sent') + (stuck ? ' · ' + stuck + ' still waiting on an offline printer' : '') }); },
+      rows: rows, listEmpty: shown.length === 0,
+      emptyTitle: s.filter === 'pending' ? 'Nothing waiting to print' : 'No jobs here',
+      emptyNote: s.filter === 'pending' ? 'Every ticket has reached its printer.' : 'Try another status above.',
+      footNote: 'Printed and cancelled jobs are kept for 7 days, then removed.',
+      clearDone: () => this.setState({ jobs: s.jobs.filter((j) => j.st !== 'printed'), open: null, status: 'Printed jobs cleared from the list' })
+    }, dv);
+  }
+}
+</script>
+</body>
+</html>

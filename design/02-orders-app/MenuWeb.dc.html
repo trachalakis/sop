@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Menu and round — Web</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E6B4E}a:hover{color:#14503A}
+button{font-family:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed}
+input{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 820px; display: flex; flex-wrap: wrap; background: #F5F4F0; color: #17191C; font-family: 'DM Sans', system-ui, sans-serif">
+
+<nav aria-label="Main" style="flex: 1 1 200px; max-width: 100%; box-sizing: border-box; padding: 28px 16px; background: #FFFFFF; border-right: 1px solid #E3E1DA; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 8px">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 20px; font-weight: 700">[RESTAURANT NAME]</span>
+<span style="font-size: 13px; color: #5B5E63">Dinner service</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<a href="TablesWeb.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; background: #E8F0EC; color: {{accent}}; font-weight: 700; font-size: 15px; text-decoration: none">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>Tables</a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; color: #3E4146; font-weight: 500; font-size: 15px; text-decoration: none">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6"></path></svg>Orders</a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; color: #3E4146; font-weight: 500; font-size: 15px; text-decoration: none">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg>Settings</a>
+</div>
+</nav>
+
+<main style="flex: 999 1 520px; min-width: 0; max-height: 820px; box-sizing: border-box; display: flex; flex-direction: column">
+<div style="padding: 24px 28px 12px; display: flex; flex-direction: column; gap: 14px; background: #FFFFFF; border-bottom: 1px solid #E3E1DA">
+<div style="display: flex; align-items: center; gap: 12px">
+<a href="TablesWeb.dc.html" aria-label="Back to table 7" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #D9D7D0; background: #FFFFFF; display: flex; align-items: center; justify-content: center; color: #17191C; box-sizing: border-box; flex: none">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+</a>
+<div style="display: flex; flex-direction: column">
+<span style="font-size: 13px; color: #5B5E63">Table 7 · 4 adults · 2 children</span>
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700">Add items · Round 3</h1>
+</div>
+</div>
+<div style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px">
+<sc-for list="{{ chips }}" as="c" hint-placeholder-count="10">
+<button onClick="{{ c.pick }}" style="flex: none; height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid {{c.bd}}; background: {{c.bg}}; color: {{c.fg}}; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px">{{c.name}}<sc-if value="{{ c.hasCount }}" hint-placeholder-val="{{ false }}"><span style="min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: {{c.badgeBg}}; color: {{c.badgeFg}}; font-size: 11px; display: flex; align-items: center; justify-content: center">{{c.count}}</span></sc-if></button>
+</sc-for>
+</div>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 16px 28px 24px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 10px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: #3E4146">{{curCat}}</h2>
+<span style="font-size: 13px; color: #5B5E63">{{curCount}}</span>
+</div>
+<p style="margin: 0 0 4px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 12px; color: #5B5E63">Tap a name to add one · tap <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="the pencil"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg> to choose options</p>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px">
+<sc-for list="{{ items }}" as="it" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 14px; border-radius: 14px; background: #FFFFFF; border: 1px solid #E3E1DA">
+<button onClick="{{ it.tap }}" aria-label="{{it.tapLabel}}" style="flex: 1; min-width: 0; min-height: 64px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 3px; padding: 8px 0; border: none; background: none; text-align: left; font-family: inherit; color: inherit; cursor: {{it.cursor}}">
+<span style="font-size: 16px; font-weight: 700; color: {{it.nameColor}}">{{it.name}}</span>
+<span style="font-size: 13px; color: #5B5E63">{{it.desc}}</span>
+<span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; font-weight: 500; color: #3E4146">{{it.priceText}}
+<sc-if value="{{ it.out }}" hint-placeholder-val="{{ false }}"><span style="height: 20px; padding: 0 8px; border-radius: 10px; background: #F6E3DF; color: #7E2A1B; font-size: 11px; font-weight: 700; display: flex; align-items: center">Out of stock</span></sc-if>
+<sc-if value="{{ it.req }}" hint-placeholder-val="{{ false }}"><span style="height: 20px; padding: 0 8px; border-radius: 10px; background: #FCEFD9; color: #6E4206; font-size: 11px; font-weight: 700; display: flex; align-items: center">Must choose options</span></sc-if>
+<sc-if value="{{ it.inRound }}" hint-placeholder-val="{{ false }}"><span style="height: 20px; padding: 0 8px; border-radius: 10px; background: {{accent}}; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center">{{it.qty}} in round</span></sc-if>
+</span>
+</button>
+<sc-if value="{{ it.plainHas }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ it.sub }}" aria-label="Remove one {{it.name}}" style="width: 40px; height: 40px; border-radius: 22px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center; flex: none; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+</sc-if>
+<button onClick="{{ it.edit }}" disabled="{{ it.editOff }}" aria-label="{{it.editLabel}}" style="width: 44px; height: 44px; border-radius: 22px; border: 1.5px solid {{it.penBd}}; background: #FFFFFF; color: {{it.penFg}}; display: flex; align-items: center; justify-content: center; flex: none; cursor: {{it.cursor}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg></button>
+</div>
+</sc-for>
+</div>
+</div>
+<div style="padding: 10px 28px 2px; border-top: 1px solid #E3E1DA; background: #FFFFFF">
+<div role="tablist" aria-label="Guest being ordered for" style="display: flex; align-items: center; gap: 4px; overflow-x: auto; padding-bottom: 10px">
+<span style="flex: none; font-size: 11px; font-weight: 700; color: #8A8C8F; text-transform: uppercase; letter-spacing: 0.5px; padding-right: 6px">Guest</span>
+<sc-for list="{{ tabChips }}" as="t" hint-placeholder-count="2">
+<button role="tab" aria-selected="{{t.sel}}" onClick="{{ t.pick }}" style="flex: none; min-width: 44px; height: 40px; padding: 0 12px; border-radius: 20px; border: none; background: {{t.bg}}; color: {{t.fg}}; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px">{{t.name}}<sc-if value="{{ t.hasCount }}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 500; opacity: 0.85">{{t.count}}</span></sc-if></button>
+</sc-for>
+<button onClick="{{ addTab }}" aria-label="Add a guest" style="flex: none; width: 40px; height: 40px; border-radius: 20px; border: 1px dashed #B9B7B0; background: transparent; color: #5B5E63; font-family: inherit; font-size: 18px; font-weight: 500; cursor: pointer; display: flex; align-items: center; justify-content: center">+</button>
+</div>
+</div>
+</main>
+
+<aside aria-label="Round 3 review" style="flex: 1 1 360px; max-width: 100%; max-height: 820px; box-sizing: border-box; background: #FFFFFF; border-left: 1px solid #E3E1DA; display: flex; flex-direction: column; position: relative">
+<div style="padding: 24px 20px 14px; border-bottom: 1px solid #E3E1DA; display: flex; justify-content: space-between; align-items: baseline">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; font-weight: 700">Round 3</h2>
+<span style="font-size: 13px; color: #5B5E63">{{countText}}</span>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 8px 20px 16px; display: flex; flex-direction: column; gap: 14px">
+<sc-if value="{{ noItems }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 24px 0; text-align: center; font-size: 14px; color: #5B5E63">Add items from the menu. They appear here before you send them.</p>
+</sc-if>
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="2">
+<section aria-label="{{g.aria}}" style="padding: 4px 0 0; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 6px">
+<h3 style="margin: 0; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 6px; background: {{g.color}}"></span>{{g.name}}</h3>
+<span style="font-size: 13px; color: #5B5E63">{{g.meta}}</span>
+</div>
+<sc-for list="{{ g.rows }}" as="it" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 12px 0; border-top: 1px solid #ECEAE4">
+<div style="display: flex; gap: 12px; align-items: flex-start">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 15px; font-weight: 700">{{it.qty}}× {{it.name}}</span>
+<sc-if value="{{ it.hasOpts }}" hint-placeholder-val="{{ true }}"><span style="font-size: 13px; color: #3E4146">{{it.opts}}</span></sc-if>
+<sc-if value="{{ it.hold }}" hint-placeholder-val="{{ false }}"><span style="align-self: flex-start; height: 20px; padding: 0 8px; border-radius: 10px; background: #F1EDF9; color: #4A3478; font-size: 11px; font-weight: 700; display: flex; align-items: center; gap: 4px"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg>On hold · fire later</span></sc-if>
+</div>
+<span style="font-size: 15px; font-weight: 700">{{it.lineText}}</span>
+</div>
+<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
+<div style="display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 22px; background: #F0EEE8">
+<button onClick="{{ it.sub }}" aria-label="One less {{it.name}}" style="width: 40px; height: 40px; border-radius: 20px; border: none; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+<span style="min-width: 20px; text-align: center; font-size: 14px; font-weight: 700">{{it.qty}}</span>
+<button onClick="{{ it.add }}" aria-label="One more {{it.name}}" style="width: 40px; height: 40px; border-radius: 20px; border: none; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+</div>
+<button onClick="{{ it.edit }}" aria-label="Edit options for {{it.name}}" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></button>
+<button onClick="{{ it.toggleHold }}" style="min-height: 44px; padding: 0 10px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer">{{it.holdLabel}}</button>
+<button onClick="{{ it.toggleAssign }}" aria-expanded="{{it.assignOpen}}" aria-label="Charged to {{it.tabName}}, change" style="min-height: 44px; padding: 0 10px; border-radius: 12px; border: 1.5px solid {{it.tabColor}}; background: {{it.tabBg}}; color: {{it.tabFg}}; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 5px; background: {{it.tabDot}}; flex: none"></span>{{it.tabName}}</button>
+<button onClick="{{ it.remove }}" aria-label="Remove {{it.name}}" style="margin-left: auto; width: 44px; height: 44px; border-radius: 12px; border: none; background: transparent; color: #8A2E1E; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg>
+</button>
+</div>
+<sc-if value="{{ it.assigning }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #F5F4F0">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap">
+<span style="font-size: 13px; font-weight: 700">Charge {{it.mvText}} to…</span>
+<sc-if value="{{ it.canSplit }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 4px">
+<button onClick="{{ it.mvDec }}" disabled="{{ it.mvAtMin }}" aria-label="One less to move" style="width: 40px; height: 40px; border-radius: 20px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+<span style="min-width: 54px; text-align: center; font-size: 13px; font-weight: 700">{{it.mvQty}} of {{it.qty}}</span>
+<button onClick="{{ it.mvInc }}" disabled="{{ it.mvAtMax }}" aria-label="One more to move" style="width: 40px; height: 40px; border-radius: 20px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+</div>
+</sc-if>
+</div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{ it.targets }}" as="t" hint-placeholder-count="2">
+<button onClick="{{ t.pick }}" style="min-height: 40px; padding: 0 12px; border-radius: 20px; border: 1.5px solid {{t.color}}; background: #FFFFFF; color: {{t.color}}; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 5px; background: {{t.color}}; flex: none"></span>{{t.name}}</button>
+</sc-for>
+<button onClick="{{ it.toNewTab }}" style="min-height: 40px; padding: 0 12px; border-radius: 20px; border: 1.5px dashed #9A9C9F; background: transparent; color: #3E4146; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer">+ New guest</button>
+</div>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</section>
+</sc-for>
+
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 700">Note for the whole round
+<input value="{{roundNote}}" onChange="{{ setRoundNote }}" placeholder="e.g. kids' food first" style="height: 44px; border-radius: 12px; border: 1px solid #C9C7C0; padding: 0 12px; font-size: 14px; font-weight: 400; color: #17191C">
+</label>
+
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 14px; background: #F5F4F0; font-size: 14px">
+<div style="display: flex; justify-content: space-between"><span style="color: #3E4146">This round</span><span style="font-weight: 700">{{roundText}}</span></div>
+<sc-for list="{{ tabTotals }}" as="t" hint-placeholder-count="2">
+<div style="display: flex; justify-content: space-between; padding-left: 14px; font-size: 13px; color: #3E4146"><span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 5px; background: {{t.color}}; flex: none"></span>{{t.name}}</span><span style="font-weight: 700">{{t.text}}</span></div>
+</sc-for>
+<div style="display: flex; justify-content: space-between"><span style="color: #3E4146">Already on the table</span><span style="font-weight: 700">€84.00</span></div>
+<div style="display: flex; justify-content: space-between; padding-top: 6px; border-top: 1px solid #E3E1DA; font-size: 16px; font-weight: 700"><span>New table total</span><span>{{tableText}}</span></div>
+<div style="display: flex; justify-content: space-between; color: #3E4146"><span>Paid €30.00 · still to pay</span><span style="font-weight: 700; color: #B4412C">{{dueText}}</span></div>
+</div>
+</div>
+<div style="padding: 12px 20px 20px; border-top: 1px solid #E3E1DA">
+<button onClick="{{ send }}" disabled="{{ cantSend }}" style="width: 100%; height: 56px; border-radius: 14px; border: none; background: {{sendBg}}; color: {{sendFg}}; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5z"></path></svg>{{sendLabel}}</button>
+</div>
+
+<sc-if value="{{ isSent }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; inset: 0; background: #FFFFFF; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 28px; box-sizing: border-box; text-align: center">
+<div style="width: 72px; height: 72px; border-radius: 36px; background: {{accent}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+</div>
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700">Round 3 sent</h2>
+<p style="margin: 0; font-size: 15px; color: #3E4146">{{sentText}}</p>
+<a href="TablesWeb.dc.html" style="width: 100%; height: 52px; border-radius: 14px; background: {{accent}}; color: #FFFFFF; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">Back to tables</a>
+</div>
+</sc-if>
+</aside>
+
+<sc-if value="{{ optOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 28px 16px; box-sizing: border-box">
+<div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(23, 25, 28, 0.5)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="optw-title" style="position: relative; width: 100%; max-width: 640px; max-height: 100%; background: #FFFFFF; border-radius: 20px; display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 22px 24px 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 1px solid #ECEAE4">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; color: #5B5E63">{{optKicker}}</span>
+<h2 id="optw-title" style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 26px; font-weight: 700">{{optName}}</h2>
+<span style="font-size: 14px; color: #3E4146">{{optSub}}</span>
+</div>
+<button onClick="{{ closeOpt }}" aria-label="Close without saving" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: #F0EEE8; color: #17191C; display: flex; align-items: center; justify-content: center; flex: none">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+</button>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 18px 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px 24px">
+<sc-for list="{{ optGroups }}" as="g" hint-placeholder-count="2">
+<fieldset style="border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0">
+<legend style="padding: 0 0 8px; width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 8px">
+<span style="font-size: 16px; font-weight: 700">{{g.title}}</span>
+<span style="font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: {{g.tagBg}}; color: {{g.tagFg}}">{{g.tag}}</span>
+</legend>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{ g.choices }}" as="c" hint-placeholder-count="3">
+<label style="min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 12px; border: {{c.border}}; background: {{c.bg}}; font-size: 14px; font-weight: 500; cursor: pointer; box-sizing: border-box; opacity: {{c.opacity}}">
+<input type="{{g.inputType}}" name="{{g.key}}" checked="{{c.checked}}" disabled="{{c.disabled}}" onChange="{{c.toggle}}" style="width: 18px; height: 18px; margin: 0; flex: none; accent-color: {{accent}}">
+<span style="flex: 1">{{c.label}}</span><sc-if value="{{ c.hasPrice }}" hint-placeholder-val="{{ false }}"><span style="color: #5B5E63">{{c.priceText}}</span></sc-if>
+</label>
+</sc-for>
+</div>
+</fieldset>
+</sc-for>
+<fieldset style="border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0">
+<legend style="padding: 0 0 8px; font-size: 16px; font-weight: 700">Kitchen timing</legend>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px; background: #F0EEE8">
+<button onClick="{{ optNow }}" aria-pressed="{{optNowPressed}}" style="min-height: 44px; border-radius: 10px; border: none; background: {{optNowBg}}; color: #17191C; font-size: 14px; font-weight: 700; box-shadow: {{optNowShadow}}">Send now</button>
+<button onClick="{{ optHold }}" aria-pressed="{{optHoldPressed}}" style="min-height: 44px; border-radius: 10px; border: none; background: {{optHoldBg}}; color: #17191C; font-size: 14px; font-weight: 700; box-shadow: {{optHoldShadow}}">Hold until I fire</button>
+</div>
+</fieldset>
+<label style="display: flex; flex-direction: column; gap: 8px; font-size: 16px; font-weight: 700; min-width: 0">Note for the kitchen
+<input value="{{optNote}}" onChange="{{ setOptNote }}" placeholder="e.g. allergy, sauce on the side" style="height: 48px; border-radius: 12px; border: 1px solid #C9C7C0; padding: 0 14px; font-size: 15px; font-weight: 400; color: #17191C">
+</label>
+</div>
+<div style="padding: 14px 24px 20px; border-top: 1px solid #E3E1DA; display: flex; align-items: center; gap: 14px; flex-wrap: wrap">
+<div style="display: flex; align-items: center; gap: 8px">
+<button onClick="{{ optDec }}" disabled="{{ optAtMin }}" aria-label="One less" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+<span style="min-width: 22px; text-align: center; font-size: 18px; font-weight: 700">{{optQty}}</span>
+<button onClick="{{ optInc }}" aria-label="One more" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+</div>
+<button onClick="{{ optSave }}" disabled="{{ optNotReady }}" style="flex: 1 1 260px; height: 56px; border-radius: 14px; border: none; background: {{optBtnBg}}; color: {{optBtnFg}}; font-size: 16px; font-weight: 700; padding: 0 12px">{{optBtnLabel}}</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 30; width: calc(100% - 32px); max-width: 480px; box-sizing: border-box; padding: 12px 16px; border-radius: 14px; background: #17191C; color: #FFFFFF; font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px">
+<span>{{toast}}</span>
+<button onClick="{{ hideToast }}" style="min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #5B5E63; background: transparent; color: #FFFFFF; font-size: 13px; font-weight: 700">OK</button>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1E6B4E","options":["#1E6B4E","#1F4E8C","#9C3D24","#17191C"]},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.cats = ['Salads', 'Cold starters', 'Hot starters', 'Soups', 'Pasta', 'Risotto', 'Grill', 'Fish', 'Seafood', 'Burgers', 'Pizza', 'Vegetarian', 'Kids', 'Sides',
+      'Water & soft drinks', 'Juices', 'Coffee', 'Tea', 'Beer', 'White wine', 'Red wine', 'Rosé wine', 'Sparkling', 'Cocktails', 'Mocktails', 'Spirits', 'Liqueurs', 'Smoothies',
+      'Desserts', 'Ice cream', 'Fruit', 'Extras'];
+    // [id, name, price, out of stock, description]
+    this.data = {
+      'Burgers': [['bu1', 'Beef burger', 12.5, 0, 'Cheddar, pickles, onion, house sauce'], ['bu2', 'Chicken burger', 11.5, 0, 'Crispy chicken, slaw, mayo'], ['bu3', 'Veggie burger', 11, 0, 'Bean patty, avocado, tomato'], ['bu4', 'Double beef burger', 15.5, 0, 'Two patties, double cheddar']],
+      'Grill': [['gr1', 'Grilled chicken', 13, 0, 'With a side of your choice'], ['gr2', 'Pork chop', 14, 0, 'With a side of your choice'], ['gr3', 'Lamb chops', 18, 1, 'With a side of your choice'], ['gr4', 'Mixed grill for 2', 32, 0, 'Chicken, pork, sausage, two sides']],
+      'Kids': [['ki1', 'Kids pasta', 6.5, 0, 'Tomato or butter'], ['ki2', 'Kids chicken & fries', 7, 0, 'Small portion'], ['ki3', 'Kids burger', 7.5, 0, 'Small beef patty']],
+      'Water & soft drinks': [['so1', 'Water 1L', 2, 0, 'Still'], ['so2', 'Sparkling water', 2.5, 0, '500ml'], ['so3', 'Cola', 2.5, 0, 'Can, 330ml'], ['so4', 'Lemonade', 2.5, 0, 'Can, 330ml'], ['so5', 'Orange soda', 2.5, 0, 'Can, 330ml'], ['so6', 'Iced tea', 2.5, 0, 'Lemon or peach']],
+      'Coffee': [['co1', 'Espresso', 2, 0, 'Single'], ['co2', 'Double espresso', 2.5, 0, 'Double shot'], ['co3', 'Freddo espresso', 3, 0, 'Iced, sugar to choose'], ['co4', 'Freddo cappuccino', 3.5, 0, 'Iced, milk foam'], ['co5', 'Cappuccino', 3, 0, 'Hot, milk to choose'], ['co6', 'Filter coffee', 2.5, 0, 'Milk and sugar to choose']],
+      'Beer': [['be1', 'Draught beer 500ml', 4, 0, 'House lager'], ['be2', 'Lager bottle', 3.5, 0, '330ml'], ['be3', 'Craft IPA', 5.5, 0, '330ml'], ['be4', 'Alcohol-free beer', 3.5, 0, '330ml']],
+      'Desserts': [['de1', 'Cake of the day', 5, 0, 'Ask the kitchen'], ['de2', 'Cheesecake', 5.5, 0, 'Berry sauce'], ['de3', 'Chocolate mousse', 5, 0, 'Dark chocolate']],
+      'Ice cream': [['ic1', 'Two scoops', 4, 0, 'Flavours to choose'], ['ic2', 'Three scoops', 5.5, 0, 'Flavours to choose'], ['ic3', 'Sundae', 6.5, 0, 'Three scoops, sauce, cream']]
+    };
+    const done = { key: 'done', title: 'How cooked', type: 'one', req: true, choices: [['Medium rare', 0], ['Medium', 0], ['Well done', 0]] };
+    const bSide = { key: 'side', title: 'Side', type: 'one', req: true, choices: [['Fries', 0], ['Side salad', 1], ['Sweet potato fries', 1.5]] };
+    const extra = { key: 'extra', title: 'Extras', type: 'many', req: false, max: 4, choices: [['Extra cheese', 1], ['Bacon', 1.5], ['Fried egg', 1], ['Jalapeños', 0.5]] };
+    const without = { key: 'without', title: 'Leave out', type: 'many', req: false, max: 4, choices: [['No onion', 0], ['No pickles', 0], ['No sauce', 0], ['No cheese', 0]] };
+    const gSide = { key: 'side', title: 'Side', type: 'one', req: true, choices: [['Fries', 0], ['Rice', 0], ['Seasonal greens', 0], ['Side salad', 1]] };
+    const gSauce = { key: 'sauce', title: 'Sauce', type: 'one', req: false, choices: [['Lemon & oil', 0], ['BBQ', 0], ['Garlic yogurt', 0.5]] };
+    const sugar = { key: 'sugar', title: 'Sugar', type: 'one', req: true, choices: [['No sugar', 0], ['Medium sweet', 0], ['Sweet', 0]] };
+    const milk = { key: 'milk', title: 'Milk', type: 'one', req: false, choices: [['Regular', 0], ['Oat', 0.5], ['Lactose-free', 0.3]] };
+    const shot = { key: 'shot', title: 'Extras', type: 'many', req: false, max: 1, choices: [['Extra shot', 0.5]] };
+    const flav = (n) => ({ key: 'flav', title: 'Flavours', type: 'many', req: true, min: n, max: n, choices: [['Vanilla', 0], ['Chocolate', 0], ['Strawberry', 0], ['Pistachio', 0], ['Lemon sorbet', 0]] });
+    const serve = { key: 'serve', title: 'Serve in', type: 'one', req: true, choices: [['Cup', 0], ['Cone', 0]] };
+    this.opts = {
+      bu1: [done, bSide, extra, without], bu2: [bSide, extra, without], bu3: [bSide, extra, without], bu4: [done, bSide, extra, without],
+      gr1: [gSide, gSauce], gr2: [gSide, gSauce], gr3: [gSide, gSauce], gr4: [gSide, gSauce],
+      ki1: [{ key: 'sauce', title: 'Sauce', type: 'one', req: true, choices: [['Tomato', 0], ['Butter', 0]] }],
+      ki3: [{ key: 'side', title: 'Side', type: 'one', req: true, choices: [['Fries', 0], ['Rice', 0]] }],
+      co3: [sugar, shot], co4: [sugar, milk], co5: [sugar, milk], co6: [sugar, milk],
+      ic1: [flav(2), serve], ic2: [flav(3), serve], ic3: [{ key: 'sauce', title: 'Sauce', type: 'one', req: true, choices: [['Chocolate', 0], ['Caramel', 0], ['Strawberry', 0]] }]
+    };
+    this.items = {};
+    this.catOf = {};
+    Object.keys(this.data).forEach((c) => this.data[c].forEach((r) => {
+      this.items[r[0]] = { id: r[0], name: r[1], price: r[2], out: !!r[3], desc: r[4] };
+      this.catOf[r[0]] = c;
+    }));
+    const ice = { key: 'ice', title: 'Ice', type: 'one', req: false, choices: [['With ice', 0], ['No ice', 0]] };
+    const drinkX = { key: 'dx', title: 'Extras', type: 'many', req: false, max: 2, choices: [['Lemon slice', 0], ['Extra glass', 0]] };
+    const serveB = { key: 'serve', title: 'Serve', type: 'one', req: false, choices: [['In a glass', 0], ['Bottle only', 0]] };
+    const sugarO = Object.assign({}, sugar, { req: false });
+    const dessertX = { key: 'extra', title: 'Extras', type: 'many', req: false, max: 2, choices: [['Scoop of ice cream', 2], ['Whipped cream', 0.5]] };
+    const kidsX = { key: 'without', title: 'Leave out', type: 'many', req: false, max: 2, choices: [['No sauce', 0], ['No salt on fries', 0]] };
+    const byCat = { 'Water & soft drinks': [ice, drinkX], 'Coffee': [sugarO], 'Beer': [serveB], 'Desserts': [dessertX], 'Kids': [kidsX] };
+    Object.keys(this.items).forEach((id) => { if (!this.opts[id]) { this.opts[id] = byCat[this.catOf[id]] || []; } });
+    this.tabColors = ['#17191C', '#1F4E8C', '#C2641B', '#4A3478', '#0E7C7B', '#9C3D24', '#5B5E63'];
+    this.seq = 10;
+    this.state = {
+      view: 'menu', cat: 'Burgers', roundNote: '', sentText: '', opt: null, toast: '',
+      tabs: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], tab: 'a', assign: null,
+      lines: [
+        { key: 'l1', id: 'bu1', tab: 'a', sel: { done: 'Medium', side: 'Fries', extra: {}, without: { 'No onion': true } }, note: '', qty: 1, hold: false },
+        { key: 'l2', id: 'co3', tab: 'b', sel: { sugar: 'Medium sweet', shot: {} }, note: '', qty: 2, hold: false },
+        { key: 'l3', id: 'ic1', tab: 'a', sel: { flav: { 'Vanilla': true, 'Chocolate': true }, serve: 'Cup' }, note: '', qty: 1, hold: true }
+      ]
+    };
+  }
+  tabColor(id) { const i = this.state.tabs.findIndex((t) => t.id === id); return this.tabColors[Math.max(0, i) % this.tabColors.length]; }
+  tabName(id) { const t = this.state.tabs.filter((t) => t.id === id)[0]; return t ? t.name : 'A'; }
+  newTab() {
+    const letters = 'ABCDEFGH';
+    const used = this.state.tabs.map((t) => t.name);
+    let name = letters.split('').filter((l) => used.indexOf(l) < 0)[0] || 'Guest ' + (this.state.tabs.length);
+    const id = 'g' + Date.now();
+    this.setState({ tabs: this.state.tabs.concat([{ id: id, name: name }]) });
+    return id;
+  }
+  reassign(key, target, n) {
+    let lines = this.state.lines.slice();
+    const i = lines.findIndex((l) => l.key === key);
+    if (i < 0) { return; }
+    const L = lines[i];
+    if (n >= L.qty) { lines[i] = Object.assign({}, L, { tab: target }); }
+    else {
+      lines[i] = Object.assign({}, L, { qty: L.qty - n });
+      const plainKey = L.key.indexOf('p-') === 0 ? 'p-' + L.id + '-' + target : null;
+      const j = plainKey ? lines.findIndex((l) => l.key === plainKey) : -1;
+      if (j >= 0) { lines[j] = Object.assign({}, lines[j], { qty: lines[j].qty + n }); }
+      else { this.seq += 1; lines.push(Object.assign({}, L, { key: plainKey || ('l' + this.seq), tab: target, qty: n })); }
+    }
+    this.setState({ lines: lines, assign: null, toast: n + '× ' + this.items[L.id].name + ' now charged to ' + this.tabName(target) });
+  }
+  isReq(id) { return (this.opts[id] || []).some((g) => g.req); }
+  blank(id) {
+    const s = {};
+    (this.opts[id] || []).forEach((g) => { s[g.key] = g.type === 'one' ? null : {}; });
+    return s;
+  }
+  unit(id, sel) {
+    let u = this.items[id].price || 0;
+    (this.opts[id] || []).forEach((g) => g.choices.forEach((c) => {
+      const on = g.type === 'one' ? sel[g.key] === c[0] : !!(sel[g.key] && sel[g.key][c[0]]);
+      if (on) { u += c[1]; }
+    }));
+    return u;
+  }
+  summary(id, sel, note) {
+    const parts = [];
+    (this.opts[id] || []).forEach((g) => {
+      if (g.type === 'one') { if (sel[g.key]) { parts.push(sel[g.key]); } }
+      else { const on = g.choices.map((c) => c[0]).filter((l) => sel[g.key] && sel[g.key][l]); if (on.length) { parts.push(on.join(', ')); } }
+    });
+    if (note) { parts.push('Note: ' + note); }
+    return parts.join(' · ');
+  }
+  missing(id, sel) {
+    let miss = null;
+    (this.opts[id] || []).forEach((g) => {
+      if (miss || !g.req) { return; }
+      const n = g.type === 'one' ? (sel[g.key] ? 1 : 0) : Object.keys(sel[g.key] || {}).length;
+      if (n < (g.min || 1)) { miss = g.type === 'many' && g.min > 1 ? g.min + ' ' + g.title.toLowerCase() : g.title.toLowerCase(); }
+    });
+    return miss;
+  }
+  openAdd(id) {
+    this.setState({ opt: { mode: 'add', id: id, tab: this.state.tab, sel: this.blank(id), qty: 1, hold: false, note: '' } });
+  }
+  openEdit(line) {
+    this.setState({ opt: { mode: 'edit', key: line.key, id: line.id, tab: line.tab, sel: JSON.parse(JSON.stringify(line.sel)), qty: line.qty, hold: line.hold, note: line.note } });
+  }
+  setOpt(patch) { this.setState({ opt: Object.assign({}, this.state.opt, patch) }); }
+  pick(g, label) {
+    const o = this.state.opt;
+    const sel = JSON.parse(JSON.stringify(o.sel));
+    if (g.type === 'one') { sel[g.key] = label; }
+    else { const m = sel[g.key] || {}; if (m[label]) { delete m[label]; } else if (Object.keys(m).length < (g.max || 99)) { m[label] = true; } sel[g.key] = m; }
+    this.setOpt({ sel: sel });
+  }
+  saveOpt() {
+    const o = this.state.opt;
+    const name = this.items[o.id].name;
+    let lines = this.state.lines.slice();
+    if (o.mode === 'edit') {
+      lines = lines.map((l) => l.key === o.key ? Object.assign({}, l, { sel: o.sel, qty: o.qty, hold: o.hold, note: o.note.trim() }) : l);
+      this.setState({ lines: lines, opt: null });
+    } else {
+      this.seq += 1;
+      lines.push({ key: 'l' + this.seq, id: o.id, tab: o.tab, sel: o.sel, note: o.note.trim(), qty: o.qty, hold: o.hold });
+      this.setState({ lines: lines, opt: null });
+    }
+  }
+  addPlain(id) {
+    const lines = this.state.lines.slice();
+    const key = 'p-' + id + '-' + this.state.tab;
+    const i = lines.findIndex((l) => l.key === key);
+    if (i >= 0) { lines[i] = Object.assign({}, lines[i], { qty: lines[i].qty + 1 }); }
+    else { lines.push({ key: key, id: id, tab: this.state.tab, sel: {}, note: '', qty: 1, hold: false }); }
+    this.setState({ lines: lines });
+  }
+  upd(key, fn) {
+    const lines = this.state.lines.map((l) => l.key === key ? fn(Object.assign({}, l)) : l).filter((l) => l.qty > 0);
+    this.setState({ lines: lines });
+  }
+  itemsFor(cat) {
+    const d = this.data[cat];
+    if (d) { return d.map((r) => this.items[r[0]]); }
+    return [1, 2, 3, 4].map((i) => ({ id: cat + i, name: '[ITEM NAME]', price: null, out: false, desc: '[SHORT DESCRIPTION]', placeholder: true }));
+  }
+  renderVals() {
+    const s = this.state;
+    const accent = this.props.accent ?? '#1E6B4E';
+    const fmt = (n) => '€' + n.toFixed(2);
+    const plural = (n) => n + (n === 1 ? ' item' : ' items');
+    const perId = {}, perCat = {};
+    let round = 0, nowN = 0, holdN = 0, total = 0;
+    const perTab = {}, perTabN = {};
+    const rows = s.lines.map((l) => {
+      const it = this.items[l.id];
+      const u = this.unit(l.id, l.sel);
+      perId[l.id] = (perId[l.id] || 0) + l.qty;
+      const c = this.catOf[l.id];
+      perCat[c] = (perCat[c] || 0) + l.qty;
+      perTab[l.tab] = (perTab[l.tab] || 0) + u * l.qty; perTabN[l.tab] = (perTabN[l.tab] || 0) + l.qty;
+      round += u * l.qty; total += l.qty;
+      if (l.hold) { holdN += l.qty; } else { nowN += l.qty; }
+      const opts = this.summary(l.id, l.sel, l.note);
+      const asg = s.assign && s.assign.key === l.key ? s.assign : null;
+      const mq = asg ? Math.min(asg.qty, l.qty) : l.qty;
+      const color = this.tabColor(l.tab);
+      return { name: it.name, opts: opts, hasOpts: !!opts, missing: !!this.missing(l.id, l.sel), qty: l.qty, hold: l.hold, lineText: fmt(u * l.qty), tab: l.tab,
+        holdLabel: l.hold ? 'Send now' : 'Hold',
+        tabName: this.tabName(l.tab), tabColor: color, tabDot: asg ? '#FFFFFF' : color, tabBg: asg ? color : '#FFFFFF', tabFg: asg ? '#FFFFFF' : color,
+        assigning: !!asg, assignOpen: asg ? 'true' : 'false', canSplit: l.qty > 1, mvQty: mq, mvText: mq < l.qty ? mq + ' of ' + l.qty : (l.qty > 1 ? 'all ' + l.qty : 'it'),
+        mvAtMin: mq <= 1, mvAtMax: mq >= l.qty,
+        mvDec: () => this.setState({ assign: { key: l.key, qty: Math.max(1, mq - 1) } }), mvInc: () => this.setState({ assign: { key: l.key, qty: Math.min(l.qty, mq + 1) } }),
+        toggleAssign: () => this.setState({ assign: asg ? null : { key: l.key, qty: l.qty } }),
+        targets: s.tabs.filter((t) => t.id !== l.tab).map((t) => ({ name: t.name, color: this.tabColor(t.id), pick: () => this.reassign(l.key, t.id, mq) })),
+        toNewTab: () => { const id = this.newTab(); this.reassign(l.key, id, mq); },
+        edit: () => this.openEdit(l),
+        add: () => this.upd(l.key, (y) => { y.qty += 1; return y; }), sub: () => this.upd(l.key, (y) => { y.qty -= 1; return y; }),
+        remove: () => this.upd(l.key, (y) => { y.qty = 0; return y; }), toggleHold: () => this.upd(l.key, (y) => { y.hold = !y.hold; return y; }) };
+    });
+    const groups = s.tabs.map((t) => {
+      const gr = rows.filter((r) => r.tab === t.id);
+      return { id: t.id, name: 'Guest ' + t.name, color: this.tabColor(t.id), rows: gr, aria: 'Items charged to ' + t.name,
+        meta: gr.length ? plural(perTabN[t.id] || 0) + ' · ' + fmt(perTab[t.id] || 0) : 'nothing yet' };
+    }).filter((g) => g.rows.length > 0);
+    const tabChips = s.tabs.map((t) => {
+      const on = t.id === s.tab;
+      const n = perTabN[t.id] || 0;
+      const color = this.tabColor(t.id);
+      return { name: t.name, sel: on ? 'true' : 'false', color: color, bg: on ? color : '#F0EEE8', fg: on ? '#FFFFFF' : '#3E4146', count: n, hasCount: n > 0,
+        badgeBg: on ? '#FFFFFF' : color, badgeFg: on ? color : '#FFFFFF', pick: () => this.setState({ tab: t.id }) };
+    });
+    const tabTotals = s.tabs.length > 1 ? s.tabs.filter((t) => perTabN[t.id]).map((t) => ({ name: 'Guest ' + t.name, color: this.tabColor(t.id), text: fmt(perTab[t.id] || 0) })) : [];
+    const chips = this.cats.map((c) => {
+      const on = c === s.cat;
+      const n = perCat[c] || 0;
+      return { name: c, count: n, hasCount: n > 0, bg: on ? accent : '#FFFFFF', fg: on ? '#FFFFFF' : '#17191C', bd: on ? accent : '#D9D7D0', badgeBg: on ? '#FFFFFF' : accent, badgeFg: on ? accent : '#FFFFFF', pick: () => this.setState({ cat: c }) };
+    });
+    const list = this.itemsFor(s.cat);
+    const items = list.map((m) => {
+      const n = perId[m.id] || 0;
+      const live = !m.placeholder && !m.out;
+      const req = live && this.isReq(m.id);
+      const plain = s.lines.filter((l) => l.key === 'p-' + m.id + '-' + s.tab)[0];
+      return { name: m.name, desc: m.desc, priceText: m.price === null ? '[PRICE]' : fmt(m.price), qty: n, out: m.out, req: req, inRound: n > 0, plainHas: !!plain,
+        nameColor: m.out ? '#5B5E63' : '#17191C', cursor: live ? 'pointer' : 'not-allowed', editOff: !live,
+        penBd: live ? (req ? accent : '#C9C7C0') : '#E3E1DA', penFg: live ? (req ? accent : '#17191C') : '#A3A6AB',
+        tapLabel: m.out ? m.name + ', out of stock' : (req ? 'Choose options for ' + m.name + ', required' : 'Add one ' + m.name + (n ? ', ' + n + ' in round' : '')),
+        editLabel: 'Choose options for ' + m.name,
+        tap: () => { if (!live) { return; } if (req) { this.openAdd(m.id); } else { this.addPlain(m.id); } },
+        edit: () => { if (live) { this.openAdd(m.id); } },
+        sub: () => this.upd('p-' + m.id + '-' + s.tab, (y) => { y.qty -= 1; return y; }) };
+    });
+    const table = 84 + round;
+    const canSend = total > 0;
+    let sendLabel = 'Send ' + plural(nowN) + ' to kitchen';
+    if (nowN === 0 && holdN > 0) { sendLabel = 'Save ' + plural(holdN) + ' on hold'; }
+    if (!canSend) { sendLabel = 'Nothing to send'; }
+    const o = s.opt;
+    let ov = { optOpen: false, optGroups: [] };
+    if (o) {
+      const it = this.items[o.id];
+      const miss = this.missing(o.id, o.sel);
+      const u = this.unit(o.id, o.sel);
+      const groups = (this.opts[o.id] || []).map((g) => {
+        const cnt = g.type === 'one' ? (o.sel[g.key] ? 1 : 0) : Object.keys(o.sel[g.key] || {}).length;
+        const full = g.type === 'many' && cnt >= (g.max || 99);
+        let tag = 'Optional', tagBg = '#F0EEE8', tagFg = '#3E4146';
+        const need = g.min || 1;
+        if (g.req && cnt >= need) { tag = 'Done'; tagBg = '#E8F0EC'; tagFg = '#14503A'; }
+        else if (g.req) { tag = g.type === 'many' && need > 1 ? 'Required · pick ' + need : 'Required · pick 1'; tagBg = '#F6E3DF'; tagFg = '#7E2A1B'; }
+        else if (g.type === 'many' && g.max && g.max > 1) { tag = 'Optional · up to ' + g.max; }
+        return { key: g.key, title: g.title, inputType: g.type === 'one' ? 'radio' : 'checkbox', tag: tag, tagBg: tagBg, tagFg: tagFg,
+          choices: g.choices.map((c) => {
+            const on = g.type === 'one' ? o.sel[g.key] === c[0] : !!(o.sel[g.key] && o.sel[g.key][c[0]]);
+            const dis = full && !on;
+            return { label: c[0], checked: on, disabled: dis, opacity: dis ? '0.45' : '1', hasPrice: c[1] > 0, priceText: '+' + fmt(c[1]),
+              bg: on ? '#EEF4F1' : '#FFFFFF', border: on ? '2px solid ' + accent : '1px solid #D9D7D0', toggle: () => this.pick(g, c[0]) };
+          }) };
+      });
+      const edit = o.mode === 'edit';
+      ov = {
+        optOpen: true, optName: it.name, optKicker: (edit ? 'Edit · Round 3' : this.catOf[o.id] + ' · Round 3') + ' · charged to ' + this.tabName(o.tab),
+        optSub: fmt(it.price) + ' · ' + it.desc, optGroups: groups, optQty: o.qty, optAtMin: o.qty <= 1, optNote: o.note,
+        setOptNote: (e) => this.setOpt({ note: e.target.value }), optDec: () => this.setOpt({ qty: Math.max(1, o.qty - 1) }), optInc: () => this.setOpt({ qty: o.qty + 1 }),
+        optNowBg: o.hold ? 'transparent' : '#FFFFFF', optHoldBg: o.hold ? '#FFFFFF' : 'transparent',
+        optNowShadow: o.hold ? 'none' : '0 1px 2px rgba(0,0,0,0.12)', optHoldShadow: o.hold ? '0 1px 2px rgba(0,0,0,0.12)' : 'none',
+        optNowPressed: o.hold ? 'false' : 'true', optHoldPressed: o.hold ? 'true' : 'false',
+        optNow: () => this.setOpt({ hold: false }), optHold: () => this.setOpt({ hold: true }),
+        optNotReady: !!miss, optBtnBg: miss ? '#E3E1DA' : accent, optBtnFg: miss ? '#5B5E63' : '#FFFFFF',
+        optBtnLabel: miss ? 'Choose ' + miss + (edit ? ' to save' : ' to add') : (edit ? 'Save changes · ' : 'Add ' + o.qty + ' · ') + fmt(u * o.qty),
+        optSave: () => this.saveOpt(), closeOpt: () => this.setState({ opt: null })
+      };
+    }
+    return Object.assign({
+      accent: accent, isMenu: s.view === 'menu', isReview: s.view === 'review', isSent: s.view === 'sent',
+      toReview: () => this.setState({ view: 'review' }), toMenu: () => this.setState({ view: 'menu' }),
+      chips: chips, items: items, curCat: s.cat, curCount: list.length + ' items',
+      groups: groups, tabChips: tabChips, tabTotals: tabTotals, addTab: () => { const id = this.newTab(); this.setState({ tab: id }); },
+      nowRows: rows.filter((r) => !r.hold), holdRows: rows.filter((r) => r.hold), nowEmpty: nowN === 0, hasHold: holdN > 0,
+      nowCountText: plural(nowN), countText: plural(total), hasItems: total > 0, noItems: total === 0,
+      roundNote: s.roundNote, setRoundNote: (e) => this.setState({ roundNote: e.target.value }),
+      roundText: fmt(round), tableText: fmt(table), dueText: fmt(table - 30),
+      cantSend: !canSend, sendBg: canSend ? accent : '#E3E1DA', sendFg: canSend ? '#FFFFFF' : '#5B5E63', sendLabel: sendLabel,
+      send: () => this.setState({ view: 'sent', sentText: plural(nowN) + ' went to the kitchen' + (holdN ? ', ' + plural(holdN) + ' on hold until you fire.' : '.') }),
+      sentText: s.sentText, hasToast: !!s.toast && !o, toast: s.toast, hideToast: () => this.setState({ toast: '' })
+    }, ov);
+  }
+}
+</script>
+</body>
+</html>

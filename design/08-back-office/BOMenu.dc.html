@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Back office — Menus</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E6B4E}a:hover{color:#14503A}
+button{font-family:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed}
+input,select,textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 820px; position: relative; display: flex; flex-wrap: wrap; background: #F5F4F0; color: #17191C; font-family: 'DM Sans', system-ui, sans-serif">
+
+<nav aria-label="Back office" style="flex: 1 1 200px; max-width: 100%; box-sizing: border-box; padding: 24px 14px; background: #17191C; color: #F2F1EC; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 10px">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 19px; font-weight: 700">[RESTAURANT NAME]</span>
+<span style="font-size: 12px; color: #A3A6AB; text-transform: uppercase; letter-spacing: 0.6px">Back office</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<a href="#" aria-current="page" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; background: #2C2F33; color: #FFFFFF; font-weight: 700; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6"></path></svg>Menus</a>
+<a href="BORecipes.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 0 1 16 0v1H4z"></path><path d="M3 12h18v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 3v2M8 20h8"></path></svg>Recipes</a>
+<a href="BOSupplies.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4M12 11v10"></path></svg>Supplies</a>
+<a href="BOTables.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>Floor &amp; tables</a>
+<a href="BOStaff.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Staff</a>
+<a href="BOPrinters.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5"></path><rect x="3" y="8" width="18" height="9" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg>Printers</a>
+<a href="BOPrintQueue.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"></path><path d="M3 13l9 5 9-5"></path></svg>Print queue</a>
+<a href="BOReports.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"></path></svg>Reports</a>
+<a href="BOLanguages.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"></path></svg>Languages</a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg>Settings</a>
+</div>
+<div style="margin-top: auto; padding: 0 10px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 700">[OWNER NAME]</span><span style="font-size: 12px; color: #A3A6AB">Owner · signed in</span></div>
+</nav>
+
+<main style="flex: 999 1 720px; min-width: 0; display: flex; flex-direction: column">
+<div style="padding: 22px 28px 0; background: #FFFFFF; border-bottom: 1px solid #E3E1DA; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700">Menus</h1>
+<span style="font-size: 13px; color: #5B5E63">{{catalogueText}}</span>
+<sc-if value="{{ hasStatus }}" hint-placeholder-val="{{ false }}"><span role="status" style="margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #14503A"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>{{status}}</span></sc-if>
+</div>
+<div role="tablist" aria-label="Menus" style="display: flex; gap: 4px; align-items: flex-end; overflow-x: auto">
+<sc-for list="{{ menuTabs }}" as="m" hint-placeholder-count="3">
+<button role="tab" aria-selected="{{m.sel}}" onClick="{{ m.pick }}" style="flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 56px; padding: 8px 14px; border: none; border-bottom: 3px solid {{m.line}}; background: transparent; color: {{m.fg}}; text-align: left"><span style="font-size: 15px; font-weight: 700">{{m.name}}</span><span style="font-size: 12px; color: #5B5E63; font-weight: 500">{{m.note}}</span></button>
+</sc-for>
+<button onClick="{{ openNewMenu }}" style="flex: none; min-height: 44px; margin: 0 0 6px 8px; padding: 0 12px; border-radius: 12px; border: 1px dashed #9A9C9F; background: transparent; color: #3E4146; font-size: 13px; font-weight: 700">+ New menu</button>
+</div>
+</div>
+
+<div style="flex: 1; min-height: 0; display: flex; flex-wrap: wrap">
+<aside aria-label="Categories" style="flex: 1 1 220px; max-width: 260px; box-sizing: border-box; border-right: 1px solid #E3E1DA; background: #FFFFFF; display: flex; flex-direction: column">
+<div style="padding: 14px 14px 8px; display: flex; justify-content: space-between; align-items: center">
+<span style="font-size: 12px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.5px">Categories · {{catCount}}</span>
+</div>
+<div style="flex: 1; overflow-y: auto; padding: 0 8px">
+<button onClick="{{ pickAllCats }}" aria-pressed="{{allCatsSel}}" style="width: 100%; display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 10px; border: none; background: {{allCatsBg}}; color: #17191C; font-size: 14px; font-weight: 700; text-align: left"><span>All items</span><span style="font-size: 12px; color: #5B5E63; font-weight: 500">{{allCount}}</span></button>
+<sc-for list="{{ cats }}" as="c" hint-placeholder-count="8">
+<div style="display: flex; align-items: center; gap: 2px; border-radius: 10px; background: {{c.bg}}">
+<button onClick="{{ c.pick }}" aria-pressed="{{c.sel}}" style="flex: 1; min-width: 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px 0 10px; border-radius: 10px; border: none; background: transparent; color: {{c.fg}}; font-size: 14px; font-weight: {{c.weight}}; text-align: left"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{c.name}}</span><span style="font-size: 12px; color: #5B5E63; font-weight: 500">{{c.count}}</span></button>
+<sc-if value="{{ c.isSel }}" hint-placeholder-val="{{ false }}">
+<span style="display: flex; flex-direction: column"><button onClick="{{ c.up }}" aria-label="Move {{c.name}} up" style="width: 22px; height: 18px; border: none; background: transparent; color: #5B5E63; padding: 0; font-size: 10px">▲</button><button onClick="{{ c.down }}" aria-label="Move {{c.name}} down" style="width: 22px; height: 18px; border: none; background: transparent; color: #5B5E63; padding: 0; font-size: 10px">▼</button></span>
+<button onClick="{{ c.edit }}" aria-label="Category settings for {{c.name}}" title="Category settings" style="width: 32px; height: 32px; margin-right: 4px; border-radius: 8px; border: none; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center; flex: none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg></button>
+</sc-if>
+</div>
+</sc-for>
+</div>
+<div style="padding: 10px 12px 14px; border-top: 1px solid #ECEAE4; display: flex; gap: 6px">
+<label style="flex: 1; min-width: 0"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">New category name</span><input value="{{newCat}}" onChange="{{ setNewCat }}" placeholder="New category" style="width: 100%; box-sizing: border-box; height: 40px; border-radius: 10px; border: 1px solid #C9C7C0; padding: 0 10px; font-size: 13px"></label>
+<button onClick="{{ addCat }}" disabled="{{ noNewCat }}" aria-label="Add category" style="width: 40px; height: 40px; border-radius: 10px; border: none; background: {{addCatBg}}; color: {{addCatFg}}; display: flex; align-items: center; justify-content: center; flex: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+</div>
+</aside>
+
+<section aria-label="Items" style="flex: 999 1 460px; min-width: 0; display: flex; flex-direction: column">
+<div style="padding: 14px 24px 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700; flex: 1 1 auto">{{listTitle}}</h2>
+<sc-if value="{{ catSelected }}" hint-placeholder-val="{{ true }}">
+<button onClick="{{ copySection }}" style="height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"></path></svg>Copy section to…</button>
+</sc-if>
+<label style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 12px; background: #FFFFFF; border: 1px solid #D9D7D0; color: #5B5E63; flex: 1 1 200px; max-width: 320px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>
+<span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search items</span>
+<input value="{{q}}" onChange="{{ setQ }}" placeholder="Search all items" style="flex: 1; min-width: 0; border: none; background: transparent; font-size: 14px; color: #17191C; outline-offset: 4px">
+</label>
+<button onClick="{{ newItem }}" style="height: 40px; padding: 0 14px; border-radius: 12px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add item</button>
+</div>
+<div style="flex: 1; min-height: 0; overflow: auto; padding: 0 24px 24px">
+<div style="min-width: 640px; background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 14px; overflow: hidden">
+<div style="display: grid; grid-template-columns: 36px 52px minmax(200px, 2fr) 110px minmax(150px, 1.4fr) 80px 90px 44px; gap: 12px; align-items: center; padding: 10px 16px; background: #F5F4F0; font-size: 12px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.4px">
+<label style="display: flex; align-items: center; min-height: 24px"><input type="checkbox" checked="{{allChecked}}" onChange="{{ toggleAllRows }}" aria-label="Select all items in this list" style="width: 18px; height: 18px; margin: 0; accent-color: {{accent}}"></label><span title="{{orderHint}}">Order</span><span>Item</span><span>Price</span><span>Options</span><span>Active</span><span>In stock</span><span></span>
+</div>
+<sc-if value="{{ noRows }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; padding: 28px 16px; text-align: center; font-size: 14px; color: #5B5E63">{{emptyText}}</p>
+</sc-if>
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="6">
+<div style="display: grid; grid-template-columns: 36px 52px minmax(200px, 2fr) 110px minmax(150px, 1.4fr) 80px 90px 44px; gap: 12px; align-items: center; padding: 8px 16px; border-top: 1px solid #ECEAE4; background: {{r.bg}}">
+<label style="display: flex; align-items: center; min-height: 44px; cursor: pointer"><input type="checkbox" checked="{{r.checked}}" onChange="{{ r.toggleSel }}" aria-label="Select {{r.name}}" style="width: 18px; height: 18px; margin: 0; accent-color: {{accent}}"></label>
+<span style="display: flex; align-items: center; gap: 2px; opacity: {{canReorderOp}}" title="{{orderHint}}"><span style="width: 18px; font-size: 12px; font-weight: 700; color: #5B5E63; text-align: right">{{r.pos}}</span><span style="display: flex; flex-direction: column"><button onClick="{{ r.up }}" disabled="{{r.upDisabled}}" aria-label="Move {{r.name}} up" style="width: 28px; height: 20px; border: none; background: transparent; color: #5B5E63; padding: 0; font-size: 11px; cursor: {{canReorderCursor}}">▲</button><button onClick="{{ r.down }}" disabled="{{r.downDisabled}}" aria-label="Move {{r.name}} down" style="width: 28px; height: 20px; border: none; background: transparent; color: #5B5E63; padding: 0; font-size: 11px; cursor: {{canReorderCursor}}">▼</button></span></span>
+<button onClick="{{ r.open }}" style="min-height: 44px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 0; border: none; background: none; text-align: left; color: inherit; font-family: inherit"><span style="font-size: 15px; font-weight: 700; color: {{r.nameColor}}">{{r.name}}</span><span style="font-size: 12px; color: #5B5E63">{{r.catDesc}}</span></button>
+<span style="font-size: 14px; font-weight: 700">{{r.priceText}}</span>
+<span style="display: flex; gap: 4px; flex-wrap: wrap">
+<sc-if value="{{ r.hasReq }}" hint-placeholder-val="{{ false }}"><span style="height: 22px; padding: 0 8px; border-radius: 11px; background: #FCEFD9; color: #6E4206; font-size: 11px; font-weight: 700; display: flex; align-items: center">{{r.reqText}}</span></sc-if>
+<sc-if value="{{ r.hasOpt }}" hint-placeholder-val="{{ false }}"><span style="height: 22px; padding: 0 8px; border-radius: 11px; background: #F0EEE8; color: #3E4146; font-size: 11px; font-weight: 700; display: flex; align-items: center">{{r.optText}}</span></sc-if>
+<sc-if value="{{ r.noGroups }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #8A8C8F">None</span></sc-if>
+</span>
+<label style="display: flex; align-items: center; min-height: 44px; cursor: pointer"><input type="checkbox" checked="{{r.active}}" onChange="{{ r.toggleActive }}" aria-label="{{r.activeLabel}}" style="width: 22px; height: 22px; margin: 0; accent-color: {{accent}}"></label>
+<label style="display: flex; align-items: center; min-height: 44px; cursor: pointer"><input type="checkbox" checked="{{r.stock}}" onChange="{{ r.toggleStock }}" aria-label="{{r.stockLabel}}" style="width: 22px; height: 22px; margin: 0; accent-color: {{accent}}"></label>
+<button onClick="{{ r.open }}" aria-label="Edit {{r.name}}" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg></button>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{ hasSel }}" hint-placeholder-val="{{ false }}">
+<div role="toolbar" aria-label="Selected items" style="position: sticky; bottom: 0; margin-top: 12px; padding: 10px 14px; border-radius: 14px; background: #17191C; color: #FFFFFF; display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+<span style="flex: 1; font-size: 14px; font-weight: 700">{{selText}}</span>
+<button onClick="{{ copySelected }}" style="min-height: 40px; padding: 0 12px; border-radius: 10px; border: none; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700">Copy to another menu…</button>
+<button onClick="{{ stockSelected }}" style="min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #5B5E63; background: transparent; color: #FFFFFF; font-size: 13px; font-weight: 700">{{stockSelLabel}}</button>
+<button onClick="{{ clearSel }}" aria-label="Clear selection" style="width: 40px; height: 40px; border-radius: 10px; border: none; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+</sc-if>
+</div>
+</section>
+</div>
+</main>
+
+<sc-if value="{{ editing }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 20; display: flex; justify-content: flex-end">
+<div aria-hidden="true" onClick="{{ closeEditor }}" style="position: absolute; inset: 0; background: rgba(23, 25, 28, 0.4)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="ed-title" style="position: relative; width: 520px; max-width: 100%; height: 100%; background: #FFFFFF; box-shadow: -8px 0 24px rgba(23,25,28,0.12); display: flex; flex-direction: column">
+<div style="padding: 20px 24px 14px; border-bottom: 1px solid #E3E1DA; display: flex; align-items: flex-start; gap: 12px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; color: #5B5E63">{{edKicker}}</span>
+<h2 id="ed-title" style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{edTitle}}</h2>
+</div>
+<button onClick="{{ closeEditor }}" aria-label="Close without saving" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: #F0EEE8; color: #17191C; display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 18px 24px; display: flex; flex-direction: column; gap: 22px">
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
+<label style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700">Name <span style="font-weight: 400; color: #5B5E63">({{defaultLangName}})</span><input value="{{d.name}}" onChange="{{ dName }}" placeholder="e.g. Beef burger" style="height: 44px; border-radius: 12px; border: 1px solid #C9C7C0; padding: 0 12px; font-size: 15px; font-weight: 400"></label>
+<label style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700">Short description <span style="font-weight: 400; color: #5B5E63">({{defaultLangName}})</span><input value="{{d.desc}}" onChange="{{ dDesc }}" placeholder="What the waiter sees under the name" style="height: 44px; border-radius: 12px; border: 1px solid #C9C7C0; padding: 0 12px; font-size: 15px; font-weight: 400"></label>
+<div style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid #E3E1DA">
+<button onClick="{{ toggleTr }}" aria-expanded="{{trOpen}}" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; border: none; background: transparent; padding: 0; color: #17191C; text-align: left"><span style="font-size: 14px; font-weight: 700">Other languages</span><span style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5B5E63">{{trSummary}}<span style="font-size: 14px">{{trChevron}}</span></span></button>
+<sc-if value="{{ trOpenFlag }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 10px; padding-top: 4px">
+<sc-for list="{{ trRows }}" as="l" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; align-items: start">
+<span style="display: flex; align-items: center; gap: 6px; min-height: 44px; font-size: 13px; font-weight: 700"><span style="width: 8px; height: 8px; border-radius: 4px; background: {{l.dot}}; flex: none"></span>{{l.name}}</span>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<input value="{{l.nameVal}}" onChange="{{ l.setName }}" placeholder="{{l.namePh}}" aria-label="Name in {{l.name}}" style="height: 44px; border-radius: 12px; border: 1px solid #C9C7C0; padding: 0 12px; font-size: 15px; font-weight: 400">
+<input value="{{l.descVal}}" onChange="{{ l.setDesc }}" placeholder="{{l.descPh}}" aria-label="Description in {{l.name}}" style="height: 40px; border-radius: 12px; border: 1px solid #E3E1DA; padding: 0 12px; font-size: 14px; font-weight: 400; color: #3E4146">
+</div>
+</div>
+</sc-for>
+<span style="font-size: 12px; color: #5B5E63">Leave a language empty and guests see the {{defaultLangName}} text. Languages are managed in Languages.</span>
+</div>
+</sc-if>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700">Category<select value="{{d.cat}}" onChange="{{ dCat }}" style="height: 44px; border-radius: 12px; border: 1px solid #C9C7C0; padding: 0 10px; font-size: 15px; background: #FFFFFF; color: #17191C"><sc-for list="{{ catOptions }}" as="o" hint-placeholder-count="8"><option value="{{o.id}}">{{o.name}}</option></sc-for></select></label>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700">{{priceLabel}}
+<div style="display: flex; gap: 6px">
+<input type="number" step="0.1" min="0" value="{{d.price}}" onChange="{{ dPrice }}" aria-label="{{priceLabel}}" style="flex: 1; min-width: 0; height: 44px; border-radius: 12px; border: 1px solid #C9C7C0; padding: 0 12px; font-size: 15px; font-weight: 400">
+<div role="radiogroup" aria-label="Priced per" style="display: flex; gap: 3px; padding: 3px; border-radius: 12px; background: #E9E7E0; flex: none">
+<sc-for list="{{ priceUnits }}" as="u" hint-placeholder-count="2"><button role="radio" aria-checked="{{u.on}}" onClick="{{ u.pick }}" style="height: 38px; padding: 0 10px; border-radius: 9px; border: none; background: {{u.bg}}; color: #17191C; font-size: 13px; font-weight: 700; box-shadow: {{u.shadow}}">{{u.name}}</button></sc-for>
+</div>
+</div>
+<sc-if value="{{ perKg }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #5B5E63; font-weight: 400">Waiters type the weight when they add it (e.g. 0.85 kg); the bill shows weight × price. Options still add a fixed amount.</span></sc-if>
+</div>
+<label style="grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 12px; border-radius: 12px; background: #F5F4F0; cursor: pointer"><span style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 700">Active</span><span style="font-size: 12px; color: #5B5E63">Off = hidden from waiters and guests on this menu, kept for later (seasonal, retired)</span></span><input type="checkbox" checked="{{d.active}}" onChange="{{ dActive }}" style="width: 22px; height: 22px; margin: 0; accent-color: {{accent}}"></label>
+<label style="grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 12px; border-radius: 12px; background: #F5F4F0; cursor: pointer"><span style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 700">In stock</span><span style="font-size: 12px; color: #5B5E63">Off = shows as out of stock, can't be ordered</span></span><input type="checkbox" checked="{{d.stock}}" onChange="{{ dStock }}" style="width: 22px; height: 22px; margin: 0; accent-color: {{accent}}"></label>
+<div style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid #E3E1DA">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px"><span style="font-size: 14px; font-weight: 700">Prints to</span><span style="font-size: 12px; color: #5B5E63">{{prHint}}</span></div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<button onClick="{{ prFollow }}" aria-pressed="{{prFollowOn}}" style="min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1.5px solid {{prFollowBd}}; background: {{prFollowBg}}; color: {{prFollowFg}}; font-size: 13px; font-weight: 700">Same as category · {{prCatNames}}</button>
+<sc-for list="{{ prChips }}" as="p" hint-placeholder-count="4"><button onClick="{{ p.toggle }}" aria-pressed="{{p.on}}" style="min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1.5px solid {{p.bd}}; background: {{p.bg}}; color: {{p.fg}}; font-size: 13px; font-weight: 700">{{p.name}}</button></sc-for>
+</div>
+<span style="font-size: 12px; color: #5B5E63">Category routing is set in Printers. Pick printers here only when this item should print somewhere else — e.g. a burger platter that needs both the grill and the kitchen.</span>
+</div>
+</div>
+
+<fieldset style="border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px">
+<legend style="padding: 0 0 8px; width: 100%; display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 15px; font-weight: 700">Options &amp; extras</span><span style="font-size: 12px; color: #5B5E63">{{d.groupCount}}</span></legend>
+<sc-if value="{{ d.noGroups }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 14px; border-radius: 12px; border: 1px dashed #B9B7B0; font-size: 13px; color: #5B5E63">No options yet. Waiters add this item with one tap. Add a group for things like size, how cooked, sides or extras.</p></sc-if>
+<sc-for list="{{ d.groups }}" as="g" hint-placeholder-count="2">
+<div style="border: 1px solid #E3E1DA; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: #FAFAF8">
+<div style="display: flex; align-items: center; gap: 8px">
+<label style="flex: 1; min-width: 0"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Group name</span><input value="{{g.title}}" onChange="{{ g.setTitle }}" placeholder="Group name, e.g. Side" style="width: 100%; box-sizing: border-box; height: 40px; border-radius: 10px; border: 1px solid #C9C7C0; padding: 0 10px; font-size: 14px; font-weight: 700"></label>
+<button onClick="{{ g.remove }}" aria-label="Remove group {{g.title}}" style="width: 40px; height: 40px; border-radius: 10px; border: none; background: transparent; color: #8A2E1E; display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg></button>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+<div role="group" aria-label="Required or optional" style="display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border-radius: 10px; background: #E9E7E0">
+<button onClick="{{ g.setReq }}" aria-pressed="{{g.reqPressed}}" style="min-height: 34px; padding: 0 10px; border-radius: 8px; border: none; background: {{g.reqBg}}; color: #17191C; font-size: 12px; font-weight: 700">Required</button>
+<button onClick="{{ g.setOpt }}" aria-pressed="{{g.optPressed}}" style="min-height: 34px; padding: 0 10px; border-radius: 8px; border: none; background: {{g.optBg}}; color: #17191C; font-size: 12px; font-weight: 700">Optional</button>
+</div>
+<div style="display: flex; align-items: center; gap: 4px; font-size: 12px; color: #3E4146"><span>{{g.pickLabel}}</span>
+<button onClick="{{ g.maxDec }}" disabled="{{ g.maxMin }}" aria-label="Fewer choices allowed" style="width: 34px; height: 34px; border-radius: 17px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+<span style="min-width: 18px; text-align: center; font-weight: 700">{{g.max}}</span>
+<button onClick="{{ g.maxInc }}" aria-label="More choices allowed" style="width: 34px; height: 34px; border-radius: 17px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{ g.choices }}" as="c" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 6px">
+<label style="flex: 1; min-width: 0"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Choice name</span><input value="{{c.name}}" onChange="{{ c.setName }}" placeholder="Choice" style="width: 100%; box-sizing: border-box; height: 40px; border-radius: 10px; border: 1px solid #C9C7C0; padding: 0 10px; font-size: 14px"></label>
+<label style="display: flex; align-items: center; gap: 4px; font-size: 12px; color: #5B5E63">+€<input type="number" step="0.1" min="0" value="{{c.price}}" onChange="{{ c.setPrice }}" aria-label="Extra cost for {{c.name}}" style="width: 64px; height: 40px; border-radius: 10px; border: 1px solid #C9C7C0; padding: 0 8px; font-size: 14px; color: #17191C"></label>
+<button onClick="{{ c.remove }}" aria-label="Remove choice {{c.name}}" style="width: 40px; height: 40px; border-radius: 10px; border: none; background: transparent; color: #5B5E63; display: flex; align-items: center; justify-content: center; flex: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+</sc-for>
+<button onClick="{{ g.addChoice }}" style="align-self: flex-start; min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px dashed #9A9C9F; background: transparent; color: #3E4146; font-size: 13px; font-weight: 700">+ Choice</button>
+</div>
+</div>
+</sc-for>
+<button onClick="{{ addGroup }}" style="align-self: flex-start; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1.5px dashed #9A9C9F; background: transparent; color: #3E4146; font-size: 14px; font-weight: 700">+ Add option group</button>
+</fieldset>
+
+<sc-if value="{{ d.exists }}" hint-placeholder-val="{{ false }}">
+<div style="padding-top: 8px; border-top: 1px solid #ECEAE4; display: flex; flex-direction: column; gap: 10px">
+<sc-if value="{{ notConfirming }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<button onClick="{{ copyThis }}" style="min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"></path></svg>Copy to another menu…</button>
+<button onClick="{{ askDelete }}" style="min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1.5px solid #B4412C; background: #FFFFFF; color: #8A2E1E; font-size: 14px; font-weight: 700">Delete item</button>
+</div>
+</sc-if>
+<sc-if value="{{ confirming }}" hint-placeholder-val="{{ false }}">
+<div role="alertdialog" aria-label="Confirm delete" style="padding: 14px; border-radius: 14px; background: #F6E3DF; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 14px; font-weight: 700; color: #7E2A1B">Delete “{{d.name}}”?</span>
+<span style="font-size: 13px; color: #7E2A1B">It is removed from the {{menuName}} menu and from the waiters' app right away. Copies on other menus and orders that already have it are not affected.</span>
+<div style="display: flex; gap: 8px"><button onClick="{{ doDelete }}" style="min-height: 44px; padding: 0 14px; border-radius: 12px; border: none; background: #B4412C; color: #FFFFFF; font-size: 14px; font-weight: 700">Yes, delete</button><button onClick="{{ cancelDelete }}" style="min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 14px; font-weight: 700">Keep it</button></div>
+</div>
+</sc-if>
+</div>
+</sc-if>
+</div>
+
+<div style="padding: 12px 24px 20px; border-top: 1px solid #E3E1DA; display: flex; gap: 10px; align-items: center">
+<span style="flex: 1; font-size: 12px; color: {{d.hintColor}}">{{d.hint}}</span>
+<button onClick="{{ closeEditor }}" style="min-height: 48px; padding: 0 16px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 14px; font-weight: 700">Cancel</button>
+<button onClick="{{ save }}" disabled="{{ cantSave }}" style="min-height: 48px; padding: 0 18px; border-radius: 12px; border: none; background: {{saveBg}}; color: {{saveFg}}; font-size: 14px; font-weight: 700">{{saveLabel}}</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+
+<sc-if value="{{ catEditing }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 20; display: flex; justify-content: flex-end">
+<div aria-hidden="true" onClick="{{ closeCat }}" style="position: absolute; inset: 0; background: rgba(23, 25, 28, 0.4)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="cat-title" style="position: relative; width: 520px; max-width: 100%; height: 100%; background: #FFFFFF; box-shadow: -8px 0 24px rgba(23,25,28,0.12); display: flex; flex-direction: column">
+<div style="padding: 20px 24px 14px; border-bottom: 1px solid #E3E1DA; display: flex; align-items: flex-start; gap: 12px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; color: #5B5E63">{{cdKicker}}</span>
+<h2 id="cat-title" style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{cdTitle}}</h2>
+</div>
+<button onClick="{{ closeCat }}" aria-label="Close without saving" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: #F0EEE8; color: #17191C; display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 18px 24px; display: flex; flex-direction: column; gap: 18px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700">Name <span style="font-weight: 400; color: #5B5E63">({{defaultLangName}})</span><input value="{{cdName}}" onChange="{{ cdSetName }}" placeholder="e.g. Grill" style="height: 44px; border-radius: 12px; border: 1px solid #C9C7C0; padding: 0 12px; font-size: 15px; font-weight: 400"></label>
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid #E3E1DA">
+<span style="font-size: 14px; font-weight: 700">Other languages</span>
+<sc-for list="{{ ctRows }}" as="l" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; align-items: center">
+<span style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700"><span style="width: 8px; height: 8px; border-radius: 4px; background: {{l.dot}}; flex: none"></span>{{l.name}}</span>
+<input value="{{l.val}}" onChange="{{ l.set }}" placeholder="{{l.ph}}" aria-label="Name in {{l.name}}" style="height: 40px; border-radius: 12px; border: 1px solid #C9C7C0; padding: 0 12px; font-size: 14px; font-weight: 400">
+</div>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid #E3E1DA">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px"><span style="font-size: 14px; font-weight: 700">Prints to</span><span style="font-size: 12px; color: #5B5E63">{{cdPrintHint}}</span></div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{ cdPrinters }}" as="p" hint-placeholder-count="4"><button onClick="{{ p.toggle }}" aria-pressed="{{p.on}}" style="min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1.5px solid {{p.bd}}; background: {{p.bg}}; color: {{p.fg}}; font-size: 13px; font-weight: 700">{{p.name}}</button></sc-for>
+</div>
+<span style="font-size: 12px; color: #5B5E63">Same list as Printers → Where categories print. An item can override it in its own editor.</span>
+</div>
+<fieldset style="border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px">
+<legend style="padding: 0 0 8px; width: 100%; display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 15px; font-weight: 700">Default options &amp; extras</span><span style="font-size: 12px; color: #5B5E63">{{cd.groupCount}}</span></legend>
+<sc-if value="{{ cd.noGroups }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 14px; border-radius: 12px; border: 1px dashed #B9B7B0; font-size: 13px; color: #5B5E63">No defaults yet. Groups added here are copied to every new item in this category — e.g. “Side” and “How cooked” for the grill.</p></sc-if>
+<sc-for list="{{ cd.groups }}" as="g" hint-placeholder-count="2">
+<div style="border: 1px solid #E3E1DA; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: #FAFAF8">
+<div style="display: flex; align-items: center; gap: 8px">
+<label style="flex: 1; min-width: 0"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Group name</span><input value="{{g.title}}" onChange="{{ g.setTitle }}" placeholder="Group name, e.g. Side" style="width: 100%; box-sizing: border-box; height: 40px; border-radius: 10px; border: 1px solid #C9C7C0; padding: 0 10px; font-size: 14px; font-weight: 700"></label>
+<button onClick="{{ g.remove }}" aria-label="Remove group {{g.title}}" style="width: 40px; height: 40px; border-radius: 10px; border: none; background: transparent; color: #8A2E1E; display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg></button>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+<div role="group" aria-label="Required or optional" style="display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border-radius: 10px; background: #E9E7E0">
+<button onClick="{{ g.setReq }}" aria-pressed="{{g.reqPressed}}" style="min-height: 34px; padding: 0 10px; border-radius: 8px; border: none; background: {{g.reqBg}}; color: #17191C; font-size: 12px; font-weight: 700">Required</button>
+<button onClick="{{ g.setOpt }}" aria-pressed="{{g.optPressed}}" style="min-height: 34px; padding: 0 10px; border-radius: 8px; border: none; background: {{g.optBg}}; color: #17191C; font-size: 12px; font-weight: 700">Optional</button>
+</div>
+<div style="display: flex; align-items: center; gap: 4px; font-size: 12px; color: #3E4146"><span>{{g.pickLabel}}</span>
+<button onClick="{{ g.maxDec }}" disabled="{{ g.maxMin }}" aria-label="Fewer choices allowed" style="width: 34px; height: 34px; border-radius: 17px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+<span style="min-width: 18px; text-align: center; font-weight: 700">{{g.max}}</span>
+<button onClick="{{ g.maxInc }}" aria-label="More choices allowed" style="width: 34px; height: 34px; border-radius: 17px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{ g.choices }}" as="c" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 6px">
+<label style="flex: 1; min-width: 0"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Choice name</span><input value="{{c.name}}" onChange="{{ c.setName }}" placeholder="Choice" style="width: 100%; box-sizing: border-box; height: 40px; border-radius: 10px; border: 1px solid #C9C7C0; padding: 0 10px; font-size: 14px"></label>
+<label style="display: flex; align-items: center; gap: 4px; font-size: 12px; color: #5B5E63">+€<input type="number" step="0.1" min="0" value="{{c.price}}" onChange="{{ c.setPrice }}" aria-label="Extra cost for {{c.name}}" style="width: 64px; height: 40px; border-radius: 10px; border: 1px solid #C9C7C0; padding: 0 8px; font-size: 14px; color: #17191C"></label>
+<button onClick="{{ c.remove }}" aria-label="Remove choice {{c.name}}" style="width: 40px; height: 40px; border-radius: 10px; border: none; background: transparent; color: #5B5E63; display: flex; align-items: center; justify-content: center; flex: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+</sc-for>
+<button onClick="{{ g.addChoice }}" style="align-self: flex-start; min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px dashed #9A9C9F; background: transparent; color: #3E4146; font-size: 13px; font-weight: 700">+ Choice</button>
+</div>
+</div>
+</sc-for>
+<button onClick="{{ addCatGroup }}" style="align-self: flex-start; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1.5px dashed #9A9C9F; background: transparent; color: #3E4146; font-size: 14px; font-weight: 700">+ Add option group</button>
+</fieldset>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #F5F4F0; flex-wrap: wrap">
+<span style="flex: 1; font-size: 13px; color: #3E4146">{{cdApplyText}}</span>
+<sc-if value="{{ cdCanApply }}" hint-placeholder-val="{{ true }}"><button onClick="{{ cdApply }}" style="min-height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700">Add to existing items</button></sc-if>
+</div>
+<div style="padding-top: 8px; border-top: 1px solid #ECEAE4; display: flex; flex-direction: column; gap: 10px">
+<sc-if value="{{ catNotConfirm }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><button onClick="{{ askCatDelete }}" disabled="{{cdCantDeleteAttr}}" style="min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1.5px solid #B4412C; background: #FFFFFF; color: #8A2E1E; font-size: 14px; font-weight: 700; opacity: {{cdDelOp}}">Delete category</button><span style="font-size: 12px; color: #5B5E63">{{cdDeleteHint}}</span></div>
+</sc-if>
+<sc-if value="{{ catConfirm }}" hint-placeholder-val="{{ false }}">
+<div role="alertdialog" aria-label="Confirm delete" style="padding: 14px; border-radius: 14px; background: #F6E3DF; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 14px; font-weight: 700; color: #7E2A1B">Delete “{{cdTitle}}”?</span>
+<div style="display: flex; gap: 8px"><button onClick="{{ doCatDelete }}" style="min-height: 44px; padding: 0 14px; border-radius: 12px; border: none; background: #B4412C; color: #FFFFFF; font-size: 14px; font-weight: 700">Yes, delete</button><button onClick="{{ cancelCatDelete }}" style="min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 14px; font-weight: 700">Keep it</button></div>
+</div>
+</sc-if>
+</div>
+</div>
+<div style="padding: 12px 24px 20px; border-top: 1px solid #E3E1DA; display: flex; gap: 10px; align-items: center">
+<span style="flex: 1; font-size: 12px; color: #5B5E63">{{cdCount}} items in this category</span>
+<button onClick="{{ closeCat }}" style="min-height: 48px; padding: 0 16px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 14px; font-weight: 700">Cancel</button>
+<button onClick="{{ saveCat }}" disabled="{{ cdCantSave }}" style="min-height: 48px; padding: 0 18px; border-radius: 12px; border: none; background: {{cdSaveBg}}; color: {{cdSaveFg}}; font-size: 14px; font-weight: 700">Save category</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ copyOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 24px">
+<div aria-hidden="true" onClick="{{ closeCopy }}" style="position: absolute; inset: 0; background: rgba(23, 25, 28, 0.4)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="cp-title" style="position: relative; width: 100%; max-width: 480px; background: #FFFFFF; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h2 id="cp-title" style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700">{{cp.title}}</h2>
+<span style="font-size: 14px; color: #3E4146">{{cp.sub}}</span>
+</div>
+<fieldset style="border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px">
+<legend style="padding: 0 0 8px; font-size: 13px; font-weight: 700">Copy to</legend>
+<sc-for list="{{ cpTargets }}" as="t" hint-placeholder-count="2">
+<label style="display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px; border-radius: 12px; border: {{t.border}}; background: {{t.bg}}; cursor: pointer"><input type="checkbox" checked="{{t.on}}" onChange="{{ t.toggle }}" style="width: 20px; height: 20px; margin: 0; accent-color: {{accent}}"><span style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 700">{{t.name}}</span><span style="font-size: 12px; color: #5B5E63">{{t.note}}</span></span></label>
+</sc-for>
+</fieldset>
+<label style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 12px; border-radius: 12px; background: #F5F4F0; cursor: pointer"><span style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 700">Overwrite items with the same name</span><span style="font-size: 12px; color: #5B5E63">Off = those items are skipped and keep their own price and options</span></span><input type="checkbox" checked="{{cp.overwrite}}" onChange="{{ cpOverwrite }}" style="width: 22px; height: 22px; margin: 0; accent-color: {{accent}}"></label>
+<p style="margin: 0; font-size: 12px; color: #5B5E63">Copies are independent: changing them later on one menu doesn't touch the others.</p>
+<div style="display: flex; gap: 10px; justify-content: flex-end">
+<button onClick="{{ closeCopy }}" style="min-height: 48px; padding: 0 16px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 14px; font-weight: 700">Cancel</button>
+<button onClick="{{ doCopy }}" disabled="{{ cpCant }}" style="min-height: 48px; padding: 0 18px; border-radius: 12px; border: none; background: {{cpBg}}; color: {{cpFg}}; font-size: 14px; font-weight: 700">{{cp.btn}}</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ newMenuOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 24px">
+<div aria-hidden="true" onClick="{{ closeNewMenu }}" style="position: absolute; inset: 0; background: rgba(23, 25, 28, 0.4)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="nm-title" style="position: relative; width: 100%; max-width: 460px; background: #FFFFFF; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<h2 id="nm-title" style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700">New menu</h2>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700">Menu name<input value="{{nm.name}}" onChange="{{ nmName }}" placeholder="e.g. Brunch, Happy hour, Events" style="height: 44px; border-radius: 12px; border: 1px solid #C9C7C0; padding: 0 12px; font-size: 15px; font-weight: 400"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700">Where and when it's used<input value="{{nm.note}}" onChange="{{ nmNote }}" placeholder="e.g. Terrace · Sat–Sun 10:00–14:00" style="height: 44px; border-radius: 12px; border: 1px solid #C9C7C0; padding: 0 12px; font-size: 15px; font-weight: 400"></label>
+<fieldset style="border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px">
+<legend style="padding: 0 0 8px; font-size: 13px; font-weight: 700">Start with</legend>
+<p style="margin: 0 0 6px; font-size: 12px; color: #5B5E63">A copy brings over the categories, items, prices and options, and from then on the two menus are independent.</p>
+<sc-for list="{{ nmSources }}" as="o" hint-placeholder-count="4">
+<label style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 12px; border: {{o.border}}; background: {{o.bg}}; font-size: 14px; cursor: pointer"><input type="radio" name="nmsrc" checked="{{o.checked}}" onChange="{{ o.pick }}" style="width: 18px; height: 18px; margin: 0; accent-color: {{accent}}">{{o.label}}</label>
+</sc-for>
+</fieldset>
+<div style="display: flex; gap: 10px; justify-content: flex-end">
+<button onClick="{{ closeNewMenu }}" style="min-height: 48px; padding: 0 16px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 14px; font-weight: 700">Cancel</button>
+<button onClick="{{ createMenu }}" disabled="{{ nmCant }}" style="min-height: 48px; padding: 0 18px; border-radius: 12px; border: none; background: {{nmBg}}; color: {{nmFg}}; font-size: 14px; font-weight: 700">Create menu</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1E6B4E","options":["#1E6B4E","#1F4E8C","#9C3D24","#17191C"]},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.seq = 100;
+    this.langs = [['en', 'English'], ['el', 'Ελληνικά'], ['de', 'Deutsch'], ['fr', 'Français']];
+    this.printerList = [['p1', 'Kitchen'], ['p2', 'Grill station'], ['p3', 'Bar'], ['p4', 'Front desk']];
+    this.catPrinters = (name) => /grill|burger/i.test(name) ? ['p2'] : (/drink|coffee|beer|wine|cocktail|water|soft|juice|spirit|raki|ouzo/i.test(name) ? ['p3'] : ['p1']);
+    const G = (title, req, max, choices) => ({ title: title, req: req, max: max, choices: choices.map((c) => ({ name: c[0], price: c[1] })) });
+    const burgerG = () => [G('How cooked', true, 1, [['Medium rare', 0], ['Medium', 0], ['Well done', 0]]), G('Side', true, 1, [['Fries', 0], ['Side salad', 1], ['Sweet potato fries', 1.5]]), G('Extras', false, 4, [['Extra cheese', 1], ['Bacon', 1.5], ['Fried egg', 1], ['Jalapeños', 0.5]]), G('Leave out', false, 4, [['No onion', 0], ['No pickles', 0], ['No sauce', 0]])];
+    const grillG = () => [G('Side', true, 1, [['Fries', 0], ['Rice', 0], ['Seasonal greens', 0], ['Side salad', 1]]), G('Sauce', false, 1, [['Lemon & oil', 0], ['BBQ', 0], ['Garlic yogurt', 0.5]])];
+    const coffeeReq = () => [G('Sugar', true, 1, [['No sugar', 0], ['Medium sweet', 0], ['Sweet', 0]]), G('Milk', false, 1, [['Regular', 0], ['Oat', 0.5], ['Lactose-free', 0.3]])];
+    const softG = () => [G('Ice', false, 1, [['With ice', 0], ['No ice', 0]])];
+    const dessertG = () => [G('Extras', false, 2, [['Scoop of ice cream', 2], ['Whipped cream', 0.5]])];
+    const iceG = (n) => [G('Flavours', true, n, [['Vanilla', 0], ['Chocolate', 0], ['Strawberry', 0], ['Pistachio', 0], ['Lemon sorbet', 0]]), G('Serve in', true, 1, [['Cup', 0], ['Cone', 0]])];
+    const I = (name, cat, price, desc, groups, stock) => ({ id: 'i' + (++this.seq), name: name, cat: cat, price: price, desc: desc, groups: groups, stock: stock !== false });
+    const C = (id, name) => ({ id: id, name: name });
+    const alacarte = { id: 'alacarte', name: 'À la carte', note: 'Dine-in · 12:00–23:30',
+      cats: [C('salads', 'Salads'), C('starters', 'Hot starters'), Object.assign(C('grill', 'Grill'), { printers: ['p2'], groups: grillG(), tr: { el: { name: 'Ψητά' }, de: { name: 'Vom Grill' }, fr: { name: 'Grillades' } } }), Object.assign(C('burgers', 'Burgers'), { printers: ['p2'], groups: burgerG(), tr: { el: { name: 'Μπέργκερ' }, de: { name: 'Burger' } } }), C('pasta', 'Pasta'), C('kids', 'Kids'), C('sides', 'Sides'), C('soft', 'Water & soft drinks'), C('coffee', 'Coffee'), C('beer', 'Beer'), C('wine', 'Wine'), C('desserts', 'Desserts'), C('icecream', 'Ice cream')],
+      items: [
+        Object.assign(I('Beef burger', 'burgers', 12.5, 'Cheddar, pickles, onion, house sauce', burgerG()), { tr: { el: { name: 'Μπέργκερ μοσχαρίσιο', desc: 'Τσένταρ, πίκλες, κρεμμύδι, σως' }, de: { name: 'Rindfleisch-Burger', desc: 'Cheddar, Gurken, Zwiebel, Hausauce' }, fr: { name: 'Burger de bœuf', desc: 'Cheddar, cornichons, oignon, sauce maison' } } }), Object.assign(I('Chicken burger', 'burgers', 11.5, 'Crispy chicken, slaw, mayo', burgerG().slice(1)), { tr: { el: { name: 'Μπέργκερ κοτόπουλο', desc: 'Τραγανό κοτόπουλο, λαχανοσαλάτα, μαγιονέζα' }, de: { name: 'Hähnchen-Burger', desc: '' } } }), Object.assign(I('Veggie burger', 'burgers', 11, 'Bean patty, avocado, tomato', burgerG().slice(1)), { tr: { el: { name: 'Χορτοφαγικό μπέργκερ', desc: '' } } }), I('Double beef burger', 'burgers', 15.5, 'Two patties, double cheddar', burgerG()),
+        I('Grilled chicken', 'grill', 13, 'With a side of your choice', grillG()), I('Pork chop', 'grill', 14, 'With a side of your choice', grillG()), I('Lamb chops', 'grill', 18, 'With a side of your choice', grillG(), false),
+      Object.assign(I('Fresh fish of the day', 'grill', 52, 'Sea bream or sea bass, grilled whole · weighed at the table', [], true), { unit: 'kg' }),
+      Object.assign(I('Lobster', 'grill', 95, 'Grilled, with pasta on request', [], true), { unit: 'kg' }), I('Mixed grill for 2', 'grill', 32, 'Chicken, pork, sausage, two sides', grillG()),
+        I('Garden salad', 'salads', 7.5, 'Leaves, tomato, vinaigrette', [G('Dressing', false, 1, [['Vinaigrette', 0], ['Yogurt', 0], ['None', 0]])]), I('Fried calamari', 'starters', 9.5, 'Lemon, aioli', []), I('Bread & dips', 'starters', 4.5, 'House bread, two dips', [G('Dips', false, 2, [['Tzatziki', 0], ['Hummus', 0], ['Spicy feta', 0.5]])]),
+        I('Kids pasta', 'kids', 6.5, 'Tomato or butter', [G('Sauce', true, 1, [['Tomato', 0], ['Butter', 0]])]), I('Kids chicken & fries', 'kids', 7, 'Small portion', []), I('Fries', 'sides', 3.5, 'Sea salt', []),
+        I('Water 1L', 'soft', 2, 'Still', []), I('Cola', 'soft', 2.5, 'Can, 330ml', softG()), I('Lemonade', 'soft', 2.5, 'Can, 330ml', softG()),
+        I('Espresso', 'coffee', 2, 'Single', []), I('Freddo espresso', 'coffee', 3, 'Iced', coffeeReq()), I('Cappuccino', 'coffee', 3, 'Hot', coffeeReq()),
+        I('Draught beer 500ml', 'beer', 4, 'House lager', []), I('Craft IPA', 'beer', 5.5, '330ml', []), I('House wine', 'wine', 4.5, 'Glass · white, red, rosé', [G('Colour', true, 1, [['White', 0], ['Red', 0], ['Rosé', 0]])]),
+        I('Cake of the day', 'desserts', 5, 'Ask the kitchen', dessertG()), I('Cheesecake', 'desserts', 5.5, 'Berry sauce', dessertG()), I('Two scoops', 'icecream', 4, 'Flavours to choose', iceG(2)), I('Sundae', 'icecream', 6.5, 'Three scoops, sauce, cream', [G('Sauce', true, 1, [['Chocolate', 0], ['Caramel', 0], ['Strawberry', 0]])])
+      ] };
+    const takeaway = { id: 'takeaway', name: 'Take-away', note: 'Counter · 12:00–23:00',
+      cats: [C('t-burgers', 'Burgers'), C('t-grill', 'Grill'), C('t-sides', 'Sides'), C('t-soft', 'Water & soft drinks'), C('t-coffee', 'Coffee')],
+      items: [
+        I('Beef burger', 't-burgers', 12.5, 'Cheddar, pickles, onion, house sauce', [G('How cooked', true, 1, [['Medium', 0], ['Well done', 0]]), G('Extras', false, 4, [['Extra cheese', 1], ['Bacon', 1.5]])]), I('Chicken burger', 't-burgers', 11.5, 'Crispy chicken, slaw, mayo', [G('Extras', false, 4, [['Extra cheese', 1], ['Bacon', 1.5]])]),
+        I('Grilled chicken', 't-grill', 13, 'Boxed, with fries', [G('Sauce', false, 1, [['Lemon & oil', 0], ['BBQ', 0]])]), I('Pork chop', 't-grill', 14, 'Boxed, with fries', [G('Sauce', false, 1, [['Lemon & oil', 0], ['BBQ', 0]])]),
+        I('Fries', 't-sides', 3.5, 'Sea salt', [G('Size', true, 1, [['Regular', 0], ['Large', 1]])]), I('Water 1L', 't-soft', 2, 'Still', []), I('Cola', 't-soft', 2.5, 'Can, 330ml', []),
+        I('Espresso', 't-coffee', 2, 'Single', [G('Sugar', false, 1, [['No sugar', 0], ['Medium sweet', 0], ['Sweet', 0]])]), I('Freddo espresso', 't-coffee', 3, 'Iced', [G('Sugar', true, 1, [['No sugar', 0], ['Medium sweet', 0], ['Sweet', 0]])])
+      ] };
+    const delivery = { id: 'delivery', name: 'Delivery', note: 'Wolt, efood · 13:00–23:00',
+      cats: [C('d-burgers', 'Burgers'), C('d-grill', 'Grill'), C('d-sides', 'Sides'), C('d-soft', 'Water & soft drinks')],
+      items: [
+        I('Beef burger', 'd-burgers', 13.5, 'Cheddar, pickles, onion, house sauce', [G('How cooked', true, 1, [['Medium', 0], ['Well done', 0]]), G('Extras', false, 4, [['Extra cheese', 1], ['Bacon', 1.5]])]), I('Chicken burger', 'd-burgers', 12.5, 'Crispy chicken, slaw, mayo', [G('Extras', false, 4, [['Extra cheese', 1], ['Bacon', 1.5]])]), I('Veggie burger', 'd-burgers', 12, 'Bean patty, avocado, tomato', []),
+        I('Grilled chicken', 'd-grill', 14, 'Boxed, with fries', []), I('Pork chop', 'd-grill', 15, 'Boxed, with fries', []),
+        I('Fries', 'd-sides', 4, 'Sea salt', [G('Size', true, 1, [['Regular', 0], ['Large', 1]])]), I('Water 1L', 'd-soft', 2, 'Still', []), I('Cola', 'd-soft', 2.5, 'Can, 330ml', []), I('Lemonade', 'd-soft', 2.5, 'Can, 330ml', [])
+      ] };
+    this.state = { trOpen: false, menus: [alacarte, takeaway, delivery], menu: 'alacarte', cat: 'burgers', q: '', newCat: '', sel: {}, draft: null, confirming: false, status: '', nm: null, copy: null };
+  }
+  clone(x) { return JSON.parse(JSON.stringify(x)); }
+  cur() { return this.state.menus.filter((m) => m.id === this.state.menu)[0]; }
+  updMenu(id, fn) { this.setState({ menus: this.state.menus.map((m) => m.id === id ? fn(this.clone(m)) : m) }); }
+  groupVals(groups, setGroups) {
+    return groups.map((g, gi) => {
+      const upd = (patch) => { const gs = this.clone(groups); Object.assign(gs[gi], patch); setGroups(gs); };
+      return { title: g.title, setTitle: (e) => upd({ title: e.target.value }), remove: () => { const gs = this.clone(groups); gs.splice(gi, 1); setGroups(gs); },
+        reqPressed: g.req ? 'true' : 'false', optPressed: g.req ? 'false' : 'true', reqBg: g.req ? '#FFFFFF' : 'transparent', optBg: g.req ? 'transparent' : '#FFFFFF',
+        setReq: () => upd({ req: true }), setOpt: () => upd({ req: false }), pickLabel: g.req ? 'must pick' : 'up to', max: g.max, maxMin: g.max <= 1,
+        maxDec: () => upd({ max: Math.max(1, g.max - 1) }), maxInc: () => upd({ max: Math.min(10, g.max + 1) }),
+        choices: g.choices.map((c, ci) => ({ name: c.name, price: c.price === 0 ? '' : String(c.price),
+          setName: (e) => { const gs = this.clone(groups); gs[gi].choices[ci].name = e.target.value; setGroups(gs); },
+          setPrice: (e) => { const gs = this.clone(groups); gs[gi].choices[ci].price = e.target.value; setGroups(gs); },
+          remove: () => { const gs = this.clone(groups); gs[gi].choices.splice(ci, 1); setGroups(gs); } })),
+        addChoice: () => { const gs = this.clone(groups); gs[gi].choices.push({ name: '', price: '' }); setGroups(gs); } };
+    });
+  }
+  cleanGroups(groups) { return groups.map((g) => ({ title: g.title.trim() || 'Options', req: g.req, max: g.max, choices: g.choices.filter((c) => c.name.trim()).map((c) => ({ name: c.name.trim(), price: Math.round((parseFloat(c.price) || 0) * 100) / 100 })) })).filter((g) => g.choices.length); }
+  openCat(c) { this.setState({ catDraft: { id: c.id, name: c.name, tr: this.clone(c.tr || {}), printers: (c.printers || this.catPrinters(c.name)).slice(), groups: this.clone(c.groups || []) }, catConfirm: false, status: '' }); }
+  setCatDraft(patch) { this.setState({ catDraft: Object.assign({}, this.state.catDraft, patch), catConfirm: false }); }
+  saveCat() {
+    const cd = this.state.catDraft; const groups = this.cleanGroups(cd.groups);
+    this.updMenu(this.state.menu, (m) => { m.cats = m.cats.map((c) => c.id === cd.id ? Object.assign({}, c, { name: cd.name.trim() || c.name, tr: this.cleanTr(cd.tr), printers: cd.printers.slice(), groups: groups }) : c); return m; });
+    this.setState({ catDraft: null, status: 'Saved category · ' + (cd.name.trim() || '') });
+  }
+  catOf(id) { return this.cur().cats.filter((c) => c.id === id)[0] || null; }
+  setDraft(patch) { this.setState({ draft: Object.assign({}, this.state.draft, patch), confirming: false }); }
+  cleanTr(tr) { const out = {}; Object.keys(tr || {}).forEach((k) => { const t = tr[k] || {}; const name = (t.name || '').trim(), desc = (t.desc || '').trim(); if (name || desc) out[k] = { name: name, desc: desc }; }); return out; }
+  posOf(m, it) { return m.items.filter((x) => x.cat === it.cat).findIndex((x) => x.id === it.id) + 1; }
+  countIn(m, catId, excludeId) { return m.items.filter((x) => x.cat === catId && x.id !== excludeId).length; }
+  openItem(it) { this.setState({ draft: { id: it.id, name: it.name, desc: it.desc, cat: it.cat, price: String(it.price), unit: it.unit || 'item', tr: this.clone(it.tr || {}), stock: it.stock, active: it.active !== false, printers: it.printers ? it.printers.slice() : null, groups: this.clone(it.groups), pos: String(this.posOf(this.cur(), it)), origCat: it.cat }, confirming: false, status: '', trOpen: false }); }
+  newItem() { const m = this.cur(); const cat = this.state.cat || (m.cats[0] ? m.cats[0].id : ''); const co = m.cats.filter((c) => c.id === cat)[0]; this.setState({ draft: { id: null, name: '', desc: '', cat: cat, price: '', unit: 'item', tr: {}, stock: true, active: true, printers: null, groups: this.clone((co && co.groups) || []), pos: String(this.countIn(m, cat) + 1), origCat: cat }, confirming: false, status: '', trOpen: false }); }
+  save() {
+    const d = this.state.draft;
+    const price = Math.round(parseFloat(d.price) * 100) / 100;
+    const groups = d.groups.map((g) => ({ title: g.title.trim() || 'Options', req: g.req, max: g.max, choices: g.choices.filter((c) => c.name.trim()).map((c) => ({ name: c.name.trim(), price: Math.round((parseFloat(c.price) || 0) * 100) / 100 })) })).filter((g) => g.choices.length);
+    const rec = { id: d.id || ('i' + (++this.seq)), name: d.name.trim(), desc: d.desc.trim(), cat: d.cat, price: price, unit: d.unit === 'kg' ? 'kg' : 'item', tr: this.cleanTr(d.tr), stock: d.stock, active: d.active !== false, printers: d.printers && d.printers.length ? d.printers.slice() : null, groups: groups };
+    const menus = this.state.menus.map((m) => {
+      if (m.id !== this.state.menu) return m;
+      const others = m.items.filter((x) => x.id !== d.id);
+      const same = others.filter((x) => x.cat === rec.cat);
+      const pos = Math.max(1, Math.min(same.length + 1, parseInt(d.pos, 10) || same.length + 1));
+      const anchor = same[pos - 1];
+      const items = others.slice();
+      if (anchor) items.splice(items.indexOf(anchor), 0, rec); else { const last = same[same.length - 1]; if (last) items.splice(items.indexOf(last) + 1, 0, rec); else items.push(rec); }
+      return Object.assign({}, m, { items: items });
+    });
+    this.setState({ menus: menus, draft: null, status: (d.id ? 'Saved' : 'Added') + ' · ' + rec.name + ' · ' + this.cur().name });
+  }
+  copyInto(targetIds, items, catNames, overwrite) {
+    let copied = 0, skipped = 0;
+    const menus = this.state.menus.map((m) => {
+      if (targetIds.indexOf(m.id) < 0) { return m; }
+      const t = this.clone(m);
+      items.forEach((it) => {
+        const cname = catNames[it.cat];
+        let tc = t.cats.filter((c) => c.name.toLowerCase() === cname.toLowerCase())[0];
+        if (!tc) { tc = { id: 'c' + (++this.seq), name: cname }; t.cats.push(tc); }
+        const ex = t.items.findIndex((x) => x.cat === tc.id && x.name.toLowerCase() === it.name.toLowerCase());
+        const rec = Object.assign(this.clone(it), { id: ex >= 0 ? t.items[ex].id : 'i' + (++this.seq), cat: tc.id });
+        if (ex >= 0) { if (overwrite) { t.items[ex] = rec; copied++; } else { skipped++; } }
+        else { t.items.push(rec); copied++; }
+      });
+      return t;
+    });
+    return { menus: menus, copied: copied, skipped: skipped };
+  }
+  renderVals() {
+    const s = this.state;
+    const accent = this.props.accent ?? '#1E6B4E';
+    const fmt = (n) => '€' + n.toFixed(2);
+    const menu = this.cur();
+    const q = s.q.trim().toLowerCase();
+    const catName = (id) => (menu.cats.filter((c) => c.id === id)[0] || { name: '?' }).name;
+    const perCat = {};
+    menu.items.forEach((it) => { perCat[it.cat] = (perCat[it.cat] || 0) + 1; });
+    const list = menu.items.filter((it) => q ? (it.name + ' ' + it.desc + ' ' + catName(it.cat)).toLowerCase().indexOf(q) >= 0 : (!s.cat || it.cat === s.cat));
+    const selIds = Object.keys(s.sel).filter((k) => s.sel[k] && menu.items.some((it) => it.id === k));
+    const canReorder = !q && !!s.cat;
+    const moveItem = (it, dir) => { this.updMenu(menu.id, (m) => { const items = m.items.slice(); const same = items.filter((x) => x.cat === it.cat); const k = same.findIndex((x) => x.id === it.id); const other = same[k + dir]; if (!other) return m; const a = items.findIndex((x) => x.id === it.id), b = items.findIndex((x) => x.id === other.id); items[a] = other; items[b] = it; m.items = items; return m; }); this.setState({ status: 'Moved ' + it.name + (dir < 0 ? ' up' : ' down') + ' in ' + catName(it.cat) }); };
+    const missingLangs = (it) => this.langs.slice(1).filter((l) => !((it.tr || {})[l[0]] || {}).name).map((l) => l[0].toUpperCase());
+    const rows = list.map((it, idx) => {
+      const req = it.groups.filter((g) => g.req).length, opt = it.groups.length - req;
+      const hidden = it.active === false; return { pos: String(this.posOf(menu, it)), up: () => { if (canReorder) moveItem(it, -1); }, down: () => { if (canReorder) moveItem(it, 1); }, upDisabled: !canReorder || idx === 0 ? 'disabled' : '', downDisabled: !canReorder || idx === list.length - 1 ? 'disabled' : '', name: it.name, nameColor: hidden || !it.stock ? '#8A8C8F' : '#17191C', catDesc: (hidden ? 'Hidden · ' : '') + (q ? catName(it.cat) + ' · ' : '') + (missingLangs(it).length ? 'No ' + missingLangs(it).join('/') + ' name · ' : '') + (it.printers ? 'Prints: ' + it.printers.map((id) => (this.printerList.filter((p) => p[0] === id)[0] || ['', '?'])[1]).join(' + ') + ' · ' : '') + (it.desc || '—'), bg: s.sel[it.id] ? '#F3F8F5' : (hidden ? '#F5F4F0' : (it.stock ? '#FFFFFF' : '#FAF7F5')),
+        priceText: fmt(it.price) + (it.unit === 'kg' ? ' / kg' : ''), hasReq: req > 0, reqText: 'Required ×' + req, hasOpt: opt > 0, optText: 'Optional ×' + opt, noGroups: it.groups.length === 0,
+        checked: !!s.sel[it.id], toggleSel: () => { const sel = Object.assign({}, s.sel); sel[it.id] = !sel[it.id]; this.setState({ sel: sel }); },
+        active: it.active !== false, activeLabel: it.name + (it.active !== false ? ', active' : ', hidden'),
+        toggleActive: () => { const on = it.active !== false; this.updMenu(menu.id, (m) => { m.items = m.items.map((x) => x.id === it.id ? Object.assign({}, x, { active: !on }) : x); return m; }); this.setState({ status: (on ? 'Hidden from the menu · ' : 'Active again · ') + it.name }); },
+        stock: it.stock, stockLabel: it.name + (it.stock ? ', in stock' : ', out of stock'),
+        toggleStock: () => { this.updMenu(menu.id, (m) => { m.items = m.items.map((x) => x.id === it.id ? Object.assign({}, x, { stock: !x.stock }) : x); return m; }); this.setState({ status: (it.stock ? 'Marked out of stock · ' : 'Back in stock · ') + it.name }); },
+        open: () => this.openItem(it) };
+    });
+    const allChecked = list.length > 0 && list.every((it) => s.sel[it.id]);
+    const d = s.draft;
+    let ev = { editing: false, catOptions: [], d: { groups: [] } };
+    if (d) {
+      const nameOk = d.name.trim().length > 0, priceOk = !isNaN(parseFloat(d.price)) && parseFloat(d.price) >= 0, catOk = !!d.cat;
+      const can = nameOk && priceOk && catOk;
+      const posMax = this.countIn(menu, d.cat, d.id) + 1;
+      const groups = this.groupVals(d.groups, (gs) => this.setDraft({ groups: gs }));
+      ev = {
+        editing: true, edKicker: (d.id ? 'Edit item · ' : 'New item · ') + menu.name + ' · ' + catName(d.cat), edTitle: d.name.trim() || 'New item',
+        d: { name: d.name, desc: d.desc, cat: d.cat, price: d.price, pos: d.pos, stock: d.stock, active: d.active !== false, groups: groups, groupCount: d.groups.length + (d.groups.length === 1 ? ' group' : ' groups'), noGroups: d.groups.length === 0, exists: !!d.id,
+          hint: !nameOk ? 'Give the item a name.' : (!priceOk ? 'Enter a price.' : (!catOk ? 'Pick a category.' : (d.groups.some((g) => g.req) ? 'Has required options: waiters must choose before adding.' : 'No required options: waiters add it with one tap.'))), hintColor: can ? '#5B5E63' : '#8A2E1E' },
+        dName: (e) => this.setDraft({ name: e.target.value }), dDesc: (e) => this.setDraft({ desc: e.target.value }),
+        defaultLangName: this.langs[0][1],
+        trRows: this.langs.slice(1).map((l) => { const t = (d.tr || {})[l[0]] || {}; const setTr = (patch) => { const tr = this.clone(d.tr || {}); tr[l[0]] = Object.assign({}, tr[l[0]] || {}, patch); this.setDraft({ tr: tr }); }; return { name: l[1], dot: (t.name || '').trim() ? '#1E6B4E' : '#C9CBCE', nameVal: t.name || '', descVal: t.desc || '', namePh: d.name.trim() || 'Name in ' + l[1], descPh: d.desc.trim() || 'Description in ' + l[1], setName: (e) => setTr({ name: e.target.value }), setDesc: (e) => setTr({ desc: e.target.value }) }; }),
+        trSummary: (() => { const done = this.langs.slice(1).filter((l) => (((d.tr || {})[l[0]] || {}).name || '').trim()).map((l) => l[0].toUpperCase()); const missing = this.langs.slice(1).filter((l) => !(((d.tr || {})[l[0]] || {}).name || '').trim()).map((l) => l[0].toUpperCase()); return (done.length ? done.join(' ') + ' ✓' : '') + (done.length && missing.length ? ' · ' : '') + (missing.length ? missing.join(' ') + ' missing' : ''); })(),
+        trOpen: s.trOpen ? 'true' : 'false', trOpenFlag: !!s.trOpen, trChevron: s.trOpen ? '▴' : '▾', toggleTr: () => this.setState({ trOpen: !s.trOpen }), dCat: (e) => { const cat = e.target.value; this.setDraft({ cat: cat, pos: String(cat === d.origCat && d.id ? this.posOf(menu, { id: d.id, cat: cat }) : this.countIn(menu, cat, d.id) + 1) }); }, dPrice: (e) => this.setDraft({ price: e.target.value }), dStock: () => this.setDraft({ stock: !d.stock }), dActive: () => this.setDraft({ active: d.active === false }),
+        priceLabel: d.unit === 'kg' ? 'Price per kg (€)' : 'Base price (€)', perKg: d.unit === 'kg',
+        priceUnits: [['item', 'Per item'], ['kg', 'Per kg']].map((u) => { const on = (d.unit || 'item') === u[0]; return { name: u[1], on: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', shadow: on ? '0 1px 2px rgba(0,0,0,0.12)' : 'none', pick: () => this.setDraft({ unit: u[0] }) }; }),
+        prFollowOn: d.printers === null ? 'true' : 'false', prFollowBd: d.printers === null ? accent : '#D9D7D0', prFollowBg: d.printers === null ? accent : '#FFFFFF', prFollowFg: d.printers === null ? '#FFFFFF' : '#17191C', prFollow: () => this.setDraft({ printers: null }),
+        prCatNames: ((this.catOf(d.cat) || {}).printers || this.catPrinters(catName(d.cat))).map((id) => (this.printerList.filter((p) => p[0] === id)[0] || ['', '?'])[1]).join(' + '),
+        prHint: d.printers === null ? 'follows the category' : (d.printers.length ? d.printers.length + (d.printers.length === 1 ? ' printer' : ' printers') + ' chosen for this item' : 'pick at least one, or go back to the category'),
+        prChips: this.printerList.map((p) => { const on = d.printers !== null && d.printers.indexOf(p[0]) >= 0; return { name: p[1], on: on ? 'true' : 'false', bd: on ? '#17191C' : '#D9D7D0', bg: on ? '#17191C' : '#FFFFFF', fg: on ? '#FFFFFF' : '#17191C', toggle: () => { const cur = d.printers === null ? [] : d.printers.slice(); const i = cur.indexOf(p[0]); if (i >= 0) cur.splice(i, 1); else cur.push(p[0]); this.setDraft({ printers: cur }); } }; }),
+        posMax: String(posMax), posCatName: catName(d.cat), posHint: d.cat === d.origCat && d.id ? 'the order waiters and guests see' : 'goes at the end unless you choose', dPos: (e) => this.setDraft({ pos: e.target.value }),
+        posDown: () => this.setDraft({ pos: String(Math.max(1, (parseInt(d.pos, 10) || 1) - 1)) }), posUp: () => this.setDraft({ pos: String(Math.min(posMax, (parseInt(d.pos, 10) || 1) + 1)) }), posFirst: () => this.setDraft({ pos: '1' }), posLast: () => this.setDraft({ pos: String(posMax) }),
+        catOptions: menu.cats.map((c) => ({ id: c.id, name: c.name })),
+        addGroup: () => this.setDraft({ groups: d.groups.concat([{ title: '', req: false, max: 1, choices: [{ name: '', price: '' }, { name: '', price: '' }] }]) }),
+        notConfirming: !s.confirming, confirming: s.confirming, askDelete: () => this.setState({ confirming: true }), cancelDelete: () => this.setState({ confirming: false }),
+        doDelete: () => { this.updMenu(menu.id, (m) => { m.items = m.items.filter((x) => x.id !== d.id); return m; }); this.setState({ draft: null, confirming: false, status: 'Deleted · ' + d.name + ' · ' + menu.name }); },
+        copyThis: () => this.setState({ copy: { kind: 'items', ids: [d.id], targets: {}, overwrite: false } }),
+        cantSave: !can, saveBg: can ? accent : '#E3E1DA', saveFg: can ? '#FFFFFF' : '#5B5E63', saveLabel: d.id ? 'Save changes' : 'Add item',
+        save: () => this.save(), closeEditor: () => this.setState({ draft: null, confirming: false })
+      };
+    }
+    const cd = s.catDraft;
+    let catv = { catEditing: false, cd: { groups: [] } };
+    if (cd) {
+      const inCat = menu.items.filter((it) => it.cat === cd.id);
+      const titles = this.cleanGroups(cd.groups).map((g) => g.title);
+      const needing = inCat.filter((it) => titles.some((t) => !it.groups.some((g) => g.title === t)));
+      const ctRows = this.langs.slice(1).map((l) => { const t = (cd.tr || {})[l[0]] || {}; return { name: l[1], dot: (t.name || '').trim() ? '#1E6B4E' : '#C9CBCE', val: t.name || '', ph: cd.name.trim() || 'Name in ' + l[1], set: (e) => { const tr = this.clone(cd.tr || {}); tr[l[0]] = Object.assign({}, tr[l[0]] || {}, { name: e.target.value }); this.setCatDraft({ tr: tr }); } }; });
+      catv = { catEditing: true, cdKicker: 'Category · ' + menu.name, cdTitle: cd.name.trim() || 'Category', cdName: cd.name, cdSetName: (e) => this.setCatDraft({ name: e.target.value }), ctRows: ctRows, defaultLangName: this.langs[0][1],
+        cdPrinters: this.printerList.map((p) => { const on = cd.printers.indexOf(p[0]) >= 0; return { name: p[1], on: on ? 'true' : 'false', bd: on ? '#17191C' : '#D9D7D0', bg: on ? '#17191C' : '#FFFFFF', fg: on ? '#FFFFFF' : '#17191C', toggle: () => { const cur = cd.printers.slice(); const i = cur.indexOf(p[0]); if (i >= 0) cur.splice(i, 1); else cur.push(p[0]); this.setCatDraft({ printers: cur }); } }; }),
+        cdPrintHint: cd.printers.length ? 'Items in this category print here unless an item says otherwise' : 'Pick at least one printer — otherwise nothing prints for this category',
+        cd: { groups: this.groupVals(cd.groups, (gs) => this.setCatDraft({ groups: gs })), groupCount: cd.groups.length + (cd.groups.length === 1 ? ' group' : ' groups'), noGroups: cd.groups.length === 0 },
+        addCatGroup: () => this.setCatDraft({ groups: cd.groups.concat([{ title: '', req: false, max: 1, choices: [{ name: '', price: '' }, { name: '', price: '' }] }]) }),
+        cdApplyText: inCat.length === 0 ? 'No items in this category yet' : (titles.length === 0 ? inCat.length + ' items · add a default group to apply it' : (needing.length ? needing.length + ' of ' + inCat.length + ' items are missing some of these groups' : 'All ' + inCat.length + ' items already have these groups')),
+        cdCanApply: needing.length > 0 && titles.length > 0,
+        cdApply: () => { if (!needing.length) return; const groups = this.cleanGroups(cd.groups); this.updMenu(menu.id, (m) => { m.items = m.items.map((it) => it.cat !== cd.id ? it : Object.assign({}, it, { groups: it.groups.concat(groups.filter((g) => !it.groups.some((x) => x.title === g.title)).map((g) => this.clone(g))) })); return m; }); this.setState({ status: 'Default options added to ' + needing.length + ' items in ' + cd.name }); },
+        cdCount: inCat.length, cdCanDelete: inCat.length === 0, cdCantDeleteAttr: inCat.length ? 'disabled' : '', cdDelOp: inCat.length ? '0.5' : '1', cdDeleteHint: inCat.length ? 'Move or delete its ' + inCat.length + ' items first' : 'Removes the empty category from this menu',
+        catConfirm: s.catConfirm, catNotConfirm: !s.catConfirm, askCatDelete: () => this.setState({ catConfirm: true }), cancelCatDelete: () => this.setState({ catConfirm: false }),
+        doCatDelete: () => { if (inCat.length) return; this.updMenu(menu.id, (m) => { m.cats = m.cats.filter((c) => c.id !== cd.id); return m; }); this.setState({ catDraft: null, catConfirm: false, cat: null, status: 'Deleted category · ' + cd.name }); },
+        cdCantSave: !cd.name.trim() || cd.printers.length === 0, cdSaveBg: cd.name.trim() && cd.printers.length ? accent : '#E3E1DA', cdSaveFg: cd.name.trim() && cd.printers.length ? '#FFFFFF' : '#5B5E63',
+        saveCat: () => this.saveCat(), closeCat: () => this.setState({ catDraft: null, catConfirm: false }) };
+    }
+    const cp = s.copy;
+    let cv = { copyOpen: false, cpTargets: [], cp: {} };
+    if (cp) {
+      const items = cp.kind === 'section' ? menu.items.filter((it) => it.cat === cp.catId) : menu.items.filter((it) => cp.ids.indexOf(it.id) >= 0);
+      const names = {}; menu.cats.forEach((c) => { names[c.id] = c.name; });
+      const targets = s.menus.filter((m) => m.id !== menu.id);
+      const chosen = targets.filter((m) => cp.targets[m.id]);
+      const what = cp.kind === 'section' ? catName(cp.catId) + ' (' + items.length + (items.length === 1 ? ' item)' : ' items)') : (items.length === 1 ? items[0].name : items.length + ' items');
+      cv = { copyOpen: true,
+        cp: { title: 'Copy ' + what, sub: 'From ' + menu.name + '. ' + (cp.kind === 'section' ? 'The category is created on the target menu if it doesn’t exist.' : 'Each item goes into a category with the same name, created if needed.'),
+          overwrite: cp.overwrite, btn: chosen.length ? 'Copy to ' + chosen.map((m) => m.name).join(', ') : 'Pick a menu' },
+        cpTargets: targets.map((m) => { const on = !!cp.targets[m.id]; return { name: m.name, note: m.note + ' · ' + m.items.length + ' items', on: on, border: on ? '2px solid ' + accent : '1px solid #D9D7D0', bg: on ? '#F3F8F5' : '#FFFFFF',
+          toggle: () => { const t = Object.assign({}, cp.targets); t[m.id] = !t[m.id]; this.setState({ copy: Object.assign({}, cp, { targets: t }) }); } }; }),
+        cpOverwrite: () => this.setState({ copy: Object.assign({}, cp, { overwrite: !cp.overwrite }) }),
+        cpCant: chosen.length === 0, cpBg: chosen.length ? accent : '#E3E1DA', cpFg: chosen.length ? '#FFFFFF' : '#5B5E63',
+        closeCopy: () => this.setState({ copy: null }),
+        doCopy: () => { const r = this.copyInto(chosen.map((m) => m.id), items, names, cp.overwrite); this.setState({ menus: r.menus, copy: null, sel: {}, draft: null, status: 'Copied ' + what + ' to ' + chosen.map((m) => m.name).join(', ') + ' · ' + r.copied + ' added' + (r.skipped ? ', ' + r.skipped + ' skipped (already there)' : '') }); } };
+    }
+    const nm = s.nm;
+    let nv = { newMenuOpen: false, nmSources: [], nm: { name: '', note: '' } };
+    if (nm) {
+      const sources = [{ id: 'empty', label: 'An empty menu' }].concat(s.menus.map((m) => ({ id: m.id, label: 'A copy of ' + m.name + ' (' + m.cats.length + ' categories, ' + m.items.length + ' items)' })));
+      const can = nm.name.trim().length > 0;
+      nv = { newMenuOpen: true, nm: { name: nm.name, note: nm.note }, nmName: (e) => this.setState({ nm: Object.assign({}, nm, { name: e.target.value }) }), nmNote: (e) => this.setState({ nm: Object.assign({}, nm, { note: e.target.value }) }),
+        nmSources: sources.map((o) => { const on = nm.src === o.id; return { label: o.label, checked: on, border: on ? '2px solid ' + accent : '1px solid #D9D7D0', bg: on ? '#F3F8F5' : '#FFFFFF', pick: () => this.setState({ nm: Object.assign({}, nm, { src: o.id }) }) }; }),
+        nmCant: !can, nmBg: can ? accent : '#E3E1DA', nmFg: can ? '#FFFFFF' : '#5B5E63', closeNewMenu: () => this.setState({ nm: null }),
+        createMenu: () => {
+          const id = 'm' + (++this.seq);
+          const src = s.menus.filter((m) => m.id === nm.src)[0];
+          const cats = src ? src.cats.map((c) => ({ id: 'c' + (++this.seq), name: c.name, from: c.id })) : [];
+          const items = src ? src.items.map((it) => Object.assign(this.clone(it), { id: 'i' + (++this.seq), cat: cats.filter((c) => c.from === it.cat)[0].id })) : [];
+          this.setState({ menus: s.menus.concat([{ id: id, name: nm.name.trim(), note: nm.note.trim() || 'Not scheduled yet', cats: cats.map((c) => ({ id: c.id, name: c.name })), items: items }]), menu: id, cat: null, sel: {}, nm: null, status: 'Created menu · ' + nm.name.trim() + (src ? ' · copied from ' + src.name : '') });
+        } };
+    }
+    const totalItems = s.menus.reduce((a, m) => a + m.items.length, 0);
+    return Object.assign({
+      accent: accent, catalogueText: s.menus.length + ' menus · ' + totalItems + ' items in total', menuName: menu.name,
+      hasStatus: !!s.status, status: s.status,
+      menuTabs: s.menus.map((m) => { const on = m.id === s.menu; return { name: m.name, note: m.note + ' · ' + m.items.length + ' items', sel: on ? 'true' : 'false', line: on ? accent : 'transparent', fg: on ? '#17191C' : '#5B5E63', pick: () => this.setState({ menu: m.id, cat: null, q: '', sel: {}, status: '' }) }; }),
+      openNewMenu: () => this.setState({ nm: { name: '', note: '', src: 'alacarte' } }),
+      catCount: menu.cats.length, allCount: menu.items.length, allCatsSel: !s.cat ? 'true' : 'false', allCatsBg: !s.cat ? '#E8F0EC' : 'transparent', pickAllCats: () => this.setState({ cat: null, q: '' }),
+      cats: menu.cats.map((c, ci) => { const on = c.id === s.cat; const n = perCat[c.id] || 0; const moveCat = (dir) => { const j = ci + dir; if (j < 0 || j >= menu.cats.length) return; this.updMenu(menu.id, (m) => { const cs = m.cats.slice(); const t = cs[ci]; cs[ci] = cs[j]; cs[j] = t; m.cats = cs; return m; }); this.setState({ status: 'Moved ' + c.name + (dir < 0 ? ' up' : ' down') }); };
+        return { name: c.name, count: n, sel: on ? 'true' : 'false', isSel: on, bg: on ? '#E8F0EC' : 'transparent', fg: n ? '#17191C' : '#8A8C8F', weight: on ? '700' : '500', pick: () => this.setState({ cat: c.id, q: '' }), up: () => moveCat(-1), down: () => moveCat(1), edit: () => this.openCat(c) }; }),
+      newCat: s.newCat, setNewCat: (e) => this.setState({ newCat: e.target.value }), noNewCat: !s.newCat.trim(), addCatBg: s.newCat.trim() ? accent : '#E3E1DA', addCatFg: s.newCat.trim() ? '#FFFFFF' : '#8A8C8F',
+      addCat: () => { const id = 'c' + (++this.seq); const name = s.newCat.trim(); this.updMenu(menu.id, (m) => { m.cats.push({ id: id, name: name }); return m; }); this.setState({ newCat: '', cat: id, status: 'Added category · ' + name + ' · ' + menu.name }); },
+      listTitle: q ? 'Results for “' + s.q.trim() + '” · ' + list.length : (s.cat ? catName(s.cat) + ' · ' + list.length : menu.name + ' · all ' + list.length + ' items'),
+      catSelected: !!s.cat && !q, copySection: () => this.setState({ copy: { kind: 'section', catId: s.cat, targets: {}, overwrite: false } }),
+      q: s.q, setQ: (e) => this.setState({ q: e.target.value }), newItem: () => this.newItem(),
+      rows: rows, noRows: rows.length === 0, canReorderOp: canReorder ? '1' : '0.35', canReorderCursor: canReorder ? 'pointer' : 'not-allowed', orderHint: canReorder ? 'This is the order waiters and guests see within ' + catName(s.cat) : 'Pick a category (and clear the search) to change the order', emptyText: q ? 'No items match on ' + menu.name + '.' : 'Nothing in this category on ' + menu.name + ' yet. Add an item, or copy a section from another menu.',
+      allChecked: allChecked, toggleAllRows: () => { const sel = Object.assign({}, s.sel); list.forEach((it) => { sel[it.id] = !allChecked; }); this.setState({ sel: sel }); },
+      hasSel: selIds.length > 0, selText: selIds.length + (selIds.length === 1 ? ' item selected' : ' items selected'),
+      copySelected: () => this.setState({ copy: { kind: 'items', ids: selIds, targets: {}, overwrite: false } }),
+      stockSelLabel: menu.items.filter((it) => selIds.indexOf(it.id) >= 0).every((it) => !it.stock) ? 'Back in stock' : 'Mark out of stock',
+      stockSelected: () => { const allOut = menu.items.filter((it) => selIds.indexOf(it.id) >= 0).every((it) => !it.stock); this.updMenu(menu.id, (m) => { m.items = m.items.map((x) => selIds.indexOf(x.id) >= 0 ? Object.assign({}, x, { stock: allOut }) : x); return m; }); this.setState({ status: (allOut ? 'Back in stock · ' : 'Marked out of stock · ') + selIds.length + ' items' }); },
+      clearSel: () => this.setState({ sel: {} })
+    }, ev, catv, cv, nv);
+  }
+}
+</script>
+</body>
+</html>

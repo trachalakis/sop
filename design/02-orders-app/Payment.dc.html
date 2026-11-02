@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Take payment — Phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E6B4E}a:hover{color:#14503A}
+button{font-family:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed}
+input{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; box-sizing: border-box; display: flex; flex-direction: column; background: #F5F4F0; color: #17191C; font-family: 'DM Sans', system-ui, sans-serif; overflow: hidden">
+
+<div style="padding: 24px 16px 12px; display: flex; flex-direction: column; gap: 12px; background: #FFFFFF; border-bottom: 1px solid #E3E1DA">
+<div style="display: flex; align-items: center; gap: 10px">
+<a href="TableDetail.dc.html" aria-label="Back to table 7" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #D9D7D0; background: #FFFFFF; display: flex; align-items: center; justify-content: center; color: #17191C; box-sizing: border-box; flex: none">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+</a>
+<div style="flex: 1; display: flex; flex-direction: column; min-width: 0">
+<span style="font-size: 13px; color: #5B5E63">Table 7 · 4 adults · 2 children</span>
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700">Take payment</h1>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: #F5F4F0"><span style="font-size: 12px; color: #5B5E63">Order total</span><span style="font-size: 17px; font-weight: 700">{{totalText}}</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: #F5F4F0"><span style="font-size: 12px; color: #5B5E63">Paid</span><span style="font-size: 17px; font-weight: 700; color: {{accent}}">{{paidText}}</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: {{dueBg}}"><span style="font-size: 12px; color: {{dueLabel}}">Still to pay</span><span style="font-size: 17px; font-weight: 700; color: {{dueFg}}">{{dueText}}</span></div>
+</div>
+<div role="tablist" aria-label="How to split the bill" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px; background: #F0EEE8">
+<button role="tab" aria-selected="{{byGuestSel}}" onClick="{{ modeGuest }}" style="min-height: 44px; border-radius: 10px; border: none; background: {{byGuestBg}}; color: #17191C; font-size: 14px; font-weight: 700; box-shadow: {{byGuestShadow}}">By guest · {{guestCount}}</button>
+<button role="tab" aria-selected="{{wholeSel}}" onClick="{{ modeWhole }}" style="min-height: 44px; border-radius: 10px; border: none; background: {{wholeBg}}; color: #17191C; font-size: 14px; font-weight: 700; box-shadow: {{wholeShadow}}">Whole table</button>
+</div>
+</div>
+
+<div style="flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+
+<sc-if value="{{ byGuest }}" hint-placeholder-val="{{ true }}">
+<sc-for list="{{ bills }}" as="b" hint-placeholder-count="2">
+<section aria-label="Bill for guest {{b.name}}" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: flex-start; gap: 10px">
+<span style="width: 36px; height: 36px; border-radius: 18px; background: {{b.color}}; color: #FFFFFF; font-family: 'Bricolage Grotesque', sans-serif; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none">{{b.name}}</span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 16px; font-weight: 700">Guest {{b.name}} · {{b.totalText}}</span>
+<span style="font-size: 13px; color: #5B5E63">{{b.sub}}</span>
+</div>
+<span style="height: 26px; padding: 0 10px; border-radius: 13px; background: {{b.chipBg}}; color: {{b.chipFg}}; font-size: 12px; font-weight: 700; display: flex; align-items: center; flex: none">{{b.chip}}</span>
+</div>
+<div style="display: flex; gap: 8px">
+<button onClick="{{ b.toggleItems }}" aria-expanded="{{b.openAria}}" style="min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px">{{b.itemsLabel}}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{b.chev}})"><path d="M6 9l6 6 6-6"></path></svg></button>
+<sc-if value="{{ b.due }}" hint-placeholder-val="{{ true }}">
+<button onClick="{{ b.pay }}" style="flex: 1; min-height: 44px; border-radius: 12px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 14px; font-weight: 700">Pay {{b.dueText}}</button>
+</sc-if>
+<sc-if value="{{ b.paid }}" hint-placeholder-val="{{ false }}">
+<button style="flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5"></path><rect x="3" y="8" width="18" height="9" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg>Print receipt</button>
+</sc-if>
+</div>
+<sc-if value="{{ b.open }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; border-top: 1px solid #ECEAE4">
+<sc-for list="{{ b.items }}" as="it" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #ECEAE4">
+<span style="flex: 1; min-width: 0; font-size: 14px; font-weight: 500">{{it.qty}}× {{it.name}}</span>
+<span style="font-size: 14px; font-weight: 700">{{it.lineText}}</span>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</section>
+</sc-for>
+<sc-if value="{{ showPayAll }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ payAll }}" style="min-height: 52px; border-radius: 14px; border: 1.5px solid #17191C; background: #FFFFFF; color: #17191C; font-size: 15px; font-weight: 700">Pay everything remaining · {{dueText}}</button>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{ whole }}" hint-placeholder-val="{{ false }}">
+<section aria-label="Whole table bill" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline">
+<span style="font-size: 16px; font-weight: 700">Table 7 · {{totalText}}</span>
+<span style="font-size: 13px; color: #5B5E63">paid {{paidText}}</span>
+</div>
+<sc-if value="{{ anyDue }}" hint-placeholder-val="{{ true }}">
+<button onClick="{{ payAll }}" style="min-height: 52px; border-radius: 14px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 15px; font-weight: 700">Pay {{dueText}}</button>
+<div style="display: flex; flex-direction: column; gap: 10px; padding-top: 4px; border-top: 1px solid #ECEAE4">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px">
+<span style="font-size: 14px; font-weight: 700">Or split evenly</span>
+<div style="display: flex; align-items: center; gap: 6px">
+<button onClick="{{ evenDec }}" disabled="{{ evenAtMin }}" aria-label="Fewer people" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+<span style="min-width: 70px; text-align: center; font-size: 14px; font-weight: 700">{{evenN}} people</span>
+<button onClick="{{ evenInc }}" disabled="{{ evenAtMax }}" aria-label="More people" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+</div>
+</div>
+<sc-if value="{{ evenOn }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{ shares }}" as="sh" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #ECEAE4">
+<span style="flex: 1; font-size: 14px; font-weight: 500">Share {{sh.n}}</span>
+<span style="font-size: 14px; font-weight: 700">{{sh.text}}</span>
+<sc-if value="{{ sh.paid }}" hint-placeholder-val="{{ false }}"><span style="height: 26px; padding: 0 10px; border-radius: 13px; background: #E8F0EC; color: #14503A; font-size: 12px; font-weight: 700; display: flex; align-items: center">Paid</span></sc-if>
+<sc-if value="{{ sh.due }}" hint-placeholder-val="{{ true }}"><button onClick="{{ sh.pay }}" style="min-height: 40px; padding: 0 14px; border-radius: 12px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 13px; font-weight: 700">Pay</button></sc-if>
+</div>
+</sc-for>
+<p style="margin: 0; padding-top: 8px; font-size: 12px; color: #5B5E63">{{evenNote}}</p>
+</div>
+</sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ allPaid }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 12px; background: #E8F0EC; color: #14503A; font-size: 14px; font-weight: 700"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Paid in full</div>
+</sc-if>
+</section>
+</sc-if>
+
+<section aria-label="Payments so far" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 6px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 700">Payments so far</h2>
+<span style="font-size: 13px; color: #5B5E63">{{paidText}}</span>
+</div>
+<sc-if value="{{ noPayments }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 14px; color: #5B5E63">Nothing paid yet.</p></sc-if>
+<sc-for list="{{ payRows }}" as="p" hint-placeholder-count="2">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid #ECEAE4; font-size: 14px">
+<span style="display: flex; flex-direction: column; gap: 1px"><span style="font-weight: 500">{{p.method}} · {{p.who}}</span><span style="font-size: 12px; color: #5B5E63">{{p.time}}</span></span>
+<span style="font-weight: 700">{{p.text}}</span>
+</div>
+</sc-for>
+</section>
+
+<sc-if value="{{ allPaid }}" hint-placeholder-val="{{ false }}">
+<a href="Main.dc.html" style="min-height: 52px; border-radius: 14px; background: #17191C; color: #FFFFFF; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">Close Table 7 · free it for the next guests</a>
+</sc-if>
+</div>
+
+<sc-if value="{{ paying }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 20">
+<div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(23, 25, 28, 0.5)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="pay-title" style="position: absolute; left: 0; right: 0; bottom: 0; max-height: 790px; background: #FFFFFF; border-radius: 22px 22px 0 0; display: flex; flex-direction: column">
+<div style="padding: 10px 20px 12px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid #ECEAE4">
+<div style="align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #D9D7D0"></div>
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; color: #5B5E63">{{payKicker}}</span>
+<h2 id="pay-title" style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700">{{payTitle}}</h2>
+</div>
+<button onClick="{{ closePay }}" aria-label="Cancel payment" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: #F0EEE8; color: #17191C; display: flex; align-items: center; justify-content: center; flex: none">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+</button>
+</div>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 18px">
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: baseline">
+<span style="font-size: 15px; font-weight: 700">Amount</span>
+<button onClick="{{ togglePartial }}" style="min-height: 44px; padding: 0 10px; border: none; background: transparent; color: {{accent}}; font-size: 13px; font-weight: 700">{{partialLabel}}</button>
+</div>
+<sc-if value="{{ notPartial }}" hint-placeholder-val="{{ true }}">
+<div style="padding: 14px; border-radius: 14px; background: #F5F4F0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 34px; font-weight: 700; text-align: center">{{amountText}}</div>
+</sc-if>
+<sc-if value="{{ partial }}" hint-placeholder-val="{{ false }}">
+<label style="display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 14px; border: 1px solid #C9C7C0; background: #FFFFFF">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700; color: #5B5E63">€</span>
+<span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Amount to pay now</span>
+<input type="number" step="0.5" min="0.5" value="{{amountRaw}}" onChange="{{ setAmount }}" style="flex: 1; min-width: 0; border: none; background: transparent; font-family: 'Bricolage Grotesque', sans-serif; font-size: 34px; font-weight: 700; color: #17191C; outline-offset: 4px">
+</label>
+<span style="font-size: 13px; color: #5B5E63">{{partialNote}}</span>
+</sc-if>
+</div>
+
+<fieldset style="border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="padding: 0 0 8px; font-size: 15px; font-weight: 700">Payment method</legend>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ methods }}" as="m" hint-placeholder-count="3">
+<button onClick="{{ m.pick }}" aria-pressed="{{m.pressed}}" style="min-height: 56px; border-radius: 14px; border: {{m.border}}; background: {{m.bg}}; color: #17191C; font-size: 14px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">{{m.name}}</button>
+</sc-for>
+</div>
+</fieldset>
+
+<sc-if value="{{ isCash }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 15px; font-weight: 700">Cash received</span>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<sc-for list="{{ tenders }}" as="t" hint-placeholder-count="3">
+<button onClick="{{ t.pick }}" aria-pressed="{{t.pressed}}" style="flex: 1 1 70px; min-height: 44px; border-radius: 12px; border: {{t.border}}; background: {{t.bg}}; color: #17191C; font-size: 14px; font-weight: 700">{{t.label}}</button>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; padding: 12px 14px; border-radius: 12px; background: {{changeBg}}; font-size: 15px"><span style="font-weight: 500">Change to give back</span><span style="font-weight: 700">{{changeText}}</span></div>
+</div>
+</sc-if>
+
+<fieldset style="border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="padding: 0 0 8px; font-size: 15px; font-weight: 700">Receipt</legend>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px; background: #F0EEE8">
+<sc-for list="{{ receipts }}" as="r" hint-placeholder-count="3">
+<button onClick="{{ r.pick }}" aria-pressed="{{r.pressed}}" style="min-height: 44px; border-radius: 10px; border: none; background: {{r.bg}}; color: #17191C; font-size: 13px; font-weight: 700; box-shadow: {{r.shadow}}">{{r.name}}</button>
+</sc-for>
+</div>
+</fieldset>
+</div>
+<div style="padding: 12px 20px 26px; border-top: 1px solid #E3E1DA">
+<button onClick="{{ confirmPay }}" disabled="{{ cantPay }}" style="width: 100%; height: 56px; border-radius: 14px; border: none; background: {{payBtnBg}}; color: {{payBtnFg}}; font-size: 16px; font-weight: 700">{{payBtnLabel}}</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ done }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; inset: 0; z-index: 30; background: #F5F4F0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 32px; box-sizing: border-box; text-align: center">
+<div style="width: 88px; height: 88px; border-radius: 44px; background: {{accent}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700">{{doneTitle}}</h2>
+<p style="margin: 0; font-size: 16px; color: #3E4146">{{doneText}}</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px; width: 100%">
+<sc-if value="{{ allPaid }}" hint-placeholder-val="{{ false }}">
+<a href="Main.dc.html" style="height: 52px; border-radius: 14px; background: {{accent}}; color: #FFFFFF; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">Close Table 7</a>
+</sc-if>
+<button onClick="{{ closeDone }}" style="height: 52px; border-radius: 14px; border: 1.5px solid #17191C; background: #FFFFFF; color: #17191C; font-size: 16px; font-weight: 700">{{doneBack}}</button>
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1E6B4E","options":["#1E6B4E","#1F4E8C","#9C3D24","#17191C"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.tabColors = ['#1F4E8C', '#C2641B', '#4A3478', '#0E7C7B', '#9C3D24', '#5B5E63'];
+    this.seq = 20;
+    this.state = {
+      guests: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }],
+      items: [
+        { key: 'i1', name: 'Grilled chicken', unit: 13, qty: 1, guest: 'a' }, { key: 'i2', name: 'Beef burger', unit: 12.5, qty: 1, guest: 'a' }, { key: 'i3', name: 'House wine', unit: 4.5, qty: 1, guest: 'a' },
+        { key: 'i4', name: 'Bread & dips', unit: 4.5, qty: 2, guest: 'b' }, { key: 'i5', name: 'Garden salad', unit: 7.5, qty: 1, guest: 'b' }, { key: 'i6', name: 'Grilled chicken', unit: 13, qty: 1, guest: 'b' },
+        { key: 'i7', name: 'House wine', unit: 4.5, qty: 1, guest: 'b' }, { key: 'i8', name: 'Water 1L', unit: 2, qty: 1, guest: 'b' }, { key: 'i9', name: 'Cake of the day', unit: 5, qty: 2, guest: 'b' }, { key: 'i10', name: 'Ice cream, two scoops', unit: 4, qty: 2, guest: 'b' }
+      ],
+      payments: [{ guest: 'a', method: 'Card', amount: 20, time: '21:14' }, { guest: 'a', method: 'Cash', amount: 10, time: '21:16' }],
+      mode: 'guest', open: {}, assign: null, evenN: 2, evenOn: false, evenPaid: {}, evenBase: 0,
+      pay: null, done: null
+    };
+  }
+  r2(n) { return Math.round(n * 100) / 100; }
+  color(id) { const i = this.state.guests.findIndex((g) => g.id === id); return this.tabColors[Math.max(0, i) % this.tabColors.length]; }
+  gname(id) { const g = this.state.guests.filter((g) => g.id === id)[0]; return g ? g.name : '?'; }
+  guestTotal(id) { return this.r2(this.state.items.filter((i) => i.guest === id).reduce((a, i) => a + i.unit * i.qty, 0)); }
+  guestPaid(id) { return this.r2(this.state.payments.filter((p) => p.guest === id).reduce((a, p) => a + p.amount, 0)); }
+  total() { return this.r2(this.state.items.reduce((a, i) => a + i.unit * i.qty, 0)); }
+  paid() { return this.r2(this.state.payments.reduce((a, p) => a + p.amount, 0)); }
+  newGuest() {
+    const used = this.state.guests.map((g) => g.name);
+    const name = 'ABCDEFGH'.split('').filter((l) => used.indexOf(l) < 0)[0] || 'G' + this.state.guests.length;
+    const id = 'g' + (++this.seq);
+    this.setState({ guests: this.state.guests.concat([{ id: id, name: name }]) });
+    return id;
+  }
+  move(key, target, n) {
+    let items = this.state.items.slice();
+    const i = items.findIndex((x) => x.key === key);
+    const L = items[i];
+    if (n >= L.qty) { items[i] = Object.assign({}, L, { guest: target }); }
+    else { items[i] = Object.assign({}, L, { qty: L.qty - n }); items.push(Object.assign({}, L, { key: 'i' + (++this.seq), guest: target, qty: n })); }
+    const open = Object.assign({}, this.state.open); open[target] = true;
+    this.setState({ items: items, assign: null, open: open });
+  }
+  openPay(kind, guest, due, shareIdx) {
+    this.setState({ pay: { kind: kind, guest: guest, due: due, shareIdx: shareIdx, partial: false, amountRaw: due.toFixed(2), method: 'Cash', tender: null, receipt: 'Receipt' } });
+  }
+  setPay(patch) { this.setState({ pay: Object.assign({}, this.state.pay, patch) }); }
+  renderVals() {
+    const s = this.state;
+    const accent = this.props.accent ?? '#1E6B4E';
+    const fmt = (n) => '€' + n.toFixed(2);
+    const total = this.total(), paid = this.paid(), due = this.r2(total - paid);
+    const allPaid = due <= 0;
+    const bills = s.guests.map((g) => {
+      const gt = this.guestTotal(g.id), gp = this.guestPaid(g.id), gd = this.r2(gt - gp);
+      const isPaid = gd <= 0 && gt > 0;
+      const isOpen = !!s.open[g.id];
+      const items = s.items.filter((i) => i.guest === g.id).map((it) => {
+        const asg = s.assign && s.assign.key === it.key ? s.assign : null;
+        const mq = asg ? Math.min(asg.qty, it.qty) : it.qty;
+        return { name: it.name, qty: it.qty, lineText: fmt(it.unit * it.qty), movable: gp === 0,
+          assigning: !!asg, assignOpen: asg ? 'true' : 'false', btnBg: asg ? '#17191C' : '#FFFFFF', btnFg: asg ? '#FFFFFF' : '#17191C',
+          canSplit: it.qty > 1, mvQty: mq, mvText: mq < it.qty ? mq + ' of ' + it.qty : (it.qty > 1 ? 'all ' + it.qty : 'it'), mvAtMin: mq <= 1, mvAtMax: mq >= it.qty,
+          mvDec: () => this.setState({ assign: { key: it.key, qty: Math.max(1, mq - 1) } }), mvInc: () => this.setState({ assign: { key: it.key, qty: Math.min(it.qty, mq + 1) } }),
+          toggleAssign: () => this.setState({ assign: asg ? null : { key: it.key, qty: it.qty } }),
+          targets: s.guests.filter((x) => x.id !== g.id && this.guestPaid(x.id) === 0).map((x) => ({ name: x.name, color: this.color(x.id), pick: () => this.move(it.key, x.id, mq) })),
+          toNew: () => { const id = this.newGuest(); this.move(it.key, id, mq); } };
+      });
+      let sub = items.length + (items.length === 1 ? ' item' : ' items');
+      if (gp > 0 && !isPaid) { sub += ' · paid ' + fmt(gp) + ' so far'; }
+      if (isPaid) { sub += ' · ' + s.payments.filter((p) => p.guest === g.id).map((p) => p.method + ' ' + fmt(p.amount)).join(', '); }
+      if (gt === 0) { sub = 'No items yet'; }
+      return { id: g.id, name: g.name, color: this.color(g.id), totalText: fmt(gt), sub: sub, items: items, open: isOpen, openAria: isOpen ? 'true' : 'false', chev: isOpen ? '180deg' : '0deg',
+        itemsLabel: isOpen ? 'Hide items' : 'Items', locked: gp > 0,
+        chip: isPaid ? 'Paid' : (gd > 0 ? 'Due ' + fmt(gd) : 'Empty'), chipBg: isPaid ? '#E8F0EC' : (gd > 0 ? '#F6E3DF' : '#F0EEE8'), chipFg: isPaid ? '#14503A' : (gd > 0 ? '#7E2A1B' : '#5B5E63'),
+        due: gd > 0, dueText: fmt(gd), paid: isPaid,
+        toggleItems: () => { const o = Object.assign({}, s.open); o[g.id] = !o[g.id]; this.setState({ open: o, assign: null }); },
+        pay: () => this.openPay('guest', g.id, gd, null) };
+    });
+    const dueGuests = bills.filter((b) => b.due).length;
+    const base = s.evenOn ? s.evenBase : due;
+    const evenShare = s.evenN ? Math.floor(base / s.evenN * 100) / 100 : 0;
+    const shares = [];
+    if (s.evenOn) {
+      let acc = 0;
+      for (let k = 0; k < s.evenN; k++) {
+        const amt = k === s.evenN - 1 ? this.r2(base - acc) : evenShare;
+        acc = this.r2(acc + amt);
+        const paidShare = !!s.evenPaid[k];
+        shares.push({ n: k + 1, text: fmt(amt), paid: paidShare, due: !paidShare && amt > 0, pay: () => this.openPay('share', null, amt, k) });
+      }
+    }
+    const payRows = s.payments.map((p) => ({ method: p.method, who: p.guest ? 'Guest ' + this.gname(p.guest) : (p.share ? 'Share ' + p.share : 'Table'), time: p.time, text: fmt(p.amount) }));
+    const p = s.pay;
+    let pv = { paying: false, methods: [], tenders: [], receipts: [] };
+    if (p) {
+      const amount = p.partial ? Math.max(0, this.r2(parseFloat(p.amountRaw) || 0)) : p.due;
+      const okAmt = amount > 0 && amount <= p.due + 0.004;
+      const isCash = p.method === 'Cash';
+      const tenderOpts = [];
+      const add = (v, label) => { if (v >= amount && !tenderOpts.some((t) => t.v === v)) { tenderOpts.push({ v: v, label: label }); } };
+      add(amount, 'Exact ' + fmt(amount));
+      add(Math.ceil(amount / 5) * 5, fmt(Math.ceil(amount / 5) * 5)); add(Math.ceil(amount / 10) * 10, fmt(Math.ceil(amount / 10) * 10));
+      add(Math.ceil(amount / 20) * 20, fmt(Math.ceil(amount / 20) * 20)); add(Math.ceil(amount / 50) * 50, fmt(Math.ceil(amount / 50) * 50));
+      const tenders = tenderOpts.slice(0, 4).map((t) => { const on = p.tender === t.v; return { label: t.label, pressed: on ? 'true' : 'false', bg: on ? '#EEF4F1' : '#FFFFFF', border: on ? '2px solid ' + accent : '1px solid #D9D7D0', pick: () => this.setPay({ tender: t.v }) }; });
+      const change = isCash && p.tender !== null ? this.r2(p.tender - amount) : null;
+      const who = p.kind === 'guest' ? 'Guest ' + this.gname(p.guest) : (p.kind === 'share' ? 'Share ' + (p.shareIdx + 1) + ' of ' + s.evenN : 'Whole table');
+      const canPay = okAmt && (!isCash || p.tender !== null);
+      pv = {
+        paying: true, payKicker: who + ' · owes ' + fmt(p.due), payTitle: 'Pay ' + fmt(amount),
+        amountText: fmt(amount), amountRaw: p.amountRaw, partial: p.partial, notPartial: !p.partial,
+        partialLabel: p.partial ? 'Pay the full ' + fmt(p.due) : 'Pay part of it',
+        partialNote: okAmt ? fmt(this.r2(p.due - amount)) + ' will stay on the bill' : 'Enter an amount up to ' + fmt(p.due),
+        togglePartial: () => this.setPay({ partial: !p.partial, amountRaw: p.due.toFixed(2), tender: null }),
+        setAmount: (e) => this.setPay({ amountRaw: e.target.value, tender: null }),
+        methods: ['Cash', 'Card', 'Other'].map((m) => { const on = p.method === m; return { name: m, pressed: on ? 'true' : 'false', bg: on ? '#EEF4F1' : '#FFFFFF', border: on ? '2px solid ' + accent : '1px solid #D9D7D0', pick: () => this.setPay({ method: m, tender: null }) }; }),
+        isCash: isCash, tenders: tenders, changeText: change === null ? '—' : fmt(change), changeBg: change === null ? '#F5F4F0' : '#E8F0EC',
+        receipts: ['Receipt', 'Invoice', 'None'].map((r) => { const on = p.receipt === r; return { name: r, pressed: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', shadow: on ? '0 1px 2px rgba(0,0,0,0.12)' : 'none', pick: () => this.setPay({ receipt: r }) }; }),
+        cantPay: !canPay, payBtnBg: canPay ? accent : '#E3E1DA', payBtnFg: canPay ? '#FFFFFF' : '#5B5E63',
+        payBtnLabel: !okAmt ? 'Enter a valid amount' : (isCash && p.tender === null ? 'Choose cash received' : 'Take ' + fmt(amount) + ' by ' + p.method.toLowerCase() + (p.receipt !== 'None' ? ' · print ' + p.receipt.toLowerCase() : '')),
+        closePay: () => this.setState({ pay: null }),
+        confirmPay: () => {
+          const pay = { guest: p.kind === 'guest' ? p.guest : null, share: p.kind === 'share' ? p.shareIdx + 1 : null, method: p.method, amount: amount, time: '21:32' };
+          const payments = s.payments.concat([pay]);
+          const evenPaid = Object.assign({}, s.evenPaid); if (p.kind === 'share' && !p.partial) { evenPaid[p.shareIdx] = true; }
+          const newDue = this.r2(total - payments.reduce((a, x) => a + x.amount, 0));
+          this.setState({ payments: payments, evenPaid: evenPaid, pay: null, done: { title: who + ' paid ' + fmt(amount), text: (change ? 'Give back ' + fmt(change) + ' change. ' : '') + (newDue <= 0 ? 'Table 7 is now paid in full.' : fmt(newDue) + ' is still to pay on Table 7.') + (p.receipt !== 'None' ? ' ' + p.receipt + ' is printing.' : '') } });
+        }
+      };
+    }
+    return Object.assign({
+      accent: accent, totalText: fmt(total), paidText: fmt(paid), dueText: fmt(Math.max(0, due)),
+      dueBg: allPaid ? '#E8F0EC' : '#F6E3DF', dueFg: allPaid ? '#14503A' : '#7E2A1B', dueLabel: allPaid ? '#14503A' : '#8A2E1E',
+      byGuest: s.mode === 'guest', whole: s.mode === 'whole', guestCount: s.guests.length,
+      byGuestSel: s.mode === 'guest' ? 'true' : 'false', wholeSel: s.mode === 'whole' ? 'true' : 'false',
+      byGuestBg: s.mode === 'guest' ? '#FFFFFF' : 'transparent', wholeBg: s.mode === 'whole' ? '#FFFFFF' : 'transparent',
+      byGuestShadow: s.mode === 'guest' ? '0 1px 2px rgba(0,0,0,0.12)' : 'none', wholeShadow: s.mode === 'whole' ? '0 1px 2px rgba(0,0,0,0.12)' : 'none',
+      modeGuest: () => this.setState({ mode: 'guest' }), modeWhole: () => this.setState({ mode: 'whole' }),
+      bills: bills, showPayAll: dueGuests > 1, anyDue: due > 0, allPaid: allPaid,
+      payAll: () => this.openPay('table', null, due, null),
+      evenN: s.evenN, evenOn: s.evenOn, evenAtMin: s.evenN <= 2, evenAtMax: s.evenN >= 8,
+      evenDec: () => this.setState({ evenN: Math.max(2, s.evenN - 1), evenOn: true, evenPaid: {}, evenBase: due }),
+      evenInc: () => this.setState({ evenN: Math.min(8, s.evenN + 1), evenOn: true, evenPaid: {}, evenBase: due }),
+      shares: shares, evenNote: fmt(base) + ' split ' + s.evenN + ' ways. Changing the number of people resets the unpaid shares.',
+      noPayments: s.payments.length === 0, payRows: payRows,
+      done: !!s.done, doneTitle: s.done ? s.done.title : '', doneText: s.done ? s.done.text : '', doneBack: allPaid ? 'Stay on this table' : 'Back to bills',
+      closeDone: () => this.setState({ done: null })
+    }, pv);
+  }
+}
+</script>
+</body>
+</html>

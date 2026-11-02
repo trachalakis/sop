@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Back office — Printers</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&amp;family=DM+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E6B4E}a:hover{color:#14503A}
+button{font-family:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed}
+input,select{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 820px; position: relative; display: flex; flex-wrap: wrap; background: #F5F4F0; color: #17191C; font-family: 'DM Sans', system-ui, sans-serif">
+
+<nav aria-label="Back office" style="flex: 1 1 200px; max-width: 100%; box-sizing: border-box; padding: 24px 14px; background: #17191C; color: #F2F1EC; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 10px">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 19px; font-weight: 700">[RESTAURANT NAME]</span>
+<span style="font-size: 12px; color: #A3A6AB; text-transform: uppercase; letter-spacing: 0.6px">Back office</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<a href="BOMenu.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6"></path></svg>Menus</a>
+<a href="BORecipes.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 0 1 16 0v1H4z"></path><path d="M3 12h18v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 3v2M8 20h8"></path></svg>Recipes</a>
+<a href="BOSupplies.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4M12 11v10"></path></svg>Supplies</a>
+<a href="BOTables.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>Floor &amp; tables</a>
+<a href="BOStaff.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Staff</a>
+<a href="#" aria-current="page" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; background: #2C2F33; color: #FFFFFF; font-weight: 700; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5"></path><rect x="3" y="8" width="18" height="9" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg>Printers</a>
+<a href="BOPrintQueue.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"></path><path d="M3 13l9 5 9-5"></path></svg>Print queue</a>
+<a href="BOReports.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"></path></svg>Reports</a>
+<a href="BOLanguages.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"></path></svg>Languages</a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg>Settings</a>
+</div>
+<div style="margin-top: auto; padding: 0 10px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 700">[OWNER NAME]</span><span style="font-size: 12px; color: #A3A6AB">Owner · signed in</span></div>
+</nav>
+
+<main style="flex: 999 1 720px; min-width: 0; display: flex; flex-direction: column">
+<div style="padding: 22px 28px 0; background: #FFFFFF; border-bottom: 1px solid #E3E1DA; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700">Printers</h1>
+<span style="font-size: 13px; color: #5B5E63">{{summary}}</span>
+<sc-if value="{{ hasStatus }}" hint-placeholder-val="{{ false }}"><span role="status" style="margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #14503A"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>{{status}}</span></sc-if>
+</div>
+<div role="tablist" aria-label="Printer settings" style="display: flex; gap: 4px; overflow-x: auto">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="3">
+<button role="tab" aria-selected="{{t.sel}}" onClick="{{ t.pick }}" style="flex: none; min-height: 48px; padding: 8px 14px; border: none; border-bottom: 3px solid {{t.line}}; background: transparent; color: {{t.fg}}; font-size: 15px; font-weight: 700">{{t.name}}</button>
+</sc-for>
+</div>
+</div>
+
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 20px 28px 28px; display: flex; flex-direction: column; gap: 16px">
+
+<sc-if value="{{ tabPrinters }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
+<span style="font-size: 14px; color: #3E4146">Every printer the app can send to. Kitchen and bar printers get order tickets; the bill printer gets bills and receipts.</span>
+<button onClick="{{ addPrinter }}" style="height: 40px; padding: 0 14px; border-radius: 12px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add printer</button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px">
+<sc-for list="{{ printers }}" as="p" hint-placeholder-count="4">
+<section aria-label="{{p.name}}" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: flex-start; gap: 10px">
+<span style="width: 40px; height: 40px; border-radius: 12px; background: {{p.iconBg}}; color: {{p.iconFg}}; display: flex; align-items: center; justify-content: center; flex: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5"></path><rect x="3" y="8" width="18" height="9" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 16px; font-weight: 700">{{p.name}}</span>
+<span style="font-size: 13px; color: #5B5E63">{{p.role}} · {{p.model}}</span>
+</div>
+<span style="height: 24px; padding: 0 9px; border-radius: 12px; background: {{p.stBg}}; color: {{p.stFg}}; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 5px; flex: none"><span style="width: 7px; height: 7px; border-radius: 4px; background: {{p.stFg}}"></span>{{p.statusText}}</span>
+</div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 13px">
+<span style="color: #5B5E63">Connection</span><span style="font-family: 'DM Mono', monospace; font-size: 12px">{{p.conn}}</span>
+<span style="color: #5B5E63">Paper</span><span>{{p.paper}}</span>
+<span style="color: #5B5E63">Prints</span><span>{{p.routesText}}</span>
+</div>
+<sc-if value="{{ p.offline }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 10px 12px; border-radius: 12px; background: #F6E3DF; color: #7E2A1B; font-size: 13px; font-weight: 500">{{p.offlineNote}}</div>
+</sc-if>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<button onClick="{{ p.test }}" disabled="{{ p.offline }}" style="min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: {{p.testFg}}; font-size: 13px; font-weight: 700">Print test page</button>
+<button onClick="{{ p.edit }}" style="min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700">Edit</button>
+<sc-if value="{{ p.offline }}" hint-placeholder-val="{{ false }}"><button onClick="{{ p.retry }}" style="min-height: 40px; padding: 0 12px; border-radius: 10px; border: none; background: #17191C; color: #FFFFFF; font-size: 13px; font-weight: 700">Try again</button></sc-if>
+</div>
+</section>
+</sc-for>
+</div>
+<section aria-label="Fiscal receipts" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 16px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap">
+<span style="width: 40px; height: 40px; border-radius: 12px; background: #E5ECF6; color: #1F3E66; display: flex; align-items: center; justify-content: center; flex: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-2.5-2-2.5 2-2.5-2-2.5 2-2.5-2L5 21z"></path><path d="M9 8h6M9 12h6M9 16h3"></path></svg></span>
+<div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 16px; font-weight: 700">Fiscal receipts &amp; invoices</span>
+<span style="font-size: 13px; color: #5B5E63">Legal receipts are issued through [FISCAL PROVIDER] and printed on the bill printer. Pre-bills from the app are marked "not a tax receipt".</span>
+</div>
+<span style="height: 24px; padding: 0 9px; border-radius: 12px; background: #E8F0EC; color: #14503A; font-size: 12px; font-weight: 700; display: flex; align-items: center">Connected</span>
+<button style="min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700">Settings</button>
+</section>
+</sc-if>
+
+<sc-if value="{{ tabRouting }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 14px; color: #3E4146">When a round is sent, each item's ticket goes to the printers of its category. A category can print in more than one place.</span>
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+<div role="tablist" aria-label="Menu" style="display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: #E9E7E0">
+<sc-for list="{{ menuChips }}" as="m" hint-placeholder-count="3">
+<button role="tab" aria-selected="{{m.sel}}" onClick="{{ m.pick }}" style="min-height: 40px; padding: 0 14px; border-radius: 10px; border: none; background: {{m.bg}}; color: #17191C; font-size: 14px; font-weight: 700; box-shadow: {{m.shadow}}">{{m.name}}</button>
+</sc-for>
+</div>
+<button onClick="{{ applyAll }}" style="min-height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700">Use this routing on all menus (by category name)</button>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 14px; overflow: hidden">
+<div style="display: grid; grid-template-columns: minmax(180px, 1fr) repeat({{printerCount}}, minmax(120px, 1fr)); gap: 8px; align-items: center; padding: 10px 16px; background: #F5F4F0; font-size: 12px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.4px">
+<span>Category</span>
+<sc-for list="{{ ticketPrinters }}" as="p" hint-placeholder-count="3"><span style="display: flex; align-items: center; gap: 6px">{{p.name}}<sc-if value="{{ p.offline }}" hint-placeholder-val="{{ false }}"><span style="width: 7px; height: 7px; border-radius: 4px; background: #B4412C"></span></sc-if></span></sc-for>
+</div>
+<sc-for list="{{ routeRows }}" as="r" hint-placeholder-count="8">
+<div style="display: grid; grid-template-columns: minmax(180px, 1fr) repeat({{printerCount}}, minmax(120px, 1fr)); gap: 8px; align-items: center; padding: 4px 16px; border-top: 1px solid #ECEAE4; background: {{r.bg}}">
+<span style="display: flex; flex-direction: column; gap: 1px; min-height: 44px; justify-content: center"><span style="font-size: 14px; font-weight: 700">{{r.name}}</span><span style="font-size: 12px; color: {{r.subFg}}">{{r.sub}}</span></span>
+<sc-for list="{{ r.cells }}" as="c" hint-placeholder-count="3">
+<label style="display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer"><input type="checkbox" checked="{{c.on}}" onChange="{{ c.toggle }}" aria-label="{{c.label}}" style="width: 20px; height: 20px; margin: 0; accent-color: {{accent}}"><span style="font-size: 13px; color: #3E4146">{{c.text}}</span></label>
+</sc-for>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; background: #FFFFFF; border: 1px solid #E3E1DA; font-size: 14px; flex-wrap: wrap">
+<span style="font-weight: 700">Categories with no printer</span>
+<span style="color: #5B5E63">go to</span>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{ fallbacks }}" as="f" hint-placeholder-count="3"><button onClick="{{ f.pick }}" aria-pressed="{{f.pressed}}" style="min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1.5px solid {{f.bd}}; background: {{f.bg}}; color: {{f.fg}}; font-size: 13px; font-weight: 700">{{f.name}}</button></sc-for>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ tabTickets }}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start">
+<section aria-label="Kitchen and bar tickets" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 4px 16px 12px; display: flex; flex-direction: column">
+<h2 style="margin: 0; padding: 12px 0 6px; font-size: 16px; font-weight: 700">Kitchen &amp; bar tickets</h2>
+<sc-for list="{{ ticketOpts }}" as="o" hint-placeholder-count="6">
+<label style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; border-top: 1px solid #ECEAE4; cursor: pointer"><span style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 500">{{o.label}}</span><span style="font-size: 12px; color: #5B5E63">{{o.sub}}</span></span><input type="checkbox" checked="{{o.on}}" onChange="{{ o.toggle }}" style="width: 22px; height: 22px; margin: 0; accent-color: {{accent}}; flex: none"></label>
+</sc-for>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; border-top: 1px solid #ECEAE4">
+<span style="font-size: 14px; font-weight: 500">Text size on tickets</span>
+<div role="group" aria-label="Text size" style="display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border-radius: 10px; background: #E9E7E0">
+<button onClick="{{ sizeNormal }}" aria-pressed="{{normalPressed}}" style="min-height: 34px; padding: 0 12px; border-radius: 8px; border: none; background: {{normalBg}}; color: #17191C; font-size: 12px; font-weight: 700">Normal</button>
+<button onClick="{{ sizeLarge }}" aria-pressed="{{largePressed}}" style="min-height: 34px; padding: 0 12px; border-radius: 8px; border: none; background: {{largeBg}}; color: #17191C; font-size: 12px; font-weight: 700">Large</button>
+</div>
+</div>
+</section>
+
+<section aria-label="Bills" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; padding: 12px 0 2px; font-size: 16px; font-weight: 700">Bills brought to the table</h2>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700">Header line 1<input value="{{bill.h1}}" onChange="{{ setH1 }}" placeholder="Restaurant name" style="height: 42px; border-radius: 10px; border: 1px solid #C9C7C0; padding: 0 12px; font-size: 14px; font-weight: 400"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700">Header line 2<input value="{{bill.h2}}" onChange="{{ setH2 }}" placeholder="Address · phone" style="height: 42px; border-radius: 10px; border: 1px solid #C9C7C0; padding: 0 12px; font-size: 14px; font-weight: 400"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700">Footer<input value="{{bill.footer}}" onChange="{{ setFooter }}" placeholder="Thank you message" style="height: 42px; border-radius: 10px; border: 1px solid #C9C7C0; padding: 0 12px; font-size: 14px; font-weight: 400"></label>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px">
+<span style="font-size: 14px; font-weight: 500">Language</span>
+<div role="group" aria-label="Bill language" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 3px; border-radius: 10px; background: #E9E7E0">
+<sc-for list="{{ langs }}" as="l" hint-placeholder-count="3"><button onClick="{{ l.pick }}" aria-pressed="{{l.pressed}}" style="min-height: 34px; padding: 0 12px; border-radius: 8px; border: none; background: {{l.bg}}; color: #17191C; font-size: 12px; font-weight: 700">{{l.name}}</button></sc-for>
+</div>
+</div>
+<label style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer"><span style="font-size: 14px; font-weight: 500">Print "Not a tax receipt" line</span><input type="checkbox" checked="{{bill.notTax}}" onChange="{{ toggleNotTax }}" style="width: 22px; height: 22px; margin: 0; accent-color: {{accent}}"></label>
+<div aria-label="Bill preview" style="margin-top: 4px; padding: 14px; background: #F5F4F0; border-radius: 10px; font-family: 'DM Mono', monospace; font-size: 12px; line-height: 1.5; color: #17191C; display: flex; flex-direction: column; gap: 1px">
+<div style="text-align: center; font-weight: 500; letter-spacing: 1px">{{bill.h1Preview}}</div>
+<div style="text-align: center; color: #5B5E63">{{bill.h2Preview}}</div>
+<div style="border-top: 1px dashed #B9B7B0; margin: 6px 0"></div>
+<div style="display: flex; justify-content: space-between"><span>Table 7 · Guest A</span><span>18 Oct 21:35</span></div>
+<div style="display: flex; gap: 8px"><span style="width: 24px">1×</span><span style="flex: 1">Grilled chicken</span><span>€13.00</span></div>
+<div style="display: flex; gap: 8px"><span style="width: 24px">1×</span><span style="flex: 1">House wine</span><span>€4.50</span></div>
+<div style="border-top: 1px dashed #B9B7B0; margin: 6px 0"></div>
+<div style="display: flex; justify-content: space-between; font-weight: 500">{{bill.totalLabel}}<span>€17.50</span></div>
+<div style="border-top: 1px dashed #B9B7B0; margin: 6px 0"></div>
+<div style="text-align: center; color: #5B5E63">{{bill.footerPreview}}</div>
+<sc-if value="{{ bill.notTax }}" hint-placeholder-val="{{ true }}"><div style="text-align: center; color: #8A8C8F; font-size: 11px">{{bill.notTaxLine}}</div></sc-if>
+</div>
+</section>
+</div>
+</sc-if>
+</div>
+</main>
+
+<sc-if value="{{ editing }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 20; display: flex; justify-content: flex-end">
+<div aria-hidden="true" onClick="{{ closeEdit }}" style="position: absolute; inset: 0; background: rgba(23, 25, 28, 0.4)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="pe-title" style="position: relative; width: 460px; max-width: 100%; height: 100%; background: #FFFFFF; box-shadow: -8px 0 24px rgba(23,25,28,0.12); display: flex; flex-direction: column">
+<div style="padding: 20px 24px 14px; border-bottom: 1px solid #E3E1DA; display: flex; align-items: flex-start; gap: 12px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: #5B5E63">{{edKicker}}</span><h2 id="pe-title" style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700">{{edTitle}}</h2></div>
+<button onClick="{{ closeEdit }}" aria-label="Close without saving" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: #F0EEE8; color: #17191C; display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 18px 24px; display: flex; flex-direction: column; gap: 18px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700">Name<input value="{{d.name}}" onChange="{{ dName }}" placeholder="e.g. Kitchen, Bar, Grill station" style="height: 44px; border-radius: 12px; border: 1px solid #C9C7C0; padding: 0 12px; font-size: 15px; font-weight: 400"></label>
+<fieldset style="border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="padding: 0 0 8px; font-size: 13px; font-weight: 700">Connection</legend>
+<div role="group" aria-label="Connection type" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 3px; border-radius: 10px; background: #E9E7E0">
+<sc-for list="{{ connOpts }}" as="c" hint-placeholder-count="3"><button onClick="{{ c.pick }}" aria-pressed="{{c.pressed}}" style="min-height: 38px; border-radius: 8px; border: none; background: {{c.bg}}; color: #17191C; font-size: 13px; font-weight: 700">{{c.name}}</button></sc-for>
+</div>
+<sc-if value="{{ d.isNet }}" hint-placeholder-val="{{ true }}">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700">IP address<input value="{{d.ip}}" onChange="{{ dIp }}" placeholder="192.168.1.21" style="height: 44px; border-radius: 12px; border: 1px solid #C9C7C0; padding: 0 12px; font-family: 'DM Mono', monospace; font-size: 14px; font-weight: 400"></label>
+</sc-if>
+<sc-if value="{{ d.isNotNet }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #5B5E63">{{d.connNote}}</span></sc-if>
+</fieldset>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px">
+<span style="font-size: 14px; font-weight: 500">Paper width</span>
+<div role="group" aria-label="Paper width" style="display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border-radius: 10px; background: #E9E7E0">
+<button onClick="{{ paper58 }}" aria-pressed="{{p58Pressed}}" style="min-height: 34px; padding: 0 12px; border-radius: 8px; border: none; background: {{p58Bg}}; color: #17191C; font-size: 12px; font-weight: 700">58 mm</button>
+<button onClick="{{ paper80 }}" aria-pressed="{{p80Pressed}}" style="min-height: 34px; padding: 0 12px; border-radius: 8px; border: none; background: {{p80Bg}}; color: #17191C; font-size: 12px; font-weight: 700">80 mm</button>
+</div>
+</div>
+<label style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 12px; border-radius: 12px; background: #F5F4F0; cursor: pointer"><span style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 700">Beep when a ticket prints</span><span style="font-size: 12px; color: #5B5E63">If the printer has a buzzer</span></span><input type="checkbox" checked="{{d.beep}}" onChange="{{ dBeep }}" style="width: 22px; height: 22px; margin: 0; accent-color: {{accent}}"></label>
+<sc-if value="{{ d.exists }}" hint-placeholder-val="{{ false }}">
+<div style="padding-top: 8px; border-top: 1px solid #ECEAE4">
+<sc-if value="{{ notConfirming }}" hint-placeholder-val="{{ true }}"><button onClick="{{ askRemove }}" style="min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1.5px solid #B4412C; background: #FFFFFF; color: #8A2E1E; font-size: 14px; font-weight: 700">Remove printer</button></sc-if>
+<sc-if value="{{ confirming }}" hint-placeholder-val="{{ false }}">
+<div role="alertdialog" aria-label="Confirm remove" style="padding: 14px; border-radius: 14px; background: #F6E3DF; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 14px; font-weight: 700; color: #7E2A1B">Remove “{{d.name}}”?</span>
+<span style="font-size: 13px; color: #7E2A1B">{{d.removeNote}}</span>
+<div style="display: flex; gap: 8px"><button onClick="{{ doRemove }}" style="min-height: 44px; padding: 0 14px; border-radius: 12px; border: none; background: #B4412C; color: #FFFFFF; font-size: 14px; font-weight: 700">Yes, remove</button><button onClick="{{ cancelRemove }}" style="min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 14px; font-weight: 700">Keep it</button></div>
+</div>
+</sc-if>
+</div>
+</sc-if>
+</div>
+<div style="padding: 12px 24px 20px; border-top: 1px solid #E3E1DA; display: flex; gap: 10px; align-items: center">
+<span style="flex: 1; font-size: 12px; color: {{d.hintColor}}">{{d.hint}}</span>
+<button onClick="{{ closeEdit }}" style="min-height: 48px; padding: 0 16px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 14px; font-weight: 700">Cancel</button>
+<button onClick="{{ saveEdit }}" disabled="{{ cantSave }}" style="min-height: 48px; padding: 0 18px; border-radius: 12px; border: none; background: {{saveBg}}; color: {{saveFg}}; font-size: 14px; font-weight: 700">{{saveLabel}}</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1E6B4E","options":["#1E6B4E","#1F4E8C","#9C3D24","#17191C"]},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.seq = 10;
+    this.roles = [{ id: 'kitchen', name: 'Kitchen tickets', sub: 'Food orders, fired items, cancellations' }, { id: 'bar', name: 'Bar tickets', sub: 'Drinks and coffee orders' }, { id: 'bill', name: 'Bills & receipts', sub: 'Pre-bills, receipts, invoices, test pages' }];
+    this.menus = [
+      { id: 'alacarte', name: 'À la carte', cats: ['Salads', 'Hot starters', 'Grill', 'Burgers', 'Pasta', 'Kids', 'Sides', 'Water & soft drinks', 'Coffee', 'Beer', 'Wine', 'Desserts', 'Ice cream'] },
+      { id: 'takeaway', name: 'Take-away', cats: ['Burgers', 'Grill', 'Sides', 'Water & soft drinks', 'Coffee'] },
+      { id: 'delivery', name: 'Delivery', cats: ['Burgers', 'Grill', 'Sides', 'Water & soft drinks'] }
+    ];
+    const r = (cats, p) => { const o = {}; cats.forEach((c) => { o[c] = p.slice(); }); return o; };
+    this.state = {
+      tab: 'printers', menu: 'alacarte', status: '', draft: null, confirming: false,
+      printers: [
+        { id: 'p1', name: 'Kitchen', role: 'kitchen', model: 'Epson TM-T20III', conn: 'net', ip: '192.168.1.21', paper: 80, beep: true, online: true },
+        { id: 'p2', name: 'Grill station', role: 'kitchen', model: 'Epson TM-T20III', conn: 'net', ip: '192.168.1.23', paper: 80, beep: true, online: false },
+        { id: 'p3', name: 'Bar', role: 'bar', model: 'Star TSP143', conn: 'net', ip: '192.168.1.22', paper: 80, beep: false, online: true },
+        { id: 'p4', name: 'Front desk', role: 'bill', model: 'Star mC-Print3', conn: 'usb', ip: '', paper: 80, beep: false, online: true }
+      ],
+      routing: {
+        alacarte: Object.assign(r(['Salads', 'Hot starters', 'Pasta', 'Kids', 'Sides', 'Desserts', 'Ice cream'], ['p1']), r(['Grill', 'Burgers'], ['p2']), r(['Water & soft drinks', 'Coffee', 'Beer', 'Wine'], ['p3'])),
+        takeaway: Object.assign(r(['Sides'], ['p1']), r(['Burgers', 'Grill'], ['p2']), r(['Water & soft drinks', 'Coffee'], ['p3'])),
+        delivery: Object.assign(r(['Sides'], ['p1']), r(['Burgers', 'Grill'], ['p2']), { 'Water & soft drinks': [] })
+      },
+      fallback: 'p1',
+      ticket: { table: true, guest: true, waiter: true, notes: true, prices: false, perGuest: false, fired: true, size: 'large' },
+      bill: { h1: '', h2: '', footer: 'Thank you · Ευχαριστούμε', lang: 'both', notTax: true }
+    };
+  }
+  roleName(id) { return this.roles.filter((r) => r.id === id)[0].name; }
+  renderVals() {
+    const s = this.state;
+    const accent = this.props.accent ?? '#1E6B4E';
+    const online = s.printers.filter((p) => p.online).length;
+    const ticketPrinters = s.printers.filter((p) => p.role !== 'bill');
+    const routesFor = (pid) => { const names = []; this.menus.forEach((m) => { Object.keys(s.routing[m.id] || {}).forEach((c) => { if (s.routing[m.id][c].indexOf(pid) >= 0 && names.indexOf(c) < 0) { names.push(c); } }); }); return names; };
+    const printers = s.printers.map((p) => {
+      const routes = p.role === 'bill' ? ['Bills, receipts, invoices'] : routesFor(p.id);
+      return { name: p.name, role: this.roleName(p.role), model: p.model, conn: p.conn === 'net' ? p.ip : (p.conn === 'usb' ? 'USB · this device' : 'Bluetooth'), paper: p.paper + ' mm' + (p.beep ? ' · beeps' : ''),
+        routesText: routes.length ? routes.slice(0, 4).join(', ') + (routes.length > 4 ? ' +' + (routes.length - 4) + ' more' : '') : 'Nothing routed here yet',
+        iconBg: p.role === 'bill' ? '#E5ECF6' : (p.role === 'bar' ? '#F4EADB' : '#E8F0EC'), iconFg: p.role === 'bill' ? '#1F3E66' : (p.role === 'bar' ? '#6E4206' : '#14503A'),
+        statusText: p.online ? 'Online' : 'Offline', stBg: p.online ? '#E8F0EC' : '#F6E3DF', stFg: p.online ? '#14503A' : '#B4412C', offline: !p.online, testFg: p.online ? '#17191C' : '#A3A6AB',
+        offlineNote: 'Not reachable at ' + p.ip + '. Tickets for ' + (routes.length ? routes.join(', ') : 'this printer') + ' go to ' + (s.printers.filter((x) => x.id === s.fallback)[0] || { name: 'nowhere' }).name + ' until it’s back.',
+        test: () => this.setState({ status: 'Test page sent to ' + p.name }),
+        retry: () => this.setState({ printers: s.printers.map((x) => x.id === p.id ? Object.assign({}, x, { online: true }) : x), status: p.name + ' is back online' }),
+        edit: () => this.setState({ draft: Object.assign({}, p, { isNew: false }), confirming: false, status: '' }) };
+    });
+    const menu = this.menus.filter((m) => m.id === s.menu)[0];
+    const rt = s.routing[s.menu] || {};
+    const routeRows = menu.cats.map((c) => {
+      const on = rt[c] || [];
+      const none = on.length === 0;
+      return { name: c, sub: none ? 'No printer · falls back' : on.map((id) => (s.printers.filter((p) => p.id === id)[0] || { name: '?' }).name).join(' + '), subFg: none ? '#8A2E1E' : '#5B5E63', bg: none ? '#FDF6F4' : '#FFFFFF',
+        cells: ticketPrinters.map((p) => { const checked = on.indexOf(p.id) >= 0; return { on: checked, text: checked ? 'Prints here' : '—', label: c + ' on ' + p.name,
+          toggle: () => { const routing = JSON.parse(JSON.stringify(s.routing)); routing[s.menu] = routing[s.menu] || {}; const list = routing[s.menu][c] || []; routing[s.menu][c] = checked ? list.filter((x) => x !== p.id) : list.concat([p.id]); this.setState({ routing: routing, status: c + ' · ' + (checked ? 'no longer prints on ' : 'now prints on ') + p.name }); } }; }) };
+    });
+    const d = s.draft;
+    let ev = { editing: false, connOpts: [], d: {} };
+    if (d) {
+      const nameOk = d.name.trim().length > 0, ipOk = d.conn !== 'net' || /^\d{1,3}(\.\d{1,3}){3}$/.test(d.ip.trim());
+      const can = nameOk && ipOk;
+      const set = (patch) => this.setState({ draft: Object.assign({}, d, patch), confirming: false });
+      ev = { editing: true, edKicker: d.isNew ? 'New printer' : 'Edit printer', edTitle: d.name.trim() || 'New printer',
+        d: { name: d.name, ip: d.ip, beep: d.beep, isNet: d.conn === 'net', isNotNet: d.conn !== 'net', connNote: d.conn === 'usb' ? 'Plugged into the device that runs the back office or the front desk.' : 'Paired with the phone or tablet that sends the ticket. Good for a mobile bill printer.', exists: !d.isNew,
+          removeNote: 'Categories routed here will fall back to ' + (s.printers.filter((x) => x.id === s.fallback)[0] || { name: 'nothing' }).name + ' until you route them elsewhere.',
+          hint: !nameOk ? 'Give the printer a name.' : (!ipOk ? 'Enter a valid IP address, e.g. 192.168.1.21.' : 'Save, then print a test page to check it.'), hintColor: can ? '#5B5E63' : '#8A2E1E' },
+        dName: (e) => set({ name: e.target.value }), dIp: (e) => set({ ip: e.target.value }), dBeep: () => set({ beep: !d.beep }),
+        connOpts: [['net', 'Network'], ['usb', 'USB'], ['bt', 'Bluetooth']].map((c) => { const on = d.conn === c[0]; return { name: c[1], pressed: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', pick: () => set({ conn: c[0] }) }; }),
+        paper58: () => set({ paper: 58 }), paper80: () => set({ paper: 80 }), p58Pressed: d.paper === 58 ? 'true' : 'false', p80Pressed: d.paper === 80 ? 'true' : 'false', p58Bg: d.paper === 58 ? '#FFFFFF' : 'transparent', p80Bg: d.paper === 80 ? '#FFFFFF' : 'transparent',
+        notConfirming: !s.confirming, confirming: s.confirming, askRemove: () => this.setState({ confirming: true }), cancelRemove: () => this.setState({ confirming: false }),
+        doRemove: () => { const routing = JSON.parse(JSON.stringify(s.routing)); Object.keys(routing).forEach((m) => Object.keys(routing[m]).forEach((c) => { routing[m][c] = routing[m][c].filter((x) => x !== d.id); })); this.setState({ printers: s.printers.filter((x) => x.id !== d.id), routing: routing, draft: null, confirming: false, status: 'Removed · ' + d.name }); },
+        cantSave: !can, saveBg: can ? accent : '#E3E1DA', saveFg: can ? '#FFFFFF' : '#5B5E63', saveLabel: d.isNew ? 'Add printer' : 'Save changes', closeEdit: () => this.setState({ draft: null, confirming: false }),
+        saveEdit: () => { const rec = { id: d.id, name: d.name.trim(), role: d.role, model: d.model || 'Thermal printer', conn: d.conn, ip: d.ip.trim(), paper: d.paper, beep: d.beep, online: d.isNew ? true : d.online }; this.setState({ printers: d.isNew ? s.printers.concat([rec]) : s.printers.map((x) => x.id === d.id ? rec : x), draft: null, status: (d.isNew ? 'Added · ' : 'Saved · ') + rec.name }); } };
+    }
+    const t = s.ticket, b = s.bill;
+    const tOpt = (key, label, sub) => ({ label: label, sub: sub, on: !!t[key], toggle: () => { const n = Object.assign({}, t); n[key] = !n[key]; this.setState({ ticket: n }); } });
+    const notTaxLine = b.lang === 'el' ? 'Δεν αποτελεί απόδειξη' : (b.lang === 'en' ? 'Not a tax receipt' : 'Not a tax receipt · Δεν αποτελεί απόδειξη');
+    return Object.assign({
+      accent: accent, summary: s.printers.length + ' printers · ' + online + ' online' + (online < s.printers.length ? ' · ' + (s.printers.length - online) + ' offline' : ''),
+      hasStatus: !!s.status, status: s.status,
+      tabs: [['printers', 'Printers'], ['routing', 'Where categories print'], ['tickets', 'Tickets & bills']].map((x) => { const on = s.tab === x[0]; return { name: x[1], sel: on ? 'true' : 'false', line: on ? accent : 'transparent', fg: on ? '#17191C' : '#5B5E63', pick: () => this.setState({ tab: x[0], status: '' }) }; }),
+      tabPrinters: s.tab === 'printers', tabRouting: s.tab === 'routing', tabTickets: s.tab === 'tickets',
+      printers: printers, addPrinter: () => this.setState({ draft: { id: 'p' + (++this.seq), isNew: true, name: '', role: 'kitchen', model: '', conn: 'net', ip: '', paper: 80, beep: true, online: true }, confirming: false, status: '' }),
+      menuChips: this.menus.map((m) => { const on = m.id === s.menu; return { name: m.name, sel: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', shadow: on ? '0 1px 2px rgba(0,0,0,0.12)' : 'none', pick: () => this.setState({ menu: m.id }) }; }),
+      applyAll: () => { const routing = JSON.parse(JSON.stringify(s.routing)); this.menus.forEach((m) => { if (m.id === s.menu) { return; } routing[m.id] = routing[m.id] || {}; m.cats.forEach((c) => { if (rt[c]) { routing[m.id][c] = rt[c].slice(); } }); }); this.setState({ routing: routing, status: 'Routing from ' + menu.name + ' applied to the other menus' }); },
+      printerCount: ticketPrinters.length, ticketPrinters: ticketPrinters.map((p) => ({ name: p.name, offline: !p.online })), routeRows: routeRows,
+      fallbacks: ticketPrinters.map((p) => { const on = s.fallback === p.id; return { name: p.name, pressed: on ? 'true' : 'false', bd: on ? accent : '#D9D7D0', bg: on ? accent : '#FFFFFF', fg: on ? '#FFFFFF' : '#17191C', pick: () => this.setState({ fallback: p.id, status: 'Fallback printer · ' + p.name }) }; }),
+      ticketOpts: [tOpt('table', 'Table number and guest count', 'e.g. Table 7 · 4 adults · 2 children'), tOpt('guest', 'Guest letter next to each item', 'A, B, C — so plates go to the right person'), tOpt('waiter', 'Waiter name and time sent', ''), tOpt('notes', 'Item notes and options', 'Options always print; this adds the free-text notes'), tOpt('prices', 'Prices', 'Usually off for the kitchen'), tOpt('perGuest', 'One ticket per guest', 'Instead of one ticket per round'), tOpt('fired', 'Separate ticket when held items are fired', 'Clearly marked FIRED')],
+      sizeNormal: () => this.setState({ ticket: Object.assign({}, t, { size: 'normal' }) }), sizeLarge: () => this.setState({ ticket: Object.assign({}, t, { size: 'large' }) }),
+      normalPressed: t.size === 'normal' ? 'true' : 'false', largePressed: t.size === 'large' ? 'true' : 'false', normalBg: t.size === 'normal' ? '#FFFFFF' : 'transparent', largeBg: t.size === 'large' ? '#FFFFFF' : 'transparent',
+      bill: { h1: b.h1, h2: b.h2, footer: b.footer, notTax: b.notTax, h1Preview: b.h1.trim() || '[RESTAURANT NAME]', h2Preview: b.h2.trim() || '[Street 12, Town] · [Tel]', footerPreview: b.footer.trim() || ' ', notTaxLine: notTaxLine, totalLabel: b.lang === 'el' ? 'ΣΥΝΟΛΟ' : (b.lang === 'en' ? 'TOTAL' : 'TOTAL · ΣΥΝΟΛΟ') },
+      setH1: (e) => this.setState({ bill: Object.assign({}, b, { h1: e.target.value }) }), setH2: (e) => this.setState({ bill: Object.assign({}, b, { h2: e.target.value }) }), setFooter: (e) => this.setState({ bill: Object.assign({}, b, { footer: e.target.value }) }),
+      toggleNotTax: () => this.setState({ bill: Object.assign({}, b, { notTax: !b.notTax }) }),
+      langs: [['el', 'Ελληνικά'], ['en', 'English'], ['both', 'Both']].map((l) => { const on = b.lang === l[0]; return { name: l[1], pressed: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', pick: () => this.setState({ bill: Object.assign({}, b, { lang: l[0] }) }) }; })
+    }, ev);
+  }
+}
+</script>
+</body>
+</html>

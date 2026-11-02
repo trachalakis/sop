@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Move table — Phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F5F4F0; color: #17191C; font-family: 'DM Sans', system-ui, sans-serif">
+
+<div aria-hidden="true" style="padding: 24px 16px 16px; display: flex; align-items: center; gap: 10px; background: #FFFFFF">
+<span style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #D9D7D0"></span>
+<span style="display: flex; flex-direction: column"><span style="font-size: 13px; color: #5B5E63">Main room · seated 20:05 · 1h 10m</span><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700">Table 7</span></span>
+</div>
+<div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(23, 25, 28, 0.5)"></div>
+
+<div role="dialog" aria-modal="true" aria-labelledby="mv-title" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 22px 22px 0 0; padding: 10px 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<div style="align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #D9D7D0"></div>
+
+<sc-if value="{{ picking }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h2 id="mv-title" style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700">Move Table 7 to…</h2>
+<span style="font-size: 14px; color: #3E4146">4 adults · 2 children. The order, held items and payments move with them.</span>
+</div>
+<a href="TableDetail.dc.html" aria-label="Close without moving" style="width: 44px; height: 44px; border-radius: 22px; background: #F0EEE8; color: #17191C; display: flex; align-items: center; justify-content: center; flex: none">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+</a>
+</div>
+<fieldset style="border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+<legend style="padding: 0 0 10px; font-size: 15px; font-weight: 700">Free tables · {{freeCount}}</legend>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{ tables }}" as="t" hint-placeholder-count="6">
+<button onClick="{{ t.pick }}" aria-pressed="{{t.pressed}}" aria-label="Table {{t.id}}, free" style="min-height: 84px; border-radius: 14px; border: {{t.border}}; background: {{t.bg}}; color: #17191C; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 12px; box-sizing: border-box">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700; line-height: 1">{{t.id}}</span>
+<span style="font-size: 12px; font-weight: 700; color: {{t.subColor}}">{{t.sub}}</span>
+</button>
+</sc-for>
+</div>
+</fieldset>
+<button onClick="{{ move }}" disabled="{{ noPick }}" style="height: 56px; border-radius: 14px; border: none; background: {{btnBg}}; color: {{btnFg}}; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h14M13 6l6 6-6 6"></path></svg>{{btnLabel}}</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ done }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 12px 0 4px; text-align: center">
+<div style="width: 72px; height: 72px; border-radius: 36px; background: {{accent}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+</div>
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700">Moved to Table {{picked}}</h2>
+<p style="margin: 0; font-size: 15px; color: #3E4146">Everything from Table 7 is now on Table {{picked}}. Table 7 is free again.</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%">
+<button onClick="{{ undo }}" style="height: 52px; border-radius: 14px; border: 1.5px solid #17191C; background: #FFFFFF; color: #17191C; font-size: 15px; font-weight: 700">Undo</button>
+<a href="TableDetail.dc.html" style="height: 52px; border-radius: 14px; background: {{accent}}; color: #FFFFFF; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">Open Table {{picked}}</a>
+</div>
+</div>
+</sc-if>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1E6B4E","options":["#1E6B4E","#1F4E8C","#9C3D24","#17191C"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.free = [1, 4, 6, 10, 11, 12];
+    this.state = { picked: null, done: false };
+  }
+  renderVals() {
+    const s = this.state;
+    const accent = this.props.accent ?? '#1E6B4E';
+    const tables = this.free.map((id) => {
+      const on = s.picked === id;
+      return { id: id, pressed: on ? 'true' : 'false', sub: on ? 'Selected' : 'Free', subColor: on ? accent : '#5B5E63',
+        bg: on ? '#EEF4F1' : '#FFFFFF', border: on ? '2px solid ' + accent : '1px solid #D9D7D0', pick: () => this.setState({ picked: id }) };
+    });
+    const has = s.picked !== null;
+    return {
+      accent: accent, tables: tables, freeCount: this.free.length, picked: s.picked,
+      picking: !s.done, done: s.done, noPick: !has,
+      btnBg: has ? accent : '#E3E1DA', btnFg: has ? '#FFFFFF' : '#5B5E63',
+      btnLabel: has ? 'Move to Table ' + s.picked : 'Pick a free table',
+      move: () => this.setState({ done: true }),
+      undo: () => this.setState({ done: false, picked: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

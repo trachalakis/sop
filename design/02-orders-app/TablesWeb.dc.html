@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tables — Web</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E6B4E}a:hover{color:#14503A}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 820px; display: flex; flex-wrap: wrap; background: #F5F4F0; color: #17191C; font-family: 'DM Sans', system-ui, sans-serif">
+
+<nav aria-label="Main" style="flex: 1 1 220px; max-width: 100%; box-sizing: border-box; padding: 28px 16px; background: #FFFFFF; border-right: 1px solid #E3E1DA; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 8px">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 20px; font-weight: 700">[RESTAURANT NAME]</span>
+<span style="font-size: 13px; color: #5B5E63">Dinner service</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; background: #E8F0EC; color: {{accent}}; font-weight: 700; font-size: 15px; text-decoration: none">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>Tables</a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; color: #3E4146; font-weight: 500; font-size: 15px; text-decoration: none">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6"></path></svg>Orders</a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; color: #3E4146; font-weight: 500; font-size: 15px; text-decoration: none">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg>Settings</a>
+</div>
+<div style="margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 0 8px">
+<span style="width: 36px; height: 36px; border-radius: 18px; background: #E9E7E0; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px">[W]</span>
+<span style="display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 700">[WAITER NAME]</span><span style="font-size: 12px; color: #5B5E63">On shift</span></span>
+</div>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 32px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: flex-end">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 14px; color: #5B5E63">Main room · 12 tables</span>
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 36px; font-weight: 700; letter-spacing: -0.5px">Tables</h1>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button style="height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid {{accent}}; background: {{accent}}; color: #FFFFFF; font-size: 14px; font-weight: 500">All · 12</button>
+<button style="height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 14px; font-weight: 500">Free · 6</button>
+<button style="height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 14px; font-weight: 500">Seated · 3</button>
+<button style="height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 14px; font-weight: 500">Ordered · 2</button>
+<button style="height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 14px; font-weight: 500">Attention · 1</button>
+<button style="height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 14px; font-weight: 500">Part paid · 1</button>
+</div>
+</div>
+<div style="display: flex; gap: 16px; font-size: 13px; color: #3E4146; flex-wrap: wrap">
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 5px; border: 1.5px solid #9A9C9F; background: #FFFFFF"></span>Free</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 5px; background: #F2C46B"></span>Seated</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 5px; background: {{accent}}"></span>Ordered</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 5px; background: #B4412C"></span>Needs attention</span>
+<span style="display: flex; align-items: center; gap: 4px; color: #4A3478"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg>On hold</span>
+<span style="display: flex; align-items: center; gap: 4px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="6" r="3"></circle><path d="M6.5 21v-5.5a5.5 5.5 0 0 1 11 0V21"></path></svg>Adults</span>
+<span style="display: flex; align-items: center; gap: 4px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="11" r="2.5"></circle><path d="M8.5 21v-3.5a3.5 3.5 0 0 1 7 0V21"></path></svg>Children</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px">
+<sc-for list="{{ tables }}" as="t" hint-placeholder-count="12">
+<button aria-label="{{t.aria}}" style="min-height: 144px; gap: 10px; border-radius: 16px; border: {{t.ring}}; background: {{t.bg}}; color: {{t.fg}}; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; padding: 14px; text-align: left; box-sizing: border-box">
+<span style="display: flex; width: 100%; justify-content: space-between; align-items: baseline">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 32px; font-weight: 700; line-height: 1">{{t.id}}</span></span>
+<span style="display: flex; flex-direction: column; gap: 4px; width: 100%">
+<span style="font-size: 14px; font-weight: 700">{{t.label}}</span>
+<sc-if value="{{ t.held }}" hint-placeholder-val="{{ false }}">
+<span style="align-self: flex-start; display: flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 11px; background: #F1EDF9; color: #4A3478; font-size: 12px; font-weight: 700"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg>{{t.heldText}}</span>
+</sc-if>
+<sc-if value="{{ t.occupied }}" hint-placeholder-val="{{ true }}">
+<span style="display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 700">
+<span style="display: flex; align-items: center; gap: 3px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="6" r="3"></circle><path d="M6.5 21v-5.5a5.5 5.5 0 0 1 11 0V21"></path></svg>{{t.adultsText}}</span>
+<span style="display: flex; align-items: center; gap: 3px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="11" r="2.5"></circle><path d="M8.5 21v-3.5a3.5 3.5 0 0 1 7 0V21"></path></svg>{{t.kidsText}}</span>
+</span>
+</sc-if>
+<sc-if value="{{ t.partial }}" hint-placeholder-val="{{ false }}">
+<span style="display: flex; flex-direction: column; gap: 4px; width: 100%; font-size: 13px; padding-top: 2px">
+<span style="display: flex; justify-content: space-between"><span>Total</span><span style="font-weight: 700">{{t.totalText}}</span></span>
+<span style="display: flex; justify-content: space-between"><span>Paid</span><span style="font-weight: 700">{{t.paidText}}</span></span>
+<span style="height: 6px; border-radius: 3px; background: rgba(255,255,255,0.3); display: flex; overflow: hidden"><span style="width: {{t.pct}}; background: #FFFFFF; border-radius: 3px"></span></span>
+</span>
+</sc-if>
+<sc-if value="{{ t.notPartial }}" hint-placeholder-val="{{ true }}">
+<span style="font-size: 13px; opacity: 0.85">{{t.sub}}</span>
+</sc-if>
+</span>
+</button>
+</sc-for>
+</div>
+</main>
+
+<aside aria-label="Selected table" style="flex: 1 1 380px; max-width: 100%; max-height: 820px; box-sizing: border-box; background: #FFFFFF; border-left: 1px solid #E3E1DA; display: flex; flex-direction: column">
+
+<div style="padding: 24px 20px 16px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid #E3E1DA">
+<div style="display: flex; align-items: flex-start; gap: 10px">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; color: #5B5E63">Main room · seated 20:05 · 1h 10m</span>
+<h2 style="margin: 0"><button onClick="{{ openMove }}" aria-label="{{tableName}}, click to move these guests to another table" style="display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.3px; color: #17191C; background: none; border: none; padding: 0; cursor: pointer">{{tableName}}</button></h2>
+</div>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<span style="height: 28px; padding: 0 12px; border-radius: 14px; background: {{accent}}; color: #FFFFFF; font-size: 13px; font-weight: 700; display: flex; align-items: center">Ordered</span>
+<span style="height: 28px; padding: 0 12px; border-radius: 14px; background: #E5ECF6; color: #1F3E66; font-size: 13px; font-weight: 700; display: flex; align-items: center">Part paid</span>
+<span style="height: 28px; padding: 0 12px; border-radius: 14px; background: {{chipBg}}; color: {{chipFg}}; font-size: 13px; font-weight: 700; display: flex; align-items: center">{{chipText}}</span>
+</div>
+<div role="toolbar" aria-label="Table actions" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<a href="MenuWeb.dc.html" style="min-height: 60px; border-radius: 14px; background: {{accent}}; color: #FFFFFF; font-size: 13px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add items</a>
+<a href="PaymentWeb.dc.html" style="min-height: 60px; border-radius: 14px; border: 1.5px solid #17191C; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; box-sizing: border-box">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="2"></rect><path d="M2.5 10h19M6.5 15h4"></path></svg>Take payment</a>
+<a href="PrintBillWeb.dc.html" style="min-height: 60px; border-radius: 14px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; box-sizing: border-box">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5"></path><rect x="3" y="8" width="18" height="9" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg>Print bill</a>
+</div>
+</div>
+
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; background: #F5F4F0">
+
+<section aria-label="Order" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline">
+<h3 style="margin: 0; font-size: 15px; font-weight: 700">Order</h3>
+<span style="font-size: 13px; color: #5B5E63">2 rounds · 13 items</span>
+</div>
+<sc-if value="{{ hasHeld }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: #F1EDF9; border: 1px solid #D9CFEE">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A3478" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 14px; font-weight: 700; color: #2E1F52">{{heldTitle}}</span>
+<span style="font-size: 13px; color: #4A3478">{{heldList}}</span>
+</div>
+<button onClick="{{ fireAll }}" style="flex: none; min-height: 44px; padding: 0 16px; border-radius: 12px; border: none; background: #4A3478; color: #FFFFFF; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 6px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3 4.5 4.8 4.5 9a4.5 4.5 0 0 1-9 0c0-1.7.8-3 1.7-4 .2 1.4 1 2.3 1.8 2.3 0-2.8-.6-5 1-7.3z"></path></svg>Fire all</button>
+</div>
+</sc-if>
+<sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; background: #E8F0EC; color: #14503A; font-size: 14px; font-weight: 700">
+<span>{{toast}}</span>
+<button onClick="{{ undo }}" style="flex: none; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #9CC2B0; background: #FFFFFF; color: #14503A; font-size: 13px; font-weight: 700">Undo</button>
+</div>
+</sc-if>
+<sc-for list="{{ rounds }}" as="r" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 6px">
+<span style="font-size: 12px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: #5B5E63">{{r.title}}</span>
+<span style="font-size: 12px; color: #5B5E63">{{r.time}}</span>
+</div>
+<sc-for list="{{ r.items }}" as="it" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #ECEAE4">
+<span style="min-width: 32px; height: 28px; border-radius: 8px; background: #F0EEE8; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700">{{it.qty}}×</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 15px; font-weight: 500; text-decoration: {{it.strike}}; color: {{it.nameColor}}">{{it.name}}</span>
+<span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+<span style="min-height: 20px; padding: 2px 8px; box-sizing: border-box; border-radius: 10px; font-size: 11px; font-weight: 700; display: flex; align-items: center; background: {{it.pillBg}}; color: {{it.pillFg}}">{{it.status}}</span>
+<sc-if value="{{ it.held }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ it.fire }}" aria-label="Fire {{it.qty}} {{it.name}} now" style="min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1.5px solid #4A3478; background: #FFFFFF; color: #4A3478; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 4px">
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3 4.5 4.8 4.5 9a4.5 4.5 0 0 1-9 0c0-1.7.8-3 1.7-4 .2 1.4 1 2.3 1.8 2.3 0-2.8-.6-5 1-7.3z"></path></svg>Fire</button>
+</sc-if>
+</span>
+</span>
+<span style="font-size: 15px; font-weight: 700; text-decoration: {{it.strike}}; color: {{it.nameColor}}">{{it.lineText}}</span>
+<sc-if value="{{ it.editable }}" hint-placeholder-val="{{ true }}">
+<a href="ChangeItemWeb.dc.html" aria-label="Change or cancel {{it.name}}" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex: none">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg>
+</a>
+</sc-if>
+<sc-if value="{{ it.locked }}" hint-placeholder-val="{{ false }}">
+<span style="width: 44px; flex: none"></span>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</sc-for>
+</section>
+
+<section aria-label="Payment" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; font-size: 15px; font-weight: 700">Payment</h3>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5B5E63">Order total</span><span style="font-size: 18px; font-weight: 700">€84.00</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5B5E63">Paid so far</span><span style="font-size: 18px; font-weight: 700; color: {{accent}}">€30.00</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5B5E63">Still to pay</span><span style="font-size: 18px; font-weight: 700; color: #B4412C">€54.00</span></div>
+</div>
+<div style="height: 8px; border-radius: 4px; background: #E9E7E0; display: flex; overflow: hidden"><div style="width: 36%; background: {{accent}}; border-radius: 4px"></div></div>
+<div style="display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid #ECEAE4; font-size: 14px"><span style="display: flex; flex-direction: column"><span style="font-weight: 500">Card</span><span style="font-size: 12px; color: #5B5E63">21:14</span></span><span style="font-weight: 700">€20.00</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid #ECEAE4; font-size: 14px"><span style="display: flex; flex-direction: column"><span style="font-weight: 500">Cash</span><span style="font-size: 12px; color: #5B5E63">21:16</span></span><span style="font-weight: 700">€10.00</span></div>
+</div>
+</section>
+
+
+<section aria-label="Guests" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-size: 15px; font-weight: 700">Guests</h3>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px; background: #F5F4F0">
+<span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #3E4146"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="6" r="3"></circle><path d="M6.5 21v-5.5a5.5 5.5 0 0 1 11 0V21"></path></svg>Adults</span>
+<div style="display: flex; align-items: center; justify-content: space-between">
+<button aria-label="One less adult" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; font-weight: 700">4</span>
+<button aria-label="One more adult" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px; background: #F5F4F0">
+<span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #3E4146"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="11" r="2.5"></circle><path d="M8.5 21v-3.5a3.5 3.5 0 0 1 7 0V21"></path></svg>Children</span>
+<div style="display: flex; align-items: center; justify-content: space-between">
+<button aria-label="One less child" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; font-weight: 700">2</span>
+<button aria-label="One more child" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+</div>
+</div>
+</div>
+</section>
+</div>
+
+
+</aside>
+
+<sc-if value="{{ showMove }}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 16px; box-sizing: border-box">
+<div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(23, 25, 28, 0.5)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="mv-title" style="position: relative; width: 100%; max-width: 560px; background: #FFFFFF; border-radius: 20px; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<sc-if value="{{ movePicking }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h2 id="mv-title" style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700">Move Table 7 to…</h2>
+<span style="font-size: 14px; color: #3E4146">4 adults · 2 children. The order, held items and payments move with them.</span>
+</div>
+<button onClick="{{ closeMove }}" aria-label="Close without moving" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: #F0EEE8; color: #17191C; display: flex; align-items: center; justify-content: center; flex: none">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+</button>
+</div>
+<fieldset style="border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+<legend style="padding: 0 0 10px; font-size: 15px; font-weight: 700">Free tables · 6</legend>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px">
+<sc-for list="{{ moveTables }}" as="t" hint-placeholder-count="6">
+<button onClick="{{ t.pick }}" aria-pressed="{{t.pressed}}" aria-label="Table {{t.id}}, free" style="min-height: 84px; border-radius: 14px; border: {{t.border}}; background: {{t.bg}}; color: #17191C; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 12px; box-sizing: border-box">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700; line-height: 1">{{t.id}}</span>
+<span style="font-size: 12px; font-weight: 700; color: {{t.subColor}}">{{t.sub}}</span>
+</button>
+</sc-for>
+</div>
+</fieldset>
+<button onClick="{{ doMove }}" disabled="{{ noPick }}" style="height: 56px; border-radius: 14px; border: none; background: {{mvBtnBg}}; color: {{mvBtnFg}}; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h14M13 6l6 6-6 6"></path></svg>{{mvBtnLabel}}</button>
+</div>
+</sc-if>
+<sc-if value="{{ moveDone }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 12px 0 4px; text-align: center">
+<div style="width: 72px; height: 72px; border-radius: 36px; background: {{accent}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+</div>
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700">Moved to Table {{picked}}</h2>
+<p style="margin: 0; font-size: 15px; color: #3E4146">Everything from Table 7 is now on Table {{picked}}. Table 7 is free again.</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%">
+<button onClick="{{ undoMove }}" style="height: 52px; border-radius: 14px; border: 1.5px solid #17191C; background: #FFFFFF; color: #17191C; font-size: 15px; font-weight: 700">Undo</button>
+<button onClick="{{ closeMove }}" style="height: 52px; border-radius: 14px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 15px; font-weight: 700">Done</button>
+</div>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1E6B4E","options":["#1E6B4E","#1F4E8C","#9C3D24","#17191C"]},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.held = [{ id: 'cake', qty: 2, name: 'Cake of the day' }, { id: 'ice', qty: 2, name: 'Ice cream, two scoops' }];
+    this.state = { showMove: false, picked: null, moved: false, fired: {}, last: [], toast: '' };
+  }
+  fireIds(ids) {
+    const f = Object.assign({}, this.state.fired);
+    const now = ids.filter((id) => !f[id]);
+    if (!now.length) { return; }
+    now.forEach((id) => { f[id] = true; });
+    const names = this.held.filter((h) => now.indexOf(h.id) >= 0).map((h) => h.qty + '× ' + h.name).join(', ');
+    this.setState({ fired: f, last: now, toast: 'Fired 21:20 · ' + names + ' sent to the kitchen' });
+  }
+  undoFire() {
+    const f = Object.assign({}, this.state.fired);
+    this.state.last.forEach((id) => { delete f[id]; });
+    this.setState({ fired: f, last: [], toast: '' });
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#1E6B4E';
+    const look = {
+      free: { label: 'Free', bg: '#FFFFFF', fg: '#17191C', bd: '#D9D7D0' },
+      seated: { label: 'Seated', bg: '#F2C46B', fg: '#1A1205', bd: '#F2C46B' },
+      ordered: { label: 'Ordered', bg: accent, fg: '#FFFFFF', bd: accent },
+      attention: { label: 'Needs attention', bg: '#B4412C', fg: '#FFFFFF', bd: '#B4412C' }
+    };
+    // [table, status, seats, adults, children, sub line, order total, paid so far]
+    const data = [
+      [1, 'free', 4, 0, 0, 'Tap to seat', 0, 0], [2, 'seated', 2, 2, 0, '5 min ago', 0, 0], [3, 'ordered', 4, 2, 2, 'Total €38.50', 38.5, 0],
+      [4, 'free', 4, 0, 0, 'Tap to seat', 0, 0], [5, 'seated', 4, 2, 1, '12 min ago', 0, 0], [6, 'free', 2, 0, 0, 'Tap to seat', 0, 0],
+      [7, 'ordered', 6, 4, 2, 'Total €84.00', 84, 30], [8, 'attention', 2, 2, 0, 'Wants the bill', 46, 0], [9, 'seated', 4, 3, 1, 'Just now', 0, 0],
+      [10, 'free', 6, 0, 0, 'Tap to seat', 0, 0], [11, 'free', 2, 0, 0, 'Tap to seat', 0, 0], [12, 'free', 8, 0, 0, 'Tap to seat', 0, 0]
+    ];
+    const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+    const fmt = (n) => '€' + n.toFixed(2);
+    const fired = this.state.fired;
+    const remaining = this.held.filter((h) => !fired[h.id]);
+    let heldN = 0, firedN = 0;
+    this.held.forEach((h) => { if (fired[h.id]) { firedN += h.qty; } else { heldN += h.qty; } });
+    const pills = {
+      held: { status: 'On hold', pillBg: '#F1EDF9', pillFg: '#4A3478' },
+      served: { status: 'Served', pillBg: '#E8F0EC', pillFg: '#14503A' },
+      kitchen: { status: 'In kitchen', pillBg: '#FCEFD9', pillFg: '#6E4206' },
+      cancelled: { status: 'Cancelled · Took too long · Maria 20:40', pillBg: '#F6E3DF', pillFg: '#7E2A1B' }
+    };
+    const mk = (qty, name, price, st0, id) => {
+      const st = st0 === 'held' && fired[id] ? 'kitchen' : st0;
+      const off = st === 'cancelled';
+      return Object.assign({ qty: qty, name: name, lineText: fmt(qty * price), editable: !off, locked: off, held: st === 'held', fire: () => this.fireIds([id]), strike: off ? 'line-through' : 'none', nameColor: off ? '#5B5E63' : '#17191C' }, pills[st]);
+    };
+    const rounds = [
+      { title: 'Round 1', time: 'Sent 20:12 · Maria', items: [
+        mk(2, 'Bread & dips', 4.5, 'served'), mk(1, 'Garden salad', 7.5, 'served'), mk(2, 'Grilled chicken', 13, 'served'),
+        mk(1, 'Beef burger', 12.5, 'served'), mk(1, 'Fried calamari', 9.5, 'cancelled')
+      ] },
+      { title: 'Round 2', time: 'Sent 20:48 · Maria', items: [
+        mk(2, 'House wine', 4.5, 'served'), mk(1, 'Water 1L', 2, 'served'), mk(2, 'Cake of the day', 5, 'held', 'cake'), mk(2, 'Ice cream, two scoops', 4, 'held', 'ice')
+      ] }
+    ];
+    return {
+      accent: accent,
+      hasHeld: heldN > 0,
+      heldTitle: heldN + ' items on hold',
+      heldList: remaining.map((h) => h.qty + '× ' + h.name).join(' · ') + ' · since 20:48',
+      fireAll: () => this.fireIds(remaining.map((h) => h.id)),
+      hasToast: !!this.state.toast, toast: this.state.toast, undo: () => this.undoFire(),
+      chipText: heldN > 0 ? heldN + ' items on hold' : firedN + ' items in kitchen',
+      chipBg: heldN > 0 ? '#F1EDF9' : '#FCEFD9', chipFg: heldN > 0 ? '#4A3478' : '#6E4206',
+      showMove: !!this.state.showMove, movePicking: !this.state.moved, moveDone: !!this.state.moved, picked: this.state.picked,
+      moveTables: [1, 4, 6, 10, 11, 12].map((id) => { const on = this.state.picked === id; return { id: id, pressed: on ? 'true' : 'false', sub: on ? 'Selected' : 'Free', subColor: on ? accent : '#5B5E63', bg: on ? '#EEF4F1' : '#FFFFFF', border: on ? '2px solid ' + accent : '1px solid #D9D7D0', pick: () => this.setState({ picked: id }) }; }),
+      noPick: this.state.picked == null, mvBtnBg: this.state.picked == null ? '#E3E1DA' : accent, mvBtnFg: this.state.picked == null ? '#5B5E63' : '#FFFFFF',
+      mvBtnLabel: this.state.picked == null ? 'Pick a free table' : 'Move to Table ' + this.state.picked,
+      openMove: () => this.setState({ showMove: true }), closeMove: () => this.setState({ showMove: false }),
+      doMove: () => this.setState({ moved: true }), undoMove: () => this.setState({ moved: false, picked: null }),
+      tableName: this.state.moved && this.state.picked != null ? 'Table ' + this.state.picked : 'Table 7',
+      rounds: rounds,
+      tables: data.map((d) => {
+        const l = look[d[1]];
+        const occupied = d[1] !== 'free';
+        const partial = d[7] > 0 && d[7] < d[6];
+        const ring = d[0] === 7 ? '3px solid #17191C' : '1px solid ' + l.bd;
+        let aria = 'Table ' + d[0] + ', ' + l.label + (occupied ? ', ' + plural(d[3], 'adult', 'adults') + ', ' + plural(d[4], 'child', 'children') : '');
+        if (partial) { aria += ', total ' + fmt(d[6]) + ', paid ' + fmt(d[7]); }
+        const held = d[0] === 7 ? 4 : 0;
+        if (held) { aria += ', ' + held + ' items on hold'; }
+        return Object.assign({ id: d[0], seats: d[2] + ' seats', adultsText: String(d[3]), kidsText: String(d[4]), occupied: occupied, sub: d[5], ring: ring, aria: aria, held: held > 0, heldText: held + ' on hold', partial: partial, notPartial: !partial, totalText: fmt(d[6]), paidText: fmt(d[7]), pct: d[6] ? Math.round(d[7] / d[6] * 100) + '%' : '0%' }, l);
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

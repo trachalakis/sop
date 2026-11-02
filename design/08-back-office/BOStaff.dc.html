@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Back office — Staff</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&amp;family=DM+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E6B4E}a:hover{color:#14503A}
+button,input,select{font-family:inherit}
+button{cursor:pointer}
+input,select{font-size:14px;color:#17191C}
+</style>
+</helmet>
+<div style="min-height: 820px; display: flex; flex-wrap: wrap; background: #F5F4F0; color: #17191C; font-family: 'DM Sans', system-ui, sans-serif">
+
+<nav aria-label="Back office" style="flex: 1 1 200px; max-width: 100%; box-sizing: border-box; padding: 24px 14px; background: #17191C; color: #F2F1EC; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 10px">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 19px; font-weight: 700">[RESTAURANT NAME]</span>
+<span style="font-size: 12px; color: #A3A6AB; text-transform: uppercase; letter-spacing: 0.6px">Back office</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<a href="BOMenu.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6"></path></svg>Menus</a>
+<a href="BORecipes.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 0 1 16 0v1H4z"></path><path d="M3 12h18v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 3v2M8 20h8"></path></svg>Recipes</a>
+<a href="BOSupplies.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4M12 11v10"></path></svg>Supplies</a>
+<a href="BOTables.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>Floor &amp; tables</a>
+<a href="#" aria-current="page" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; background: #2C2F33; color: #FFFFFF; font-weight: 700; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Staff</a>
+<a href="BOPrinters.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5"></path><rect x="3" y="8" width="18" height="9" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg>Printers</a>
+<a href="BOPrintQueue.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"></path><path d="M3 13l9 5 9-5"></path></svg>Print queue</a>
+<a href="BOReports.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"></path></svg>Reports</a>
+<a href="BOLanguages.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"></path></svg>Languages</a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg>Settings</a>
+</div>
+<div style="margin-top: auto; padding: 0 10px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 700">[OWNER NAME]</span><span style="font-size: 12px; color: #A3A6AB">Owner · signed in</span></div>
+</nav>
+
+<main style="flex: 999 1 720px; min-width: 0; display: flex; flex-direction: column; position: relative; overflow: hidden">
+<div style="padding: 22px 28px 0; background: #FFFFFF; border-bottom: 1px solid #E3E1DA; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700">Staff</h1>
+<span style="font-size: 13px; color: #5B5E63">{{summary}}</span>
+</div>
+<button onClick="{{ addPerson }}" style="margin-left: auto; height: 40px; padding: 0 14px; border-radius: 12px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 13px; font-weight: 700">+ Add person</button>
+</div>
+<div role="tablist" aria-label="Staff sections" style="display: flex; gap: 4px">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="2">
+<button role="tab" aria-selected="{{t.sel}}" onClick="{{ t.pick }}" style="min-height: 44px; padding: 0 14px; border: none; border-bottom: 3px solid {{t.line}}; background: transparent; color: {{t.fg}}; font-size: 15px; font-weight: 700">{{t.name}}</button>
+</sc-for>
+</div>
+</div>
+
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 20px 28px 28px; display: flex; flex-direction: column; gap: 16px">
+
+<sc-if value="{{ isPeople }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center">
+<sc-for list="{{ filters }}" as="f" hint-placeholder-count="5"><button onClick="{{ f.pick }}" aria-pressed="{{f.pressed}}" style="min-height: 34px; padding: 0 12px; border-radius: 17px; border: 1.5px solid {{f.bd}}; background: {{f.bg}}; color: {{f.fg}}; font-size: 13px; font-weight: 700">{{f.name}}</button></sc-for>
+<span style="margin-left: auto; font-size: 13px; color: #5B5E63">Everyone signs in with email + password · the PIN unlocks the device and approves actions</span>
+</div>
+
+<section aria-label="People" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; display: flex; flex-direction: column; overflow: hidden">
+<div style="display: grid; grid-template-columns: 1.6fr 1fr 90px 1.4fr 1fr 110px 70px; gap: 10px; padding: 12px 16px; font-size: 11px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.4px; border-bottom: 1px solid #ECEAE4"><span>Name</span><span>Role</span><span>PIN</span><span>Areas</span><span>Last active</span><span>Status</span><span></span></div>
+<sc-if value="{{ listEmpty }}" hint-placeholder-val="{{ false }}"><div style="padding: 28px 16px; font-size: 14px; color: #5B5E63; text-align: center">Nobody matches this filter.</div></sc-if>
+<sc-for list="{{ rows }}" as="p" hint-placeholder-count="7">
+<div onClick="{{ p.open }}" style="display: grid; grid-template-columns: 1.6fr 1fr 90px 1.4fr 1fr 110px 70px; gap: 10px; padding: 10px 16px; align-items: center; border-bottom: 1px solid #ECEAE4; font-size: 14px; cursor: pointer; opacity: {{p.op}}">
+<span style="display: flex; align-items: center; gap: 10px"><span style="width: 34px; height: 34px; border-radius: 17px; background: {{p.avBg}}; color: #FFFFFF; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none">{{p.initials}}</span><span style="display: flex; flex-direction: column"><span style="font-weight: 700">{{p.name}}</span><span style="font-size: 12px; color: #5B5E63">{{p.sub}}</span></span></span>
+<span><span style="height: 24px; padding: 0 9px; border-radius: 12px; background: {{p.roleBg}}; color: {{p.roleFg}}; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center">{{p.role}}</span></span>
+<span style="font-family: 'DM Mono', monospace; font-size: 14px; letter-spacing: 2px; color: #3E4146">{{p.pin}}</span>
+<span style="display: flex; gap: 4px; flex-wrap: wrap"><sc-for list="{{ p.areas }}" as="a" hint-placeholder-count="2"><span style="height: 22px; padding: 0 8px; border-radius: 11px; background: #F0EEE8; color: #3E4146; font-size: 12px; font-weight: 500; display: inline-flex; align-items: center">{{a.name}}</span></sc-for></span>
+<span style="font-size: 13px; color: {{p.lastFg}}">{{p.last}}</span>
+<span style="display: flex; align-items: center; gap: 6px; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 4px; background: {{p.dot}}; flex: none"></span>{{p.status}}</span>
+<span style="text-align: right"><button onClick="{{ p.open }}" style="height: 32px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700">Edit</button></span>
+</div>
+</sc-for>
+</section>
+</sc-if>
+
+<sc-if value="{{ isRoles }}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start">
+<section aria-label="Permissions by role" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; display: flex; flex-direction: column; overflow: hidden">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, 120px); gap: 8px; padding: 12px 16px; border-bottom: 1px solid #ECEAE4; align-items: end">
+<span style="font-size: 11px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.4px">What they can do</span>
+<sc-for list="{{ roleHeads }}" as="r" hint-placeholder-count="4"><span style="display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center"><span style="font-size: 14px; font-weight: 700">{{r.name}}</span><span style="font-size: 11px; color: #5B5E63">{{r.count}}</span></span></sc-for>
+</div>
+<sc-for list="{{ permGroups }}" as="g" hint-placeholder-count="3">
+<div style="padding: 12px 16px 4px; font-size: 12px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.4px; background: #FBFAF7">{{g.name}}</div>
+<sc-for list="{{ g.perms }}" as="p" hint-placeholder-count="4">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, 120px); gap: 8px; padding: 9px 16px; border-top: 1px solid #ECEAE4; align-items: center">
+<span style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 500">{{p.name}}</span><span style="font-size: 12px; color: #5B5E63">{{p.desc}}</span></span>
+<sc-for list="{{ p.cells }}" as="c" hint-placeholder-count="4">
+<span style="display: flex; justify-content: center"><button onClick="{{ c.toggle }}" role="switch" aria-checked="{{c.on}}" aria-label="{{c.aria}}" disabled="{{c.disabled}}" style="width: 36px; height: 22px; border-radius: 11px; border: none; background: {{c.bg}}; position: relative; padding: 0; cursor: {{c.cursor}}; opacity: {{c.op}}"><span style="position: absolute; top: 3px; left: {{c.left}}; width: 16px; height: 16px; border-radius: 8px; background: #FFFFFF"></span></button></span>
+</sc-for>
+</div>
+</sc-for>
+</sc-for>
+</section>
+
+<aside style="display: flex; flex-direction: column; gap: 16px">
+<section style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: #3E4146">
+<h2 style="margin: 0; font-size: 16px; font-weight: 700; color: #17191C">How roles work</h2>
+<span>The app is a set of mini apps — Orders, Reservations, Shopping, Kitchen &amp; bar tickets, Take-away, Delivery, Back office, My hours, My orders. A role decides which ones appear on the home screen after sign-in, and what the person can do inside them.</span>
+<span>Everyone gets the permissions of their role. The owner can do everything and can’t be restricted.</span>
+<span>Sign-in is email + password on every device; managers and the owner also confirm a code by email on a new device. The 4-digit PIN only unlocks an already signed-in device and approves blocked actions.</span>
+<span>Changes apply the next time the person signs in to the app.</span>
+<span>Anything a waiter can’t do shows as a locked button in the app — a manager can unlock it on the spot by entering their PIN.</span>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 700">Manager PIN override</h2>
+<button onClick="{{ toggleOverride }}" role="switch" aria-checked="{{overrideOn}}" style="display: flex; align-items: center; gap: 10px; border: none; background: #F5F4F0; border-radius: 12px; padding: 10px 12px; color: #17191C; font-size: 14px; text-align: left"><span style="width: 36px; height: 22px; border-radius: 11px; background: {{overrideBg}}; position: relative; flex: none"><span style="position: absolute; top: 3px; left: {{overrideLeft}}; width: 16px; height: 16px; border-radius: 8px; background: #FFFFFF"></span></span><span style="display: flex; flex-direction: column"><span style="font-weight: 700">{{overrideTitle}}</span><span style="font-size: 12px; color: #5B5E63">Lets a manager approve a blocked action on a waiter’s device without switching users</span></span></button>
+</section>
+</aside>
+</div>
+</sc-if>
+</div>
+
+<sc-if value="{{ drawerOpen }}" hint-placeholder-val="{{ false }}">
+<div onClick="{{ closeDrawer }}" style="position: absolute; inset: 0; background: rgba(23,25,28,0.35)"></div>
+<aside role="dialog" aria-label="Edit person" style="position: absolute; top: 0; right: 0; bottom: 0; width: 400px; max-width: 100%; background: #FFFFFF; box-shadow: -12px 0 32px rgba(0,0,0,0.15); display: flex; flex-direction: column">
+<div style="padding: 20px 22px 14px; border-bottom: 1px solid #ECEAE4; display: flex; align-items: center; gap: 12px">
+<span style="width: 44px; height: 44px; border-radius: 22px; background: {{dAvBg}}; color: #FFFFFF; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none">{{dInitials}}</span>
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{dTitle}}</h2><span style="font-size: 12px; color: #5B5E63">{{dSub}}</span></div>
+<button onClick="{{ closeDrawer }}" aria-label="Close" style="margin-left: auto; width: 36px; height: 36px; border-radius: 18px; border: none; background: #F0EEE8; color: #17191C; font-size: 18px; flex: none">×</button>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 18px 22px; display: flex; flex-direction: column; gap: 16px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #3E4146">Name
+<input value="{{dName}}" onChange="{{ dSetName }}" placeholder="First name, or name and initial" style="height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; font-weight: 700">
+</label>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #3E4146">Role
+<div role="radiogroup" aria-label="Role" style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px">
+<sc-for list="{{ dRoles }}" as="r" hint-placeholder-count="4">
+<button role="radio" aria-checked="{{r.on}}" onClick="{{ r.pick }}" disabled="{{r.disabled}}" style="display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid {{r.bd}}; background: {{r.bg}}; color: #17191C; text-align: left; opacity: {{r.op}}"><span style="font-size: 14px; font-weight: 700">{{r.name}}</span><span style="font-size: 11px; color: #5B5E63; font-weight: 400">{{r.desc}}</span></button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #3E4146">Approval PIN <span style="font-weight: 400; color: #5B5E63">— unlocks a signed-in device and approves actions; it does not sign in</span>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #F5F4F0">
+<span style="font-family: 'DM Mono', monospace; font-size: 22px; letter-spacing: 6px; color: #17191C">{{dPin}}</span>
+<span style="margin-left: auto; display: flex; gap: 6px"><sc-if value="{{ dHasEmail }}" hint-placeholder-val="{{ true }}"><button onClick="{{ dEmailPin }}" style="height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700">Email PIN</button></sc-if><button onClick="{{ dNewPin }}" style="height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700">New PIN</button></span>
+</div>
+<span style="font-size: 12px; color: #5B5E63; font-weight: 400">{{dPinNote}}</span>
+</div>
+<sc-if value="{{ dShowsAreas }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #3E4146">Areas they usually work <span style="font-weight: 400; color: #5B5E63">— their tables are listed first in the app</span>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{ dAreas }}" as="a" hint-placeholder-count="3"><button onClick="{{ a.toggle }}" aria-pressed="{{a.on}}" style="min-height: 34px; padding: 0 12px; border-radius: 17px; border: 1.5px solid {{a.bd}}; background: {{a.bg}}; color: {{a.fg}}; font-size: 13px; font-weight: 700">{{a.name}}</button></sc-for>
+</div>
+</div>
+</sc-if>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #3E4146">Email
+<input type="email" value="{{dEmail}}" onChange="{{ dSetEmail }}" placeholder="name@example.com" style="height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF">
+<span style="font-size: 12px; color: #5B5E63; font-weight: 400">{{dEmailNote}}</span>
+</label>
+<sc-if value="{{ dBackOffice }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid #E3E1DA">
+<div style="display: flex; align-items: center; gap: 8px"><span style="font-size: 13px; font-weight: 700">Account</span><span style="height: 22px; padding: 0 8px; border-radius: 11px; background: {{dInvBg}}; color: {{dInvFg}}; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center">{{dInvLabel}}</span></div>
+<span style="font-size: 12px; color: #5B5E63">{{dInvText}}</span>
+<sc-if value="{{ dInvHasAction }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; gap: 6px"><button onClick="{{ dInvAction }}" disabled="{{dInvDisabled}}" style="height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700; opacity: {{dInvOp}}">{{dInvButton}}</button></div>
+</sc-if>
+</div>
+</sc-if>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #3E4146">Phone <span style="font-weight: 400; color: #5B5E63">(optional)</span>
+<input value="{{dPhone}}" onChange="{{ dSetPhone }}" placeholder="69…" style="height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF">
+</label>
+<sc-if value="{{ dCanDeactivate }}" hint-placeholder-val="{{ true }}">
+<button onClick="{{ dToggleActive }}" role="switch" aria-checked="{{dActive}}" style="display: flex; align-items: center; gap: 10px; border: none; background: #F5F4F0; border-radius: 12px; padding: 10px 12px; color: #17191C; font-size: 14px; text-align: left"><span style="width: 36px; height: 22px; border-radius: 11px; background: {{dSwBg}}; position: relative; flex: none"><span style="position: absolute; top: 3px; left: {{dSwLeft}}; width: 16px; height: 16px; border-radius: 8px; background: #FFFFFF"></span></span><span style="display: flex; flex-direction: column"><span style="font-weight: 700">{{dActiveTitle}}</span><span style="font-size: 12px; color: #5B5E63">Inactive people can’t sign in but keep their history in reports — handy for seasonal staff</span></span></button>
+</sc-if>
+<sc-if value="{{ dIsOwner }}" hint-placeholder-val="{{ false }}">
+<span style="padding: 10px 12px; border-radius: 12px; background: #FCEFD9; color: #6E4206; font-size: 13px">The owner account can’t be deactivated or deleted. Change the owner in Settings.</span>
+</sc-if>
+</div>
+<sc-if value="{{ dToast }}" hint-placeholder-val="{{ false }}"><div role="status" style="margin: 0 22px 10px; padding: 10px 12px; border-radius: 12px; background: #17191C; color: #FFFFFF; font-size: 13px; font-weight: 500">{{dToastText}}</div></sc-if>
+<div style="padding: 14px 22px; border-top: 1px solid #ECEAE4; display: flex; align-items: center; gap: 8px">
+<sc-if value="{{ dCanDeactivate }}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{ dConfirmDel }}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 13px; color: #7E2A1B; font-weight: 700">Delete {{dName}}? Their sales stay in reports as “former staff”.</span>
+<button onClick="{{ dCancelDel }}" style="margin-left: auto; height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700">Keep</button>
+<button onClick="{{ dDoDel }}" style="height: 38px; padding: 0 12px; border-radius: 10px; border: none; background: #B4412C; color: #FFFFFF; font-size: 13px; font-weight: 700">Delete</button>
+</sc-if>
+<sc-if value="{{ dNotConfirmDel }}" hint-placeholder-val="{{ true }}">
+<button onClick="{{ dAskDel }}" style="height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #B4412C; font-size: 13px; font-weight: 700">Delete</button>
+<button onClick="{{ closeDrawer }}" style="margin-left: auto; height: 38px; padding: 0 16px; border-radius: 10px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 13px; font-weight: 700">Done</button>
+</sc-if>
+</sc-if>
+<sc-if value="{{ dIsOwner }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ closeDrawer }}" style="margin-left: auto; height: 38px; padding: 0 16px; border-radius: 10px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 13px; font-weight: 700">Done</button>
+</sc-if>
+</div>
+</aside>
+</sc-if>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1E6B4E","options":["#1E6B4E","#1F4E8C","#9C3D24","#17191C"]},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.roles = [
+      { id: 'owner', name: 'Owner', desc: 'Everything, always', bg: '#17191C', fg: '#FFFFFF' },
+      { id: 'manager', name: 'Manager', desc: 'Runs the floor, sees reports', bg: '#E5ECF6', fg: '#1F3E66' },
+      { id: 'waiter', name: 'Waiter', desc: 'Takes orders and payments', bg: '#E8F0EC', fg: '#14503A' },
+      { id: 'bar', name: 'Bar / kitchen', desc: 'Sees tickets, no tables', bg: '#FCEFD9', fg: '#6E4206' }
+    ];
+    this.areas = ['Indoor', 'Terrace', 'Beach'];
+    this.people = [
+      { id: 1, name: 'Giorgos', role: 'owner', pin: '1907', areas: [], phone: '', email: 'giorgos@example.com', invite: 'accepted', active: true, last: 'Now · back office', online: true },
+      { id: 2, name: 'Katerina', role: 'manager', pin: '4420', areas: ['Indoor', 'Terrace'], phone: '694 000 0001', email: 'katerina@example.com', invite: 'pending', active: true, last: 'Now · tablet', online: true },
+      { id: 3, name: 'Maria', role: 'waiter', pin: '2231', areas: ['Indoor'], phone: '694 000 0002', email: 'maria.k@example.com', invite: 'accepted', active: true, last: 'Now · phone', online: true },
+      { id: 4, name: 'Nikos', role: 'waiter', pin: '8814', areas: ['Terrace'], phone: '694 000 0003', email: 'nikos@example.com', invite: 'accepted', active: true, last: 'Now · phone', online: true },
+      { id: 5, name: 'Eleni', role: 'waiter', pin: '5062', areas: ['Beach', 'Terrace'], phone: '', email: 'eleni@example.com', invite: 'accepted', active: true, last: '17:25 today', online: false },
+      { id: 6, name: 'Kostas', role: 'bar', pin: '7390', areas: [], phone: '', email: 'kostas@example.com', invite: 'accepted', active: true, last: 'Now · bar screen', online: true },
+      { id: 7, name: 'Dimitra', role: 'waiter', pin: '3178', areas: ['Beach'], phone: '', email: 'dimitra@example.com', invite: 'accepted', active: false, last: '28 Sep', online: false }
+    ];
+    this.permGroups = [
+      { name: 'Mini apps they can open', perms: [
+        ['app_orders', 'Orders', 'Tables, order taking, payments, bills', { manager: true, waiter: true, bar: false }],
+        ['app_res', 'Reservations', 'Bookings, the timeline by table and time', { manager: true, waiter: false, bar: false }],
+        ['app_takeaway', 'Take-away', 'Counter and phone orders for collection', { manager: true, waiter: true, bar: false }],
+        ['app_delivery', 'Delivery', 'Orders delivered to an address', { manager: true, waiter: true, bar: false }],
+        ['app_shop', 'Shopping', 'Shopping lists sent to suppliers', { manager: true, waiter: false, bar: true }],
+        ['app_tickets', 'Kitchen & bar tickets', 'The ticket screen behind the bar and pass', { manager: true, waiter: false, bar: true }],
+        ['app_office', 'Back office', 'Menus, floor, staff, printers, reports', { manager: true, waiter: false, bar: false }],
+        ['app_hours', 'My hours', 'Start and end a shift, see own hours and pay', { manager: true, waiter: true, bar: true }],
+        ['app_staffmenu', 'My orders', 'Order from the staff menu at staff prices', { manager: true, waiter: true, bar: true }]
+      ] },
+      { name: 'On the floor', perms: [
+        ['orders', 'Take orders and send to kitchen', 'Open tables, add items, fire held items', { manager: true, waiter: true, bar: false }],
+        ['cancel', 'Cancel or change items after sending', 'Always asks for a reason', { manager: true, waiter: true, bar: false }],
+        ['move', 'Move tables and items', 'Move a whole table or single items to another table', { manager: true, waiter: true, bar: false }]
+      ] },
+      { name: 'Money', perms: [
+        ['pay', 'Take payments and print bills', 'Cash, card, other · by guest or whole table', { manager: true, waiter: true, bar: false }],
+        ['closedue', 'Close a table with an amount still due', 'For walk-outs and comps — shows in reports', { manager: true, waiter: false, bar: false }],
+        ['refund', 'Undo a payment', 'Within the same day only', { manager: true, waiter: false, bar: false }],
+        ['drawer', 'Open the cash drawer without a sale', '', { manager: true, waiter: false, bar: false }]
+      ] },
+      { name: 'Back office', perms: [
+        ['reports', 'See reports', 'Including sales per waiter', { manager: true, waiter: false, bar: false }],
+        ['menus', 'Edit menus and prices', 'Also mark items out of stock', { manager: true, waiter: false, bar: false }],
+        ['stock', 'Mark items out of stock from the app', 'Without opening the back office', { manager: true, waiter: true, bar: true }],
+        ['staff', 'Manage staff and PINs', '', { manager: false, waiter: false, bar: false }]
+      ] }
+    ];
+    this.state = { tab: 'people', filter: 'all', open: null, confirmDel: false, override: true, toast: '' };
+  }
+  person(id) { return this.people.filter((p) => p.id === id)[0] || null; }
+  initials(n) { return (n || '?').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase(); }
+  avBg(role) { return { owner: '#17191C', manager: '#1F4E8C', waiter: '#1E6B4E', bar: '#C2641B' }[role] || '#5B5E63'; }
+  newPin() { let p; do { p = String(1000 + Math.floor(Math.random() * 9000)); } while (this.people.some((x) => x.pin === p)); return p; }
+  renderVals() {
+    const s = this.state, accent = this.props.accent ?? '#1E6B4E';
+    const roleOf = (id) => this.roles.filter((r) => r.id === id)[0];
+    const active = this.people.filter((p) => p.active);
+    const filtered = this.people.filter((p) => s.filter === 'all' ? p.active : (s.filter === 'inactive' ? !p.active : (p.active && p.role === s.filter)));
+    const rows = filtered.map((p) => { const r = roleOf(p.role); return { name: p.name, sub: p.email || p.phone || 'No contact details', initials: this.initials(p.name), avBg: this.avBg(p.role), role: r.name, roleBg: r.bg, roleFg: r.fg, pin: '••' + p.pin.slice(2), areas: (p.areas.length ? p.areas : [p.role === 'bar' ? 'Bar' : 'Any']).map((a) => ({ name: a })), last: p.last, lastFg: p.online ? '#14503A' : '#5B5E63', status: !p.active ? 'Inactive' : (p.invite !== 'accepted' ? (p.invite === 'pending' ? 'Invite pending' : 'Not invited') : (p.online ? 'Signed in' : 'Active')), dot: !p.active ? '#B4412C' : (p.invite !== 'accepted' ? '#F2C46B' : (p.online ? '#1E6B4E' : '#C9CBCE')), op: p.active ? '1' : '0.6', open: (e) => { if (e && e.stopPropagation) e.stopPropagation(); this.setState({ open: p.id, confirmDel: false, toast: '' }); } }; });
+    const d = s.open === null ? null : this.person(s.open);
+    const dRole = d ? roleOf(d.role) : null;
+    const counts = {}; active.forEach((p) => { counts[p.role] = (counts[p.role] || 0) + 1; });
+    const permGroups = this.permGroups.map((g) => ({ name: g.name, perms: g.perms.map((p) => ({ name: p[1], desc: p[2], cells: this.roles.map((r) => { const locked = r.id === 'owner'; const on = locked ? true : !!p[3][r.id]; return { on: on ? 'true' : 'false', aria: p[1] + ' — ' + r.name, disabled: locked ? 'disabled' : '', cursor: locked ? 'not-allowed' : 'pointer', op: locked ? '0.55' : '1', bg: on ? accent : '#C9CBCE', left: on ? '17px' : '3px', toggle: () => { if (!locked) { p[3][r.id] = !on; this.setState({}); } } }; }) })) }));
+    return {
+      accent: accent,
+      summary: active.length + ' active · ' + active.filter((p) => p.online).length + ' signed in now · ' + this.people.filter((p) => !p.active).length + ' inactive',
+      tabs: [['people', 'People'], ['roles', 'Roles & permissions']].map((t) => { const on = s.tab === t[0]; return { name: t[1], sel: on ? 'true' : 'false', line: on ? '#17191C' : 'transparent', fg: on ? '#17191C' : '#5B5E63', pick: () => this.setState({ tab: t[0] }) }; }),
+      isPeople: s.tab === 'people', isRoles: s.tab === 'roles',
+      filters: [['all', 'All active'], ['manager', 'Managers'], ['waiter', 'Waiters'], ['bar', 'Bar / kitchen'], ['inactive', 'Inactive']].map((f) => { const on = s.filter === f[0]; return { name: f[1], pressed: on ? 'true' : 'false', bd: on ? '#17191C' : '#D9D7D0', bg: on ? '#17191C' : '#FFFFFF', fg: on ? '#FFFFFF' : '#17191C', pick: () => this.setState({ filter: f[0] }) }; }),
+      rows: rows, listEmpty: rows.length === 0,
+      addPerson: () => { const id = Date.now(); this.people.push({ id: id, name: '', role: 'waiter', pin: this.newPin(), areas: [], phone: '', email: '', active: true, last: 'Never', online: false }); this.setState({ open: id, confirmDel: false, tab: 'people', filter: 'all' }); },
+      roleHeads: this.roles.map((r) => ({ name: r.name, count: (counts[r.id] || 0) + (counts[r.id] === 1 ? ' person' : ' people') })),
+      permGroups: permGroups,
+      overrideOn: s.override ? 'true' : 'false', overrideBg: s.override ? accent : '#C9CBCE', overrideLeft: s.override ? '17px' : '3px', overrideTitle: s.override ? 'On' : 'Off', toggleOverride: () => this.setState({ override: !s.override }),
+      drawerOpen: !!d, closeDrawer: () => { if (d && !d.name.trim()) this.people.splice(this.people.indexOf(d), 1); this.setState({ open: null, confirmDel: false, toast: '' }); },
+      dTitle: d ? (d.name.trim() || 'New person') : '', dSub: d ? (dRole.name + ' · ' + (d.last === 'Never' ? 'has never signed in' : 'last active ' + d.last.toLowerCase())) : '', dInitials: d ? (d.name.trim() ? this.initials(d.name) : '?') : '', dAvBg: d ? this.avBg(d.role) : '#5B5E63',
+      dName: d ? d.name : '', dSetName: (e) => { if (d) { d.name = e.target.value; this.setState({}); } }, dEmail: d ? d.email : '', dSetEmail: (e) => { if (d) { d.email = e.target.value; this.setState({}); } }, dEmailNote: 'This is their username. Managers and the owner also confirm a code sent here on new devices.', dHasEmail: !!(d && d.email.trim()), dEmailPin: () => { if (d) this.setState({ toast: 'Approval PIN sent to ' + d.email }); },
+      dBackOffice: !!d,
+      dInvLabel: !d ? '' : (d.role === 'owner' ? 'Owner' : (d.invite === 'accepted' ? 'Has access' : (d.invite === 'pending' ? 'Invite pending' : 'Not invited'))),
+      dInvBg: !d ? '' : (d.invite === 'accepted' || d.role === 'owner' ? '#E8F0EC' : (d.invite === 'pending' ? '#FCEFD9' : '#F0EEE8')), dInvFg: !d ? '' : (d.invite === 'accepted' || d.role === 'owner' ? '#14503A' : (d.invite === 'pending' ? '#6E4206' : '#3E4146')),
+      dInvText: !d ? '' : (d.role === 'owner' ? 'Signs in with ' + d.email + '. Password changes are done from Settings.' : (d.invite === 'accepted' ? 'Signs in with ' + d.email + ' and their own password' + (d.role === 'manager' ? ' · code by email on new devices.' : '.') : (d.invite === 'pending' ? 'Invite emailed to ' + d.email + ' · not accepted yet. They set a password from the link.' : (d.email.trim() ? 'Send an invite so they can set a password and sign in.' : 'Add their email first, then send an invite.')))),
+      dInvHasAction: !!d && d.role !== 'owner', dInvDisabled: d && !d.email.trim() ? 'disabled' : '', dInvOp: d && !d.email.trim() ? '0.5' : '1',
+      dInvButton: !d ? '' : (d.invite === 'accepted' ? 'Send password reset' : (d.invite === 'pending' ? 'Resend invite' : 'Send invite')),
+      dInvAction: () => { if (!d || !d.email.trim()) return; if (d.invite === 'accepted') this.setState({ toast: 'Password reset link sent to ' + d.email }); else { d.invite = 'pending'; this.setState({ toast: 'Invite sent to ' + d.email }); } },
+      dToast: !!s.toast, dToastText: s.toast,
+      dPhone: d ? d.phone : '', dSetPhone: (e) => { if (d) { d.phone = e.target.value; this.setState({}); } },
+      dRoles: this.roles.map((r) => { const on = d && d.role === r.id; const locked = d && (d.role === 'owner' || r.id === 'owner'); return { name: r.name, desc: r.desc, on: on ? 'true' : 'false', bd: on ? accent : '#D9D7D0', bg: on ? '#F3F7F5' : '#FFFFFF', disabled: locked ? 'disabled' : '', op: locked && !on ? '0.45' : '1', pick: () => { if (d && !locked) { d.role = r.id; if (d.invite === undefined) d.invite = null; this.setState({ toast: '' }); } } }; }),
+      dPin: d ? d.pin : '', dNewPin: () => { if (d) { d.pin = this.newPin(); this.setState({}); } }, dPinNote: d && d.last === 'Never' ? 'Tell them this PIN — they type it on the app’s sign-in screen.' : 'A new PIN signs them out of every device immediately.',
+      dShowsAreas: d ? d.role !== 'bar' && d.role !== 'owner' : true, dAreas: this.areas.map((a) => { const on = d && d.areas.indexOf(a) >= 0; return { name: a, on: on ? 'true' : 'false', bd: on ? '#17191C' : '#D9D7D0', bg: on ? '#17191C' : '#FFFFFF', fg: on ? '#FFFFFF' : '#17191C', toggle: () => { if (!d) return; if (on) d.areas.splice(d.areas.indexOf(a), 1); else d.areas.push(a); this.setState({}); } }; }),
+      dIsOwner: d ? d.role === 'owner' : false, dCanDeactivate: d ? d.role !== 'owner' : true,
+      dActive: d && d.active ? 'true' : 'false', dActiveTitle: d && d.active ? 'Active — can sign in' : 'Inactive — can’t sign in', dSwBg: d && d.active ? accent : '#C9CBCE', dSwLeft: d && d.active ? '17px' : '3px', dToggleActive: () => { if (d) { d.active = !d.active; d.online = d.active && d.online; this.setState({}); } },
+      dConfirmDel: s.confirmDel, dNotConfirmDel: !s.confirmDel, dAskDel: () => this.setState({ confirmDel: true }), dCancelDel: () => this.setState({ confirmDel: false }),
+      dDoDel: () => { if (d) this.people.splice(this.people.indexOf(d), 1); this.setState({ open: null, confirmDel: false }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

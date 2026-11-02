@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Back office — Recipes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E6B4E}a:hover{color:#14503A}
+button,input,select,textarea{font-family:inherit}
+button{cursor:pointer}
+input,select,textarea{font-size:14px;color:#17191C}
+</style>
+</helmet>
+<div style="min-height: 820px; display: flex; flex-wrap: wrap; background: #F5F4F0; color: #17191C; font-family: 'DM Sans', system-ui, sans-serif">
+
+<nav aria-label="Back office" style="flex: 1 1 200px; max-width: 100%; box-sizing: border-box; padding: 24px 14px; background: #17191C; color: #F2F1EC; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 10px">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 19px; font-weight: 700">[RESTAURANT NAME]</span>
+<span style="font-size: 12px; color: #A3A6AB; text-transform: uppercase; letter-spacing: 0.6px">Back office</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<a href="BOMenu.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6"></path></svg>Menus</a>
+<a href="#" aria-current="page" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; background: #2C2F33; color: #FFFFFF; font-weight: 700; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 0 1 16 0v1H4z"></path><path d="M3 12h18v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 3v2M8 20h8"></path></svg>Recipes</a>
+<a href="BOSupplies.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4M12 11v10"></path></svg>Supplies</a>
+<a href="BOTables.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>Floor &amp; tables</a>
+<a href="BOStaff.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Staff</a>
+<a href="BOPrinters.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5"></path><rect x="3" y="8" width="18" height="9" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg>Printers</a>
+<a href="BOPrintQueue.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"></path><path d="M3 13l9 5 9-5"></path></svg>Print queue</a>
+<a href="BOReports.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"></path></svg>Reports</a>
+<a href="BOLanguages.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"></path></svg>Languages</a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg>Settings</a>
+</div>
+<div style="margin-top: auto; padding: 0 10px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 700">[OWNER NAME]</span><span style="font-size: 12px; color: #A3A6AB">Owner · signed in</span></div>
+</nav>
+
+<main style="flex: 999 1 720px; min-width: 0; display: flex; flex-direction: column; position: relative; overflow: hidden">
+<div style="padding: 22px 28px 18px; background: #FFFFFF; border-bottom: 1px solid #E3E1DA; display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700">Recipes</h1>
+<span style="font-size: 13px; color: #5B5E63">{{summary}}</span>
+</div>
+<div style="margin-left: auto; display: flex; gap: 8px">
+<button onClick="{{ newPrep }}" style="height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700">+ New preparation</button>
+<button onClick="{{ newDish }}" style="height: 40px; padding: 0 14px; border-radius: 12px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 13px; font-weight: 700">+ New dish recipe</button>
+</div>
+</div>
+
+<div style="flex: 1; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; padding: 20px 28px 28px; align-items: stretch">
+
+<aside aria-label="Recipes" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 10px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid #ECEAE4">
+<input value="{{q}}" onChange="{{ setQ }}" placeholder="Search recipes" style="height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF">
+<div style="display: flex; gap: 6px">
+<sc-for list="{{ filters }}" as="f" hint-placeholder-count="3"><button onClick="{{ f.pick }}" aria-pressed="{{f.on}}" style="flex: 1; height: 32px; border-radius: 16px; border: 1.5px solid {{f.bd}}; background: {{f.bg}}; color: {{f.fg}}; font-size: 12px; font-weight: 700">{{f.name}}</button></sc-for>
+</div>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 6px">
+<sc-for list="{{ list }}" as="r" hint-placeholder-count="8">
+<button onClick="{{ r.pick }}" aria-pressed="{{r.on}}" style="width: 100%; display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid {{r.bd}}; background: {{r.bg}}; color: #17191C; text-align: left; margin-bottom: 4px; box-sizing: border-box">
+<span style="display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%"><span style="font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{r.name}}</span><span style="font-size: 13px; font-weight: 700; white-space: nowrap">{{r.cost}}</span></span>
+<span style="display: flex; justify-content: space-between; gap: 8px; width: 100%; font-size: 12px; color: #5B5E63"><span>{{r.kind}} · {{r.yield}}</span><span style="color: {{r.warnFg}}">{{r.sub}}</span></span>
+</button>
+</sc-for>
+<sc-if value="{{ listEmpty }}" hint-placeholder-val="{{ false }}"><span style="display: block; padding: 24px 12px; text-align: center; font-size: 13px; color: #5B5E63">No recipes match.</span></sc-if>
+</div>
+<div style="padding: 10px 12px; border-top: 1px solid #ECEAE4; font-size: 12px; color: #5B5E63">{{unlinkedText}}</div>
+</aside>
+
+<sc-if value="{{ hasSel }}" hint-placeholder-val="{{ true }}">
+<section aria-label="Recipe" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; min-width: 0">
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 18px 22px; display: flex; flex-direction: column; gap: 16px">
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 10px; min-width: 0">
+<input value="{{rName}}" onChange="{{ setName }}" placeholder="Recipe name" aria-label="Recipe name" style="height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; font-family: 'Bricolage Grotesque', sans-serif; font-size: 20px; font-weight: 700">
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+<div role="radiogroup" aria-label="Type" style="display: flex; gap: 3px; padding: 3px; border-radius: 10px; background: #E9E7E0">
+<sc-for list="{{ kinds }}" as="k" hint-placeholder-count="2"><button role="radio" aria-checked="{{k.on}}" onClick="{{ k.pick }}" style="height: 32px; padding: 0 12px; border-radius: 8px; border: none; background: {{k.bg}}; color: #17191C; font-size: 13px; font-weight: 700; box-shadow: {{k.shadow}}">{{k.name}}</button></sc-for>
+</div>
+<span style="font-size: 13px; color: #5B5E63">makes</span>
+<input value="{{rYield}}" onChange="{{ setYield }}" inputmode="decimal" aria-label="Yield" style="width: 72px; height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; font-weight: 700; text-align: center; box-sizing: border-box">
+<sc-if value="{{ isDish }}" hint-placeholder-val="{{ true }}"><span style="font-size: 13px; color: #5B5E63">{{portionWord}}</span></sc-if>
+<sc-if value="{{ isPrep }}" hint-placeholder-val="{{ false }}"><select onChange="{{ setYieldUnit }}" aria-label="Yield unit" style="height: 36px; padding: 0 8px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF"><sc-for list="{{ yieldUnits }}" as="u" hint-placeholder-count="3"><option value="{{u.id}}" selected="{{u.sel}}">{{u.name}}</option></sc-for></select><span style="font-size: 13px; color: #5B5E63">per batch</span></sc-if>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 14px; background: #F5F4F0; min-width: 170px">
+<span style="font-size: 12px; color: #5B5E63">{{costLabel}}</span>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 26px; font-weight: 700; line-height: 1.1">{{costValue}}</span>
+<span style="font-size: 12px; color: #5B5E63">{{costSub}}</span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: grid; grid-template-columns: minmax(0, 1.6fr) 150px 90px 36px; gap: 10px; padding: 6px 0; font-size: 11px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.4px"><span>Ingredient</span><span>Quantity</span><span style="text-align: right">Cost</span><span></span></div>
+<sc-for list="{{ ings }}" as="i" hint-placeholder-count="6">
+<div style="display: grid; grid-template-columns: minmax(0, 1.6fr) 150px 90px 36px; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid #ECEAE4">
+<span style="display: flex; flex-direction: column; gap: 1px; min-width: 0"><span style="display: flex; align-items: center; gap: 6px"><span style="font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{i.name}}</span><sc-if value="{{ i.isPrep }}" hint-placeholder-val="{{ false }}"><span style="height: 18px; padding: 0 6px; border-radius: 9px; background: #F1EDF9; color: #4A3478; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; flex: none">PREP</span></sc-if></span><span style="font-size: 12px; color: {{i.subFg}}">{{i.sub}}</span></span>
+<span style="display: flex; align-items: center; height: 36px; border-radius: 10px; border: 1px solid #D9D7D0; overflow: hidden"><input value="{{i.qty}}" onChange="{{ i.setQty }}" inputmode="decimal" aria-label="Quantity of {{i.name}}" style="flex: 1; min-width: 0; height: 36px; border: none; padding: 0 10px; font-weight: 700; text-align: right"><span style="padding: 0 10px 0 4px; font-size: 13px; color: #5B5E63; flex: none">{{i.unit}}</span></span>
+<span style="text-align: right; font-size: 14px; font-weight: 500">{{i.cost}}</span>
+<button onClick="{{ i.remove }}" aria-label="Remove {{i.name}}" style="width: 32px; height: 32px; border-radius: 16px; border: none; background: #F0EEE8; color: #5B5E63; font-size: 16px">×</button>
+</div>
+</sc-for>
+<sc-if value="{{ noIngs }}" hint-placeholder-val="{{ false }}"><span style="padding: 14px 0; font-size: 13px; color: #5B5E63; border-top: 1px solid #ECEAE4">No ingredients yet — add supplies or preparations below.</span></sc-if>
+<div style="position: relative; padding-top: 6px">
+<sc-if value="{{ pickerClosed }}" hint-placeholder-val="{{ true }}"><button onClick="{{ openPicker }}" style="height: 40px; padding: 0 14px; border-radius: 10px; border: 1.5px dashed #C9CBCE; background: #FFFFFF; color: {{accent}}; font-size: 13px; font-weight: 700">+ Add ingredient</button></sc-if>
+<sc-if value="{{ pickerOpen }}" hint-placeholder-val="{{ false }}">
+<div style="border: 1px solid #D9D7D0; border-radius: 14px; background: #FFFFFF; box-shadow: 0 10px 28px rgba(23,25,28,0.12); display: flex; flex-direction: column; overflow: hidden">
+<div style="display: flex; gap: 8px; padding: 10px; border-bottom: 1px solid #ECEAE4"><input value="{{pq}}" onChange="{{ setPq }}" placeholder="Search supplies and preparations" style="flex: 1; height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF"><button onClick="{{ closePicker }}" aria-label="Close" style="width: 38px; height: 38px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 16px">×</button></div>
+<div style="max-height: 220px; overflow-y: auto; padding: 6px">
+<sc-for list="{{ pickRows }}" as="p" hint-placeholder-count="8">
+<button onClick="{{ p.add }}" style="width: 100%; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 10px; border: none; background: transparent; color: #17191C; text-align: left; box-sizing: border-box"><span style="font-size: 14px; font-weight: 700">{{p.name}}</span><sc-if value="{{ p.isPrep }}" hint-placeholder-val="{{ false }}"><span style="height: 18px; padding: 0 6px; border-radius: 9px; background: #F1EDF9; color: #4A3478; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center">PREP</span></sc-if><span style="margin-left: auto; font-size: 12px; color: #5B5E63; white-space: nowrap">{{p.sub}}</span></button>
+</sc-for>
+<sc-if value="{{ pickEmpty }}" hint-placeholder-val="{{ false }}"><span style="display: block; padding: 14px; font-size: 13px; color: #5B5E63">Nothing matches. New ingredients are created in Supplies.</span></sc-if>
+</div>
+</div>
+</sc-if>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; align-items: start">
+<sc-if value="{{ isDish }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; border: 1px solid #E3E1DA">
+<span style="font-size: 13px; font-weight: 700">On the menu</span>
+<sc-for list="{{ links }}" as="l" hint-placeholder-count="2">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; font-size: 13px">
+<span style="display: flex; flex-direction: column"><span style="font-weight: 700">{{l.item}}</span><span style="color: #5B5E63">{{l.menu}} · sold at {{l.price}}</span></span>
+<span style="height: 24px; padding: 0 8px; border-radius: 12px; background: {{l.fcBg}}; color: {{l.fcFg}}; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; white-space: nowrap">{{l.fc}}</span>
+<button onClick="{{ l.unlink }}" aria-label="Unlink {{l.item}}" style="width: 28px; height: 28px; border-radius: 14px; border: none; background: #F0EEE8; color: #5B5E63; font-size: 14px">×</button>
+</div>
+</sc-for>
+<sc-if value="{{ noLinks }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #7E2A1B">Not linked to any menu item yet.</span></sc-if>
+<select onChange="{{ linkItem }}" aria-label="Link a menu item" style="height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; font-size: 13px">
+<option value="">+ Link a menu item…</option>
+<sc-for list="{{ unlinkedOptions }}" as="o" hint-placeholder-count="3"><option value="{{o.id}}">{{o.name}}</option></sc-for>
+</select>
+<span style="font-size: 12px; color: #5B5E63">Food cost = recipe cost ÷ menu price. Aim for 25–35% on food.</span>
+</div>
+</sc-if>
+<sc-if value="{{ isPrep }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; border: 1px solid #E3E1DA">
+<span style="font-size: 13px; font-weight: 700">Used in</span>
+<sc-for list="{{ usedIn }}" as="u" hint-placeholder-count="2"><button onClick="{{ u.open }}" style="display: flex; justify-content: space-between; gap: 8px; min-height: 32px; padding: 0 4px; border: none; background: transparent; color: #17191C; font-size: 13px; text-align: left"><span style="font-weight: 700">{{u.name}}</span><span style="color: #5B5E63">{{u.qty}}</span></button></sc-for>
+<sc-if value="{{ noUsedIn }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #5B5E63">Not used in any recipe yet.</span></sc-if>
+</div>
+</sc-if>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700">Method <span style="font-weight: 400; font-size: 12px; color: #5B5E63">— short notes for the kitchen; shown on the kitchen screen when they tap the dish</span>
+<textarea value="{{rMethod}}" onChange="{{ setMethod }}" rows="5" placeholder="Steps, temperatures, plating…" style="padding: 10px 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; resize: vertical; min-height: 96px; font-weight: 400"></textarea>
+</label>
+</div>
+</div>
+<div style="padding: 12px 22px; border-top: 1px solid #ECEAE4; display: flex; align-items: center; gap: 8px">
+<sc-if value="{{ confirmDel }}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 13px; color: #7E2A1B; font-weight: 700">{{delText}}</span>
+<button onClick="{{ cancelDel }}" style="margin-left: auto; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700">Keep</button>
+<sc-if value="{{ canDel }}" hint-placeholder-val="{{ true }}"><button onClick="{{ doDel }}" style="height: 36px; padding: 0 12px; border-radius: 10px; border: none; background: #B4412C; color: #FFFFFF; font-size: 13px; font-weight: 700">Delete</button></sc-if>
+</sc-if>
+<sc-if value="{{ notConfirmDel }}" hint-placeholder-val="{{ true }}">
+<button onClick="{{ askDel }}" style="height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #B4412C; font-size: 13px; font-weight: 700">Delete recipe</button>
+<button onClick="{{ duplicate }}" style="height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700">Duplicate</button>
+<span style="margin-left: auto; font-size: 12px; color: #5B5E63">{{saveNote}}</span>
+</sc-if>
+</div>
+</section>
+</sc-if>
+<sc-if value="{{ noSel }}" hint-placeholder-val="{{ false }}">
+<section style="background: #FFFFFF; border: 1px dashed #D9D7D0; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #5B5E63; padding: 24px; text-align: center">Pick a recipe on the left, or start a new dish recipe or preparation.</section>
+</sc-if>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1E6B4E","options":["#1E6B4E","#1F4E8C","#9C3D24","#17191C"]},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    // supplies: id, name, bought as, price per bought unit, base unit, base qty per bought unit
+    const S = (id, name, unit, price, base, per) => ({ id: id, name: name, unit: unit, price: price, base: base, per: per });
+    this.supplies = [
+      S(1, 'Sea bass, whole', 'kg', 14.5, 'g', 1000), S(2, 'Calamari, cleaned', 'kg', 11, 'g', 1000), S(3, 'Octopus', 'kg', 16, 'g', 1000), S(5, 'Prawns, large', 'kg', 22, 'g', 1000),
+      S(6, 'Lamb chops', 'kg', 15.8, 'g', 1000), S(7, 'Pork chops', 'kg', 7.9, 'g', 1000), S(8, 'Chicken breast', 'kg', 6.4, 'g', 1000), S(9, 'Beef mince', 'kg', 9.2, 'g', 1000),
+      S(10, 'Tomatoes', 'kg', 1.8, 'g', 1000), S(11, 'Cucumbers', 'kg', 1.2, 'g', 1000), S(12, 'Lemons', 'kg', 1.6, 'g', 1000), S(13, 'Potatoes', 'kg', 0.9, 'g', 1000), S(14, 'Fresh herbs mix', 'pack', 2.5, 'g', 100),
+      S(15, 'Feta PDO', 'kg', 9.8, 'g', 1000), S(16, 'Greek yoghurt 10%', 'kg', 4.2, 'g', 1000), S(17, 'Eggs', 'crate', 9, 'pc', 30),
+      S(18, 'Olive oil, extra virgin', 'litre', 8.5, 'ml', 1000), S(19, 'Flour 00', 'kg', 1.1, 'g', 1000), S(20, 'Rice', 'kg', 1.9, 'g', 1000),
+      S(28, 'Burger buns', 'pack', 2.4, 'pc', 6), S(29, 'Cheddar', 'kg', 8.9, 'g', 1000), S(30, 'Lettuce', 'kg', 2.2, 'g', 1000), S(31, 'Onions', 'kg', 1.1, 'g', 1000), S(32, 'Garlic', 'kg', 4, 'g', 1000),
+      S(33, 'Kalamata olives', 'kg', 6.5, 'g', 1000), S(34, 'Mayonnaise', 'kg', 3.8, 'g', 1000), S(35, 'Ketchup', 'kg', 2.9, 'g', 1000), S(36, 'Pickles', 'kg', 4.5, 'g', 1000), S(37, 'Sunflower oil', 'litre', 2.1, 'ml', 1000), S(38, 'Salt', 'kg', 0.6, 'g', 1000)
+    ];
+    const R = (id, name, kind, yld, unit, ings, method) => ({ id: id, name: name, kind: kind, yield: yld, unit: unit, ings: ings, method: method || '' });
+    const s = (id, qty) => ({ t: 's', id: id, qty: qty }), r = (id, qty) => ({ t: 'r', id: id, qty: qty });
+    this.recipes = [
+      R(101, 'Tzatziki', 'prep', 2000, 'g', [s(16, 1500), s(11, 400), s(32, 20), s(18, 60), s(12, 40), s(38, 10)], 'Grate and salt the cucumber, squeeze dry. Mix everything, rest 2 h in the cold room.'),
+      R(102, 'Burger sauce', 'prep', 1000, 'g', [s(34, 600), s(35, 300), s(36, 100)], 'Chop pickles fine. Keeps 5 days.'),
+      R(103, 'Fries', 'prep', 1000, 'g', [s(13, 1400), s(37, 80), s(38, 8)], 'Cut 10 mm, blanch at 140 °C, finish at 180 °C to order. 1.4 kg potatoes gives about 1 kg fries.'),
+      R(1, 'Beef burger', 'dish', 1, 'portion', [s(9, 180), s(28, 1), s(29, 30), s(10, 40), s(30, 25), r(102, 30), r(103, 150)], 'Patty 180 g, season, grill 3 min a side. Toast the bun. Sauce on both halves.'),
+      R(2, 'Grilled chicken', 'dish', 1, 'portion', [s(8, 220), s(18, 15), s(12, 30), s(14, 5), r(103, 150)], 'Butterfly, marinate 30 min, grill. Serve with lemon.'),
+      R(3, 'Greek salad', 'dish', 1, 'portion', [s(10, 200), s(11, 120), s(15, 80), s(31, 30), s(33, 30), s(18, 20)], 'Feta whole on top, oregano, oil at the pass.'),
+      R(4, 'Fried calamari', 'dish', 1, 'portion', [s(2, 200), s(19, 40), s(37, 40), s(12, 30)], 'Flour, shake off, 180 °C for 2 min.'),
+      R(5, 'Lamb chops', 'dish', 1, 'portion', [s(6, 350), s(18, 10), s(12, 30), r(103, 150)], ''),
+      R(6, 'Tzatziki (side)', 'dish', 1, 'portion', [r(101, 150), s(18, 5)], 'Drizzle oil, one olive.')
+    ];
+    this.menuItems = [
+      { id: 'a-burger', name: 'Beef burger', menu: 'À la carte', price: 12.5, recipe: 1 }, { id: 't-burger', name: 'Beef burger', menu: 'Take-away', price: 11, recipe: 1 },
+      { id: 'a-chicken', name: 'Grilled chicken', menu: 'À la carte', price: 13, recipe: 2 }, { id: 'a-salad', name: 'Garden salad', menu: 'À la carte', price: 7.5, recipe: 3 },
+      { id: 'a-calamari', name: 'Fried calamari', menu: 'À la carte', price: 9.5, recipe: 4 }, { id: 'a-lamb', name: 'Lamb chops', menu: 'À la carte', price: 18, recipe: 5 }, { id: 'a-tzatziki', name: 'Tzatziki', menu: 'À la carte', price: 4, recipe: 6 },
+      { id: 'a-chickenburger', name: 'Chicken burger', menu: 'À la carte', price: 11.5, recipe: null }, { id: 'a-veggie', name: 'Veggie burger', menu: 'À la carte', price: 11, recipe: null }, { id: 'a-double', name: 'Double beef burger', menu: 'À la carte', price: 15.5, recipe: null },
+      { id: 't-chicken', name: 'Grilled chicken', menu: 'Take-away', price: 12, recipe: null }, { id: 'a-bread', name: 'Bread & dips', menu: 'À la carte', price: 4.5, recipe: null }
+    ];
+    this.nextId = 200;
+    this.state = { sel: 1, filter: 'all', q: '', pickerOpen: false, pq: '', confirmDel: false };
+  }
+  supply(id) { return this.supplies.filter((x) => x.id === id)[0] || null; }
+  recipe(id) { return this.recipes.filter((x) => x.id === id)[0] || null; }
+  unitCost(sup) { return sup.price / sup.per; }
+  batchCost(rec, depth) { depth = depth || 0; if (depth > 6) return 0; return rec.ings.reduce((n, i) => n + this.ingCost(i, depth + 1), 0); }
+  ingCost(i, depth) { if (i.t === 's') { const sp = this.supply(i.id); return sp ? this.unitCost(sp) * i.qty : 0; } const rc = this.recipe(i.id); if (!rc || !rc.yield) return 0; return this.batchCost(rc, depth) / rc.yield * i.qty; }
+  perUnitCost(rec) { return rec.yield ? this.batchCost(rec) / rec.yield : 0; }
+  renderVals() {
+    const st = this.state, accent = this.props.accent ?? '#1E6B4E';
+    const eur = (n) => '€' + n.toFixed(2);
+    const R = st.sel === null ? null : this.recipe(st.sel);
+    const q = st.q.trim().toLowerCase();
+    const usedBy = (rec) => this.recipes.filter((x) => x.ings.some((i) => i.t === 'r' && i.id === rec.id));
+    const linksOf = (rec) => this.menuItems.filter((m) => m.recipe === rec.id);
+    const list = this.recipes.filter((x) => (st.filter === 'all' || x.kind === st.filter) && (!q || x.name.toLowerCase().indexOf(q) >= 0)).map((x) => {
+      const on = R && R.id === x.id, pu = this.perUnitCost(x), lk = linksOf(x), ub = usedBy(x);
+      const warn = x.kind === 'dish' ? lk.length === 0 : ub.length === 0;
+      return { name: x.name, kind: x.kind === 'dish' ? 'Dish' : 'Preparation', yield: x.kind === 'dish' ? (x.yield === 1 ? '1 portion' : x.yield + ' portions') : x.yield + ' ' + x.unit + ' batch', cost: x.kind === 'dish' ? eur(pu) + ' / portion' : eur(pu * (x.unit === 'pc' ? 1 : 100)) + (x.unit === 'pc' ? ' / pc' : ' / 100 ' + x.unit),
+        sub: x.kind === 'dish' ? (lk.length ? lk.length + (lk.length === 1 ? ' menu item' : ' menu items') : 'Not on a menu') : (ub.length ? 'In ' + ub.length + (ub.length === 1 ? ' recipe' : ' recipes') : 'Unused'), warnFg: warn ? '#7E2A1B' : '#5B5E63',
+        on: on ? 'true' : 'false', bd: on ? accent : 'transparent', bg: on ? '#F3F7F5' : 'transparent', pick: () => this.setState({ sel: x.id, pickerOpen: false, confirmDel: false }) };
+    });
+    let v = {};
+    if (R) {
+      const set = (p) => { Object.assign(R, p); this.setState({}); };
+      const batch = this.batchCost(R), pu = this.perUnitCost(R);
+      const ings = R.ings.map((i, idx) => {
+        const isPrep = i.t === 'r'; const sp = isPrep ? null : this.supply(i.id); const rc = isPrep ? this.recipe(i.id) : null;
+        const unit = isPrep ? (rc ? rc.unit : '') : (sp ? sp.base : '');
+        const cost = this.ingCost(i, 1);
+        const missing = !sp && !rc;
+        return { name: isPrep ? (rc ? rc.name : 'Missing preparation') : (sp ? sp.name : 'Missing supply'), isPrep: isPrep, unit: unit, qty: String(i.qty), cost: eur(cost),
+          sub: missing ? 'Deleted — remove this row' : (isPrep ? eur(this.perUnitCost(rc) * 100) + ' per 100 ' + rc.unit + ' · ' + Math.round(cost / batch * 100 || 0) + '% of cost' : eur(sp.price) + ' / ' + sp.unit + ' · ' + Math.round(cost / batch * 100 || 0) + '% of cost'), subFg: missing ? '#7E2A1B' : '#5B5E63',
+          setQty: (e) => { const n = parseFloat(e.target.value); if (!isNaN(n) && n >= 0) { R.ings[idx].qty = n; this.setState({}); } }, remove: () => { R.ings.splice(idx, 1); this.setState({}); } };
+      });
+      const have = {}; R.ings.forEach((i) => { have[i.t + i.id] = true; });
+      const pq = st.pq.trim().toLowerCase();
+      const pickRows = [].concat(
+        this.recipes.filter((x) => x.kind === 'prep' && x.id !== R.id && !have['r' + x.id] && !x.ings.some((i) => i.t === 'r' && i.id === R.id) && (!pq || x.name.toLowerCase().indexOf(pq) >= 0)).map((x) => ({ name: x.name, isPrep: true, sub: eur(this.perUnitCost(x) * 100) + ' / 100 ' + x.unit, add: () => { R.ings.push({ t: 'r', id: x.id, qty: x.unit === 'pc' ? 1 : 100 }); this.setState({ pickerOpen: false, pq: '' }); } })),
+        this.supplies.filter((x) => !have['s' + x.id] && (!pq || x.name.toLowerCase().indexOf(pq) >= 0)).map((x) => ({ name: x.name, isPrep: false, sub: eur(x.price) + ' / ' + x.unit, add: () => { R.ings.push({ t: 's', id: x.id, qty: x.base === 'pc' ? 1 : 100 }); this.setState({ pickerOpen: false, pq: '' }); } }))
+      );
+      const links = linksOf(R).map((m) => { const fc = m.price ? pu / m.price : 0; return { item: m.name, menu: m.menu, price: eur(m.price), fc: Math.round(fc * 100) + '% food cost', fcBg: fc <= 0.35 ? '#E8F0EC' : (fc <= 0.45 ? '#FCEFD9' : '#F6E3DF'), fcFg: fc <= 0.35 ? '#14503A' : (fc <= 0.45 ? '#6E4206' : '#7E2A1B'), unlink: () => { m.recipe = null; this.setState({}); } }; });
+      const ub = usedBy(R);
+      const canDel = ub.length === 0;
+      v = {
+        hasSel: true, noSel: false, rName: R.name, setName: (e) => set({ name: e.target.value }),
+        kinds: [['dish', 'Dish'], ['prep', 'Preparation']].map((k) => { const on = R.kind === k[0]; return { name: k[1], on: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', shadow: on ? '0 1px 2px rgba(0,0,0,0.12)' : 'none', pick: () => { if (k[0] === 'dish') set({ kind: 'dish', unit: 'portion', yield: 1 }); else set({ kind: 'prep', unit: R.unit === 'portion' ? 'g' : R.unit, yield: R.unit === 'portion' ? 1000 : R.yield }); } }; }),
+        isDish: R.kind === 'dish', isPrep: R.kind === 'prep', rYield: String(R.yield), setYield: (e) => { const n = parseFloat(e.target.value); if (!isNaN(n) && n > 0) set({ yield: n }); }, portionWord: R.yield === 1 ? 'portion' : 'portions',
+        yieldUnits: [['g', 'g'], ['ml', 'ml'], ['pc', 'pieces']].map((u) => ({ id: u[0], name: u[1], sel: R.unit === u[0] ? 'selected' : '' })), setYieldUnit: (e) => set({ unit: e.target.value }),
+        costLabel: R.kind === 'dish' ? (R.yield === 1 ? 'Cost per portion' : 'Cost per portion (of ' + R.yield + ')') : 'Cost per 100 ' + (R.unit === 'pc' ? 'pc' : R.unit), costValue: R.kind === 'dish' ? eur(pu) : eur(pu * 100), costSub: R.kind === 'dish' ? (R.yield === 1 ? R.ings.length + ' ingredients · at last prices' : 'batch ' + eur(batch) + ' · at last prices') : 'batch of ' + R.yield + ' ' + R.unit + ' costs ' + eur(batch),
+        ings: ings, noIngs: ings.length === 0, pickerOpen: st.pickerOpen, pickerClosed: !st.pickerOpen, openPicker: () => this.setState({ pickerOpen: true, pq: '' }), closePicker: () => this.setState({ pickerOpen: false }), pq: st.pq, setPq: (e) => this.setState({ pq: e.target.value }), pickRows: pickRows, pickEmpty: pickRows.length === 0,
+        links: links, noLinks: links.length === 0, unlinkedOptions: this.menuItems.filter((m) => m.recipe === null).map((m) => ({ id: m.id, name: m.name + ' · ' + m.menu + ' · ' + eur(m.price) })),
+        linkItem: (e) => { const m = this.menuItems.filter((x) => x.id === e.target.value)[0]; if (m) { m.recipe = R.id; this.setState({}); } },
+        usedIn: ub.map((x) => { const i = x.ings.filter((y) => y.t === 'r' && y.id === R.id)[0]; return { name: x.name, qty: i.qty + ' ' + R.unit + (x.kind === 'dish' ? ' per portion' : ' per batch'), open: () => this.setState({ sel: x.id, confirmDel: false, pickerOpen: false }) }; }), noUsedIn: ub.length === 0,
+        rMethod: R.method, setMethod: (e) => set({ method: e.target.value }),
+        confirmDel: st.confirmDel, notConfirmDel: !st.confirmDel, askDel: () => this.setState({ confirmDel: true }), cancelDel: () => this.setState({ confirmDel: false }), canDel: canDel,
+        delText: canDel ? 'Delete ' + R.name + '?' + (links.length ? ' ' + links.length + ' menu items will lose their recipe.' : '') : 'Can’t delete — used in ' + ub.map((x) => x.name).join(', ') + '. Remove it there first.',
+        doDel: () => { if (!canDel) return; this.menuItems.forEach((m) => { if (m.recipe === R.id) m.recipe = null; }); this.recipes = this.recipes.filter((x) => x.id !== R.id); this.setState({ sel: this.recipes.length ? this.recipes[0].id : null, confirmDel: false }); },
+        duplicate: () => { const id = this.nextId++; this.recipes.push({ id: id, name: R.name + ' (copy)', kind: R.kind, yield: R.yield, unit: R.unit, ings: R.ings.map((i) => Object.assign({}, i)), method: R.method }); this.setState({ sel: id, confirmDel: false }); },
+        saveNote: 'Saved automatically · costs use last prices from Supplies'
+      };
+    } else v = { hasSel: false, noSel: true };
+    const unlinked = this.menuItems.filter((m) => m.recipe === null).length;
+    return Object.assign({
+      accent: accent,
+      summary: this.recipes.filter((x) => x.kind === 'dish').length + ' dish recipes · ' + this.recipes.filter((x) => x.kind === 'prep').length + ' preparations · ' + unlinked + ' menu items without a recipe',
+      q: st.q, setQ: (e) => this.setState({ q: e.target.value }),
+      filters: [['all', 'All'], ['dish', 'Dishes'], ['prep', 'Preparations']].map((f) => { const on = st.filter === f[0]; return { name: f[1], on: on ? 'true' : 'false', bd: on ? '#17191C' : '#D9D7D0', bg: on ? '#17191C' : '#FFFFFF', fg: on ? '#FFFFFF' : '#17191C', pick: () => this.setState({ filter: f[0] }) }; }),
+      list: list, listEmpty: list.length === 0, unlinkedText: unlinked ? unlinked + ' menu items have no recipe yet — their cost is unknown in reports.' : 'Every menu item has a recipe.',
+      newDish: () => { const id = this.nextId++; this.recipes.push({ id: id, name: '', kind: 'dish', yield: 1, unit: 'portion', ings: [], method: '' }); this.setState({ sel: id, pickerOpen: true, pq: '', confirmDel: false, filter: 'all', q: '' }); },
+      newPrep: () => { const id = this.nextId++; this.recipes.push({ id: id, name: '', kind: 'prep', yield: 1000, unit: 'g', ings: [], method: '' }); this.setState({ sel: id, pickerOpen: true, pq: '', confirmDel: false, filter: 'all', q: '' }); }
+    }, v);
+  }
+}
+</script>
+</body>
+</html>

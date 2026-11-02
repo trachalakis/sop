@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Take-away — orders &amp; new order (phone)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&amp;family=DM+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E6B4E}
+button,input,textarea{font-family:inherit}
+button{cursor:pointer}
+input,textarea{font-size:15px;color:#17191C}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; position: relative; background: #F5F4F0; color: #17191C; font-family: 'DM Sans', system-ui, sans-serif; overflow: hidden">
+
+<sc-if value="{{ isList }}" hint-placeholder-val="{{ true }}">
+<div style="padding: 24px 20px 12px; display: flex; flex-direction: column; gap: 12px; background: #FFFFFF; border-bottom: 1px solid #E3E1DA; flex: none">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-size: 13px; color: #5B5E63">[RESTAURANT NAME] · {{clock}}</span>
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.5px">Take-away</h1>
+<span style="font-size: 13px; color: #5B5E63">{{daySummary}}</span>
+</div>
+<a href="Home.dc.html" aria-label="All mini apps" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #D9D7D0; background: #F5F4F0; display: flex; align-items: center; justify-content: center; color: #17191C; text-decoration: none; flex: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg></a>
+</div>
+<span style="font-size: 12px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.5px">{{listLabel}}</span>
+</div>
+
+<div style="flex: 1; overflow-y: auto; padding: 14px 20px 96px; display: flex; flex-direction: column; gap: 12px">
+<sc-if value="{{ listEmpty }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 40px 16px; text-align: center; font-size: 14px; color: #5B5E63">{{emptyText}}</div>
+</sc-if>
+<sc-for list="{{ rows }}" as="o" hint-placeholder-count="4">
+<section aria-label="Order number {{o.no}}" style="background: #FFFFFF; border: 1px solid {{o.cardBd}}; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: flex-start; gap: 10px">
+<span style="display: flex; align-items: center; justify-content: center; width: 62px; min-height: 60px; border-radius: 14px; background: #FCEFD9; color: #6E4206; font-family: 'Bricolage Grotesque', sans-serif; font-size: 30px; font-weight: 700; flex: none">{{o.no}}</span>
+<span style="flex: 1; min-width: 0; min-height: 66px; display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 15px; color: #17191C; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35">{{o.items}}</span>
+<span style="margin-top: auto; font-size: 11px; color: {{o.dueFg}}">{{o.due}}</span>
+<sc-if value="{{ o.hasNote }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #6E4206; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{o.note}}</span></sc-if>
+</span>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 25px; font-weight: 700; flex: none">{{o.total}}</span>
+</div>
+<div style="display: flex; gap: 6px">
+<button onClick="{{ o.pay }}" style="flex: 1; height: 52px; border-radius: 14px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 16px; font-weight: 700">{{o.payLabel}}</button>
+<button onClick="{{ o.more }}" aria-label="More for order {{o.no}}" style="width: 52px; height: 52px; border-radius: 14px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center; flex: none"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 6h.01M12 12h.01M12 18h.01"></path></svg></button>
+</div>
+</section>
+</sc-for>
+</div>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 20px 24px; background: #FFFFFF; border-top: 1px solid #E3E1DA">
+<button onClick="{{ startNew }}" style="width: 100%; height: 52px; border-radius: 14px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New take-away order</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isItems }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 20px 20px 10px; display: flex; flex-direction: column; gap: 10px; background: #FFFFFF; border-bottom: 1px solid #E3E1DA; flex: none">
+<div style="display: flex; align-items: center; gap: 10px">
+<button onClick="{{ cancelNew }}" aria-label="Back to the orders" style="width: 40px; height: 40px; border-radius: 20px; border: 1px solid #D9D7D0; background: #F5F4F0; color: #17191C; font-size: 18px; flex: none">‹</button>
+<div style="display: flex; flex-direction: column; gap: 1px"><h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; font-weight: 700">New order</h1><span style="font-size: 12px; color: #5B5E63">Step 1 of 2 · what they want</span></div>
+</div>
+<div style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px">
+<sc-for list="{{ cats }}" as="c" hint-placeholder-count="4"><button onClick="{{ c.pick }}" aria-pressed="{{c.on}}" style="flex: none; min-height: 36px; padding: 0 13px; border-radius: 18px; border: 1.5px solid {{c.bd}}; background: {{c.bg}}; color: {{c.fg}}; font-size: 13px; font-weight: 700">{{c.name}}</button></sc-for>
+</div>
+</div>
+<div style="flex: 1; overflow-y: auto; padding: 12px 20px 100px; display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{ menuRows }}" as="i" hint-placeholder-count="6">
+<div style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 14px; border: 1px solid #E3E1DA; background: {{i.bg}}">
+<button onClick="{{ i.add }}" style="min-height: 46px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 0; border: none; background: transparent; text-align: left; color: #17191C; min-width: 0; width: 100%"><span style="font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%">{{i.name}}</span><span style="font-size: 13px; color: #5B5E63">{{i.price}}</span></button>
+<sc-if value="{{ i.inCart }}" hint-placeholder-val="{{ false }}">
+<span style="display: flex; align-items: center; height: 42px; border-radius: 12px; border: 1px solid #D9D7D0; overflow: hidden; flex: none"><button onClick="{{ i.minus }}" aria-label="One less {{i.name}}" style="width: 42px; height: 42px; border: none; background: #F5F4F0; color: #17191C; font-size: 19px">−</button><span style="min-width: 30px; text-align: center; font-size: 16px; font-weight: 700">{{i.qty}}</span><button onClick="{{ i.add }}" aria-label="One more {{i.name}}" style="width: 42px; height: 42px; border: none; background: #F5F4F0; color: #17191C; font-size: 19px">+</button></span>
+</sc-if>
+<sc-if value="{{ i.notInCart }}" hint-placeholder-val="{{ true }}">
+<button onClick="{{ i.add }}" aria-label="Add {{i.name}}" style="width: 42px; height: 42px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: {{accent}}; font-size: 21px; font-weight: 700; flex: none">+</button>
+</sc-if>
+<sc-if value="{{ i.hasOpts }}" hint-placeholder-val="{{ true }}">
+<button onClick="{{ i.openOpts }}" aria-label="Extras and options for {{i.name}}" title="Extras &amp; options" style="width: 42px; height: 42px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center; flex: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg></button>
+</sc-if>
+</div>
+</sc-for>
+</div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 20px 24px; background: #FFFFFF; border-top: 1px solid #E3E1DA; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px">
+<span style="font-size: 13px; color: #5B5E63; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{cartLine}}</span>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 20px; font-weight: 700; flex: none">{{cartTotal}}</span>
+</div>
+<button onClick="{{ toDetails }}" disabled="{{nextDisabled}}" style="min-height: 52px; border-radius: 14px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 16px; font-weight: 700; opacity: {{nextOp}}">Payment ›</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isDetails }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 20px 20px 12px; display: flex; align-items: center; gap: 10px; background: #FFFFFF; border-bottom: 1px solid #E3E1DA; flex: none">
+<button onClick="{{ backToItems }}" aria-label="Back to the items" style="width: 40px; height: 40px; border-radius: 20px; border: 1px solid #D9D7D0; background: #F5F4F0; color: #17191C; font-size: 18px; flex: none">‹</button>
+<div style="display: flex; flex-direction: column; gap: 1px"><h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; font-weight: 700">Payment</h1><span style="font-size: 12px; color: #5B5E63">Step 2 of 2 · order #{{nextNo}}</span></div>
+</div>
+<div style="flex: 1; overflow-y: auto; padding: 16px 20px 110px; display: flex; flex-direction: column; gap: 16px">
+<section aria-label="The order" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{ orderLines }}" as="l" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid #ECEAE4">
+<span style="display: flex; flex-direction: column; gap: 1px; min-width: 0"><span style="font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{l.name}}</span><sc-if value="{{ l.hasOpts }}" hint-placeholder-val="{{ true }}"><span style="font-size: 12px; color: #5B5E63; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{l.opts}}</span></sc-if></span>
+<span style="display: flex; align-items: center; height: 36px; border-radius: 10px; border: 1px solid #D9D7D0; overflow: hidden; flex: none"><button onClick="{{ l.minus }}" aria-label="One less" style="width: 34px; height: 36px; border: none; background: #F5F4F0; color: #17191C; font-size: 17px">−</button><span style="min-width: 26px; text-align: center; font-size: 14px; font-weight: 700">{{l.qty}}</span><button onClick="{{ l.plus }}" aria-label="One more" style="width: 34px; height: 36px; border: none; background: #F5F4F0; color: #17191C; font-size: 17px">+</button></span>
+<span style="font-size: 14px; font-weight: 700; min-width: 54px; text-align: right">{{l.line}}</span>
+</div>
+</sc-for>
+</section>
+<section aria-label="Payment" style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 12px; font-weight: 700; color: #3E4146">Payment</span>
+<div role="radiogroup" aria-label="Payment" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px">
+<sc-for list="{{ payModes }}" as="p" hint-placeholder-count="2"><button role="radio" aria-checked="{{p.on}}" onClick="{{ p.pick }}" style="display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 64px; padding: 10px 12px; border-radius: 14px; border: 1.5px solid {{p.bd}}; background: {{p.bg}}; color: #17191C; text-align: left"><span style="font-size: 14px; font-weight: 700">{{p.name}}</span><span style="font-size: 11px; color: #5B5E63">{{p.sub}}</span></button></sc-for>
+</div>
+<sc-if value="{{ payLater }}" hint-placeholder-val="{{ true }}">
+<span style="font-size: 12px; color: #6E4206; padding: 9px 11px; border-radius: 10px; background: #FCEFD9">A numbered ticket prints for the customer — they pay {{cartTotal}} when they collect #{{nextNo}}.</span>
+</sc-if>
+</section>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #3E4146">Note for the kitchen <span style="font-weight: 400; color: #5B5E63">— optional</span>
+<textarea value="{{nNote}}" onChange="{{ setNNote }}" rows="2" placeholder="No onions, extra napkins, allergy…" style="padding: 12px 14px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; resize: vertical; min-height: 72px; font-weight: 400"></textarea>
+</label>
+</div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 20px 24px; background: #FFFFFF; border-top: 1px solid #E3E1DA; display: flex; flex-direction: column; gap: 8px">
+<span role="status" style="font-size: 12px; color: {{placeFg}}; text-align: center">{{placeNote}}</span>
+<button onClick="{{ place }}" disabled="{{placeDisabled}}" style="min-height: 52px; border-radius: 14px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 16px; font-weight: 700; opacity: {{placeOp}}">{{placeLabel}}</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isPlaced }}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; display: flex; flex-direction: column; padding: 44px 24px 28px; gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center">
+<span style="width: 60px; height: 60px; border-radius: 30px; background: #E8F0EC; color: {{accent}}; display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"></path></svg></span>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 26px; font-weight: 700">Order {{placedNo}}</span>
+<span style="font-size: 14px; color: #5B5E63">{{placedLine}}</span>
+</div>
+<section aria-label="Order" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{ placedRows }}" as="r" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px; padding: 7px 0; border-top: 1px solid #ECEAE4; font-size: 14px; align-items: center"><span style="font-weight: 700; color: #5B5E63">{{r.qty}}×</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{r.name}}</span><span style="font-weight: 700">{{r.line}}</span></div>
+</sc-for>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-top: 10px; margin-top: 6px; border-top: 1px solid #D9D7D0"><span style="font-size: 15px; font-weight: 700">{{placedPay}}</span><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; font-weight: 700">{{placedTotal}}</span></div>
+</section>
+<sc-if value="{{ placedUnpaid }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 0">
+<div aria-label="Customer ticket" style="width: 210px; box-sizing: border-box; padding: 14px 12px 16px; background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 4px 4px 0 0; box-shadow: 0 6px 16px rgba(23,25,28,0.08); font-family: 'DM Mono', Menlo, Consolas, monospace; font-size: 12px; line-height: 1.5; color: #17191C; display: flex; flex-direction: column; gap: 2px; text-align: center">
+<span style="font-size: 13px; font-weight: 500; letter-spacing: 1px">[RESTAURANT NAME]</span>
+<span style="color: #5B5E63">TAKE-AWAY</span>
+<span style="border-top: 1px dashed #B9B7B0; margin: 6px 0"></span>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 38px; font-weight: 700; line-height: 1.1">{{placedNo}}</span>
+<span style="border-top: 1px dashed #B9B7B0; margin: 6px 0"></span>
+<span>{{placedTime}}</span>
+<span style="font-weight: 500">TO PAY {{placedTotal}}</span>
+<span style="color: #5B5E63; font-size: 11px">Keep this ticket</span>
+</div>
+<div aria-hidden="true" style="width: 210px; height: 9px; background: repeating-linear-gradient(135deg, #FFFFFF 0 7px, transparent 7px 14px); border-left: 1px solid #E3E1DA; border-right: 1px solid #E3E1DA"></div>
+</div>
+</sc-if>
+<span style="font-size: 13px; color: #5B5E63; text-align: center">{{placedNote}}</span>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px">
+<button onClick="{{ backToList }}" style="min-height: 52px; border-radius: 14px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 16px; font-weight: 700">Back to the orders</button>
+<button onClick="{{ startNew }}" style="min-height: 48px; border-radius: 14px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 15px; font-weight: 700">Take another order</button>
+</div>
+</div>
+</sc-if>
+
+
+<sc-if value="{{ optOpen }}" hint-placeholder-val="{{ false }}">
+<div onClick="{{ optClose }}" style="position: absolute; inset: 0; background: rgba(23,25,28,0.4)"></div>
+<div role="dialog" aria-label="Extras and options" style="position: absolute; left: 0; right: 0; bottom: 0; max-height: 86%; background: #FFFFFF; border-radius: 20px 20px 0 0; display: flex; flex-direction: column; box-shadow: 0 -10px 30px rgba(23,25,28,0.18)">
+<div style="padding: 14px 20px 10px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid #ECEAE4">
+<span aria-hidden="true" style="width: 44px; height: 4px; border-radius: 2px; background: #E3E1DA; align-self: center"></span>
+<div style="display: flex; align-items: center; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 1px; min-width: 0"><span style="font-size: 18px; font-weight: 700">{{optName}}</span><span style="font-size: 12px; color: #5B5E63; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{optSub}}</span></div>
+<button onClick="{{ optClose }}" aria-label="Close" style="margin-left: auto; width: 38px; height: 38px; border-radius: 19px; border: none; background: #F0EEE8; color: #17191C; font-size: 17px; flex: none">×</button>
+</div>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 12px 20px 14px; display: flex; flex-direction: column; gap: 14px">
+<sc-for list="{{ optGroups }}" as="g" hint-placeholder-count="2">
+<section aria-label="{{g.title}}" style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px"><span style="font-size: 14px; font-weight: 700">{{g.title}}</span><span style="font-size: 12px; color: {{g.ruleFg}}">{{g.rule}}</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{ g.choices }}" as="c" hint-placeholder-count="3">
+<button onClick="{{ c.toggle }}" aria-pressed="{{c.on}}" style="display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 12px; border-radius: 12px; border: 1.5px solid {{c.bd}}; background: {{c.bg}}; color: {{c.fg}}; text-align: left"><span style="flex: 1; min-width: 0; font-size: 15px; font-weight: 700">{{c.name}}</span><span style="font-size: 13px; font-weight: 700">{{c.extra}}</span></button>
+</sc-for>
+</div>
+</section>
+</sc-for>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #3E4146">Note for this item <span style="font-weight: 400; color: #5B5E63">— optional</span>
+<input value="{{optNote}}" onChange="{{ optSetNote }}" placeholder="Cut in two, sauce on the side…" style="height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; font-weight: 400">
+</label>
+</div>
+<div style="padding: 12px 20px 24px; border-top: 1px solid #ECEAE4; display: flex; flex-direction: column; gap: 8px">
+<sc-if value="{{ optMissing }}" hint-placeholder-val="{{ false }}"><span role="status" style="font-size: 12px; color: #7E2A1B; font-weight: 700; text-align: center">{{optMissing}}</span></sc-if>
+<div style="display: flex; gap: 8px; align-items: center">
+<span style="display: flex; align-items: center; height: 52px; border-radius: 14px; border: 1px solid #D9D7D0; overflow: hidden; flex: none"><button onClick="{{ optDown }}" aria-label="One less" style="width: 44px; height: 52px; border: none; background: #F5F4F0; color: #17191C; font-size: 19px">−</button><span style="min-width: 32px; text-align: center; font-size: 17px; font-weight: 700">{{optQty}}</span><button onClick="{{ optUp }}" aria-label="One more" style="width: 44px; height: 52px; border: none; background: #F5F4F0; color: #17191C; font-size: 19px">+</button></span>
+<button onClick="{{ optAdd }}" disabled="{{optDisabled}}" style="flex: 1; min-height: 52px; border-radius: 14px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 16px; font-weight: 700; opacity: {{optOp}}">Add · {{optTotal}}</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ sheetOpen }}" hint-placeholder-val="{{ false }}">
+<div onClick="{{ closeSheet }}" style="position: absolute; inset: 0; background: rgba(23,25,28,0.4)"></div>
+<div role="dialog" aria-label="Order actions" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 20px 20px 0 0; padding: 14px 20px 24px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 -10px 30px rgba(23,25,28,0.18)">
+<span aria-hidden="true" style="width: 44px; height: 4px; border-radius: 2px; background: #E3E1DA; align-self: center"></span>
+<div style="display: flex; flex-direction: column; gap: 1px; padding-bottom: 4px">
+<span style="font-size: 17px; font-weight: 700">{{sheetTitle}}</span>
+<span style="font-size: 13px; color: #5B5E63">{{sheetSub}}</span>
+</div>
+<sc-for list="{{ sheetActions }}" as="a" hint-placeholder-count="4">
+<button onClick="{{ a.run }}" style="display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 0 12px; border-radius: 12px; border: 1px solid #ECEAE4; background: #FFFFFF; color: {{a.fg}}; font-size: 15px; font-weight: 700; text-align: left"><span style="width: 8px; height: 8px; border-radius: 4px; background: {{a.dot}}; flex: none"></span>{{a.name}}</button>
+</sc-for>
+<button onClick="{{ closeSheet }}" style="min-height: 48px; border-radius: 12px; border: 1px solid #D9D7D0; background: #F5F4F0; color: #17191C; font-size: 15px; font-weight: 700">Close</button>
+</div>
+</sc-if>
+
+
+<sc-if value="{{ confirmOpen }}" hint-placeholder-val="{{ false }}">
+<div onClick="{{ confirmNoBtn }}" style="position: absolute; inset: 0; background: rgba(23,25,28,0.45)"></div>
+<div role="alertdialog" aria-label="Confirm the payment" style="position: absolute; left: 20px; right: 20px; top: 50%; transform: translateY(-50%); background: #FFFFFF; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 16px 40px rgba(23,25,28,0.3)">
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="display: flex; align-items: center; justify-content: center; width: 58px; min-height: 56px; border-radius: 14px; background: #FCEFD9; color: #6E4206; font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700; flex: none">{{confirmNo}}</span>
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-size: 16px; font-weight: 700">Take {{confirmTotal}}?</span>
+<span style="font-size: 12px; color: #5B5E63">{{confirmTaken}}</span>
+</div>
+</div>
+<span style="font-size: 13px; color: #3E4146">{{confirmItems}}</span>
+<span style="font-size: 12px; color: #5B5E63">Once marked as paid the order leaves the list.</span>
+<div style="display: flex; gap: 8px">
+<button onClick="{{ confirmNoBtn }}" style="flex: 1; min-height: 50px; border-radius: 14px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 15px; font-weight: 700">Not yet</button>
+<button onClick="{{ confirmYes }}" style="flex: 1.3; min-height: 50px; border-radius: 14px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 15px; font-weight: 700">Yes · {{confirmTotal}}</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ toastOn }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; left: 20px; right: 20px; bottom: 92px; padding: 12px 14px; border-radius: 14px; background: #17191C; color: #FFFFFF; font-size: 13px; font-weight: 500; box-shadow: 0 8px 24px rgba(23,25,28,0.25)">{{toastText}}</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1E6B4E","options":["#1E6B4E","#1F4E8C","#9C3D24","#17191C"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.now = 20 * 60 + 50;
+    const G = (title, req, max, choices) => ({ title: title, req: req, max: max, choices: choices });
+    const I = (id, name, cat, price, groups) => ({ id: id, name: name, cat: cat, price: price, groups: groups || [] });
+    const cooked = () => G('How cooked', true, 1, [['Medium rare', 0], ['Medium', 0], ['Well done', 0]]);
+    const burgerX = () => G('Extras', false, 4, [['Extra cheese', 1], ['Bacon', 1.5], ['Fried egg', 1], ['Extra patty', 4], ['No onion', 0]]);
+    const side = () => G('Side', true, 1, [['Fries', 0], ['Rice', 0], ['Seasonal greens', 0], ['Side salad', 1]]);
+    this.items = [
+      I('b1', 'Beef burger', 'Burgers', 11, [cooked(), burgerX()]), I('b2', 'Chicken burger', 'Burgers', 10.5, [burgerX()]),
+      I('b3', 'Veggie burger', 'Burgers', 10, [G('Extras', false, 3, [['Extra cheese', 1], ['Avocado', 1.5], ['No onion', 0]])]),
+      I('b4', 'Double beef burger', 'Burgers', 14, [cooked(), burgerX()]),
+      I('g1', 'Grilled chicken', 'Grill', 11.5, [side()]), I('g2', 'Pork chop', 'Grill', 12.5, [side()]),
+      I('g3', 'Mixed grill for 2', 'Grill', 28, [side(), G('Extras', false, 2, [['Extra pita', 1], ['Extra tzatziki', 2]])]),
+      I('s1', 'Fries', 'Sides', 3, [G('Make it', false, 2, [['Large', 1.5], ['With cheese', 1.5], ['With oregano', 0]])]),
+      I('s2', 'Greek salad', 'Sides', 6.5, [G('Change it', false, 2, [['Extra feta', 1.5], ['No onion', 0], ['No olives', 0]])]),
+      I('s3', 'Tzatziki', 'Sides', 3.5), I('s4', 'Pita bread', 'Sides', 1),
+      I('d1', 'Water 500 ml', 'Drinks', 0.7), I('d2', 'Soft drink', 'Drinks', 2, [G('Which one', true, 1, [['Cola', 0], ['Cola zero', 0], ['Lemon', 0], ['Orange', 0]])]), I('d3', 'Beer 330 ml', 'Drinks', 3)
+    ];
+    const L = (id, qty, opts, note) => ({ id: id, qty: qty || 1, opts: opts || [], note: note || '' });
+    const O = (no, placed, pay, lines, note) => ({ no: no, placed: placed, pay: pay, lines: lines, note: note || '' });
+    this.orders = [
+      O(2, 20 * 60 + 5, 'paid', [L('b1', 1, ['0.1']), L('s1', 1)]),
+      O(3, 20 * 60 + 22, 'later', [L('g1', 1, ['0.0']), L('s2', 1, ['0.1']), L('d2', 2, ['0.1']), L('s4', 2)]),
+      O(4, 20 * 60 + 34, 'paid', [L('g3', 1, ['0.0', '1.0']), L('s1', 1, ['0.0'])], 'Mixed grill well done'),
+      O(5, 20 * 60 + 41, 'later', [L('b2', 1, ['0.1']), L('d1', 1)]),
+      O(6, 20 * 60 + 46, 'later', [L('b1', 1, ['0.2', '1.4'], 'cut in two'), L('b1', 1, ['0.1', '1.0']), L('s1', 2), L('d3', 1)]),
+      O(7, 20 * 60 + 49, 'paid', [L('g2', 1, ['0.3']), L('s3', 1), L('s4', 2)])
+    ];
+    this.next = 8;
+    this.state = { view: 'list', lines: [], opt: null, cat: 'Burgers', payMode: 'later', note: '', placed: null, sheet: null, confirm: null, toast: '' };
+  }
+  hm(m) { const t = m % 1440, h = Math.floor(t / 60), mm = t % 60; return (h < 10 ? '0' : '') + h + ':' + (mm < 10 ? '0' : '') + mm; }
+  item(id) { return this.items.filter((x) => x.id === id)[0] || null; }
+  choiceOf(id, key) { const it = this.item(id), p = key.split('.'); const g = it && it.groups[parseInt(p[0], 10)]; return g ? g.choices[parseInt(p[1], 10)] : null; }
+  optNames(l) { return l.opts.map((k) => { const c = this.choiceOf(l.id, k); return c ? c[0] : '?'; }); }
+  linePrice(l) { const it = this.item(l.id); return (it ? it.price : 0) + l.opts.reduce((n, k) => { const c = this.choiceOf(l.id, k); return n + (c ? c[1] : 0); }, 0); }
+  lineTotal(l) { return this.linePrice(l) * l.qty; }
+  lineName(l) { const it = this.item(l.id), names = this.optNames(l); return (it ? it.name : '?') + (names.length ? ' (' + names.join(', ') + ')' : '') + (l.note ? ' · ' + l.note : ''); }
+  lineKey(l) { return l.id + '|' + l.opts.slice().sort().join(',') + '|' + l.note; }
+  eur(n) { return '€' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  total(o) { return o.lines.reduce((n, l) => n + this.lineTotal(l), 0); }
+  find(no) { return this.orders.filter((o) => o.no === no)[0] || null; }
+  settle(no, method, toast) { const o = this.find(no); if (o) o.pay = method; this.setState({ sheet: null, confirm: null, toast: toast || '' }); }
+  drop(no, toast) { this.orders = this.orders.filter((o) => o.no !== no); this.setState({ sheet: null, toast: toast || '' }); }
+  renderVals() {
+    const s = this.state, accent = this.props.accent ?? '#1E6B4E';
+    const toPay = this.orders.filter((o) => o.pay === 'later');
+    const owed = toPay.reduce((n, o) => n + this.total(o), 0);
+    const shown = toPay.slice().sort((a, b) => a.no - b.no);
+    const lines = s.lines;
+    const cartCount = lines.reduce((n, l) => n + l.qty, 0);
+    const cartTotal = lines.reduce((n, l) => n + this.lineTotal(l), 0);
+    const setLineQty = (i, q) => { const ls = lines.map((l) => Object.assign({}, l)); if (q <= 0) ls.splice(i, 1); else ls[i].qty = q; this.setState({ lines: ls }); };
+    const addLine = (line) => { const ls = lines.map((l) => Object.assign({}, l)); const k = this.lineKey(line); const at = ls.findIndex((l) => this.lineKey(l) === k); if (at >= 0) ls[at].qty += line.qty; else ls.push(line); this.setState({ lines: ls, opt: null }); };
+    const plainQty = (id) => lines.filter((l) => l.id === id && l.opts.length === 0 && !l.note).reduce((n, l) => n + l.qty, 0);
+    const plainIndex = (id) => lines.findIndex((l) => l.id === id && l.opts.length === 0 && !l.note);
+    const cats = ['Burgers', 'Grill', 'Sides', 'Drinks'];
+    const sh = s.sheet !== null ? this.find(s.sheet) : null;
+    const cf = s.confirm !== null && s.confirm !== undefined ? this.find(s.confirm) : null;
+    const pl = s.placed;
+    const payName = { paid: 'Paid', later: 'Pay at pickup' };
+    const op = s.opt;
+    let optVals = { optOpen: false, optGroups: [] };
+    if (op) {
+      const it = this.item(op.id);
+      const sel = op.sel || {};
+      const chosen = [];
+      it.groups.forEach((g, gi) => (sel[gi] || []).forEach((ci) => chosen.push(gi + '.' + ci)));
+      const draft = { id: op.id, qty: op.qty, opts: chosen, note: op.note };
+      const missing = it.groups.filter((g, gi) => g.req && !(sel[gi] || []).length).map((g) => g.title);
+      const setOpt = (patch) => this.setState({ opt: Object.assign({}, op, patch) });
+      optVals = { optOpen: true, optName: it.name, optSub: this.eur(it.price) + ' · ' + (chosen.length ? this.optNames(draft).join(', ') : 'no extras yet'),
+        optGroups: it.groups.map((g, gi) => { const cur = sel[gi] || []; return { title: g.title, rule: g.req ? (g.max > 1 ? 'pick up to ' + g.max : 'pick one') : (g.max > 1 ? 'up to ' + g.max + ' · optional' : 'optional'), ruleFg: g.req && !cur.length ? '#7E2A1B' : '#5B5E63',
+          choices: g.choices.map((c, ci) => { const on = cur.indexOf(ci) >= 0; return { name: c[0], extra: c[1] ? '+' + this.eur(c[1]) : '', on: on ? 'true' : 'false', bd: on ? accent : '#D9D7D0', bg: on ? '#F3F7F5' : '#FFFFFF', fg: on ? '#14503A' : '#17191C',
+            toggle: () => { const next = Object.assign({}, sel); let list = (next[gi] || []).slice(); if (on) list = list.filter((x) => x !== ci); else if (g.max === 1) list = [ci]; else if (list.length < g.max) list.push(ci); next[gi] = list; setOpt({ sel: next }); } }; }) }; }),
+        optNote: op.note, optSetNote: (e) => setOpt({ note: e.target.value }),
+        optQty: String(op.qty), optUp: () => setOpt({ qty: Math.min(20, op.qty + 1) }), optDown: () => setOpt({ qty: Math.max(1, op.qty - 1) }),
+        optTotal: this.eur(this.linePrice(draft) * op.qty), optMissing: missing.length ? 'Pick ' + missing.join(' and ') : '', optReady: !missing.length,
+        optDisabled: missing.length ? 'disabled' : '', optOp: missing.length ? '0.5' : '1',
+        optAdd: () => { if (missing.length) return; addLine({ id: op.id, qty: op.qty, opts: chosen, note: op.note.trim() }); },
+        optClose: () => this.setState({ opt: null }) };
+    }
+    const itemsText = (o) => o.lines.map((l) => (l.qty > 1 ? l.qty + '× ' : '') + this.lineName(l)).join(', ');
+    return Object.assign({
+      accent: accent, clock: 'Saturday 31 Oct · ' + this.hm(this.now),
+      isList: s.view === 'list', isItems: s.view === 'items', isDetails: s.view === 'details', isPlaced: s.view === 'placed',
+      isNewOrder: s.view === 'items' || s.view === 'details',
+      daySummary: (toPay.length ? toPay.length + (toPay.length === 1 ? ' order to collect · ' : ' orders to collect · ') + this.eur(owed) : 'Nothing to collect') + ' · numbers restart at 1 tomorrow',
+      listLabel: toPay.length ? 'Waiting to be collected' : '',
+      owedTotal: this.eur(owed), owedCount: toPay.length + (toPay.length === 1 ? ' order' : ' orders'),
+      listEmpty: shown.length === 0, emptyText: 'Nothing waiting to be paid. Take an order with the button below.',
+      rows: shown.map((o) => {
+        const mins = Math.max(0, this.now - o.placed), waiting = mins > 20;
+        return { no: String(o.no), items: itemsText(o), total: this.eur(this.total(o)),
+          due: 'taken ' + this.hm(o.placed) + ' · ' + mins + ' min ago', dueFg: waiting ? '#B4412C' : '#5B5E63',
+          cardBd: waiting ? '#EFC9C0' : '#E3E1DA', hasNote: !!o.note, note: o.note,
+          payLabel: 'Mark as paid · ' + this.eur(this.total(o)), pay: () => this.setState({ confirm: o.no, sheet: null, toast: '' }),
+          more: () => this.setState({ sheet: o.no, toast: '' }) };
+      }),
+      startNew: () => this.setState({ view: 'items', lines: [], opt: null, cat: 'Burgers', payMode: 'later', note: '', placed: null, toast: '' }),
+      cancelNew: () => this.setState({ view: 'list', lines: [], opt: null, toast: '' }), backToItems: () => this.setState({ view: 'items' }), backToList: () => this.setState({ view: 'list', toast: '' }),
+      cats: cats.map((c) => { const on = s.cat === c; return { name: c, on: on ? 'true' : 'false', bd: on ? '#17191C' : '#D9D7D0', bg: on ? '#17191C' : '#FFFFFF', fg: on ? '#FFFFFF' : '#17191C', pick: () => this.setState({ cat: c }) }; }),
+      menuRows: this.items.filter((i) => i.cat === s.cat).map((i) => { const q = plainQty(i.id), has = i.groups.length > 0, req = i.groups.some((g) => g.req), inOrder = lines.filter((l) => l.id === i.id).reduce((n, l) => n + l.qty, 0);
+        return { name: i.name, price: this.eur(i.price) + (has ? (req ? ' · options needed' : ' · extras') : ''), qty: String(q), inCart: q > 0, notInCart: q === 0, hasOpts: has, bg: inOrder > 0 ? '#F3F7F5' : '#FFFFFF',
+          add: () => { if (req) this.setState({ opt: { id: i.id, sel: {}, note: '', qty: 1 } }); else addLine({ id: i.id, qty: 1, opts: [], note: '' }); },
+          minus: () => { const at = plainIndex(i.id); if (at >= 0) setLineQty(at, lines[at].qty - 1); },
+          openOpts: () => this.setState({ opt: { id: i.id, sel: {}, note: '', qty: 1 } }) }; }),
+      orderLines: lines.map((l, i) => ({ name: this.item(l.id).name, opts: this.optNames(l).join(', ') + (l.note ? (this.optNames(l).length ? ' · ' : '') + l.note : ''), hasOpts: this.optNames(l).length > 0 || !!l.note, qty: String(l.qty), line: this.eur(this.lineTotal(l)), plus: () => setLineQty(i, l.qty + 1), minus: () => setLineQty(i, l.qty - 1), remove: () => setLineQty(i, 0) })),
+      cartLine: cartCount ? cartCount + (cartCount === 1 ? ' item · ' : ' items · ') + lines.map((l) => (l.qty > 1 ? l.qty + '× ' : '') + this.item(l.id).name).join(', ') : 'Nothing added yet',
+      cartTotal: this.eur(cartTotal), nextDisabled: cartCount ? '' : 'disabled', nextOp: cartCount ? '1' : '0.5',
+      toDetails: () => { if (cartCount) this.setState({ view: 'details' }); },
+      nNote: s.note, setNNote: (e) => this.setState({ note: e.target.value }),
+      payModes: [['now', 'Paid now', 'Money taken at the counter'], ['later', 'Pay at pickup', 'Prints a numbered ticket']].map((p) => { const on = s.payMode === p[0]; return { name: p[1], sub: p[2], on: on ? 'true' : 'false', bd: on ? accent : '#E3E1DA', bg: on ? '#F3F7F5' : '#FFFFFF', pick: () => this.setState({ payMode: p[0] }) }; }),
+      payNow: s.payMode === 'now', payLater: s.payMode === 'later', nextNo: String(this.next),
+      placeNote: 'Fires to the kitchen the moment you place it',
+      placeFg: '#5B5E63', placeDisabled: '', placeOp: '1',
+      placeLabel: s.payMode === 'now' ? 'Place & take ' + this.eur(cartTotal) : 'Place order · print ticket',
+      place: () => { if (!cartCount) return; const no = this.next++; const o = { no: no, placed: this.now, pay: s.payMode === 'now' ? 'paid' : 'later', lines: lines.map((l) => Object.assign({}, l)), note: s.note.trim() }; this.orders.push(o); this.setState({ view: 'placed', placed: o, lines: [] }); },
+      placedNo: pl ? '#' + pl.no : '', placedTime: pl ? 'Taken ' + this.hm(pl.placed) : '', placedUnpaid: !!pl && pl.pay === 'later',
+      placedLine: pl ? 'Fired to the kitchen · the ticket is printing' : '',
+      placedRows: pl ? pl.lines.map((l) => ({ qty: String(l.qty), name: this.lineName(l), line: this.eur(this.lineTotal(l)) })) : [],
+      placedTotal: pl ? this.eur(this.total(pl)) : '', placedPay: pl ? payName[pl.pay] : '',
+      placedNote: pl ? (pl.pay === 'later' ? 'Hand the ticket to the customer — they pay ' + this.eur(this.total(pl)) + ' when they collect order ' + pl.no + '.' : 'Paid at the counter · receipt printed.') + (pl.note ? ' Note: ' + pl.note : '') : '',
+      sheetOpen: !!sh, closeSheet: () => this.setState({ sheet: null }),
+      confirmOpen: !!cf, confirmNo: cf ? '#' + cf.no : '', confirmTotal: cf ? this.eur(this.total(cf)) : '',
+      confirmItems: cf ? itemsText(cf) : '', confirmTaken: cf ? 'taken ' + this.hm(cf.placed) : '',
+      confirmYes: () => { if (cf) this.settle(cf.no, 'paid', this.eur(this.total(cf)) + ' taken for #' + cf.no); this.setState({ confirm: null }); },
+      confirmNoBtn: () => this.setState({ confirm: null }),
+      sheetTitle: sh ? 'Order #' + sh.no + ' · taken ' + this.hm(sh.placed) : '', sheetSub: sh ? itemsText(sh) + ' · ' + this.eur(this.total(sh)) : '',
+      sheetActions: sh ? [
+        { name: 'Print the ticket again', fg: '#17191C', dot: '#5B5E63', run: () => this.setState({ sheet: null, toast: '#' + sh.no + ' printed again' }) },
+        { name: 'Print the kitchen ticket again', fg: '#17191C', dot: '#1F3E66', run: () => this.setState({ sheet: null, toast: '#' + sh.no + ' sent to the kitchen again' }) },
+        { name: 'Cancel · nothing to collect', fg: '#7E2A1B', dot: '#B4412C', run: () => this.drop(sh.no, '#' + sh.no + ' cancelled') }
+      ] : [],
+      toastOn: !!s.toast, toastText: s.toast
+    }, optVals);
+  }
+}
+</script>
+</body>
+</html>

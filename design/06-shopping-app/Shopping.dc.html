@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shopping mini app — Phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&amp;family=DM+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E6B4E}
+button,input{font-family:inherit}
+button{cursor:pointer}
+input{font-size:14px;color:#17191C}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; position: relative; background: #F5F4F0; color: #17191C; font-family: 'DM Sans', system-ui, sans-serif; overflow: hidden">
+
+<sc-if value="{{ isListsView }}" hint-placeholder-val="{{ true }}">
+<div style="padding: 28px 20px 16px; display: flex; flex-direction: column; gap: 4px; background: #FFFFFF; border-bottom: 1px solid #E3E1DA">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; color: #5B5E63">[RESTAURANT NAME] · Shopping</span>
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 30px; font-weight: 700; letter-spacing: -0.5px">Shopping lists</h1>
+</div>
+<a href="Home.dc.html" aria-label="All mini apps" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #D9D7D0; background: #F5F4F0; display: flex; align-items: center; justify-content: center; color: #17191C; text-decoration: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg></a>
+</div>
+<span style="font-size: 13px; color: #5B5E63">{{listSummary}}</span>
+</div>
+<div style="flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{ listCards }}" as="l" hint-placeholder-count="3">
+<button onClick="{{ l.pick }}" style="width: 100%; padding: 14px; border-radius: 16px; border: 1px solid {{l.bd}}; background: #FFFFFF; color: #17191C; text-align: left; display: flex; flex-direction: column; gap: 6px">
+<span style="display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%"><span style="font-size: 16px; font-weight: 700">{{l.title}}</span><span style="height: 22px; padding: 0 8px; border-radius: 11px; background: {{l.stBg}}; color: {{l.stFg}}; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center">{{l.status}}</span></span>
+<span style="font-size: 13px; color: #5B5E63">{{l.sub}}</span>
+</button>
+</sc-for>
+<sc-if value="{{ noList }}" hint-placeholder-val="{{ false }}"><span style="padding: 24px; text-align: center; font-size: 14px; color: #5B5E63">No lists yet.</span></sc-if>
+</div>
+<div style="padding: 12px 20px 28px; background: #FFFFFF; border-top: 1px solid #E3E1DA">
+<button onClick="{{ newList }}" style="width: 100%; height: 52px; border-radius: 14px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 16px; font-weight: 700">+ New list for tomorrow</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isListView }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 20px 20px 12px; display: flex; flex-direction: column; gap: 10px; background: #FFFFFF; border-bottom: 1px solid #E3E1DA">
+<div style="display: flex; align-items: center; gap: 10px">
+<button onClick="{{ goLists }}" aria-label="Back to lists" style="width: 40px; height: 40px; border-radius: 20px; border: 1px solid #D9D7D0; background: #F5F4F0; color: #17191C; font-size: 18px; flex: none">‹</button>
+<div style="display: flex; flex-direction: column; gap: 1px; min-width: 0"><h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; font-weight: 700">{{curTitle}}</h1><span style="font-size: 12px; color: #5B5E63">{{curTotals}}</span></div>
+<span style="margin-left: auto; height: 24px; padding: 0 9px; border-radius: 12px; background: {{curStBg}}; color: {{curStFg}}; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; flex: none">{{curStatus}}</span>
+</div>
+<div style="display: flex; gap: 8px">
+<input type="date" value="{{curDate}}" onChange="{{ setCurDate }}" disabled="{{listLocked}}" aria-label="Order for" style="height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; box-sizing: border-box; flex: none">
+<input value="{{curNote}}" onChange="{{ setCurNote }}" disabled="{{listLocked}}" placeholder="Note for the list" style="flex: 1; min-width: 0; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; font-size: 13px">
+</div>
+</div>
+<div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column">
+<sc-if value="{{ curEmpty }}" hint-placeholder-val="{{ false }}"><span style="padding: 32px 20px; text-align: center; font-size: 14px; color: #5B5E63">Nothing in this list yet. Tap “Add supplies”.</span></sc-if>
+<sc-for list="{{ curGroups }}" as="g" hint-placeholder-count="3">
+<div style="padding: 12px 20px 6px; display: flex; flex-direction: column; gap: 1px; background: #FBFAF7; border-bottom: 1px solid #ECEAE4"><span style="display: flex; justify-content: space-between; gap: 8px"><span style="font-size: 14px; font-weight: 700">{{g.name}}</span><span style="font-size: 12px; color: #5B5E63; white-space: nowrap">{{g.sub}}</span></span><span style="font-size: 12px; color: {{g.deliveryFg}}">{{g.delivery}}</span></div>
+<sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="4">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 20px; border-bottom: 1px solid #ECEAE4; background: #FFFFFF">
+<span style="display: flex; flex-direction: column; gap: 1px; min-width: 0"><span style="font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{r.name}}</span><span style="font-size: 12px; color: #5B5E63">{{r.sub}}</span></span>
+<span style="display: flex; align-items: center; height: 40px; border-radius: 10px; border: 1px solid #D9D7D0; overflow: hidden"><button onClick="{{ r.minus }}" disabled="{{listLocked}}" aria-label="Less" style="width: 40px; height: 40px; border: none; background: #F5F4F0; color: #17191C; font-size: 18px">−</button><input value="{{r.qtyRaw}}" onChange="{{ r.setQty }}" disabled="{{listLocked}}" inputmode="decimal" aria-label="Quantity" style="width: 44px; height: 40px; border: none; text-align: center; font-size: 14px; font-weight: 700; padding: 0"><span style="padding-right: 6px; font-size: 12px; color: #5B5E63">{{r.unit}}</span><button onClick="{{ r.plus }}" disabled="{{listLocked}}" aria-label="More" style="width: 40px; height: 40px; border: none; background: #F5F4F0; color: #17191C; font-size: 18px">+</button></span>
+</div>
+</sc-for>
+</sc-for>
+<sc-if value="{{ listToast }}" hint-placeholder-val="{{ false }}"><div role="status" style="margin: 12px 20px 0; padding: 10px 12px; border-radius: 12px; background: #17191C; color: #FFFFFF; font-size: 13px; font-weight: 500">{{listToastText}}</div></sc-if>
+</div>
+<div style="padding: 12px 20px 28px; background: #FFFFFF; border-top: 1px solid #E3E1DA; display: flex; flex-direction: column; gap: 8px">
+<sc-if value="{{ curIsDraft }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; gap: 8px">
+<button onClick="{{ goPick }}" style="flex: 1; height: 48px; border-radius: 14px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 15px; font-weight: 700">+ Add supplies</button>
+<button onClick="{{ copyLast }}" style="height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 14px; font-weight: 700">Copy last</button>
+<button onClick="{{ printList }}" aria-label="Print" style="width: 48px; height: 48px; border-radius: 14px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5"></path><rect x="3" y="8" width="18" height="9" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg></button>
+</div>
+<button onClick="{{ sendList }}" disabled="{{sendDisabled}}" style="height: 52px; border-radius: 14px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 16px; font-weight: 700; opacity: {{sendOp}}">Send to suppliers</button>
+</sc-if>
+<sc-if value="{{ curIsSent }}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 13px; color: #5B5E63; text-align: center">{{curSentText}}</span>
+<div style="display: flex; gap: 8px">
+<button onClick="{{ printList }}" style="height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 15px; font-weight: 700">Print</button>
+<button onClick="{{ reopenList }}" style="flex: 1; height: 48px; border-radius: 14px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 15px; font-weight: 700">Edit again</button>
+<button onClick="{{ receiveList }}" style="flex: 1; height: 48px; border-radius: 14px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 15px; font-weight: 700">Mark received</button>
+</div>
+</sc-if>
+<sc-if value="{{ curIsReceived }}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 13px; color: #5B5E63; text-align: center">{{curSentText}}</span>
+<button onClick="{{ printList }}" style="height: 48px; border-radius: 14px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 15px; font-weight: 700">Print</button>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ isPickView }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 20px 20px 10px; display: flex; flex-direction: column; gap: 10px; background: #FFFFFF; border-bottom: 1px solid #E3E1DA">
+<div style="display: flex; align-items: center; gap: 10px">
+<button onClick="{{ goList }}" aria-label="Back to the list" style="width: 40px; height: 40px; border-radius: 20px; border: 1px solid #D9D7D0; background: #F5F4F0; color: #17191C; font-size: 18px; flex: none">‹</button>
+<div style="display: flex; flex-direction: column; gap: 1px"><h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; font-weight: 700">Add supplies</h1><span style="font-size: 12px; color: #5B5E63">{{pickCount}}</span></div>
+</div>
+<input value="{{pickQ}}" onChange="{{ setPickQ }}" placeholder="Search supplies" style="height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF">
+<div style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px">
+<sc-for list="{{ pickCats }}" as="c" hint-placeholder-count="8"><button onClick="{{ c.pick }}" aria-pressed="{{c.on}}" style="flex: none; height: 34px; padding: 0 12px; border-radius: 17px; border: 1.5px solid {{c.bd}}; background: {{c.bg}}; color: {{c.fg}}; font-size: 13px; font-weight: 700">{{c.name}}</button></sc-for>
+</div>
+</div>
+<div style="flex: 1; overflow-y: auto">
+<sc-for list="{{ pickRows }}" as="p" hint-placeholder-count="8">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 20px; border-bottom: 1px solid #ECEAE4; background: {{p.bg}}">
+<button onClick="{{ p.add }}" style="min-height: 48px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; padding: 0; border: none; background: transparent; text-align: left; color: #17191C; width: 100%; min-width: 0"><span style="font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%">{{p.name}}</span><span style="font-size: 12px; color: #5B5E63">{{p.sub}}</span></button>
+<sc-if value="{{ p.inList }}" hint-placeholder-val="{{ false }}"><span style="display: flex; align-items: center; height: 40px; border-radius: 10px; border: 1px solid #D9D7D0; overflow: hidden"><button onClick="{{ p.minus }}" aria-label="Less" style="width: 40px; height: 40px; border: none; background: #F5F4F0; color: #17191C; font-size: 18px">−</button><span style="min-width: 58px; text-align: center; font-size: 13px; font-weight: 700">{{p.qty}}</span><button onClick="{{ p.add }}" aria-label="More" style="width: 40px; height: 40px; border: none; background: #F5F4F0; color: #17191C; font-size: 18px">+</button></span></sc-if>
+<sc-if value="{{ p.notInList }}" hint-placeholder-val="{{ true }}"><button onClick="{{ p.add }}" aria-label="Add {{p.name}}" style="width: 40px; height: 40px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: {{accent}}; font-size: 20px; font-weight: 700">+</button></sc-if>
+</div>
+</sc-for>
+<sc-if value="{{ pickEmpty }}" hint-placeholder-val="{{ false }}"><span style="display: block; padding: 24px; text-align: center; font-size: 13px; color: #5B5E63">Nothing matches.</span></sc-if>
+</div>
+<div style="padding: 12px 20px 28px; background: #FFFFFF; border-top: 1px solid #E3E1DA">
+<button onClick="{{ goList }}" style="width: 100%; height: 52px; border-radius: 14px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 16px; font-weight: 700">Done · {{pickCount}}</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ printOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: #F5F4F0; display: flex; flex-direction: column">
+<div style="padding: 20px 20px 12px; display: flex; align-items: center; gap: 10px; background: #FFFFFF; border-bottom: 1px solid #E3E1DA">
+<button onClick="{{ closePrint }}" aria-label="Back" style="width: 40px; height: 40px; border-radius: 20px; border: 1px solid #D9D7D0; background: #F5F4F0; color: #17191C; font-size: 18px; flex: none">‹</button>
+<div style="display: flex; flex-direction: column; gap: 1px"><h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; font-weight: 700">Print list</h1><span style="font-size: 12px; color: #5B5E63">{{curTitle}} · {{printSummary}}</span></div>
+</div>
+<div style="flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 14px">
+<div role="tablist" aria-label="Tickets" style="display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #E9E7E0">
+<sc-for list="{{ pModes }}" as="m" hint-placeholder-count="2"><button role="tab" aria-selected="{{m.on}}" onClick="{{ m.pick }}" style="flex: 1; min-height: 38px; border-radius: 9px; border: none; background: {{m.bg}}; color: #17191C; font-size: 14px; font-weight: 700; box-shadow: {{m.shadow}}">{{m.name}}</button></sc-for>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 0; padding: 14px 0 6px; background: #ECEAE4; border-radius: 14px">
+<div aria-label="Ticket preview" style="width: {{pTicketW}}; box-sizing: border-box; padding: 16px 14px 18px; background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 4px 4px 0 0; box-shadow: 0 6px 16px rgba(23,25,28,0.08); font-family: 'DM Mono', Menlo, Consolas, monospace; font-size: 12px; line-height: 1.5; color: #17191C; display: flex; flex-direction: column; gap: 2px">
+<div style="text-align: center; font-size: 14px; font-weight: 500; letter-spacing: 1px">[RESTAURANT NAME]</div>
+<div style="text-align: center; color: #5B5E63">[Tel]</div>
+<div style="border-top: 1px dashed #B9B7B0; margin: 8px 0 6px"></div>
+<div style="font-weight: 500; font-size: 13px">{{pTicket.heading}}</div>
+<div style="color: #5B5E63">{{pTicket.sub}}</div>
+<div style="display: flex; justify-content: space-between; padding-top: 4px"><span>Deliver for</span><span style="font-weight: 500">{{pDate}}</span></div>
+<div style="display: flex; justify-content: space-between; color: #5B5E63"><span>Ordered by</span><span>{{pBy}}</span></div>
+<sc-if value="{{ pHasNote }}" hint-placeholder-val="{{ false }}"><div style="padding-top: 4px">Note: {{pNote}}</div></sc-if>
+<sc-for list="{{ pTicket.blocks }}" as="b" hint-placeholder-count="1">
+<div style="border-top: 1px dashed #B9B7B0; margin: 6px 0"></div>
+<div style="display: flex; justify-content: space-between; font-weight: 500"><span>{{b.name}}</span><span style="color: #5B5E63; font-weight: 400">{{b.count}}</span></div>
+<sc-for list="{{ b.rows }}" as="r" hint-placeholder-count="4">
+<div style="display: flex; gap: 8px"><span style="width: 62px; flex: none; font-weight: 500">{{r.qty}} {{r.unit}}</span><span style="flex: 1; min-width: 0">{{r.name}}</span></div>
+<sc-if value="{{ r.hasNote }}" hint-placeholder-val="{{ false }}"><div style="padding-left: 70px; color: #5B5E63">{{r.note}}</div></sc-if>
+</sc-for>
+</sc-for>
+<div style="border-top: 1px dashed #B9B7B0; margin: 8px 0 6px"></div>
+<div style="text-align: center; color: #8A8C8F; font-size: 11px">Shopping list · not an invoice</div>
+</div>
+<div aria-hidden="true" style="width: {{pTicketW}}; box-sizing: border-box; height: 10px; background: repeating-linear-gradient(135deg, #FFFFFF 0 7px, transparent 7px 14px); border-left: 1px solid #E3E1DA; border-right: 1px solid #E3E1DA"></div>
+<sc-if value="{{ pHasPager }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 0 4px"><button onClick="{{ pPrev }}" aria-label="Previous ticket" style="width: 36px; height: 36px; border-radius: 18px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 16px">‹</button><span style="font-size: 13px; font-weight: 700">{{pPagerText}}</span><button onClick="{{ pNext }}" aria-label="Next ticket" style="width: 36px; height: 36px; border-radius: 18px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 16px">›</button></div>
+</sc-if>
+</div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.4px">Paper</span><div style="display: flex; gap: 6px"><sc-for list="{{ papers }}" as="p" hint-placeholder-count="2"><button onClick="{{ p.pick }}" aria-pressed="{{p.on}}" style="flex: 1; height: 40px; border-radius: 10px; border: 1.5px solid {{p.bd}}; background: {{p.bg}}; color: #17191C; font-size: 13px; font-weight: 700">{{p.name}}</button></sc-for></div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.4px">Copies</span><div style="display: flex; align-items: center; height: 40px; border-radius: 10px; border: 1px solid #D9D7D0; overflow: hidden"><button onClick="{{ copiesDown }}" aria-label="Fewer copies" style="width: 40px; height: 40px; border: none; background: #F5F4F0; color: #17191C; font-size: 18px">−</button><span style="flex: 1; text-align: center; font-size: 14px; font-weight: 700">{{copies}}</span><button onClick="{{ copiesUp }}" aria-label="More copies" style="width: 40px; height: 40px; border: none; background: #F5F4F0; color: #17191C; font-size: 18px">+</button></div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.4px">Printer</span>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ printers }}" as="p" hint-placeholder-count="3"><button onClick="{{ p.pick }}" aria-pressed="{{p.pressed}}" style="min-height: 56px; border-radius: 14px; border: {{p.border}}; background: {{p.bg}}; color: #17191C; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px"><span style="font-size: 13px; font-weight: 700">{{p.name}}</span><span style="font-size: 12px; color: #14503A">{{p.status}}</span></button></sc-for>
+</div>
+</div>
+</div>
+<div style="padding: 12px 20px 28px; background: #FFFFFF; border-top: 1px solid #E3E1DA">
+<button onClick="{{ doPrint }}" style="width: 100%; height: 52px; border-radius: 14px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5"></path><rect x="3" y="8" width="18" height="9" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg>Print {{printSummary}}</button>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1E6B4E","options":["#1E6B4E","#1F4E8C","#9C3D24","#17191C"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.cats = [['fish', 'Fish & seafood'], ['meat', 'Meat & poultry'], ['produce', 'Fruit & vegetables'], ['dairy', 'Dairy & eggs'], ['dry', 'Dry goods & oils'], ['drinks', 'Drinks'], ['clean', 'Cleaning & packaging']];
+    this.units = [['kg', 'kg'], ['l', 'litre'], ['pc', 'piece'], ['box', 'box'], ['crate', 'crate'], ['bottle', 'bottle'], ['pack', 'pack']];
+    this.suppliers = [
+      { id: 1, name: 'Chania Fish Market', contact: 'Manolis', phone: '28210 00000', email: 'orders@example.com', days: [1, 2, 3, 4, 5, 6], note: 'Order by 22:00 for next morning' },
+      { id: 2, name: 'Sfakianakis Meats', contact: 'Giorgos', phone: '694 000 1111', email: '', days: [1, 3, 5], note: 'Minimum €80' },
+      { id: 3, name: 'Agora Produce', contact: 'Eleni', phone: '694 000 2222', email: 'agora@example.com', days: [1, 2, 3, 4, 5, 6], note: '' },
+      { id: 4, name: 'Metro Cash & Carry', contact: '—', phone: '2810 000000', email: '', days: [], note: 'We collect' },
+      { id: 5, name: 'Cretan Cellars', contact: 'Nikos', phone: '694 000 3333', email: 'cellars@example.com', days: [2, 4], note: 'Returns empties' }
+    ];
+    const S = (id, name, cat, unit, pref, alts, price, note) => ({ id: id, name: name, cat: cat, unit: unit, pref: pref, alts: alts || [], price: price || '', note: note || '' });
+    this.supplies = [
+      S(1, 'Sea bass, whole', 'fish', 'kg', 1, [], '14.50', '400–600 g each'), S(2, 'Calamari, cleaned', 'fish', 'kg', 1, [4], '11.00'), S(3, 'Octopus', 'fish', 'kg', 1, [], '16.00', 'Frozen is fine off-season'), S(4, 'Sardines', 'fish', 'kg', 1, [], '6.50'), S(5, 'Prawns, large', 'fish', 'kg', 1, [4], '22.00'),
+      S(6, 'Lamb chops', 'meat', 'kg', 2, [4], '15.80'), S(7, 'Pork chops', 'meat', 'kg', 2, [], '7.90'), S(8, 'Chicken breast', 'meat', 'kg', 2, [4], '6.40'), S(9, 'Beef mince', 'meat', 'kg', 2, [], '9.20', 'For burgers · 20% fat'),
+      S(10, 'Tomatoes', 'produce', 'kg', 3, [], '1.80'), S(11, 'Cucumbers', 'produce', 'kg', 3, [], '1.20'), S(12, 'Lemons', 'produce', 'kg', 3, [4], '1.60'), S(13, 'Potatoes', 'produce', 'kg', 3, [4], '0.90', 'Naxos if available'), S(14, 'Fresh herbs mix', 'produce', 'pack', 3, [], '2.50'),
+      S(15, 'Feta PDO', 'dairy', 'kg', 4, [3], '9.80'), S(16, 'Greek yoghurt 10%', 'dairy', 'kg', 4, [], '4.20'), S(17, 'Eggs', 'dairy', 'crate', 3, [4], '9.00', '30 per crate'),
+      S(18, 'Olive oil, extra virgin', 'dry', 'l', 4, [], '8.50', '5 L tins'), S(19, 'Flour 00', 'dry', 'kg', 4, [], '1.10'), S(20, 'Rice', 'dry', 'kg', 4, [], '1.90'),
+      S(21, 'House wine, white', 'drinks', 'l', 5, [], '3.20', 'Bag in box 10 L'), S(22, 'Raki', 'drinks', 'l', 5, [], '9.00'), S(23, 'Beer, local lager', 'drinks', 'crate', 5, [4], '28.00', '24 × 330 ml'), S(24, 'Water 500 ml', 'drinks', 'pack', 4, [5], '3.60', '12 per pack'),
+      S(25, 'Napkins', 'clean', 'pack', 4, [], '4.10'), S(26, 'Take-away boxes', 'clean', 'box', 4, [], '18.00', '100 per box'), S(27, 'Dishwasher tablets', 'clean', 'box', 4, [], '22.00')
+    ];
+    this.nextId = 28; this.nextSupplier = 6; this.nextCat = 1;
+    this.today = '2026-10-20';
+    this.lists = [
+      { id: 1, date: '2026-10-21', status: 'draft', note: '', items: { 1: 6, 2: 3, 5: 2, 10: 8, 11: 4, 12: 3, 15: 2, 18: 10, 21: 20, 25: 2 }, sentAt: '' },
+      { id: 2, date: '2026-10-20', status: 'sent', note: 'Extra fish for the weekend', items: { 1: 8, 3: 4, 4: 3, 6: 3, 9: 5, 10: 10, 13: 15, 17: 2, 23: 3 }, sentAt: 'Mon 19 Oct 22:40 · Katerina' },
+      { id: 3, date: '2026-10-19', status: 'received', note: '', items: { 2: 3, 7: 4, 8: 5, 10: 6, 14: 3, 16: 4, 19: 10, 24: 6, 26: 1 }, sentAt: 'Sun 18 Oct 23:05 · Katerina' }
+    ];
+    this.nextList = 4;
+    this.state = { tab: 'lists', cat: 'fish', q: '', newCat: '', renaming: false, renameVal: '', draft: null, kind: null, confirmDel: false, list: 1, pickCat: 'fish', pickQ: '', listToast: '', view: 'lists', printOpen: false, pMode: 'per', pIndex: 0, printer: 'desk', paper: 80, copies: 1 };
+    this.printerList = [{ id: 'desk', name: 'Front desk', status: 'Ready' }, { id: 'kitchen', name: 'Kitchen', status: 'Ready' }, { id: 'bar', name: 'Bar printer', status: 'Ready' }];
+  }
+  catName(id) { return (this.cats.filter((c) => c[0] === id)[0] || ['', '—'])[1]; }
+  unitName(id) { return (this.units.filter((u) => u[0] === id)[0] || ['', id])[1]; }
+  supplier(id) { return this.suppliers.filter((v) => v.id === id)[0] || null; }
+  renderVals() {
+    const s = this.state, accent = this.props.accent ?? '#1E6B4E';
+    const q = s.q.trim().toLowerCase();
+    const perCat = {}; this.supplies.forEach((x) => { perCat[x.cat] = (perCat[x.cat] || 0) + 1; });
+    const list = this.supplies.filter((x) => q ? (x.name + ' ' + this.catName(x.cat) + ' ' + (this.supplier(x.pref) || { name: '' }).name).toLowerCase().indexOf(q) >= 0 : x.cat === s.cat);
+    const rows = list.map((x) => { const v = this.supplier(x.pref); return { name: x.name, note: x.note || (q ? this.catName(x.cat) : ''), cat: this.catName(x.cat), unit: this.unitName(x.unit), supplier: v ? v.name : 'No supplier yet', supFg: v ? '#17191C' : '#7E2A1B', price: x.price ? '€' + x.price + ' / ' + this.unitName(x.unit) : '', alts: x.alts.map((a) => ({ name: (this.supplier(a) || { name: '?' }).name })), noAlts: x.alts.length === 0, bg: s.draft && s.kind === 'supply' && s.draft.id === x.id ? '#F3F7F5' : '#FFFFFF', open: () => this.setState({ draft: Object.assign({}, x, { alts: x.alts.slice() }), kind: 'supply', confirmDel: false }) }; });
+    const d = s.draft; let dv = {};
+    if (d && s.kind === 'supply') {
+      const set = (p) => { Object.assign(d, p); this.setState({ draft: d }); };
+      const ok = d.name.trim().length > 0 && !!d.pref;
+      dv = { dIsSupply: true, dIsSupplier: false, dTitle: d.id ? d.name : 'New supply', dSub: d.id ? this.catName(d.cat) + ' · ' + (this.supplier(d.pref) || { name: 'no supplier' }).name : 'In ' + this.catName(d.cat),
+        dName: d.name, dSetName: (e) => set({ name: e.target.value }),
+        dCatOptions: this.cats.map((c) => ({ id: c[0], name: c[1], sel: c[0] === d.cat ? 'selected' : '' })), dSetCat: (e) => set({ cat: e.target.value }),
+        dUnitOptions: this.units.map((u) => ({ id: u[0], name: u[1], sel: u[0] === d.unit ? 'selected' : '' })), dSetUnit: (e) => set({ unit: e.target.value }),
+        dSupplierChoices: this.suppliers.map((v) => { const on = d.pref === v.id, alt = d.alts.indexOf(v.id) >= 0; return { name: v.name, sub: v.contact + (v.phone ? ' · ' + v.phone : '') + (v.days.length ? ' · delivers ' + this.daysText(v.days) : ''), on: on ? 'true' : 'false', bd: on ? accent : '#E3E1DA', bg: on ? '#F3F7F5' : '#FFFFFF', dot: on ? accent : '#C9CBCE', dotBg: on ? accent : '#FFFFFF', pick: () => { const alts = d.alts.filter((a) => a !== v.id); set({ pref: v.id, alts: alts }); },
+          altOn: alt ? 'true' : 'false', altDisabled: on ? 'disabled' : '', altOp: on ? '0.35' : '1', altBd: alt ? '#17191C' : '#D9D7D0', altBg: alt ? '#17191C' : '#FFFFFF', altFg: alt ? '#FFFFFF' : '#17191C', altText: alt ? 'Also ✓' : 'Also', toggleAlt: () => { if (on) return; const alts = d.alts.slice(); if (alt) alts.splice(alts.indexOf(v.id), 1); else alts.push(v.id); set({ alts: alts }); } }; }),
+        dPrice: d.price, dSetPrice: (e) => set({ price: e.target.value }), dNote: d.note, dSetNote: (e) => set({ note: e.target.value }),
+        dExisting: !!d.id, dCancelLabel: d.id ? 'Close' : 'Discard', dSaveLabel: d.id ? 'Save changes' : 'Add supply', dSaveDisabled: ok ? '' : 'disabled', dSaveOp: ok ? '1' : '0.5',
+        dSave: () => { if (!ok) return; if (d.id) { const x = this.supplies.filter((y) => y.id === d.id)[0]; Object.assign(x, d); } else { d.id = this.nextId++; this.supplies.push(Object.assign({}, d)); } this.setState({ draft: null, kind: null, cat: q ? s.cat : d.cat }); },
+        dDelText: 'Delete ' + d.name + '?', dDoDel: () => { this.supplies = this.supplies.filter((y) => y.id !== d.id); this.setState({ draft: null, kind: null, confirmDel: false }); } };
+    }
+    if (d && s.kind === 'supplier') {
+      const set = (p) => { Object.assign(d, p); this.setState({ draft: d }); };
+      const ok = d.name.trim().length > 0;
+      const prefCount = this.supplies.filter((x) => x.pref === d.id).length, altCount = this.supplies.filter((x) => x.alts.indexOf(d.id) >= 0).length;
+      dv = { dIsSupply: false, dIsSupplier: true, dTitle: d.id ? d.name : 'New supplier', dSub: d.id ? 'Preferred for ' + prefCount + ' supplies · back-up for ' + altCount : '',
+        dName: d.name, dSetName: (e) => set({ name: e.target.value }), dContact: d.contact, dSetContact: (e) => set({ contact: e.target.value }), dPhone: d.phone, dSetPhone: (e) => set({ phone: e.target.value }), dEmail: d.email, dSetEmail: (e) => set({ email: e.target.value }),
+        dDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((n, i) => { const on = d.days.indexOf(i + 1) >= 0; return { name: n, on: on ? 'true' : 'false', bd: on ? '#17191C' : '#D9D7D0', bg: on ? '#17191C' : '#FFFFFF', fg: on ? '#FFFFFF' : '#17191C', toggle: () => { const days = d.days.slice(); if (on) days.splice(days.indexOf(i + 1), 1); else days.push(i + 1); days.sort(); set({ days: days }); } }; }),
+        dNote: d.note, dSetNote: (e) => set({ note: e.target.value }),
+        dSupplierStats: d.id ? (prefCount ? 'Preferred supplier for ' + prefCount + ' supplies. Deleting it will leave those without a supplier.' : 'Not the preferred supplier for anything yet.') : 'Once saved, pick this supplier on each supply it delivers.',
+        dExisting: !!d.id, dCancelLabel: d.id ? 'Close' : 'Discard', dSaveLabel: d.id ? 'Save changes' : 'Add supplier', dSaveDisabled: ok ? '' : 'disabled', dSaveOp: ok ? '1' : '0.5',
+        dSave: () => { if (!ok) return; if (d.id) { const v = this.supplier(d.id); Object.assign(v, d); } else { d.id = this.nextSupplier++; this.suppliers.push(Object.assign({}, d)); } this.setState({ draft: null, kind: null }); },
+        dDelText: 'Delete ' + d.name + '?' + (prefCount ? ' ' + prefCount + ' supplies will have no preferred supplier.' : ''), dDoDel: () => { this.suppliers = this.suppliers.filter((v) => v.id !== d.id); this.supplies.forEach((x) => { if (x.pref === d.id) x.pref = null; x.alts = x.alts.filter((a) => a !== d.id); }); this.setState({ draft: null, kind: null, confirmDel: false }); } };
+    }
+    // ---- shopping lists ----
+    const stDef = { draft: ['Draft', '#FCEFD9', '#6E4206'], sent: ['Sent', '#E5ECF6', '#1F3E66'], received: ['Received', '#E8F0EC', '#14503A'] };
+    const sortedLists = this.lists.slice().sort((a, b) => a.date < b.date ? 1 : -1);
+    const L = this.lists.filter((l) => l.id === s.list)[0] || null;
+    const locked = !L || L.status !== 'draft';
+    const itemCount = (l) => Object.keys(l.items).length;
+    const supplierIds = (l) => { const ids = []; Object.keys(l.items).forEach((k) => { const x = this.supplies.filter((y) => y.id === parseInt(k, 10))[0]; const p = x ? (x.pref || 0) : 0; if (ids.indexOf(p) < 0) ids.push(p); }); return ids; };
+    const fmtQty = (n) => (Math.round(n * 100) / 100).toString();
+    const setQty = (id, n) => { if (locked) return; if (n <= 0) delete L.items[id]; else L.items[id] = Math.round(n * 100) / 100; this.setState({ listToast: '' }); };
+    const pq = s.pickQ.trim().toLowerCase();
+    const pickList = L ? this.supplies.filter((x) => pq ? x.name.toLowerCase().indexOf(pq) >= 0 : x.cat === s.pickCat) : [];
+    const pickRows = pickList.map((x) => { const qty = L.items[x.id] || 0; return { name: x.name, sub: (this.supplier(x.pref) || { name: 'No supplier' }).name + (pq ? ' · ' + this.catName(x.cat) : ''), inList: qty > 0, notInList: qty === 0, qty: fmtQty(qty) + ' ' + this.unitName(x.unit), bg: qty > 0 ? '#F3F7F5' : '#FFFFFF', add: () => setQty(x.id, qty + 1), minus: () => setQty(x.id, qty - 1) }; });
+    const curGroups = L ? supplierIds(L).map((pid) => { const v = this.supplier(pid); const rows = Object.keys(L.items).map((k) => this.supplies.filter((y) => y.id === parseInt(k, 10))[0]).filter((x) => x && (x.pref || 0) === pid).map((x) => { const qty = L.items[x.id]; return { name: x.name, sub: x.note || this.catName(x.cat), qtyRaw: fmtQty(qty), unit: this.unitName(x.unit), setQty: (e) => { const n = parseFloat(e.target.value); if (!isNaN(n)) setQty(x.id, n); }, plus: () => setQty(x.id, qty + 1), minus: () => setQty(x.id, qty - 1), remove: () => setQty(x.id, 0) }; });
+      const est = rows.reduce((n, r) => { const x = this.supplies.filter((y) => y.name === r.name)[0]; return n + (x && x.price ? parseFloat(x.price) * L.items[x.id] : 0); }, 0);
+      let delivery = 'No supplier set — assign one in Supplies', deliveryFg = '#7E2A1B';
+      if (v) { if (!v.days.length) { delivery = v.contact !== '—' ? 'We collect · ' + v.phone : 'We collect'; deliveryFg = '#5B5E63'; } else if (v.days.indexOf(this.weekday(L.date)) >= 0) { delivery = 'Delivers ' + this.dateLabel(L.date) + (v.email ? ' · order by email' : ' · call ' + v.phone); deliveryFg = '#14503A'; } else { delivery = 'Doesn’t deliver on ' + this.dateLabel(L.date).split(' ')[0] + ' — delivers ' + this.daysText(v.days); deliveryFg = '#7E2A1B'; } }
+      return { name: v ? v.name : 'No supplier', delivery: delivery, deliveryFg: deliveryFg, sub: rows.length + (rows.length === 1 ? ' item' : ' items') + (est ? ' · ~€' + est.toFixed(0) : ''), rows: rows }; }) : [];
+    const estTotal = L ? Object.keys(L.items).reduce((n, k) => { const x = this.supplies.filter((y) => y.id === parseInt(k, 10))[0]; return n + (x && x.price ? parseFloat(x.price) * L.items[k] : 0); }, 0) : 0;
+    const ticketBlock = (pid) => { const v = this.supplier(pid); const rows = Object.keys(L.items).map((k) => this.supplies.filter((y) => y.id === parseInt(k, 10))[0]).filter((x) => x && (x.pref || 0) === pid).map((x) => ({ qty: fmtQty(L.items[x.id]), unit: this.unitName(x.unit), name: x.name, note: x.note, hasNote: !!x.note })); return { name: v ? v.name : 'No supplier set', phone: v ? (v.contact !== '—' ? v.contact + ' · ' : '') + v.phone : '', rows: rows, count: rows.length + (rows.length === 1 ? ' item' : ' items') }; };
+    const tickets = L ? (s.pMode === 'per' ? supplierIds(L).map((pid) => { const b = ticketBlock(pid); return { heading: b.name.toUpperCase(), sub: b.phone, blocks: [b] }; }) : [{ heading: 'SHOPPING LIST', sub: supplierIds(L).length + ' suppliers', blocks: supplierIds(L).map(ticketBlock) }]) : [];
+    const listVals = {
+      listCards: sortedLists.map((l) => { const on = L && l.id === L.id; const st = stDef[l.status]; const rel = l.date === this.today ? 'Today' : (l.date === this.nextFreeDateFrom(this.today) ? 'Tomorrow' : ''); return { title: (rel ? rel + ' · ' : '') + this.dateLabel(l.date), status: st[0], stBg: st[1], stFg: st[2], sub: itemCount(l) + ' items · ' + supplierIds(l).length + ' suppliers' + (l.note ? ' · ' + l.note : ''), on: on ? 'true' : 'false', bd: on ? accent : '#E3E1DA', bg: on ? '#F3F7F5' : '#FFFFFF', pick: () => this.setState({ list: l.id, listToast: '', view: 'list' }) }; }),
+      noList: !L, hasList: !!L,
+      newList: () => { const id = this.nextList++; this.lists.push({ id: id, date: this.nextFreeDate(), status: 'draft', note: '', items: {}, sentAt: '' }); this.setState({ tab: 'lists', list: id, listToast: '', view: 'list' }); },
+      pickQ: s.pickQ, setPickQ: (e) => this.setState({ pickQ: e.target.value }), listLocked: locked ? 'disabled' : '', pickOp: locked ? '0.5' : '1', lockOp: locked ? '0.4' : '1',
+      pickCats: this.cats.map((c) => { const on = !pq && s.pickCat === c[0]; return { name: c[1], on: on ? 'true' : 'false', bd: on ? '#17191C' : '#D9D7D0', bg: on ? '#17191C' : '#FFFFFF', fg: on ? '#FFFFFF' : '#17191C', pick: () => this.setState({ pickCat: c[0], pickQ: '' }) }; }),
+      pickRows: pickRows, pickEmpty: pickRows.length === 0,
+      curDate: L ? L.date : '', setCurDate: (e) => { if (L && e.target.value) { L.date = e.target.value; this.setState({}); } }, curStatus: L ? stDef[L.status][0] : '', curStBg: L ? stDef[L.status][1] : '', curStFg: L ? stDef[L.status][2] : '',
+      curTotals: L ? itemCount(L) + ' items · ' + supplierIds(L).length + ' suppliers' + (estTotal ? ' · ~€' + estTotal.toFixed(0) + ' at last prices' : '') : '',
+      curNote: L ? L.note : '', setCurNote: (e) => { if (L) { L.note = e.target.value; this.setState({}); } },
+      curEmpty: L ? itemCount(L) === 0 : false, curGroups: curGroups,
+      curIsDraft: L ? L.status === 'draft' : false, curIsSent: L ? L.status === 'sent' : false, curIsReceived: L ? L.status === 'received' : false,
+      curSentText: L ? (L.status === 'received' ? 'Received · sent ' + L.sentAt : 'Sent ' + L.sentAt) : '',
+      sendDisabled: L && itemCount(L) ? '' : 'disabled', sendOp: L && itemCount(L) ? '1' : '0.5',
+      sendList: () => { if (!L || !itemCount(L)) return; L.status = 'sent'; L.sentAt = 'Tue 20 Oct 20:15 · Katerina'; const vs = supplierIds(L).map((pid) => this.supplier(pid)).filter((v) => v); const byEmail = vs.filter((v) => v.email).length, other = vs.length - byEmail; this.setState({ listToast: 'Sent by email to ' + byEmail + (byEmail === 1 ? ' supplier' : ' suppliers') + (other ? ' · ' + other + ' without email — printed for you to call' : '') }); },
+      reopenList: () => { if (L) { L.status = 'draft'; this.setState({ listToast: '' }); } }, receiveList: () => { if (L) { L.status = 'received'; this.setState({ listToast: 'Marked received · last prices updated from the delivery note' }); } },
+      printList: () => { if (L && itemCount(L)) this.setState({ printOpen: true, pIndex: 0, listToast: '' }); },
+      printOpen: s.printOpen, closePrint: () => this.setState({ printOpen: false }),
+      pModes: [['per', 'Per supplier'], ['one', 'One ticket']].map((x) => { const on = s.pMode === x[0]; return { name: x[1], on: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', shadow: on ? '0 1px 2px rgba(0,0,0,0.12)' : 'none', pick: () => this.setState({ pMode: x[0], pIndex: 0 }) }; }),
+      tickets: tickets, pTicket: tickets[Math.min(s.pIndex, Math.max(0, tickets.length - 1))] || { heading: '', rows: [], blocks: [] }, pHasPager: tickets.length > 1, pPagerText: (Math.min(s.pIndex, tickets.length - 1) + 1) + ' of ' + tickets.length,
+      pPrev: () => this.setState({ pIndex: Math.max(0, s.pIndex - 1) }), pNext: () => this.setState({ pIndex: Math.min(tickets.length - 1, s.pIndex + 1) }),
+      pDate: L ? this.dateLabel(L.date) : '', pBy: 'Katerina · 20:30', pNote: L ? L.note : '', pHasNote: !!(L && L.note), pTicketW: s.paper === 58 ? '220px' : '300px',
+      papers: [58, 80].map((p) => { const on = s.paper === p; return { name: p + ' mm', on: on ? 'true' : 'false', bd: on ? accent : '#D9D7D0', bg: on ? '#F3F7F5' : '#FFFFFF', pick: () => this.setState({ paper: p }) }; }),
+      printers: this.printerList.map((p) => { const on = p.id === s.printer; return { name: p.name, status: p.status, pressed: on ? 'true' : 'false', bg: on ? '#EEF4F1' : '#FFFFFF', border: on ? '2px solid ' + accent : '1px solid #D9D7D0', pick: () => this.setState({ printer: p.id }) }; }),
+      copies: String(s.copies), copiesUp: () => this.setState({ copies: Math.min(5, s.copies + 1) }), copiesDown: () => this.setState({ copies: Math.max(1, s.copies - 1) }),
+      doPrint: () => { const n = tickets.length * s.copies; const pr = this.printerList.filter((p) => p.id === s.printer)[0]; this.setState({ printOpen: false, listToast: 'Printed ' + n + (n === 1 ? ' ticket' : ' tickets') + ' on ' + pr.name }); },
+      printSummary: tickets.length + (tickets.length === 1 ? ' ticket' : ' tickets') + (s.copies > 1 ? ' × ' + s.copies + ' copies' : ''),
+      copyLast: () => { if (!L || locked) return; const prev = sortedLists.filter((l) => l.id !== L.id && l.date < L.date)[0]; if (!prev) { this.setState({ listToast: 'No earlier list to copy' }); return; } Object.keys(prev.items).forEach((k) => { if (!L.items[k]) L.items[k] = prev.items[k]; }); this.setState({ listToast: 'Copied ' + itemCount(prev) + ' items from ' + this.dateLabel(prev.date) }); },
+      deleteList: () => { if (!L) return; this.lists = this.lists.filter((l) => l.id !== L.id); const nx = this.lists.slice().sort((a, b) => a.date < b.date ? 1 : -1)[0]; this.setState({ list: nx ? nx.id : null, listToast: '', view: 'lists' }); },
+      isListsView: s.view === 'lists', isListView: s.view === 'list', isPickView: s.view === 'pick',
+      goLists: () => this.setState({ view: 'lists', listToast: '' }), goList: () => this.setState({ view: 'list' }), goPick: () => this.setState({ view: 'pick', pickQ: '' }),
+      curTitle: L ? ((L.date === this.nextFreeDateFrom(this.today) ? 'Tomorrow · ' : (L.date === this.today ? 'Today · ' : '')) + this.dateLabel(L.date)) : '',
+      pickCount: L ? itemCount(L) + (itemCount(L) === 1 ? ' item' : ' items') + ' in the list' : '',
+      listToast: !!s.listToast, listToastText: s.listToast,
+      listSummary: this.lists.filter((l) => l.status === 'draft').length + ' draft · ' + this.lists.filter((l) => l.status === 'sent').length + ' sent, waiting for delivery · ' + this.supplies.length + ' supplies to choose from'
+    };
+    const noSupplier = this.supplies.filter((x) => !x.pref).length;
+    const catSel = !q && !!s.cat;
+    return Object.assign({
+      accent: accent,
+      summary: this.supplies.length + ' supplies in ' + this.cats.length + ' categories · ' + this.suppliers.length + ' suppliers' + (noSupplier ? ' · ' + noSupplier + ' without a supplier' : '') + ' · ' + this.lists.filter((l) => l.status === 'draft').length + ' draft shopping list' + (this.lists.filter((l) => l.status === 'draft').length === 1 ? '' : 's'),
+      tabs: [['supplies', 'Supplies'], ['suppliers', 'Suppliers'], ['lists', 'Shopping lists']].map((t) => { const on = s.tab === t[0]; return { name: t[1], sel: on ? 'true' : 'false', line: on ? '#17191C' : 'transparent', fg: on ? '#17191C' : '#5B5E63', pick: () => this.setState({ tab: t[0], draft: null, kind: null }) }; }),
+      isSupplies: s.tab === 'supplies', isSuppliers: s.tab === 'suppliers', isLists: s.tab === 'lists',
+      cats: this.cats.map((c) => { const on = !q && s.cat === c[0]; return { name: c[1], count: String(perCat[c[0]] || 0), on: on ? 'true' : 'false', bg: on ? '#E8F0EC' : 'transparent', fg: on ? accent : '#17191C', weight: on ? '700' : '500', pick: () => this.setState({ cat: c[0], q: '', renaming: false }) }; }),
+      newCat: s.newCat, setNewCat: (e) => this.setState({ newCat: e.target.value }), addCat: () => { const n = s.newCat.trim(); if (!n) return; const id = 'c' + this.nextCat++; this.cats.push([id, n]); this.setState({ newCat: '', cat: id, q: '' }); },
+      q: s.q, setQ: (e) => this.setState({ q: e.target.value, renaming: false }),
+      catSelected: catSel, catTitle: this.catName(s.cat), renaming: s.renaming, notRenaming: !s.renaming, renameVal: s.renameVal, setRename: (e) => this.setState({ renameVal: e.target.value }), startRename: () => this.setState({ renaming: true, renameVal: this.catName(s.cat) }), cancelRename: () => this.setState({ renaming: false }),
+      saveRename: () => { const n = s.renameVal.trim(); if (n) { const c = this.cats.filter((x) => x[0] === s.cat)[0]; if (c) c[1] = n; } this.setState({ renaming: false }); },
+      catDelDisabled: (perCat[s.cat] || 0) > 0 ? 'disabled' : '', catDelOp: (perCat[s.cat] || 0) > 0 ? '0.4' : '1', catDelTitle: (perCat[s.cat] || 0) > 0 ? 'Move or delete its supplies first' : 'Delete this empty category',
+      deleteCat: () => { if (perCat[s.cat]) return; this.cats = this.cats.filter((c) => c[0] !== s.cat); this.setState({ cat: this.cats.length ? this.cats[0][0] : null }); },
+      rows: rows, noRows: rows.length === 0, emptyText: q ? 'Nothing matches “' + s.q + '”.' : 'Nothing in ' + this.catName(s.cat) + ' yet. Add a supply above.',
+      addSupply: () => this.setState({ draft: { id: 0, name: '', cat: (!q && s.cat) || this.cats[0][0], unit: 'kg', pref: null, alts: [], price: '', note: '' }, kind: 'supply', confirmDel: false }),
+      supRows: this.suppliers.map((v) => { const pref = this.supplies.filter((x) => x.pref === v.id); const cs = []; pref.forEach((x) => { if (cs.indexOf(x.cat) < 0) cs.push(x.cat); }); return { name: v.name, note: v.note || '', contact: v.contact, phone: v.phone + (v.email ? ' · ' + v.email : ''), cats: cs.map((c) => ({ name: this.catName(c) })), days: v.days.length ? this.daysText(v.days) : 'No delivery · we collect', pref: pref.length + (pref.length === 1 ? ' supply' : ' supplies'), open: () => this.setState({ draft: Object.assign({}, v, { days: v.days.slice() }), kind: 'supplier', confirmDel: false }) }; }),
+      addSupplier: () => this.setState({ draft: { id: 0, name: '', contact: '', phone: '', email: '', days: [], note: '' }, kind: 'supplier', confirmDel: false }),
+      drawerOpen: !!d, closeDrawer: () => this.setState({ draft: null, kind: null, confirmDel: false }),
+      dConfirmDel: s.confirmDel, dNotConfirmDel: !s.confirmDel, dAskDel: () => this.setState({ confirmDel: true }), dCancelDel: () => this.setState({ confirmDel: false })
+    }, listVals, dv);
+  }
+  dateLabel(iso) { const d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); }
+  weekday(iso) { const d = new Date(iso + 'T12:00:00').getDay(); return d === 0 ? 7 : d; }
+  nextFreeDateFrom(iso) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); }
+  nextFreeDate() { const d = new Date(this.today + 'T12:00:00'); d.setDate(d.getDate() + 1); let iso = d.toISOString().slice(0, 10); while (this.lists.some((l) => l.date === iso)) { d.setDate(d.getDate() + 1); iso = d.toISOString().slice(0, 10); } return iso; }
+  daysText(days) { const n = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; if (days.length === 7) return 'every day'; if (days.length === 6 && days.indexOf(7) < 0) return 'Mon–Sat'; if (days.join() === '1,2,3,4,5') return 'Mon–Fri'; return days.map((d) => n[d - 1]).join(', '); }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Back office — Reports</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E6B4E}a:hover{color:#14503A}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 820px; display: flex; flex-wrap: wrap; background: #F5F4F0; color: #17191C; font-family: 'DM Sans', system-ui, sans-serif">
+
+<nav aria-label="Back office" style="flex: 1 1 200px; max-width: 100%; box-sizing: border-box; padding: 24px 14px; background: #17191C; color: #F2F1EC; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 10px">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 19px; font-weight: 700">[RESTAURANT NAME]</span>
+<span style="font-size: 12px; color: #A3A6AB; text-transform: uppercase; letter-spacing: 0.6px">Back office</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<a href="BOMenu.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6"></path></svg>Menus</a>
+<a href="BORecipes.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 0 1 16 0v1H4z"></path><path d="M3 12h18v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 3v2M8 20h8"></path></svg>Recipes</a>
+<a href="BOSupplies.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4M12 11v10"></path></svg>Supplies</a>
+<a href="BOTables.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>Floor &amp; tables</a>
+<a href="BOStaff.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Staff</a>
+<a href="BOPrinters.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5"></path><rect x="3" y="8" width="18" height="9" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg>Printers</a>
+<a href="BOPrintQueue.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"></path><path d="M3 13l9 5 9-5"></path></svg>Print queue</a>
+<a href="#" aria-current="page" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; background: #2C2F33; color: #FFFFFF; font-weight: 700; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"></path></svg>Reports</a>
+<a href="BOLanguages.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"></path></svg>Languages</a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg>Settings</a>
+</div>
+<div style="margin-top: auto; padding: 0 10px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 700">[OWNER NAME]</span><span style="font-size: 12px; color: #A3A6AB">Owner · signed in</span></div>
+</nav>
+
+<main style="flex: 999 1 720px; min-width: 0; display: flex; flex-direction: column">
+<div style="padding: 22px 28px 14px; background: #FFFFFF; border-bottom: 1px solid #E3E1DA; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700">Reports</h1>
+<span style="font-size: 13px; color: #5B5E63">{{periodText}}</span>
+<div role="tablist" aria-label="Report" style="display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: #E9E7E0; margin-left: 8px">
+<sc-for list="{{ views }}" as="v" hint-placeholder-count="2">
+<button role="tab" aria-selected="{{v.sel}}" onClick="{{ v.pick }}" style="min-height: 36px; padding: 0 14px; border-radius: 10px; border: none; background: {{v.bg}}; color: #17191C; font-size: 13px; font-weight: 700; box-shadow: {{v.shadow}}">{{v.name}}</button>
+</sc-for>
+</div>
+<div style="margin-left: auto; display: flex; gap: 8px">
+<button style="height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"></path></svg>Export CSV</button>
+<button style="height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5"></path><rect x="3" y="8" width="18" height="9" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg>Print day report</button>
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+<div role="tablist" aria-label="Period" style="display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: #E9E7E0">
+<sc-for list="{{ periods }}" as="p" hint-placeholder-count="4">
+<button role="tab" aria-selected="{{p.sel}}" onClick="{{ p.pick }}" style="min-height: 40px; padding: 0 14px; border-radius: 10px; border: none; background: {{p.bg}}; color: #17191C; font-size: 14px; font-weight: 700; box-shadow: {{p.shadow}}">{{p.name}}</button>
+</sc-for>
+</div>
+<button style="min-height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>Custom dates</button>
+<div role="group" aria-label="Menu filter" style="display: flex; gap: 6px; margin-left: auto">
+<sc-for list="{{ menuChips }}" as="m" hint-placeholder-count="4"><button onClick="{{ m.pick }}" aria-pressed="{{m.pressed}}" style="min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1.5px solid {{m.bd}}; background: {{m.bg}}; color: {{m.fg}}; font-size: 13px; font-weight: 700">{{m.name}}</button></sc-for>
+</div>
+</div>
+</div>
+
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 20px 28px 28px; display: flex; flex-direction: column; gap: 16px">
+<sc-if value="{{ isOverview }}" hint-placeholder-val="{{ true }}">
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px">
+<sc-for list="{{ kpis }}" as="k" hint-placeholder-count="4">
+<section aria-label="{{k.label}}" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; color: #5B5E63">{{k.label}}</span>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 30px; font-weight: 700; line-height: 1.1">{{k.value}}</span>
+<span style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #3E4146"><span style="height: 20px; padding: 0 7px; border-radius: 10px; background: {{k.dBg}}; color: {{k.dFg}}; font-weight: 700; display: flex; align-items: center">{{k.delta}}</span>{{k.vs}}</span>
+</section>
+</sc-for>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 16px; align-items: start">
+<section aria-label="Sales by hour" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap">
+<h2 style="margin: 0; font-size: 16px; font-weight: 700">Sales by hour</h2>
+<span style="font-size: 13px; color: #5B5E63">{{hourNote}}</span>
+</div>
+<div style="display: flex; gap: 8px">
+<div style="display: flex; flex-direction: column; justify-content: space-between; height: 180px; font-size: 11px; color: #8A8C8F; text-align: right; padding-bottom: 0">
+<span>{{yTop}}</span><span>{{yMid}}</span><span>0</span>
+</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="position: relative; height: 180px; border-bottom: 1px solid #D9D7D0; background: linear-gradient(to top, transparent 49.5%, #ECEAE4 49.5%, #ECEAE4 50.5%, transparent 50.5%); display: flex; align-items: flex-end; gap: 6px; padding: 0 2px">
+<sc-for list="{{ hours }}" as="h" hint-placeholder-count="12">
+<button onMouseEnter="{{ h.hover }}" onClick="{{ h.hover }}" aria-label="{{h.aria}}" style="flex: 1; min-width: 0; height: 180px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; padding: 0; border: none; background: transparent; cursor: pointer">
+<sc-if value="{{ h.showLabel }}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 700; color: #17191C; white-space: nowrap">{{h.text}}</span></sc-if>
+<span style="width: 100%; max-width: 24px; height: {{h.px}}; background: {{h.fill}}; border-radius: 4px 4px 0 0"></span>
+</button>
+</sc-for>
+</div>
+<div style="display: flex; gap: 6px; padding: 6px 2px 0">
+<sc-for list="{{ hours }}" as="h" hint-placeholder-count="12"><span style="flex: 1; min-width: 0; text-align: center; font-size: 11px; color: {{h.axisFg}}">{{h.label}}</span></sc-for>
+</div>
+</div>
+</div>
+<div role="status" style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; background: #F5F4F0; font-size: 13px; flex-wrap: wrap"><span style="font-weight: 700">{{hoverTitle}}</span><span style="color: #3E4146">{{hoverText}}</span></div>
+</section>
+
+<section aria-label="Payment methods" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline">
+<h2 style="margin: 0; font-size: 16px; font-weight: 700">Payment methods</h2>
+<span style="font-size: 13px; color: #5B5E63">{{payTotal}}</span>
+</div>
+<div style="display: flex; height: 22px; gap: 2px; border-radius: 6px; overflow: hidden; background: #FFFFFF">
+<sc-for list="{{ pays }}" as="p" hint-placeholder-count="3"><span title="{{p.name}} {{p.pct}}" style="width: {{p.w}}; background: {{p.color}}"></span></sc-for>
+</div>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{ pays }}" as="p" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #ECEAE4; font-size: 14px">
+<span style="width: 12px; height: 12px; border-radius: 3px; background: {{p.color}}; flex: none"></span>
+<span style="flex: 1; font-weight: 500">{{p.name}}</span>
+<span style="color: #5B5E63; font-size: 13px">{{p.pct}}</span>
+<span style="min-width: 80px; text-align: right; font-weight: 700">{{p.text}}</span>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; padding: 10px 12px; border-radius: 12px; background: #F5F4F0; font-size: 13px"><span style="font-weight: 700">Cash in drawer expected</span><span style="font-weight: 700">{{cashDrawer}}</span></div>
+</section>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start">
+<section aria-label="Sales by category" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: baseline">
+<h2 style="margin: 0; font-size: 16px; font-weight: 700">Sales by category</h2>
+<span style="font-size: 13px; color: #5B5E63">share of sales</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{ catRows }}" as="c" hint-placeholder-count="8">
+<div style="display: grid; grid-template-columns: 120px 1fr 72px; gap: 10px; align-items: center; font-size: 13px">
+<span style="font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{c.name}}</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="height: 14px; width: {{c.w}}; background: {{accent}}; border-radius: 0 4px 4px 0"></span><span style="font-size: 11px; color: #5B5E63">{{c.pct}}</span></span>
+<span style="text-align: right; font-weight: 700">{{c.text}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section aria-label="Waiters" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 700">Waiters</h2>
+<button onClick="{{ openWaiters }}" style="height: 28px; padding: 0 4px; border: none; background: transparent; color: {{accent}}; font-size: 13px; font-weight: 700">Per waiter →</button>
+</div>
+<div style="display: grid; grid-template-columns: 1.2fr 0.8fr 1fr 1fr 1fr 1fr; gap: 8px; padding: 6px 0; font-size: 11px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.4px"><span>Waiter</span><span style="text-align: right">Tables</span><span style="text-align: right">Sales</span><span style="text-align: right">Per table</span><span style="text-align: right">Per guest</span><span style="text-align: right">Cancelled</span></div>
+<sc-for list="{{ waiters }}" as="w" hint-placeholder-count="3">
+<button onClick="{{ w.open }}" aria-label="Open {{w.name}}" style="display: grid; grid-template-columns: 1.2fr 0.8fr 1fr 1fr 1fr 1fr; gap: 8px; padding: 10px 0; border: none; border-top: 1px solid #ECEAE4; background: transparent; color: #17191C; font-size: 14px; text-align: left; align-items: center; width: 100%">
+<span style="font-weight: 700; color: {{accent}}">{{w.name}}</span><span style="text-align: right">{{w.tables}}</span><span style="text-align: right; font-weight: 700">{{w.sales}}</span><span style="text-align: right">{{w.avg}}</span><span style="text-align: right">{{w.perGuest}}</span><span style="text-align: right; color: {{w.cancFg}}">{{w.canc}}</span>
+</button>
+</sc-for>
+</section>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start">
+<section aria-label="Cancellations" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap">
+<h2 style="margin: 0; font-size: 16px; font-weight: 700">Cancelled after sending</h2>
+<span style="font-size: 13px; color: #5B5E63">{{cancSummary}}</span>
+</div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{ reasons }}" as="r" hint-placeholder-count="4"><span style="height: 26px; padding: 0 10px; border-radius: 13px; background: #F0EEE8; color: #3E4146; font-size: 12px; font-weight: 700; display: flex; align-items: center">{{r.name}} · {{r.n}}</span></sc-for>
+</div>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{ cancels }}" as="c" hint-placeholder-count="5">
+<div style="display: grid; grid-template-columns: 50px 1fr auto; gap: 10px; padding: 9px 0; border-top: 1px solid #ECEAE4; font-size: 13px; align-items: center">
+<span style="color: #5B5E63">{{c.time}}</span>
+<span style="display: flex; flex-direction: column; gap: 1px"><span style="font-weight: 700">{{c.item}}</span><span style="color: #5B5E63">{{c.sub}}</span></span>
+<span style="font-weight: 700">{{c.text}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section aria-label="Open tables right now" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: baseline">
+<h2 style="margin: 0; font-size: 16px; font-weight: 700">Open tables right now</h2>
+<span style="font-size: 13px; color: #5B5E63">live</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="padding: 10px 12px; border-radius: 12px; background: #F5F4F0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5B5E63">Open</span><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; font-weight: 700">6 tables</span></div>
+<div style="padding: 10px 12px; border-radius: 12px; background: #F5F4F0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5B5E63">On the tables</span><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; font-weight: 700">€312.50</span></div>
+<div style="padding: 10px 12px; border-radius: 12px; background: #F5F4F0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5B5E63">Guests</span><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; font-weight: 700">17</span></div>
+</div>
+<div style="display: flex; flex-direction: column">
+<div style="display: grid; grid-template-columns: 70px 1fr auto auto; gap: 10px; padding: 9px 0; border-top: 1px solid #ECEAE4; font-size: 13px; align-items: center"><span style="font-weight: 700">Table 7</span><span style="color: #5B5E63">6 guests · Maria · 1h 10m</span><span style="height: 22px; padding: 0 8px; border-radius: 11px; background: #E5ECF6; color: #1F3E66; font-size: 11px; font-weight: 700; display: flex; align-items: center">Part paid</span><span style="font-weight: 700">€84.00</span></div>
+<div style="display: grid; grid-template-columns: 70px 1fr auto auto; gap: 10px; padding: 9px 0; border-top: 1px solid #ECEAE4; font-size: 13px; align-items: center"><span style="font-weight: 700">Table 8</span><span style="color: #5B5E63">2 guests · Nikos · 1h 05m</span><span style="height: 22px; padding: 0 8px; border-radius: 11px; background: #F6E3DF; color: #7E2A1B; font-size: 11px; font-weight: 700; display: flex; align-items: center">Wants the bill</span><span style="font-weight: 700">€46.00</span></div>
+<div style="display: grid; grid-template-columns: 70px 1fr auto auto; gap: 10px; padding: 9px 0; border-top: 1px solid #ECEAE4; font-size: 13px; align-items: center"><span style="font-weight: 700">Table 3</span><span style="color: #5B5E63">4 guests · Eleni · 34 min</span><span style="height: 22px; padding: 0 8px; border-radius: 11px; background: #E8F0EC; color: #14503A; font-size: 11px; font-weight: 700; display: flex; align-items: center">Ordered</span><span style="font-weight: 700">€38.50</span></div>
+<div style="display: grid; grid-template-columns: 70px 1fr auto auto; gap: 10px; padding: 9px 0; border-top: 1px solid #ECEAE4; font-size: 13px; align-items: center"><span style="font-weight: 700">Table 12</span><span style="color: #5B5E63">5 guests · Maria · 22 min</span><span style="height: 22px; padding: 0 8px; border-radius: 11px; background: #E8F0EC; color: #14503A; font-size: 11px; font-weight: 700; display: flex; align-items: center">Ordered</span><span style="font-weight: 700">€144.00</span></div>
+<div style="display: grid; grid-template-columns: 70px 1fr auto auto; gap: 10px; padding: 9px 0; border-top: 1px solid #ECEAE4; font-size: 13px; align-items: center"><span style="font-weight: 700">Table 2, 5</span><span style="color: #5B5E63">Seated · no order yet</span><span></span><span style="font-weight: 700">—</span></div>
+</div>
+</section>
+</div>
+</sc-if>
+
+<sc-if value="{{ isWaiters }}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: minmax(230px, 270px) minmax(0, 1fr); gap: 16px; align-items: start">
+
+<section aria-label="Pick a waiter" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 10px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0">
+<span style="padding: 6px 8px 8px; font-size: 11px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.4px">{{wListTitle}}</span>
+<sc-for list="{{ wList }}" as="w" hint-placeholder-count="3">
+<button onClick="{{ w.pick }}" aria-pressed="{{w.pressed}}" style="display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid {{w.bd}}; background: {{w.bg}}; color: #17191C; text-align: left">
+<span style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; width: 100%"><span style="font-size: 15px; font-weight: 700">{{w.name}}</span><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 18px; font-weight: 700">{{w.sales}}</span></span>
+<span style="font-size: 12px; color: #5B5E63">{{w.sub}}</span>
+<span style="display: flex; align-items: center; gap: 6px; width: 100%"><span style="flex: 1; height: 6px; border-radius: 3px; background: #ECEAE4; overflow: hidden; display: flex"><span style="width: {{w.w}}; background: {{accent}}; border-radius: 3px"></span></span><span style="font-size: 11px; color: #5B5E63; min-width: 60px; text-align: right">{{w.share}}</span></span>
+</button>
+</sc-for>
+</section>
+
+<div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
+<div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700">{{wName}}</h2>
+<span style="font-size: 13px; color: #5B5E63">{{wShift}}</span>
+<span style="margin-left: auto; font-size: 13px; color: #5B5E63">{{periodText}} · compared with the team average</span>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px">
+<sc-for list="{{ wKpis }}" as="k" hint-placeholder-count="6">
+<section aria-label="{{k.label}}" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; color: #5B5E63">{{k.label}}</span>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700; line-height: 1.1">{{k.value}}</span>
+<span style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #3E4146"><span style="height: 20px; padding: 0 7px; border-radius: 10px; background: {{k.dBg}}; color: {{k.dFg}}; font-weight: 700; display: flex; align-items: center; white-space: nowrap">{{k.delta}}</span>{{k.vs}}</span>
+</section>
+</sc-for>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr); gap: 16px; align-items: start">
+<section aria-label="Sales by hour for this waiter" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap">
+<h2 style="margin: 0; font-size: 16px; font-weight: 700">Sales by hour</h2>
+<span style="font-size: 13px; color: #5B5E63">{{wName}} only · {{hourNote}}</span>
+</div>
+<div style="display: flex; gap: 8px">
+<div style="display: flex; flex-direction: column; justify-content: space-between; height: 160px; font-size: 11px; color: #8A8C8F; text-align: right">
+<span>{{wyTop}}</span><span>{{wyMid}}</span><span>0</span>
+</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="position: relative; height: 160px; border-bottom: 1px solid #D9D7D0; background: linear-gradient(to top, transparent 49.5%, #ECEAE4 49.5%, #ECEAE4 50.5%, transparent 50.5%); display: flex; align-items: flex-end; gap: 6px; padding: 0 2px">
+<sc-for list="{{ wHours }}" as="h" hint-placeholder-count="12">
+<button onMouseEnter="{{ h.hover }}" onClick="{{ h.hover }}" aria-label="{{h.aria}}" style="flex: 1; min-width: 0; height: 160px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; padding: 0; border: none; background: transparent; cursor: pointer">
+<sc-if value="{{ h.showLabel }}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 700; color: #17191C; white-space: nowrap">{{h.text}}</span></sc-if>
+<span style="width: 100%; max-width: 24px; height: {{h.px}}; background: {{h.fill}}; border-radius: 4px 4px 0 0"></span>
+</button>
+</sc-for>
+</div>
+<div style="display: flex; gap: 6px; padding: 6px 2px 0">
+<sc-for list="{{ wHours }}" as="h" hint-placeholder-count="12"><span style="flex: 1; min-width: 0; text-align: center; font-size: 11px; color: {{h.axisFg}}">{{h.label}}</span></sc-for>
+</div>
+</div>
+</div>
+<div role="status" style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; background: #F5F4F0; font-size: 13px; flex-wrap: wrap"><span style="font-weight: 700">{{hoverTitle}}</span><span style="color: #3E4146">{{wHoverText}}</span></div>
+</section>
+
+<section aria-label="Service pace" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0 0 6px; font-size: 16px; font-weight: 700">Service pace</h2>
+<sc-for list="{{ wPace }}" as="p" hint-placeholder-count="4">
+<div style="display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 10px 0; border-top: 1px solid #ECEAE4; align-items: center">
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">{{p.label}}</span><span style="font-size: 12px; color: #5B5E63">team avg {{p.team}}</span></span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 20px; font-weight: 700">{{p.value}}</span><span style="height: 20px; padding: 0 7px; border-radius: 10px; background: {{p.dBg}}; color: {{p.dFg}}; font-size: 12px; font-weight: 700; display: flex; align-items: center; white-space: nowrap">{{p.delta}}</span></span>
+</div>
+</sc-for>
+</section>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start">
+<section aria-label="Categories sold by this waiter" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: baseline">
+<h2 style="margin: 0; font-size: 16px; font-weight: 700">What {{wName}} sells</h2>
+<span style="font-size: 13px; color: #5B5E63">share of own sales</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{ wCats }}" as="c" hint-placeholder-count="8">
+<div style="display: grid; grid-template-columns: 110px 1fr 72px; gap: 10px; align-items: center; font-size: 13px">
+<span style="font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{c.name}}</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="height: 14px; width: {{c.w}}; background: {{accent}}; border-radius: 0 4px 4px 0"></span><span style="font-size: 11px; color: #5B5E63; white-space: nowrap">{{c.pct}}</span></span>
+<span style="text-align: right; font-weight: 700">{{c.text}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+
+<div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
+<section aria-label="Cancellations by this waiter" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 700">Cancelled after sending</h2>
+<span style="font-size: 13px; color: #5B5E63">{{wCancSummary}}</span>
+</div>
+<sc-if value="{{ wNoCancels }}" hint-placeholder-val="{{ false }}"><span style="padding: 8px 0; font-size: 13px; color: #5B5E63">Nothing cancelled in this period.</span></sc-if>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{ wCancels }}" as="c" hint-placeholder-count="2">
+<div style="display: grid; grid-template-columns: 50px 1fr auto; gap: 10px; padding: 9px 0; border-top: 1px solid #ECEAE4; font-size: 13px; align-items: center">
+<span style="color: #5B5E63">{{c.time}}</span>
+<span style="display: flex; flex-direction: column; gap: 1px"><span style="font-weight: 700">{{c.item}}</span><span style="color: #5B5E63">{{c.sub}}</span></span>
+<span style="font-weight: 700">{{c.text}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section aria-label="Open tables for this waiter" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 700">Open tables right now</h2>
+<span style="font-size: 13px; color: #5B5E63">{{wOpenSummary}}</span>
+</div>
+<sc-if value="{{ wNoOpen }}" hint-placeholder-val="{{ false }}"><span style="padding: 8px 0; font-size: 13px; color: #5B5E63">No open tables at the moment.</span></sc-if>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{ wOpen }}" as="t" hint-placeholder-count="2">
+<div style="display: grid; grid-template-columns: 70px 1fr auto auto; gap: 10px; padding: 9px 0; border-top: 1px solid #ECEAE4; font-size: 13px; align-items: center"><span style="font-weight: 700">{{t.name}}</span><span style="color: #5B5E63">{{t.sub}}</span><span style="height: 22px; padding: 0 8px; border-radius: 11px; background: {{t.bg}}; color: {{t.fg}}; font-size: 11px; font-weight: 700; display: flex; align-items: center">{{t.status}}</span><span style="font-weight: 700">{{t.text}}</span></div>
+</sc-for>
+</div>
+</section>
+</div>
+</div>
+
+</div>
+</div>
+</sc-if>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1E6B4E","options":["#1E6B4E","#1F4E8C","#9C3D24","#17191C"]},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.hourVals = [120, 260, 410, 380, 210, 90, 60, 180, 520, 760, 690, 430];
+    this.periods = [
+      { id: 'today', name: 'Today', text: 'Tuesday 20 Oct 2026 · so far', mult: 1, prev: 0.91, vs: 'vs last Tuesday', hourNote: 'Service is still open · 12:00–23:00' },
+      { id: 'yesterday', name: 'Yesterday', text: 'Monday 19 Oct 2026', mult: 0.86, prev: 1.04, vs: 'vs the Monday before', hourNote: 'Full day · 12:00–23:30' },
+      { id: 'week', name: 'This week', text: 'Mon 14 – Tue 20 Oct 2026', mult: 6.4, prev: 0.95, vs: 'vs last week', hourNote: 'Average per hour over the week' },
+      { id: 'month', name: 'This month', text: '1 – 20 Oct 2026', mult: 19.2, prev: 1.08, vs: 'vs the same days in September', hourNote: 'Average per hour over the month' }
+    ];
+    this.cats = [['Grill', 1240], ['Burgers', 860], ['Wine', 520], ['Beer', 410], ['Coffee', 380], ['Desserts', 300], ['Starters', 260], ['Everything else', 140]];
+    this.waiters = [
+      { name: 'Maria', tables: 24, sales: 1780, canc: 2, guests: 70, shift: 'On shift · 17:00 – close', hours: [0, 0, 0, 0, 0, 40, 30, 100, 300, 460, 480, 370], cats: [640, 280, 330, 160, 90, 150, 100, 30], pace: [85, 6, 2.6, 0.33] },
+      { name: 'Nikos', tables: 19, sales: 1320, canc: 3, guests: 55, shift: 'On shift · 12:00 – 22:00', hours: [60, 120, 180, 170, 100, 40, 30, 80, 220, 300, 20, 0], cats: [420, 300, 140, 170, 100, 80, 60, 50], pace: [65, 9, 2.4, 0.31] },
+      { name: 'Eleni', tables: 15, sales: 1010, canc: 1, guests: 43, shift: 'Split shift · 12:00 – 17:30 and 22:00 – close', hours: [60, 140, 230, 210, 110, 10, 0, 0, 0, 0, 190, 60], cats: [180, 280, 50, 80, 190, 70, 100, 60], pace: [48, 5, 2.1, 0.32] }
+    ];
+    this.paceDefs = [['Average table time', 'min'], ['First order after seating', 'min'], ['Items per guest', 'x'], ['Drinks share of sales', '%']];
+    this.openTables = [
+      ['Maria', 'Table 7', '6 guests · 1h 10m', 'Part paid', '#E5ECF6', '#1F3E66', 84], ['Maria', 'Table 12', '5 guests · 22 min', 'Ordered', '#E8F0EC', '#14503A', 144],
+      ['Nikos', 'Table 8', '2 guests · 1h 05m', 'Wants the bill', '#F6E3DF', '#7E2A1B', 46], ['Eleni', 'Table 3', '4 guests · 34 min', 'Ordered', '#E8F0EC', '#14503A', 38.5]
+    ];
+    this.cancels = [
+      ['21:40', 'Fried calamari', 'Table 7 · Maria', 9.5, 'Took too long'], ['20:15', '2× Soft drink', 'Table 3 · Nikos', 5, 'Entered by mistake'], ['19:50', 'Lamb chops', 'Table 12 · Nikos', 18, 'Out of stock'],
+      ['14:20', '2× Cheesecake', 'Table 5 · Eleni', 11, 'Customer changed their mind'], ['13:05', 'Pork chop', 'Table 2 · Nikos', 14, 'Quality complaint'], ['12:40', 'Mixed grill for 2', 'Table 9 · Maria', 32, 'Entered by mistake']
+    ];
+    this.state = { period: 'today', menu: 'all', hover: 9, view: 'overview', waiter: 'Maria' };
+  }
+  renderVals() {
+    const s = this.state;
+    const accent = this.props.accent ?? '#1E6B4E';
+    const P = this.periods.filter((p) => p.id === s.period)[0];
+    const menuMult = s.menu === 'all' ? 1 : (s.menu === 'alacarte' ? 0.78 : (s.menu === 'takeaway' ? 0.13 : 0.09));
+    const m = P.mult * menuMult;
+    const hourMult = s.period === 'today' || s.period === 'yesterday' ? m : menuMult * (s.period === 'week' ? 0.93 : 0.96);
+    const eur = (n) => '€' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const eur0 = (n) => '€' + Math.round(n).toLocaleString('en-GB');
+    const base = this.hourVals.reduce((a, b) => a + b, 0);
+    const sales = base * m, tables = Math.round(58 * m), guests = Math.round(168 * m), cancelled = this.cancels.reduce((a, c) => a + c[3], 0) * (s.period === 'today' || s.period === 'yesterday' ? menuMult : m * 0.9);
+    const delta = (cur, prevRatio) => { const d = (1 - prevRatio) * 100; const up = d >= 0; return { delta: (up ? '+' : '') + d.toFixed(0) + '%', dBg: up ? '#E8F0EC' : '#F6E3DF', dFg: up ? '#14503A' : '#7E2A1B' }; };
+    const kpis = [
+      Object.assign({ label: 'Sales', value: eur(sales), vs: P.vs }, delta(sales, P.prev)),
+      Object.assign({ label: 'Tables served', value: String(tables), vs: P.vs }, delta(tables, P.prev + 0.03)),
+      Object.assign({ label: 'Average per table', value: eur(tables ? sales / tables : 0), vs: P.vs }, delta(1, P.prev - 0.03)),
+      Object.assign({ label: 'Sales per guest', value: eur(guests ? sales / guests : 0), vs: guests.toLocaleString('en-GB') + ' guests · ' + (tables ? (guests / tables).toFixed(1) : '0') + ' per table' }, delta(1, P.prev + 0.01)),
+      Object.assign({ label: 'Cancelled after sending', value: eur(cancelled), vs: (cancelled / sales * 100).toFixed(1) + '% of sales' }, { delta: this.cancels.length + ' items', dBg: '#F0EEE8', dFg: '#3E4146' })
+    ];
+    const vals = this.hourVals.map((v) => v * hourMult);
+    const max = Math.max.apply(null, vals);
+    const step = max > 2000 ? 1000 : (max > 800 ? 500 : (max > 400 ? 200 : 100));
+    const top = Math.ceil(max / step) * step;
+    const peak = vals.indexOf(max);
+    const hours = vals.map((v, i) => {
+      const hov = s.hover === i;
+      return { label: (12 + i) + ':00', aria: (12 + i) + ':00 to ' + (13 + i) + ':00, ' + eur0(v), px: Math.max(2, Math.round(v / top * 180)) + 'px', fill: hov ? '#14503A' : accent, showLabel: i === peak || hov, text: eur0(v), axisFg: hov ? '#17191C' : '#8A8C8F', hover: () => this.setState({ hover: i }) };
+    });
+    const hv = vals[s.hover];
+    const payShares = [['Card', 0.64, '#2a78d6'], ['Cash', 0.33, '#eb6834'], ['Other', 0.03, '#1baf7a']];
+    const pays = payShares.map((p) => ({ name: p[0], pct: Math.round(p[1] * 100) + '%', w: Math.round(p[1] * 100) + '%', color: p[2], text: eur(sales * p[1]) }));
+    const catTotal = this.cats.reduce((a, c) => a + c[1], 0);
+    const catRows = this.cats.map((c) => ({ name: c[0], w: Math.round(c[1] / this.cats[0][1] * 100) + '%', pct: Math.round(c[1] / catTotal * 100) + '%', text: eur0(c[1] * m) }));
+    const cancMult = s.period === 'today' || s.period === 'yesterday' ? 1 : m;
+    const waiters = this.waiters.map((w) => { const t = Math.round(w.tables * m), sl = w.sales * m; const cn = Math.round(w.canc * cancMult); const g = Math.round(w.guests * m); return { name: w.name, tables: String(t), sales: eur0(sl), avg: eur(t ? sl / t : 0), perGuest: eur(g ? sl / g : 0), canc: cn + (cn === 1 ? ' item' : ' items'), cancFg: cn >= 3 ? '#8A2E1E' : '#17191C', open: () => this.setState({ view: 'waiters', waiter: w.name }) }; });
+    // ---- per-waiter view ----
+    const W = this.waiters.filter((w) => w.name === s.waiter)[0] || this.waiters[0];
+    const ws = W.sales * m, wt = Math.round(W.tables * m), wg = Math.round(W.guests * m);
+    const wCancList = this.cancels.filter((c) => c[2].indexOf(W.name) >= 0);
+    const wCancAmt = wCancList.reduce((a, c) => a + c[3], 0) * (s.period === 'today' || s.period === 'yesterday' ? menuMult : m * 0.9);
+    const teamPerTable = tables ? sales / tables : 0, teamPerGuest = guests ? sales / guests : 0;
+    const vsTeam = (cur, team, lowerIsBetter) => { const d = team ? (cur / team - 1) * 100 : 0; const good = lowerIsBetter ? d <= 0 : d >= 0; const flat = Math.abs(d) < 0.5, neutral = flat || lowerIsBetter === null; return { delta: flat ? 'same as team' : (d >= 0 ? '+' : '') + d.toFixed(0) + '%', dBg: neutral ? '#F0EEE8' : (good ? '#E8F0EC' : '#F6E3DF'), dFg: neutral ? '#3E4146' : (good ? '#14503A' : '#7E2A1B') }; };
+    const share = (part, whole) => ({ delta: (whole ? Math.round(part / whole * 100) : 0) + '% of team', dBg: '#F0EEE8', dFg: '#3E4146' });
+    const wPerTable = wt ? ws / wt : 0, wPerGuest = wg ? ws / wg : 0;
+    const wKpis = [
+      Object.assign({ label: 'Sales', value: eur(ws), vs: 'team ' + eur0(sales) }, share(ws, sales)),
+      Object.assign({ label: 'Tables served', value: String(wt), vs: 'team ' + tables }, share(wt, tables)),
+      Object.assign({ label: 'Guests', value: String(wg), vs: (wt ? (wg / wt).toFixed(1) : '0') + ' per table' }, share(wg, guests)),
+      Object.assign({ label: 'Sales per table', value: eur(wPerTable), vs: 'team avg ' + eur(teamPerTable) }, vsTeam(wPerTable, teamPerTable, false)),
+      Object.assign({ label: 'Sales per guest', value: eur(wPerGuest), vs: 'team avg ' + eur(teamPerGuest) }, vsTeam(wPerGuest, teamPerGuest, false)),
+      Object.assign({ label: 'Cancelled after sending', value: eur(wCancAmt), vs: (ws ? (wCancAmt / ws * 100).toFixed(1) : '0.0') + '% of own sales' }, { delta: Math.round(W.canc * cancMult) + ' items', dBg: Math.round(W.canc * cancMult) >= 3 ? '#F6E3DF' : '#F0EEE8', dFg: Math.round(W.canc * cancMult) >= 3 ? '#7E2A1B' : '#3E4146' })
+    ];
+    const wVals = W.hours.map((v) => v * hourMult);
+    const wMax = Math.max.apply(null, wVals);
+    const wStep = wMax > 2000 ? 1000 : (wMax > 800 ? 500 : (wMax > 400 ? 200 : 100));
+    const wTop = Math.max(wStep, Math.ceil(wMax / wStep) * wStep);
+    const wPeak = wVals.indexOf(wMax);
+    const wHours = wVals.map((v, i) => {
+      const hov = s.hover === i;
+      return { label: (12 + i) + ':00', aria: (12 + i) + ':00 to ' + (13 + i) + ':00, ' + eur0(v), px: Math.max(2, Math.round(v / wTop * 160)) + 'px', fill: v === 0 ? '#ECEAE4' : (hov ? '#14503A' : accent), showLabel: v > 0 && (i === wPeak || hov), text: eur0(v), axisFg: hov ? '#17191C' : '#8A8C8F', hover: () => this.setState({ hover: i }) };
+    });
+    const whv = wVals[s.hover], thv = vals[s.hover];
+    const wHoverText = whv > 0 ? eur(whv) + ' · ' + Math.max(1, Math.round(whv / wPerTable)) + ' tables · ' + Math.round(whv / thv * 100) + '% of the team this hour' + (s.hover === wPeak ? ' · busiest hour' : '') : 'Not on shift';
+    const teamPace = this.waiters.reduce((a, w) => a.map((x, i) => x + w.pace[i] * w.tables / 58), [0, 0, 0, 0]);
+    const fmtPace = (v, unit) => unit === 'min' ? (v >= 60 ? Math.floor(v / 60) + 'h ' + ('0' + Math.round(v % 60)).slice(-2) + 'm' : Math.round(v) + ' min') : (unit === '%' ? Math.round(v * 100) + '%' : v.toFixed(1));
+    const wPace = this.paceDefs.map((d, i) => Object.assign({ label: d[0], value: fmtPace(W.pace[i], d[1]), team: fmtPace(teamPace[i], d[1]) }, vsTeam(W.pace[i], teamPace[i], [null, true, false, false][i])));
+    const wCatMax = Math.max.apply(null, W.cats);
+    const wCats = this.cats.map((c, i) => ({ name: c[0], v: W.cats[i] })).sort((a, b) => b.v - a.v).map((c) => ({ name: c.name, w: Math.round(c.v / wCatMax * 100) + '%', pct: Math.round(c.v / W.sales * 100) + '%', text: eur0(c.v * m) }));
+    const wOpenList = this.openTables.filter((t) => t[0] === W.name);
+    const wTopWaiter = Math.max.apply(null, this.waiters.map((w) => w.sales));
+    const reasonCounts = {};
+    this.cancels.forEach((c) => { reasonCounts[c[4]] = (reasonCounts[c[4]] || 0) + 1; });
+    const reasons = Object.keys(reasonCounts).map((r) => ({ name: r, n: reasonCounts[r] })).sort((a, b) => b.n - a.n);
+    return {
+      accent: accent, periodText: P.text,
+      periods: this.periods.map((p) => { const on = p.id === s.period; return { name: p.name, sel: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', shadow: on ? '0 1px 2px rgba(0,0,0,0.12)' : 'none', pick: () => this.setState({ period: p.id }) }; }),
+      menuChips: [['all', 'All menus'], ['alacarte', 'À la carte'], ['takeaway', 'Take-away'], ['delivery', 'Delivery']].map((x) => { const on = s.menu === x[0]; return { name: x[1], pressed: on ? 'true' : 'false', bd: on ? '#17191C' : '#D9D7D0', bg: on ? '#17191C' : '#FFFFFF', fg: on ? '#FFFFFF' : '#17191C', pick: () => this.setState({ menu: x[0] }) }; }),
+      kpis: kpis, hourNote: P.hourNote, yTop: top >= 1000 ? (top / 1000) + 'K' : String(top), yMid: top / 2 >= 1000 ? (top / 2000) + 'K' : String(top / 2), hours: hours,
+      hoverTitle: (12 + s.hover) + ':00 – ' + (13 + s.hover) + ':00', hoverText: eur(hv) + ' · ' + Math.max(1, Math.round(hv / 71)) + ' tables · ' + Math.max(1, Math.round(hv / 24.5)) + ' guests · ' + eur(hv / Math.max(1, Math.round(hv / 24.5))) + ' per guest' + (s.hover === peak ? ' · busiest hour' : ''),
+      pays: pays, payTotal: eur(sales) + ' taken', cashDrawer: eur(sales * 0.33 + 150) + ' (float €150 + cash)',
+      catRows: catRows, waiters: waiters, openWaiters: () => this.setState({ view: 'waiters' }),
+      isOverview: s.view === 'overview', isWaiters: s.view === 'waiters',
+      views: [['overview', 'Overview'], ['waiters', 'Per waiter']].map((x) => { const on = s.view === x[0]; return { name: x[1], sel: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', shadow: on ? '0 1px 2px rgba(0,0,0,0.12)' : 'none', pick: () => this.setState({ view: x[0] }) }; }),
+      wListTitle: this.waiters.length + ' waiters · ' + P.name.toLowerCase(),
+      wList: this.waiters.map((w) => { const on = w.name === W.name; return { name: w.name, sales: eur0(w.sales * m), sub: Math.round(w.tables * m) + ' tables · ' + Math.round(w.guests * m) + ' guests', w: Math.round(w.sales / wTopWaiter * 100) + '%', share: Math.round(w.sales / base * 100) + '% of sales', pressed: on ? 'true' : 'false', bd: on ? accent : '#E3E1DA', bg: on ? '#F3F7F5' : '#FFFFFF', pick: () => this.setState({ waiter: w.name }) }; }),
+      wName: W.name, wShift: W.shift, wKpis: wKpis, wHours: wHours, wyTop: wTop >= 1000 ? (wTop / 1000) + 'K' : String(wTop), wyMid: wTop / 2 >= 1000 ? (wTop / 2000) + 'K' : String(wTop / 2), wHoverText: wHoverText,
+      wPace: wPace, wCats: wCats,
+      wCancSummary: wCancList.length + (wCancList.length === 1 ? ' item · ' : ' items · ') + eur(wCancAmt), wNoCancels: wCancList.length === 0,
+      wCancels: wCancList.map((c) => ({ time: c[0], item: c[1], sub: c[2].split(' · ')[0] + ' · ' + c[4], text: eur(c[3]) })),
+      wOpenSummary: wOpenList.length + (wOpenList.length === 1 ? ' table · ' : ' tables · ') + eur(wOpenList.reduce((a, t) => a + t[6], 0)) + ' on the tables', wNoOpen: wOpenList.length === 0,
+      wOpen: wOpenList.map((t) => ({ name: t[1], sub: t[2], status: t[3], bg: t[4], fg: t[5], text: eur(t[6]) })),
+      cancSummary: this.cancels.length + ' items · ' + eur(cancelled), reasons: reasons,
+      cancels: this.cancels.map((c) => ({ time: c[0], item: c[1], sub: c[2] + ' · ' + c[4], text: eur(c[3]) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

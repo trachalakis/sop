@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reservations mini app — Web / tablet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E6B4E}a:hover{color:#14503A}
+button,input,select,textarea{font-family:inherit}
+button{cursor:pointer}
+input,select,textarea{font-size:14px;color:#17191C}
+</style>
+</helmet>
+<div style="min-height: 820px; display: flex; flex-wrap: wrap; background: #F5F4F0; color: #17191C; font-family: 'DM Sans', system-ui, sans-serif">
+
+<nav aria-label="Reservations" style="flex: 1 1 220px; max-width: 100%; box-sizing: border-box; padding: 28px 16px; background: #FFFFFF; border-right: 1px solid #E3E1DA; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 8px">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 20px; font-weight: 700">[RESTAURANT NAME]</span>
+<span style="font-size: 13px; color: #5B5E63">Reservations</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<sc-for list="{{ views }}" as="v" hint-placeholder-count="2">
+<button onClick="{{ v.pick }}" aria-current="{{v.cur}}" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; border: none; background: {{v.bg}}; color: {{v.fg}}; font-weight: {{v.weight}}; font-size: 15px; text-align: left">
+<sc-if value="{{ v.isGrid }}" hint-placeholder-val="{{ true }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18M8 3v18"></path></svg></sc-if>
+<sc-if value="{{ v.isList }}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"></path></svg></sc-if>
+{{v.name}}</button>
+</sc-for>
+</div>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 14px; padding: 0 8px">
+<a href="HomeWeb.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 40px; color: #3E4146; font-size: 14px; font-weight: 500; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>All mini apps</a>
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="width: 36px; height: 36px; border-radius: 18px; background: #1F4E8C; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px">K</span>
+<span style="display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 700">Katerina</span><span style="font-size: 12px; color: #5B5E63">Manager · on shift</span></span>
+</div>
+</div>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; position: relative; overflow: hidden">
+<div style="padding: 20px 28px 0; background: #FFFFFF; border-bottom: 1px solid #E3E1DA; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700">Reservations</h1>
+<div style="display: flex; align-items: center; gap: 4px; margin-left: 8px">
+<button onClick="{{ prevDay }}" aria-label="Previous day" style="width: 36px; height: 36px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 16px">‹</button>
+<button onClick="{{ goToday }}" style="height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700">Today</button>
+<button onClick="{{ nextDay }}" aria-label="Next day" style="width: 36px; height: 36px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 16px">›</button>
+<span style="margin-left: 8px; font-size: 15px; font-weight: 700">{{dateLabel}}</span>
+<span style="font-size: 13px; color: #5B5E63">· {{daySummary}}</span>
+</div>
+<button onClick="{{ newRes }}" style="margin-left: auto; height: 40px; padding: 0 14px; border-radius: 12px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 13px; font-weight: 700">+ New reservation</button>
+</div>
+<div style="display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap">
+
+<div style="margin-bottom: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
+<sc-if value="{{ isGrid }}" hint-placeholder-val="{{ true }}">
+<div role="tablist" aria-label="Hours" style="display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: #E9E7E0">
+<sc-for list="{{ ranges }}" as="r" hint-placeholder-count="3"><button role="tab" aria-selected="{{r.sel}}" onClick="{{ r.pick }}" style="min-height: 32px; padding: 0 12px; border-radius: 10px; border: none; background: {{r.bg}}; color: #17191C; font-size: 13px; font-weight: 700; box-shadow: {{r.shadow}}">{{r.name}}</button></sc-for>
+</div>
+</sc-if>
+<div role="group" aria-label="Area" style="display: flex; gap: 6px">
+<sc-for list="{{ areaChips }}" as="a" hint-placeholder-count="4"><button onClick="{{ a.pick }}" aria-pressed="{{a.pressed}}" style="min-height: 32px; padding: 0 12px; border-radius: 16px; border: 1.5px solid {{a.bd}}; background: {{a.bg}}; color: {{a.fg}}; font-size: 13px; font-weight: 700">{{a.name}}</button></sc-for>
+</div>
+</div>
+</div>
+</div>
+
+<sc-if value="{{ isGrid }}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 16px 28px 24px; gap: 10px">
+<div style="display: flex; gap: 14px; align-items: center; font-size: 12px; color: #3E4146; flex-wrap: wrap">
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; height: 14px; border-radius: 4px; background: #E8F0EC; border: 1.5px solid #1E6B4E"></span>Booked</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; height: 14px; border-radius: 4px; background: #F2C46B; border: 1.5px solid #C2641B"></span>Arrived · seated</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; height: 14px; border-radius: 4px; background: #F0EEE8; border: 1.5px solid #C9CBCE"></span>Finished</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; height: 14px; border-radius: 4px; background: #F6E3DF; border: 1.5px dashed #B4412C"></span>No-show</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 2px; height: 14px; background: #B4412C"></span>Now</span>
+<span style="margin-left: auto; color: #5B5E63">Click a reservation to open it · click an empty slot to book that table at that time</span>
+</div>
+<section aria-label="Reservations by table and time" style="flex: 1; min-height: 0; background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; display: flex; flex-direction: column; overflow: hidden">
+<div style="display: flex; border-bottom: 1px solid #D9D7D0; background: #FBFAF7; flex: none">
+<div style="width: 132px; flex: none; padding: 8px 12px; font-size: 11px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.4px; display: flex; align-items: flex-end; box-sizing: border-box">Table</div>
+<div style="flex: 1; min-width: 0; display: flex; position: relative; height: 34px">
+<sc-for list="{{ ticks }}" as="t" hint-placeholder-count="12"><span style="flex: 1; min-width: 0; border-left: 1px solid {{t.line}}; padding: 8px 0 0 6px; font-size: 12px; font-weight: {{t.weight}}; color: {{t.fg}}; white-space: nowrap; overflow: hidden">{{t.label}}</span></sc-for>
+<sc-if value="{{ showNow }}" hint-placeholder-val="{{ true }}"><span style="position: absolute; top: 0; bottom: 0; left: {{nowLeft}}; width: 2px; background: #B4412C"></span><span style="position: absolute; top: 2px; left: {{nowLeft}}; transform: translateX(-50%); height: 16px; padding: 0 6px; border-radius: 8px; background: #B4412C; color: #FFFFFF; font-size: 10px; font-weight: 700; display: flex; align-items: center">{{nowLabel}}</span></sc-if>
+</div>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto">
+
+<sc-if value="{{ hasUnassigned }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; border-bottom: 1px solid #D9D7D0; background: #FFF8EC">
+<div style="width: 132px; flex: none; padding: 8px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 1px; justify-content: center"><span style="font-size: 13px; font-weight: 700; color: #6E4206">No table yet</span><span style="font-size: 11px; color: #6E4206">{{unassignedCount}}</span></div>
+<div style="flex: 1; min-width: 0; position: relative; min-height: {{unassignedH}}; background-image: linear-gradient(to right, #EFE6D2 1px, transparent 1px); background-size: {{colW}} 100%">
+<sc-for list="{{ unassigned }}" as="b" hint-placeholder-count="2">
+<button onClick="{{ b.open }}" aria-label="{{b.aria}}" style="position: absolute; left: {{b.left}}; width: {{b.width}}; top: {{b.top}}; height: 36px; box-sizing: border-box; border-radius: 8px; border: {{b.border}}; background: {{b.bg}}; color: {{b.fg}}; padding: 0 8px; display: flex; align-items: center; gap: 6px; font-size: 12px; overflow: hidden; white-space: nowrap; text-align: left"><span style="font-weight: 700">{{b.name}}</span><span style="opacity: 0.8">{{b.meta}}</span></button>
+</sc-for>
+<sc-if value="{{ showNow }}" hint-placeholder-val="{{ true }}"><span style="position: absolute; top: 0; bottom: 0; left: {{nowLeft}}; width: 2px; background: #B4412C; opacity: 0.5; pointer-events: none"></span></sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="3">
+<div style="display: flex; border-bottom: 1px solid #ECEAE4; background: #FBFAF7"><div style="width: 132px; flex: none; padding: 6px 12px; box-sizing: border-box; font-size: 11px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.4px">{{g.name}}</div><div style="flex: 1; font-size: 11px; color: #8A8C8F; padding: 6px 8px">{{g.note}}</div></div>
+<sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="6">
+<div style="display: flex; border-bottom: 1px solid #ECEAE4; opacity: {{r.op}}">
+<div style="width: 132px; flex: none; padding: 0 12px; box-sizing: border-box; height: 44px; display: flex; align-items: center; gap: 8px"><span style="font-size: 14px; font-weight: 700">{{r.name}}</span><span style="font-size: 11px; color: #8A8C8F; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{r.note}}</span></div>
+<div onClick="{{ r.click }}" role="button" aria-label="Book {{r.name}}" style="flex: 1; min-width: 0; position: relative; height: 44px; background-image: linear-gradient(to right, #ECEAE4 1px, transparent 1px); background-size: {{colW}} 100%; cursor: {{r.cursor}}">
+<sc-for list="{{ r.blocks }}" as="b" hint-placeholder-count="2">
+<button onClick="{{ b.open }}" aria-label="{{b.aria}}" style="position: absolute; left: {{b.left}}; width: {{b.width}}; top: 4px; height: 36px; box-sizing: border-box; border-radius: 8px; border: {{b.border}}; background: {{b.bg}}; color: {{b.fg}}; padding: 0 8px; display: flex; align-items: center; gap: 6px; font-size: 12px; overflow: hidden; white-space: nowrap; text-align: left; box-shadow: {{b.shadow}}"><span style="font-weight: 700">{{b.name}}</span><span style="opacity: 0.8">{{b.meta}}</span></button>
+</sc-for>
+<sc-if value="{{ showNow }}" hint-placeholder-val="{{ true }}"><span style="position: absolute; top: 0; bottom: 0; left: {{nowLeft}}; width: 2px; background: #B4412C; opacity: 0.5; pointer-events: none"></span></sc-if>
+</div>
+</div>
+</sc-for>
+</sc-for>
+</div>
+</section>
+</div>
+</sc-if>
+
+<sc-if value="{{ isList }}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 16px 28px 24px">
+<section aria-label="Reservations list" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; display: flex; flex-direction: column; overflow: hidden">
+<div style="display: grid; grid-template-columns: 70px 1.4fr 1.1fr 90px 1fr 1fr 1.6fr; gap: 10px; padding: 12px 16px; font-size: 11px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.4px; border-bottom: 1px solid #ECEAE4"><span>Time</span><span>Name</span><span>Telephone</span><span>Guests</span><span>Table</span><span>Status</span><span>Requests &amp; comments</span></div>
+<sc-if value="{{ listEmpty }}" hint-placeholder-val="{{ false }}"><div style="padding: 28px 16px; font-size: 14px; color: #5B5E63; text-align: center">No reservations on this day.</div></sc-if>
+<sc-for list="{{ listRows }}" as="r" hint-placeholder-count="8">
+<div onClick="{{ r.open }}" style="display: grid; grid-template-columns: 70px 1.4fr 1.1fr 90px 1fr 1fr 1.6fr; gap: 10px; padding: 10px 16px; align-items: center; border-bottom: 1px solid #ECEAE4; font-size: 14px; cursor: pointer; opacity: {{r.op}}">
+<span style="font-weight: 700">{{r.time}}</span>
+<span style="display: flex; flex-direction: column"><span style="font-weight: 700">{{r.name}}</span><span style="font-size: 12px; color: #5B5E63">{{r.dur}}</span></span>
+<span style="color: #3E4146">{{r.phone}}</span>
+<span>{{r.guests}}</span>
+<span style="font-weight: {{r.tableWeight}}; color: {{r.tableFg}}">{{r.table}}</span>
+<span><span style="height: 24px; padding: 0 9px; border-radius: 12px; background: {{r.stBg}}; color: {{r.stFg}}; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center">{{r.status}}</span></span>
+<span style="font-size: 12px; color: #3E4146; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{r.notes}}</span>
+</div>
+</sc-for>
+</section>
+</div>
+</sc-if>
+
+<sc-if value="{{ drawerOpen }}" hint-placeholder-val="{{ false }}">
+<div onClick="{{ closeDrawer }}" style="position: absolute; inset: 0; background: rgba(23,25,28,0.35)"></div>
+<aside role="dialog" aria-label="Reservation" style="position: absolute; top: 0; right: 0; bottom: 0; width: 440px; max-width: 100%; background: #FFFFFF; box-shadow: -12px 0 32px rgba(0,0,0,0.15); display: flex; flex-direction: column">
+<div style="padding: 18px 22px 12px; border-bottom: 1px solid #ECEAE4; display: flex; align-items: center; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{dTitle}}</h2><span style="font-size: 12px; color: #5B5E63">{{dSub}}</span></div>
+<button onClick="{{ closeDrawer }}" aria-label="Close" style="margin-left: auto; width: 36px; height: 36px; border-radius: 18px; border: none; background: #F0EEE8; color: #17191C; font-size: 18px; flex: none">×</button>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 16px 22px; display: flex; flex-direction: column; gap: 14px">
+
+<div role="radiogroup" aria-label="Status" style="display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #E9E7E0">
+<sc-for list="{{ dStatuses }}" as="s" hint-placeholder-count="4"><button role="radio" aria-checked="{{s.on}}" onClick="{{ s.pick }}" style="flex: 1; min-height: 34px; border-radius: 9px; border: none; background: {{s.bg}}; color: {{s.fg}}; font-size: 13px; font-weight: 700; box-shadow: {{s.shadow}}">{{s.name}}</button></sc-for>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #3E4146; grid-column: 1 / -1">Name
+<input value="{{dName}}" onChange="{{ dSetName }}" placeholder="Surname or full name" style="height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; font-weight: 700">
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #3E4146; grid-column: 1 / -1">Telephone
+<input type="tel" value="{{dPhone}}" onChange="{{ dSetPhone }}" placeholder="69… or +44…" style="height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF">
+</label>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #3E4146">Adults
+<div style="display: flex; align-items: center; height: 42px; border-radius: 10px; border: 1px solid #D9D7D0; overflow: hidden"><button onClick="{{ dAdultsDown }}" aria-label="Fewer adults" style="width: 42px; height: 42px; border: none; background: #F5F4F0; color: #17191C; font-size: 18px">−</button><span style="flex: 1; text-align: center; font-size: 16px; font-weight: 700">{{dAdults}}</span><button onClick="{{ dAdultsUp }}" aria-label="More adults" style="width: 42px; height: 42px; border: none; background: #F5F4F0; color: #17191C; font-size: 18px">+</button></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #3E4146">Children
+<div style="display: flex; align-items: center; height: 42px; border-radius: 10px; border: 1px solid #D9D7D0; overflow: hidden"><button onClick="{{ dKidsDown }}" aria-label="Fewer children" style="width: 42px; height: 42px; border: none; background: #F5F4F0; color: #17191C; font-size: 18px">−</button><span style="flex: 1; text-align: center; font-size: 16px; font-weight: 700">{{dKids}}</span><button onClick="{{ dKidsUp }}" aria-label="More children" style="width: 42px; height: 42px; border: none; background: #F5F4F0; color: #17191C; font-size: 18px">+</button></div>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #3E4146">Date
+<input type="date" value="{{dDate}}" onChange="{{ dSetDate }}" style="height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; box-sizing: border-box">
+</label>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #3E4146">Time
+<select onChange="{{ dSetTime }}" style="height: 42px; padding: 0 8px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF">
+<sc-for list="{{ dTimes }}" as="t" hint-placeholder-count="4"><option value="{{t.v}}" selected="{{t.sel}}">{{t.label}}</option></sc-for>
+</select>
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #3E4146">For
+<select onChange="{{ dSetDur }}" style="height: 42px; padding: 0 8px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF">
+<sc-for list="{{ dDurs }}" as="t" hint-placeholder-count="4"><option value="{{t.v}}" selected="{{t.sel}}">{{t.label}}</option></sc-for>
+</select>
+</label>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px; font-size: 12px; font-weight: 700; color: #3E4146">
+<div style="display: flex; align-items: baseline; gap: 8px">Table <span style="font-weight: 400; color: #5B5E63">{{dTableHint}}</span></div>
+<sc-for list="{{ dTableGroups }}" as="g" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 11px; color: #8A8C8F; text-transform: uppercase; letter-spacing: 0.4px">{{g.name}}</span>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{ g.tables }}" as="t" hint-placeholder-count="6"><button onClick="{{ t.toggle }}" aria-pressed="{{t.on}}" title="{{t.title}}" style="min-height: 34px; padding: 0 10px; border-radius: 17px; border: 1.5px solid {{t.bd}}; background: {{t.bg}}; color: {{t.fg}}; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 5px; text-decoration: {{t.deco}}">{{t.name}}<sc-if value="{{ t.busy }}" hint-placeholder-val="{{ false }}"><span style="font-size: 10px; font-weight: 500; opacity: 0.85">{{t.busyText}}</span></sc-if></button></sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #3E4146">Customer requests <span style="font-weight: 400; color: #5B5E63">— what the guest asked for; waiters see this on the table</span>
+<textarea value="{{dReq}}" onChange="{{ dSetReq }}" rows="2" placeholder="High chair, by the sea, birthday cake, allergies…" style="padding: 10px 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; resize: vertical; min-height: 56px"></textarea>
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #3E4146">Comments from the reservation manager <span style="font-weight: 400; color: #5B5E63">— internal notes for the team</span>
+<textarea value="{{dNote}}" onChange="{{ dSetNote }}" rows="2" placeholder="Regular, came last summer · asked for Maria · deposit paid…" style="padding: 10px 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; resize: vertical; min-height: 56px"></textarea>
+</label>
+</div>
+<sc-if value="{{ dToast }}" hint-placeholder-val="{{ false }}"><div role="status" style="margin: 0 22px 10px; padding: 10px 12px; border-radius: 12px; background: #17191C; color: #FFFFFF; font-size: 13px; font-weight: 500">{{dToastText}}</div></sc-if>
+<div style="padding: 14px 22px; border-top: 1px solid #ECEAE4; display: flex; align-items: center; gap: 8px">
+<sc-if value="{{ dConfirmDel }}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 13px; color: #7E2A1B; font-weight: 700">Delete this reservation?</span>
+<button onClick="{{ dCancelDel }}" style="margin-left: auto; height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700">Keep</button>
+<button onClick="{{ dDoDel }}" style="height: 38px; padding: 0 12px; border-radius: 10px; border: none; background: #B4412C; color: #FFFFFF; font-size: 13px; font-weight: 700">Delete</button>
+</sc-if>
+<sc-if value="{{ dNotConfirmDel }}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{ dExisting }}" hint-placeholder-val="{{ true }}"><button onClick="{{ dAskDel }}" style="height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #B4412C; font-size: 13px; font-weight: 700">Delete</button></sc-if>
+<button onClick="{{ closeDrawer }}" style="margin-left: auto; height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700">{{dCancelLabel}}</button>
+<button onClick="{{ dSave }}" disabled="{{dSaveDisabled}}" style="height: 38px; padding: 0 16px; border-radius: 10px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 13px; font-weight: 700; opacity: {{dSaveOp}}">{{dSaveLabel}}</button>
+</sc-if>
+</div>
+</aside>
+</sc-if>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1E6B4E","options":["#1E6B4E","#1F4E8C","#9C3D24","#17191C"]},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.today = '2026-10-20';
+    this.now = 19 * 60 + 5;
+    this.areas = [
+      { id: 'indoor', name: 'Indoor', tables: [[1, 'Table 1', ''], [2, 'Table 2', ''], [3, 'Table 3', ''], [4, 'Table 4', 'long'], [5, 'Table 5', ''], [6, 'Table 6', ''], [7, 'Table 7', 'Big family table'], [8, 'Table 8', 'out of service']] },
+      { id: 'terrace', name: 'Terrace', tables: [[9, 'Table 9', ''], [10, 'Table 10', ''], [11, 'Table 11', ''], [12, 'Table 12', 'Under the vine'], [13, 'Table 13', ''], [14, 'Table 14', '']] },
+      { id: 'beach', name: 'Beach', tables: [[15, 'Table 15', ''], [16, 'Table 16', ''], [17, 'Table 17', ''], [18, 'Table 18', ''], [19, 'Table 19', ''], [20, 'Table 20', '']] }
+    ];
+    const R = (id, name, phone, adults, kids, date, time, dur, tables, status, req, note) => ({ id: id, name: name, phone: phone, adults: adults, kids: kids, date: date, time: time, dur: dur, tables: tables, status: status, req: req || '', note: note || '' });
+    this.res = [
+      R(1, 'Georgiou', '694 123 4567', 4, 0, '2026-10-20', 13 * 60 + 30, 90, [9], 'finished', '', 'Regulars'),
+      R(2, 'Ivanova', '+7 916 000 1122', 2, 0, '2026-10-20', 14 * 60, 120, [1], 'finished'),
+      R(3, 'Papadakis', '697 555 0101', 2, 0, '2026-10-20', 19 * 60, 120, [3], 'arrived', '', 'Asked for Maria'),
+      R(4, 'Anderson', '+44 7700 900123', 4, 2, '2026-10-20', 19 * 60 + 30, 120, [7], 'booked', 'Two high chairs', 'Came last summer · tipped well'),
+      R(5, 'Chen', '+86 139 0000 1234', 2, 0, '2026-10-20', 18 * 60 + 30, 90, [11], 'noshow'),
+      R(6, 'Dubois', '+33 6 12 34 56 78', 2, 0, '2026-10-20', 19 * 60, 120, [15], 'arrived', 'Sunset view', ''),
+      R(7, 'Müller', '+49 170 1234567', 2, 0, '2026-10-20', 20 * 60, 120, [10], 'booked', 'Vegetarian options', ''),
+      R(8, 'Katsaros', '698 222 3344', 6, 0, '2026-10-20', 20 * 60 + 30, 150, [4, 5], 'booked', '', 'Name day · bring the raki'),
+      R(9, 'Brown', '+44 7911 123456', 5, 2, '2026-10-20', 20 * 60, 120, [16, 17], 'booked', 'Gluten-free for one child', ''),
+      R(10, 'Smith', '+1 415 555 0199', 3, 1, '2026-10-20', 21 * 60, 120, [12], 'booked', 'Quiet table if possible', ''),
+      R(11, 'Nikolaou', '693 777 8899', 8, 0, '2026-10-20', 21 * 60, 150, [], 'booked', 'Birthday cake at the end', 'Big party — join 1 + 2 or 4 + 5 once Katsaros confirms'),
+      R(12, 'Rossi', '+39 333 123 4567', 2, 0, '2026-10-20', 21 * 60 + 30, 120, [], 'booked', '', ''),
+      R(13, 'Lambert', '+33 7 00 11 22 33', 2, 0, '2026-10-20', 21 * 60 + 30, 120, [3], 'booked', '', 'After Papadakis leaves'),
+      R(14, 'Walker', '+44 7400 000000', 4, 0, '2026-10-20', 20 * 60 + 30, 120, [13], 'cancelled', '', 'Cancelled by phone at 17:40'),
+      R(15, 'Sifakis', '694 000 1234', 10, 2, '2026-10-21', 20 * 60, 180, [4, 5], 'booked', 'Birthday — space for a cake', 'Deposit paid'),
+      R(16, 'Novak', '+420 777 123 456', 2, 0, '2026-10-21', 19 * 60 + 30, 120, [], 'booked', '', '')
+    ];
+    this.nextId = 17;
+    this.ranges = [['lunch', 'Lunch 12–18', 12 * 60, 18 * 60], ['dinner', 'Dinner 18–24', 18 * 60, 24 * 60], ['all', 'All day', 12 * 60, 24 * 60]];
+    this.statusDefs = { booked: ['Booked', '#E8F0EC', '#14503A', '1.5px solid #1E6B4E'], arrived: ['Arrived', '#F2C46B', '#4A2E00', '1.5px solid #C2641B'], finished: ['Finished', '#F0EEE8', '#5B5E63', '1.5px solid #C9CBCE'], noshow: ['No-show', '#F6E3DF', '#7E2A1B', '1.5px dashed #B4412C'], cancelled: ['Cancelled', '#F0EEE8', '#8A8C8F', '1.5px dashed #C9CBCE'] };
+    this.state = { date: this.today, view: 'grid', range: 'dinner', area: 'all', open: null, draft: null, confirmDel: false, toast: '' };
+  }
+  hm(m) { const h = Math.floor(m / 60) % 24, mm = m % 60; return (h < 10 ? '0' : '') + h + ':' + (mm < 10 ? '0' : '') + mm; }
+  dateLabel(iso) { const d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' }); }
+  shiftDate(iso, n) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
+  tableName(id) { let n = 'Table ' + id; this.areas.forEach((a) => a.tables.forEach((t) => { if (t[0] === id) n = t[1]; })); return n; }
+  overlaps(a, b) { return a.date === b.date && a.time < b.time + b.dur && b.time < a.time + a.dur; }
+  renderVals() {
+    const s = this.state, accent = this.props.accent ?? '#1E6B4E';
+    const RG = this.ranges.filter((r) => r[0] === s.range)[0];
+    const r0 = RG[2], r1 = RG[3], len = r1 - r0, slots = len / 30;
+    const colW = (100 / slots) + '%';
+    const isToday = s.date === this.today;
+    const dayRes = this.res.filter((r) => r.date === s.date).sort((a, b) => a.time - b.time);
+    const live = dayRes.filter((r) => r.status !== 'cancelled');
+    const guestsOf = (r) => r.adults + (r.kids ? ' + ' + r.kids + (r.kids === 1 ? ' child' : ' children') : '');
+    const block = (r, extra) => {
+      const st = this.statusDefs[r.status];
+      const start = Math.max(r.time, r0), end = Math.min(r.time + r.dur, r1);
+      const left = (start - r0) / len * 100, width = Math.max(4, (end - start) / len * 100 - 0.4);
+      return Object.assign({ name: r.name, meta: r.adults + (r.kids ? '+' + r.kids : '') + ' · ' + this.hm(r.time), aria: r.name + ', ' + guestsOf(r) + ' guests at ' + this.hm(r.time) + ', ' + st[0], left: left + '%', width: width + '%', bg: st[1], fg: st[2], border: st[3], shadow: s.open === r.id ? '0 0 0 3px rgba(30,107,78,0.3)' : 'none', open: (e) => { if (e && e.stopPropagation) e.stopPropagation(); this.openRes(r); } }, extra || {});
+    };
+    const inRange = (r) => r.time < r1 && r.time + r.dur > r0;
+    const unassignedRes = live.filter((r) => r.tables.length === 0 && inRange(r));
+    const lanes = []; const unassigned = unassignedRes.map((r) => { let l = 0; while (lanes[l] && lanes[l] > r.time) l++; lanes[l] = r.time + r.dur; return block(r, { top: (4 + l * 40) + 'px' }); });
+    const visibleAreas = this.areas.filter((a) => s.area === 'all' || a.id === s.area);
+    const groups = visibleAreas.map((a) => ({ name: a.name, note: a.tables.length + ' tables', rows: a.tables.map((t) => {
+      const oos = t[2] === 'out of service';
+      const blocks = live.filter((r) => r.tables.indexOf(t[0]) >= 0 && inRange(r)).map((r) => block(r));
+      return { name: t[1], note: t[2], op: oos ? '0.45' : '1', cursor: oos ? 'not-allowed' : 'cell', blocks: blocks,
+        click: (e) => { if (oos) return; let time = r0; if (e && e.currentTarget && e.currentTarget.getBoundingClientRect) { const b = e.currentTarget.getBoundingClientRect(); time = r0 + Math.floor(((e.clientX - b.left) / b.width) * len / 30) * 30; } this.openNew({ time: time, tables: [t[0]] }); } };
+    }) }));
+    const ticks = []; for (let m = r0; m < r1; m += 30) ticks.push({ label: m % 60 === 0 ? this.hm(m) : '', line: m % 60 === 0 ? '#D9D7D0' : '#ECEAE4', weight: '700', fg: '#5B5E63' });
+    const showNow = isToday && this.now >= r0 && this.now <= r1;
+    // drawer
+    const d = s.draft;
+    let dv = {};
+    if (d) {
+      const others = this.res.filter((r) => r.id !== d.id && r.status !== 'cancelled' && r.status !== 'noshow');
+      const busyOn = (tid) => others.filter((r) => r.tables.indexOf(tid) >= 0 && this.overlaps(r, d))[0] || null;
+      const set = (patch) => { Object.assign(d, patch); this.setState({ draft: d }); };
+      const times = []; for (let m = 11 * 60; m <= 23 * 60 + 45; m += 15) times.push({ v: String(m), label: this.hm(m), sel: m === d.time ? 'selected' : '' });
+      const durs = [[60, '1 hour'], [90, '1½ hours'], [120, '2 hours'], [150, '2½ hours'], [180, '3 hours'], [240, '4 hours']].map((x) => ({ v: String(x[0]), label: x[1], sel: x[0] === d.dur ? 'selected' : '' }));
+      const selBusy = d.tables.map(busyOn).filter((x) => x);
+      dv = {
+        dTitle: d.id ? d.name : 'New reservation', dSub: d.id ? (this.dateLabel(d.date) + ' · ' + this.hm(d.time) + ' – ' + this.hm(d.time + d.dur) + ' · ' + guestsOf(d) + ' guests') : this.dateLabel(d.date),
+        dStatuses: [['booked', 'Booked'], ['arrived', 'Arrived'], ['noshow', 'No-show'], ['cancelled', 'Cancelled']].map((x) => { const on = d.status === x[0] || (x[0] === 'booked' && d.status === 'finished'); const st = this.statusDefs[x[0]]; return { name: x[1], on: on ? 'true' : 'false', bg: on ? st[1] : 'transparent', fg: on ? st[2] : '#17191C', shadow: on ? '0 1px 2px rgba(0,0,0,0.12)' : 'none', pick: () => set({ status: x[0] }) }; }),
+        dName: d.name, dSetName: (e) => set({ name: e.target.value }), dPhone: d.phone, dSetPhone: (e) => set({ phone: e.target.value }),
+        dAdults: String(d.adults), dAdultsUp: () => set({ adults: d.adults + 1 }), dAdultsDown: () => set({ adults: Math.max(1, d.adults - 1) }),
+        dKids: String(d.kids), dKidsUp: () => set({ kids: d.kids + 1 }), dKidsDown: () => set({ kids: Math.max(0, d.kids - 1) }),
+        dDate: d.date, dSetDate: (e) => { if (e.target.value) set({ date: e.target.value }); }, dTimes: times, dSetTime: (e) => set({ time: parseInt(e.target.value, 10) }), dDurs: durs, dSetDur: (e) => set({ dur: parseInt(e.target.value, 10) }),
+        dTableHint: d.tables.length === 0 ? '— none yet; it will show in the “No table yet” row' : (selBusy.length ? '— clashes with ' + selBusy.map((r) => r.name + ' ' + this.hm(r.time)).join(', ') : (d.tables.length > 1 ? '— ' + d.tables.length + ' tables joined' : '')),
+        dTableGroups: this.areas.map((a) => ({ name: a.name, tables: a.tables.map((t) => { const oos = t[2] === 'out of service'; const on = d.tables.indexOf(t[0]) >= 0; const b = busyOn(t[0]); return { name: t[1].replace('Table ', ''), on: on ? 'true' : 'false', busy: !!b && !on, busyText: b ? b.name + ' ' + this.hm(b.time) : '', title: oos ? 'Out of service' : (b ? 'Busy: ' + b.name + ' ' + this.hm(b.time) + '–' + this.hm(b.time + b.dur) : 'Free'), deco: oos ? 'line-through' : 'none',
+          bd: on ? (b ? '#B4412C' : accent) : (oos ? '#ECEAE4' : (b ? '#EFC9C0' : '#D9D7D0')), bg: on ? (b ? '#F6E3DF' : accent) : (b ? '#FBF1EF' : '#FFFFFF'), fg: on ? (b ? '#7E2A1B' : '#FFFFFF') : (oos ? '#A3A6AB' : (b ? '#7E2A1B' : '#17191C')),
+          toggle: () => { if (oos) return; const ts = d.tables.slice(); if (on) ts.splice(ts.indexOf(t[0]), 1); else ts.push(t[0]); set({ tables: ts }); } }; }) })),
+        dReq: d.req, dSetReq: (e) => set({ req: e.target.value }), dNote: d.note, dSetNote: (e) => set({ note: e.target.value }),
+        dExisting: !!d.id, dCancelLabel: d.id ? 'Close' : 'Discard', dSaveLabel: d.id ? 'Save changes' : 'Add reservation', dSaveDisabled: d.name.trim() ? '' : 'disabled', dSaveOp: d.name.trim() ? '1' : '0.5',
+        dSave: () => { if (!d.name.trim()) return; if (d.id) { const r = this.res.filter((x) => x.id === d.id)[0]; Object.assign(r, d); } else { d.id = this.nextId++; this.res.push(Object.assign({}, d)); } this.setState({ open: null, draft: null, confirmDel: false, toast: '', date: d.date }); },
+        dConfirmDel: s.confirmDel, dNotConfirmDel: !s.confirmDel, dAskDel: () => this.setState({ confirmDel: true }), dCancelDel: () => this.setState({ confirmDel: false }),
+        dDoDel: () => { this.res = this.res.filter((x) => x.id !== d.id); this.setState({ open: null, draft: null, confirmDel: false }); },
+        dToast: !!s.toast, dToastText: s.toast
+      };
+    }
+    const liveCount = live.length, guests = live.reduce((n, r) => n + r.adults + r.kids, 0), noTable = live.filter((r) => r.tables.length === 0).length;
+    return Object.assign({
+      accent: accent, dateLabel: this.dateLabel(s.date) + (isToday ? ' · today' : ''),
+      daySummary: liveCount + (liveCount === 1 ? ' reservation' : ' reservations') + ' · ' + guests + ' guests' + (noTable ? ' · ' + noTable + ' without a table' : ''),
+      prevDay: () => this.setState({ date: this.shiftDate(s.date, -1) }), nextDay: () => this.setState({ date: this.shiftDate(s.date, 1) }), goToday: () => this.setState({ date: this.today }),
+      newRes: () => this.openNew({}),
+      views: [['grid', 'Timeline'], ['list', 'List']].map((v) => { const on = s.view === v[0]; return { name: v[1], cur: on ? 'page' : 'false', isGrid: v[0] === 'grid', isList: v[0] === 'list', bg: on ? '#E8F0EC' : 'transparent', fg: on ? accent : '#3E4146', weight: on ? '700' : '500', pick: () => this.setState({ view: v[0] }) }; }),
+      isGrid: s.view === 'grid', isList: s.view === 'list',
+      ranges: this.ranges.map((r) => { const on = s.range === r[0]; return { name: r[1], sel: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', shadow: on ? '0 1px 2px rgba(0,0,0,0.12)' : 'none', pick: () => this.setState({ range: r[0] }) }; }),
+      areaChips: [['all', 'All areas']].concat(this.areas.map((a) => [a.id, a.name])).map((x) => { const on = s.area === x[0]; return { name: x[1], pressed: on ? 'true' : 'false', bd: on ? '#17191C' : '#D9D7D0', bg: on ? '#17191C' : '#FFFFFF', fg: on ? '#FFFFFF' : '#17191C', pick: () => this.setState({ area: x[0] }) }; }),
+      ticks: ticks, colW: colW, showNow: showNow, nowLeft: ((this.now - r0) / len * 100) + '%', nowLabel: this.hm(this.now),
+      hasUnassigned: unassigned.length > 0, unassigned: unassigned, unassignedCount: unassignedRes.length + ' to seat', unassignedH: (8 + lanes.length * 40) + 'px',
+      groups: groups,
+      listRows: dayRes.map((r) => { const st = this.statusDefs[r.status]; return { time: this.hm(r.time), name: r.name, dur: 'until ' + this.hm(r.time + r.dur), phone: r.phone, guests: guestsOf(r), table: r.tables.length ? r.tables.map((t) => this.tableName(t).replace('Table ', '')).join(' + ') : 'No table yet', tableWeight: r.tables.length ? '500' : '700', tableFg: r.tables.length ? '#17191C' : '#6E4206', status: st[0], stBg: st[1], stFg: st[2], notes: [r.req, r.note].filter((x) => x).join(' · ') || '—', op: r.status === 'cancelled' || r.status === 'finished' ? '0.55' : '1', open: () => this.openRes(r) }; }),
+      listEmpty: dayRes.length === 0,
+      drawerOpen: !!d, closeDrawer: () => this.setState({ open: null, draft: null, confirmDel: false, toast: '' })
+    }, dv);
+  }
+  openRes(r) { this.setState({ open: r.id, draft: Object.assign({}, r, { tables: r.tables.slice() }), confirmDel: false, toast: '' }); }
+  openNew(init) {
+    const s = this.state; const RG = this.ranges.filter((r) => r[0] === s.range)[0];
+    const def = Math.ceil(Math.max(RG[2], s.date === this.today ? this.now + 30 : RG[2]) / 30) * 30;
+    this.setState({ open: 'new', draft: Object.assign({ id: 0, name: '', phone: '', adults: 2, kids: 0, date: s.date, time: def, dur: 120, tables: [], status: 'booked', req: '', note: '' }, init), confirmDel: false, toast: '' });
+  }
+}
+</script>
+</body>
+</html>

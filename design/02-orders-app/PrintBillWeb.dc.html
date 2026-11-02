@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Print bill — Web</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&amp;family=DM+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E6B4E}a:hover{color:#14503A}
+button{font-family:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed}
+</style>
+</helmet>
+<div style="min-height: 820px; position: relative; background: #F5F4F0; color: #17191C; font-family: 'DM Sans', system-ui, sans-serif; overflow: hidden">
+
+<div aria-hidden="true" style="position: absolute; inset: 0; display: flex">
+<div style="width: 220px; background: #FFFFFF; border-right: 1px solid #E3E1DA; padding: 28px 24px; box-sizing: border-box"><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 20px; font-weight: 700">[RESTAURANT NAME]</span></div>
+<div style="flex: 1; padding: 28px 32px"><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 36px; font-weight: 700">Tables</span></div>
+<div style="width: 380px; background: #FFFFFF; border-left: 1px solid #E3E1DA; padding: 24px 20px; box-sizing: border-box"><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700">Table 7</span></div>
+</div>
+<div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(23, 25, 28, 0.5)"></div>
+
+<div style="position: relative; min-height: 820px; display: flex; align-items: center; justify-content: center; padding: 24px 16px; box-sizing: border-box">
+<div role="dialog" aria-modal="true" aria-labelledby="prw-title" style="width: 100%; max-width: 940px; height: 772px; background: #F5F4F0; border-radius: 20px; display: flex; flex-direction: column; overflow: hidden">
+
+<div style="padding: 20px 24px 14px; display: flex; align-items: center; gap: 12px; background: #FFFFFF; border-bottom: 1px solid #E3E1DA">
+<a href="TablesWeb.dc.html" aria-label="Back to tables" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #D9D7D0; background: #FFFFFF; display: flex; align-items: center; justify-content: center; color: #17191C; box-sizing: border-box; flex: none">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+</a>
+<div style="flex: 1; display: flex; flex-direction: column; min-width: 0">
+<span style="font-size: 13px; color: #5B5E63">Table 7 · total €84.00 · paid €30.00</span>
+<h1 id="prw-title" style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 26px; font-weight: 700">Print bill</h1>
+</div>
+</div>
+
+<sc-if value="{{ notDone }}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1; min-height: 0; display: flex; flex-wrap: wrap">
+<div style="flex: 1 1 380px; min-width: 0; overflow-y: auto; padding: 16px 24px 24px; display: flex; flex-direction: column; gap: 14px">
+<section aria-label="What to print" style="display: flex; flex-direction: column; gap: 10px">
+<div role="tablist" aria-label="Ticket layout" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px; background: #E9E7E0">
+<button role="tab" aria-selected="{{tableSel}}" onClick="{{ modeTable }}" style="min-height: 44px; border-radius: 10px; border: none; background: {{tableBg}}; color: #17191C; font-size: 14px; font-weight: 700; box-shadow: {{tableShadow}}">One ticket</button>
+<button role="tab" aria-selected="{{guestSel}}" onClick="{{ modeGuest }}" style="min-height: 44px; border-radius: 10px; border: none; background: {{guestBg}}; color: #17191C; font-size: 14px; font-weight: 700; box-shadow: {{guestShadow}}">Per guest · {{guestCount}}</button>
+</div>
+<sc-if value="{{ byGuest }}" hint-placeholder-val="{{ true }}">
+<div style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 6px 14px; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 0">
+<span style="font-size: 13px; font-weight: 700; color: #5B5E63">Guests to print</span>
+<button onClick="{{ toggleAll }}" style="min-height: 44px; padding: 0 8px; border: none; background: transparent; color: {{accent}}; font-size: 13px; font-weight: 700">{{allLabel}}</button>
+</div>
+<sc-for list="{{ guestRows }}" as="g" hint-placeholder-count="2">
+<label style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 0; border-top: 1px solid #ECEAE4; cursor: pointer">
+<input type="checkbox" checked="{{g.checked}}" onChange="{{g.toggle}}" style="width: 22px; height: 22px; margin: 0; accent-color: {{accent}}">
+<span style="width: 30px; height: 30px; border-radius: 15px; background: {{g.color}}; color: #FFFFFF; font-family: 'Bricolage Grotesque', sans-serif; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none">{{g.name}}</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 15px; font-weight: 700">Guest {{g.name}} · {{g.totalText}}</span><span style="font-size: 12px; color: #5B5E63">{{g.sub}}</span></span>
+<span style="height: 24px; padding: 0 9px; border-radius: 12px; background: {{g.chipBg}}; color: {{g.chipFg}}; font-size: 12px; font-weight: 700; display: flex; align-items: center">{{g.chip}}</span>
+</label>
+</sc-for>
+</div>
+</sc-if>
+</section>
+<section aria-label="Options" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 4px 14px; display: flex; flex-direction: column">
+<sc-if value="{{ byTable }}" hint-placeholder-val="{{ false }}">
+<label style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; cursor: pointer">
+<span style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 15px; font-weight: 500">Group items by guest</span><span style="font-size: 12px; color: #5B5E63">Subtotal under each guest</span></span>
+<input type="checkbox" checked="{{groupOn}}" onChange="{{ toggleGroup }}" style="width: 22px; height: 22px; margin: 0; accent-color: {{accent}}">
+</label>
+</sc-if>
+<label style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-top: {{optBorder}}; cursor: pointer">
+<span style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 15px; font-weight: 500">Show payments made</span><span style="font-size: 12px; color: #5B5E63">What's paid and what's left</span></span>
+<input type="checkbox" checked="{{paidOn}}" onChange="{{ togglePaid }}" style="width: 22px; height: 22px; margin: 0; accent-color: {{accent}}">
+</label>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-top: 1px solid #ECEAE4">
+<span style="font-size: 15px; font-weight: 500">Copies of each ticket</span>
+<div style="display: flex; align-items: center; gap: 6px">
+<button onClick="{{ copyDec }}" disabled="{{ copyMin }}" aria-label="Fewer copies" style="width: 40px; height: 40px; border-radius: 20px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+<span style="min-width: 22px; text-align: center; font-size: 15px; font-weight: 700">{{copies}}</span>
+<button onClick="{{ copyInc }}" disabled="{{ copyMax }}" aria-label="More copies" style="width: 40px; height: 40px; border-radius: 20px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+</div>
+</div>
+</section>
+<section aria-label="Printer" style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.5px">Printer</span>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ printers }}" as="p" hint-placeholder-count="2">
+<button onClick="{{ p.pick }}" aria-pressed="{{p.pressed}}" style="min-height: 56px; border-radius: 14px; border: {{p.border}}; background: {{p.bg}}; color: #17191C; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px"><span style="font-size: 14px; font-weight: 700">{{p.name}}</span><span style="font-size: 12px; color: {{p.statusFg}}">{{p.status}}</span></button>
+</sc-for>
+</div>
+</section>
+</div>
+<aside aria-label="Ticket preview and print" style="flex: 1 1 360px; min-width: 0; max-width: 100%; border-left: 1px solid #E3E1DA; background: #FFFFFF; display: flex; flex-direction: column">
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 16px 24px">
+<section aria-label="Preview" style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<span style="font-size: 13px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.5px">Preview</span>
+<sc-if value="{{ hasPager }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 4px">
+<button onClick="{{ prevTicket }}" disabled="{{ atFirst }}" aria-label="Previous ticket" style="width: 40px; height: 40px; border-radius: 20px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<span style="min-width: 86px; text-align: center; font-size: 13px; font-weight: 700">{{pagerText}}</span>
+<button onClick="{{ nextTicket }}" disabled="{{ atLast }}" aria-label="Next ticket" style="width: 40px; height: 40px; border-radius: 20px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button>
+</div>
+</sc-if>
+</div>
+<sc-if value="{{ noTickets }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 24px; border-radius: 16px; border: 1px dashed #B9B7B0; text-align: center; font-size: 14px; color: #5B5E63">Pick at least one guest to print.</div>
+</sc-if>
+<sc-if value="{{ hasTicket }}" hint-placeholder-val="{{ true }}">
+<div aria-label="Ticket preview" style="margin: 0 auto; width: 300px; box-sizing: border-box; padding: 18px 16px 22px; background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 4px 4px 0 0; box-shadow: 0 6px 16px rgba(23,25,28,0.08); font-family: 'DM Mono', Menlo, Consolas, monospace; font-size: 12px; line-height: 1.5; color: #17191C; display: flex; flex-direction: column; gap: 2px">
+<div style="text-align: center; font-size: 14px; font-weight: 500; letter-spacing: 1px">[RESTAURANT NAME]</div>
+<div style="text-align: center; color: #5B5E63">[Street 12, Town] · [Tel]</div>
+<div style="border-top: 1px dashed #B9B7B0; margin: 8px 0 6px"></div>
+<div style="display: flex; justify-content: space-between"><span>{{t.heading}}</span><span>{{t.date}}</span></div>
+<div style="display: flex; justify-content: space-between; color: #5B5E63"><span>Waiter: Maria</span><span>21:35</span></div>
+<div style="border-top: 1px dashed #B9B7B0; margin: 6px 0"></div>
+<sc-for list="{{ t.rows }}" as="r" hint-placeholder-count="6">
+<sc-if value="{{ r.head }}" hint-placeholder-val="{{ false }}"><div style="font-weight: 500; padding-top: 6px">{{r.text}}</div></sc-if>
+<sc-if value="{{ r.item }}" hint-placeholder-val="{{ true }}"><div style="display: flex; gap: 8px"><span style="width: 24px; flex: none">{{r.qty}}×</span><span style="flex: 1; min-width: 0">{{r.name}}</span><span style="flex: none">{{r.price}}</span></div></sc-if>
+<sc-if value="{{ r.sub }}" hint-placeholder-val="{{ false }}"><div style="display: flex; justify-content: space-between; color: #5B5E63; padding-bottom: 2px"><span>{{r.text}}</span><span>{{r.price}}</span></div></sc-if>
+</sc-for>
+<div style="border-top: 1px dashed #B9B7B0; margin: 6px 0"></div>
+<div style="display: flex; justify-content: space-between; font-weight: 500; font-size: 14px"><span>TOTAL</span><span>{{t.total}}</span></div>
+<sc-if value="{{ t.showPaid }}" hint-placeholder-val="{{ true }}">
+<sc-for list="{{ t.pays }}" as="p" hint-placeholder-count="1"><div style="display: flex; justify-content: space-between; color: #5B5E63"><span>Paid · {{p.method}} {{p.time}}</span><span>−{{p.text}}</span></div></sc-for>
+<div style="display: flex; justify-content: space-between; font-weight: 500"><span>{{t.dueLabel}}</span><span>{{t.due}}</span></div>
+</sc-if>
+<div style="border-top: 1px dashed #B9B7B0; margin: 8px 0 6px"></div>
+<div style="text-align: center; color: #5B5E63">Thank you · Ευχαριστούμε</div>
+<div style="text-align: center; color: #8A8C8F; font-size: 11px">Not a tax receipt · Δεν αποτελεί απόδειξη</div>
+</div>
+<div aria-hidden="true" style="margin: 0 auto; width: 300px; box-sizing: border-box; height: 10px; background: repeating-linear-gradient(135deg, #FFFFFF 0 7px, transparent 7px 14px); border-left: 1px solid #E3E1DA; border-right: 1px solid #E3E1DA"></div>
+</sc-if>
+</section>
+</div>
+<div style="padding: 12px 24px 20px; border-top: 1px solid #E3E1DA">
+<button onClick="{{ print }}" disabled="{{ cantPrint }}" style="width: 100%; height: 56px; border-radius: 14px; border: none; background: {{printBg}}; color: {{printFg}}; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5"></path><rect x="3" y="8" width="18" height="9" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg>{{printLabel}}</button>
+</div>
+</aside>
+</div>
+</sc-if>
+<sc-if value="{{ done }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 28px; text-align: center">
+<div style="width: 100%; max-width: 360px; display: flex; flex-direction: column; align-items: center; gap: 18px">
+<div style="width: 88px; height: 88px; border-radius: 44px; background: {{accent}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5"></path><rect x="3" y="8" width="18" height="9" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700">{{doneTitle}}</h2>
+<p style="margin: 0; font-size: 16px; color: #3E4146">{{doneText}}</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px; width: 100%">
+<a href="PaymentWeb.dc.html" style="height: 52px; border-radius: 14px; background: {{accent}}; color: #FFFFFF; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">Take payment</a>
+<a href="TablesWeb.dc.html" style="height: 52px; border-radius: 14px; border: 1.5px solid #17191C; color: #17191C; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none; box-sizing: border-box">Back to table 7</a>
+<button onClick="{{ closeDone }}" style="min-height: 44px; border: none; background: transparent; color: {{accent}}; font-size: 15px; font-weight: 700">Print again</button>
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1E6B4E","options":["#1E6B4E","#1F4E8C","#9C3D24","#17191C"]},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.tabColors = ['#1F4E8C', '#C2641B', '#4A3478', '#0E7C7B'];
+    this.guests = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
+    this.items = [
+      { name: 'Grilled chicken', unit: 13, qty: 1, guest: 'a' }, { name: 'Beef burger', unit: 12.5, qty: 1, guest: 'a' }, { name: 'House wine', unit: 4.5, qty: 1, guest: 'a' },
+      { name: 'Bread & dips', unit: 4.5, qty: 2, guest: 'b' }, { name: 'Garden salad', unit: 7.5, qty: 1, guest: 'b' }, { name: 'Grilled chicken', unit: 13, qty: 1, guest: 'b' },
+      { name: 'House wine', unit: 4.5, qty: 1, guest: 'b' }, { name: 'Water 1L', unit: 2, qty: 1, guest: 'b' }, { name: 'Cake of the day', unit: 5, qty: 2, guest: 'b' }, { name: 'Ice cream, two scoops', unit: 4, qty: 2, guest: 'b' }
+    ];
+    this.payments = [{ guest: 'a', method: 'Card', amount: 20, time: '21:14' }, { guest: 'a', method: 'Cash', amount: 10, time: '21:16' }];
+    this.printerList = [{ id: 'bar', name: 'Bar printer', status: 'Ready' }, { id: 'desk', name: 'Front desk', status: 'Ready' }];
+    this.state = { mode: 'guest', sel: { a: true, b: true }, group: true, showPaid: true, copies: 1, printer: 'bar', idx: 0, done: null };
+  }
+  r2(n) { return Math.round(n * 100) / 100; }
+  color(id) { return this.tabColors[this.guests.findIndex((g) => g.id === id) % this.tabColors.length]; }
+  sum(list) { return this.r2(list.reduce((a, i) => a + i.unit * i.qty, 0)); }
+  paidFor(ids) { return this.payments.filter((p) => ids.indexOf(p.guest) >= 0); }
+  renderVals() {
+    const s = this.state;
+    const accent = this.props.accent ?? '#1E6B4E';
+    const fmt = (n) => '€' + n.toFixed(2);
+    const byGuest = s.mode === 'guest';
+    const item = (i) => ({ item: true, head: false, sub: false, qty: i.qty, name: i.name, price: fmt(i.unit * i.qty) });
+    const tickets = [];
+    if (byGuest) {
+      this.guests.filter((g) => s.sel[g.id]).forEach((g) => {
+        const its = this.items.filter((i) => i.guest === g.id);
+        const total = this.sum(its), pays = this.paidFor([g.id]), paid = this.r2(pays.reduce((a, p) => a + p.amount, 0));
+        tickets.push({ heading: 'Table 7 · Guest ' + g.name, date: '18 Oct 2026', rows: its.map(item), total: fmt(total), showPaid: s.showPaid && pays.length > 0,
+          pays: pays.map((p) => ({ method: p.method, time: p.time, text: fmt(p.amount) })), due: fmt(this.r2(total - paid)), dueLabel: total - paid <= 0 ? 'PAID IN FULL' : 'TO PAY' });
+      });
+    } else {
+      let rows = [];
+      if (s.group && this.guests.length > 1) {
+        this.guests.forEach((g) => {
+          const its = this.items.filter((i) => i.guest === g.id);
+          rows.push({ head: true, item: false, sub: false, text: 'Guest ' + g.name });
+          rows = rows.concat(its.map(item));
+          rows.push({ sub: true, head: false, item: false, text: 'Subtotal guest ' + g.name, price: fmt(this.sum(its)) });
+        });
+      } else { rows = this.items.map(item); }
+      const total = this.sum(this.items), pays = this.payments, paid = this.r2(pays.reduce((a, p) => a + p.amount, 0));
+      tickets.push({ heading: 'Table 7 · 4 adults · 2 children', date: '18 Oct 2026', rows: rows, total: fmt(total), showPaid: s.showPaid && pays.length > 0,
+        pays: pays.map((p) => ({ method: p.method, time: p.time, text: fmt(p.amount) })), due: fmt(this.r2(total - paid)), dueLabel: total - paid <= 0 ? 'PAID IN FULL' : 'TO PAY' });
+    }
+    const idx = Math.min(s.idx, Math.max(0, tickets.length - 1));
+    const t = tickets[idx] || { rows: [], pays: [] };
+    const selCount = this.guests.filter((g) => s.sel[g.id]).length;
+    const guestRows = this.guests.map((g) => {
+      const its = this.items.filter((i) => i.guest === g.id);
+      const total = this.sum(its), paid = this.r2(this.paidFor([g.id]).reduce((a, p) => a + p.amount, 0));
+      const isPaid = total - paid <= 0;
+      return { name: g.name, color: this.color(g.id), checked: !!s.sel[g.id], totalText: fmt(total), sub: its.length + ' items',
+        chip: isPaid ? 'Paid' : 'Due ' + fmt(this.r2(total - paid)), chipBg: isPaid ? '#E8F0EC' : '#F6E3DF', chipFg: isPaid ? '#14503A' : '#7E2A1B',
+        toggle: () => { const sel = Object.assign({}, s.sel); sel[g.id] = !sel[g.id]; this.setState({ sel: sel, idx: 0 }); } };
+    });
+    const printer = this.printerList.filter((p) => p.id === s.printer)[0];
+    const n = tickets.length * s.copies;
+    const can = tickets.length > 0;
+    let label = 'Print ' + n + (n === 1 ? ' ticket' : ' tickets') + ' · ' + printer.name;
+    if (!can) { label = 'Pick a guest to print'; }
+    return {
+      accent: accent, byGuest: byGuest, byTable: !byGuest, guestCount: this.guests.length,
+      tableSel: byGuest ? 'false' : 'true', guestSel: byGuest ? 'true' : 'false', tableBg: byGuest ? 'transparent' : '#FFFFFF', guestBg: byGuest ? '#FFFFFF' : 'transparent',
+      tableShadow: byGuest ? 'none' : '0 1px 2px rgba(0,0,0,0.12)', guestShadow: byGuest ? '0 1px 2px rgba(0,0,0,0.12)' : 'none',
+      modeTable: () => this.setState({ mode: 'table', idx: 0 }), modeGuest: () => this.setState({ mode: 'guest', idx: 0 }),
+      guestRows: guestRows, allLabel: selCount === this.guests.length ? 'Clear' : 'Select all',
+      toggleAll: () => { const all = selCount === this.guests.length; const sel = {}; this.guests.forEach((g) => { sel[g.id] = !all; }); this.setState({ sel: sel, idx: 0 }); },
+      groupOn: s.group, toggleGroup: () => this.setState({ group: !s.group }), optBorder: byGuest ? 'none' : '1px solid #ECEAE4',
+      paidOn: s.showPaid, togglePaid: () => this.setState({ showPaid: !s.showPaid }),
+      copies: s.copies, copyMin: s.copies <= 1, copyMax: s.copies >= 3, copyDec: () => this.setState({ copies: Math.max(1, s.copies - 1) }), copyInc: () => this.setState({ copies: Math.min(3, s.copies + 1) }),
+      hasPager: tickets.length > 1, pagerText: 'Ticket ' + (idx + 1) + ' of ' + tickets.length, atFirst: idx <= 0, atLast: idx >= tickets.length - 1,
+      prevTicket: () => this.setState({ idx: Math.max(0, idx - 1) }), nextTicket: () => this.setState({ idx: Math.min(tickets.length - 1, idx + 1) }),
+      noTickets: !can, hasTicket: can, t: t,
+      printers: this.printerList.map((p) => { const on = p.id === s.printer; return { name: p.name, status: p.status, statusFg: '#14503A', pressed: on ? 'true' : 'false', bg: on ? '#EEF4F1' : '#FFFFFF', border: on ? '2px solid ' + accent : '1px solid #D9D7D0', pick: () => this.setState({ printer: p.id }) }; }),
+      cantPrint: !can, printBg: can ? accent : '#E3E1DA', printFg: can ? '#FFFFFF' : '#5B5E63', printLabel: label,
+      print: () => this.setState({ done: { title: n + (n === 1 ? ' ticket sent' : ' tickets sent'), text: (byGuest ? 'Separate bills for ' + this.guests.filter((g) => s.sel[g.id]).map((g) => 'guest ' + g.name).join(' and ') : 'One bill for Table 7') + ' are printing on the ' + printer.name.toLowerCase() + '.' } }),
+      done: !!s.done, notDone: !s.done, doneTitle: s.done ? s.done.title : '', doneText: s.done ? s.done.text : '', closeDone: () => this.setState({ done: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

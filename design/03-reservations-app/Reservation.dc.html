@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New reservation — Phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E6B4E}
+button,input,select,textarea{font-family:inherit}
+button{cursor:pointer}
+input,select,textarea{font-size:15px;color:#17191C}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #F5F4F0; color: #17191C; font-family: 'DM Sans', system-ui, sans-serif; overflow: hidden">
+
+<sc-if value="{{ isForm }}" hint-placeholder-val="{{ true }}">
+<div style="padding: 20px 20px 12px; display: flex; align-items: center; gap: 10px; background: #FFFFFF; border-bottom: 1px solid #E3E1DA; flex: none">
+<a href="ReservationsWeb.dc.html" aria-label="Back to reservations" style="width: 40px; height: 40px; border-radius: 20px; border: 1px solid #D9D7D0; background: #F5F4F0; color: #17191C; font-size: 18px; display: flex; align-items: center; justify-content: center; text-decoration: none; flex: none">‹</a>
+<div style="display: flex; flex-direction: column; gap: 1px; min-width: 0">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700">New reservation</h1>
+<span style="font-size: 12px; color: #5B5E63">{{headerNote}}</span>
+</div>
+</div>
+
+<div style="flex: 1; overflow-y: auto; padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 16px">
+
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #3E4146">Name
+<input value="{{name}}" onChange="{{ setName }}" placeholder="Surname, or how they gave it" style="height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid {{nameBd}}; background: #FFFFFF; font-weight: 700">
+</label>
+
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #3E4146">Telephone
+<input type="tel" inputmode="tel" value="{{phone}}" onChange="{{ setPhone }}" placeholder="69… or +44…" style="height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF">
+<span style="font-size: 12px; color: #5B5E63; font-weight: 400">So the restaurant can call if anything changes</span>
+</label>
+
+<section aria-label="Guests" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px">
+<span style="font-size: 13px; font-weight: 700">Guests</span>
+<span style="display: flex; align-items: baseline; gap: 6px"><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 26px; font-weight: 700; line-height: 1">{{total}}</span><span style="font-size: 12px; color: #5B5E63">{{totalNote}}</span></span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center">
+<span style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 500">Adults</span><span style="font-size: 12px; color: #5B5E63">18 and over</span></span>
+<span style="display: flex; align-items: center; height: 44px; border-radius: 12px; border: 1px solid #D9D7D0; overflow: hidden"><button onClick="{{ adultsDown }}" aria-label="Fewer adults" style="width: 44px; height: 44px; border: none; background: #F5F4F0; color: #17191C; font-size: 20px">−</button><span style="min-width: 44px; text-align: center; font-size: 17px; font-weight: 700">{{adults}}</span><button onClick="{{ adultsUp }}" aria-label="More adults" style="width: 44px; height: 44px; border: none; background: #F5F4F0; color: #17191C; font-size: 20px">+</button></span>
+</div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; border-top: 1px solid #ECEAE4; padding-top: 8px">
+<span style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 500">Minors</span><span style="font-size: 12px; color: #5B5E63">Children under 18 · high chairs, kids' menu</span></span>
+<span style="display: flex; align-items: center; height: 44px; border-radius: 12px; border: 1px solid #D9D7D0; overflow: hidden"><button onClick="{{ kidsDown }}" aria-label="Fewer minors" style="width: 44px; height: 44px; border: none; background: #F5F4F0; color: #17191C; font-size: 20px">−</button><span style="min-width: 44px; text-align: center; font-size: 17px; font-weight: 700">{{kids}}</span><button onClick="{{ kidsUp }}" aria-label="More minors" style="width: 44px; height: 44px; border: none; background: #F5F4F0; color: #17191C; font-size: 20px">+</button></span>
+</div>
+</div>
+</section>
+
+<section aria-label="Date" style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 12px; font-weight: 700; color: #3E4146">Date</span>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{ dayChips }}" as="d" hint-placeholder-count="3"><button onClick="{{ d.pick }}" aria-pressed="{{d.on}}" style="min-height: 38px; padding: 0 12px; border-radius: 19px; border: 1.5px solid {{d.bd}}; background: {{d.bg}}; color: {{d.fg}}; font-size: 13px; font-weight: 700">{{d.name}}</button></sc-for>
+</div>
+<input type="date" value="{{date}}" onChange="{{ setDate }}" aria-label="Date" style="height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; box-sizing: border-box">
+</section>
+
+<section aria-label="Time" style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px">
+<span style="font-size: 12px; font-weight: 700; color: #3E4146">Time</span>
+<span style="font-size: 12px; color: {{freeFg}}">{{freeNote}}</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{ timeChips }}" as="t" hint-placeholder-count="8"><button onClick="{{ t.pick }}" aria-pressed="{{t.on}}" style="min-height: 42px; border-radius: 12px; border: 1.5px solid {{t.bd}}; background: {{t.bg}}; color: {{t.fg}}; font-size: 14px; font-weight: 700">{{t.label}}</button></sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 8px">
+<select onChange="{{ setTime }}" aria-label="Another time" style="flex: 1; min-width: 0; height: 44px; padding: 0 10px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; font-size: 14px">
+<sc-for list="{{ allTimes }}" as="t" hint-placeholder-count="6"><option value="{{t.v}}" selected="{{t.sel}}">{{t.label}}</option></sc-for>
+</select>
+<span style="font-size: 12px; color: #5B5E63">for {{stayText}}</span>
+</div>
+</section>
+
+<section aria-label="Table" style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px">
+<span style="font-size: 12px; font-weight: 700; color: #3E4146">Table <span style="font-weight: 400; color: #5B5E63">— optional</span></span>
+<span style="font-size: 12px; color: #5B5E63">{{tableNote}}</span>
+</div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<button onClick="{{ clearTable }}" aria-pressed="{{laterOn}}" style="min-height: 38px; padding: 0 12px; border-radius: 19px; border: 1.5px solid {{laterBd}}; background: {{laterBg}}; color: {{laterFg}}; font-size: 13px; font-weight: 700">Decide later</button>
+<sc-for list="{{ tableChips }}" as="t" hint-placeholder-count="6"><button onClick="{{ t.toggle }}" aria-pressed="{{t.on}}" disabled="{{t.disabled}}" title="{{t.title}}" style="min-height: 38px; padding: 0 12px; border-radius: 19px; border: 1.5px solid {{t.bd}}; background: {{t.bg}}; color: {{t.fg}}; font-size: 13px; font-weight: 700; opacity: {{t.op}}">{{t.name}}</button></sc-for>
+</div>
+</section>
+
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #3E4146">Requests <span style="font-weight: 400; color: #5B5E63">— what the guest asked for; waiters see this on the table</span>
+<textarea value="{{req}}" onChange="{{ setReq }}" rows="3" placeholder="High chair, by the sea, birthday cake, allergy…" style="padding: 12px 14px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; resize: vertical; min-height: 84px; font-weight: 400"></textarea>
+</label>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{ reqChips }}" as="r" hint-placeholder-count="5"><button onClick="{{ r.add }}" style="min-height: 34px; padding: 0 12px; border-radius: 17px; border: 1px dashed #B9B7B0; background: #FFFFFF; color: #3E4146; font-size: 12px; font-weight: 700">+ {{r.name}}</button></sc-for>
+</div>
+</div>
+
+<div style="padding: 12px 20px 24px; background: #FFFFFF; border-top: 1px solid #E3E1DA; display: flex; flex-direction: column; gap: 8px; flex: none">
+<span role="status" style="font-size: 12px; color: {{summaryFg}}; text-align: center">{{summary}}</span>
+<button onClick="{{ save }}" disabled="{{saveDisabled}}" style="height: 52px; border-radius: 14px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 16px; font-weight: 700; opacity: {{saveOp}}">Save reservation</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; display: flex; flex-direction: column; padding: 56px 24px 28px; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center">
+<span style="width: 60px; height: 60px; border-radius: 30px; background: #E8F0EC; color: {{accent}}; display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"></path></svg></span>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700">Reservation saved</span>
+<span style="font-size: 14px; color: #5B5E63">{{doneLine}}</span>
+</div>
+<section aria-label="Summary" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 16px; display: flex; flex-direction: column">
+<sc-for list="{{ doneRows }}" as="r" hint-placeholder-count="6">
+<div style="display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; padding: 9px 0; border-top: 1px solid #ECEAE4; font-size: 14px; align-items: start">
+<span style="font-size: 12px; color: #5B5E63; padding-top: 2px">{{r.label}}</span>
+<span style="font-weight: {{r.weight}}; color: {{r.fg}}">{{r.value}}</span>
+</div>
+</sc-for>
+</section>
+<span style="font-size: 13px; color: #5B5E63; text-align: center">{{doneHint}}</span>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px">
+<button onClick="{{ again }}" style="height: 52px; border-radius: 14px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 16px; font-weight: 700">Add another reservation</button>
+<a href="ReservationsWeb.dc.html" style="height: 48px; border-radius: 14px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">Back to the day</a>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1E6B4E","options":["#1E6B4E","#1F4E8C","#9C3D24","#17191C"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.today = '2026-10-31';
+    this.tables = [
+      [1, 'Table 1', 'indoor', 4], [2, 'Table 2', 'indoor', 4], [3, 'Table 3', 'indoor', 2], [4, 'Table 4', 'indoor', 6], [5, 'Table 5', 'indoor', 4], [7, 'Table 7', 'indoor', 8],
+      [9, 'Table 9', 'terrace', 2], [10, 'Table 10', 'terrace', 2], [12, 'Table 12', 'terrace', 6], [13, 'Table 13', 'terrace', 4],
+      [15, 'Table 15', 'beach', 2], [16, 'Table 16', 'beach', 4], [17, 'Table 17', 'beach', 4]
+    ];
+    this.booked = [
+      { date: '2026-10-31', time: 19 * 60 + 30, dur: 120, tables: [3, 9] },
+      { date: '2026-10-31', time: 20 * 60, dur: 120, tables: [7, 12] },
+      { date: '2026-10-31', time: 21 * 60, dur: 150, tables: [4, 5] },
+      { date: '2026-11-01', time: 20 * 60, dur: 120, tables: [7] }
+    ];
+    this.quick = ['High chair', 'By the sea', 'Birthday cake', 'Quiet table', 'Allergy — ', 'Wheelchair access'];
+    this.state = { view: 'form', name: '', phone: '', adults: 2, kids: 0, date: this.today, time: 20 * 60 + 30, dur: 120, tables: [], req: '', touched: false, saved: null };
+  }
+  hm(m) { const h = Math.floor(m / 60) % 24, mm = m % 60; return (h < 10 ? '0' : '') + h + ':' + (mm < 10 ? '0' : '') + mm; }
+  shift(iso, n) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
+  label(iso) { const d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); }
+  shortLabel(iso) { const d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); }
+  busyAt(id, date, time, dur) { return this.booked.some((b) => b.date === date && b.tables.indexOf(id) >= 0 && time < b.time + b.dur && b.time < time + dur); }
+  renderVals() {
+    const s = this.state, accent = this.props.accent ?? '#1E6B4E';
+    const total = s.adults + s.kids;
+    const free = this.tables.filter((t) => !this.busyAt(t[0], s.date, s.time, s.dur));
+    const fits = free.filter((t) => t[3] >= total);
+    const nameOk = s.name.trim().length > 0;
+    const picked = s.tables.map((id) => (this.tables.filter((t) => t[0] === id)[0] || [0, '?'])[1]);
+    const seats = s.tables.reduce((n, id) => n + ((this.tables.filter((t) => t[0] === id)[0] || [0, '', '', 0])[3]), 0);
+    const guestsText = s.adults + (s.adults === 1 ? ' adult' : ' adults') + (s.kids ? ' · ' + s.kids + (s.kids === 1 ? ' minor' : ' minors') : '');
+    const set = (patch) => this.setState(Object.assign({ touched: true }, patch));
+    const times = []; for (let m = 12 * 60; m <= 23 * 60 + 45; m += 15) times.push({ v: String(m), label: this.hm(m), sel: m === s.time ? 'selected' : '' });
+    const slots = [19 * 60, 19 * 60 + 30, 20 * 60, 20 * 60 + 30, 21 * 60, 21 * 60 + 30, 22 * 60, 22 * 60 + 30];
+    const saved = s.saved;
+    return {
+      accent: accent,
+      isForm: s.view === 'form', isDone: s.view === 'done',
+      headerNote: this.label(s.date) + ' · ' + this.hm(s.time),
+      name: s.name, setName: (e) => set({ name: e.target.value }), nameBd: s.touched && !nameOk ? '#B4412C' : '#D9D7D0',
+      phone: s.phone, setPhone: (e) => set({ phone: e.target.value }),
+      adults: String(s.adults), kids: String(s.kids), total: String(total), totalNote: total === 1 ? 'guest' : 'guests',
+      adultsUp: () => set({ adults: Math.min(30, s.adults + 1) }), adultsDown: () => set({ adults: Math.max(1, s.adults - 1) }),
+      kidsUp: () => set({ kids: Math.min(20, s.kids + 1) }), kidsDown: () => set({ kids: Math.max(0, s.kids - 1) }),
+      date: s.date, setDate: (e) => { if (e.target.value) set({ date: e.target.value, tables: [] }); },
+      dayChips: [['Today', this.today], ['Tomorrow', this.shift(this.today, 1)], [this.shortLabel(this.shift(this.today, 2)), this.shift(this.today, 2)]].map((d) => { const on = s.date === d[1]; return { name: d[0], on: on ? 'true' : 'false', bd: on ? '#17191C' : '#D9D7D0', bg: on ? '#17191C' : '#FFFFFF', fg: on ? '#FFFFFF' : '#17191C', pick: () => set({ date: d[1], tables: [] }) }; }),
+      timeChips: slots.map((m) => { const on = s.time === m; return { label: this.hm(m), on: on ? 'true' : 'false', bd: on ? accent : '#D9D7D0', bg: on ? accent : '#FFFFFF', fg: on ? '#FFFFFF' : '#17191C', pick: () => set({ time: m, tables: [] }) }; }),
+      allTimes: times, setTime: (e) => set({ time: parseInt(e.target.value, 10), tables: [] }), stayText: s.dur === 120 ? '2 hours' : (s.dur / 60) + ' hours',
+      freeNote: fits.length ? fits.length + (fits.length === 1 ? ' table free for ' : ' tables free for ') + total : (free.length ? free.length + ' free · join two for ' + total : 'Nothing free at this time'), freeFg: fits.length || free.length ? '#5B5E63' : '#7E2A1B',
+      laterOn: s.tables.length === 0 ? 'true' : 'false', laterBd: s.tables.length === 0 ? '#17191C' : '#D9D7D0', laterBg: s.tables.length === 0 ? '#17191C' : '#FFFFFF', laterFg: s.tables.length === 0 ? '#FFFFFF' : '#17191C',
+      clearTable: () => set({ tables: [] }),
+      tableNote: s.tables.length ? (seats >= total ? picked.join(' + ') + ' · seats ' + seats : picked.join(' + ') + ' · seats only ' + seats) : 'Shows in “No table yet” until someone assigns it',
+      tableChips: this.tables.map((t) => { const busy = this.busyAt(t[0], s.date, s.time, s.dur); const on = s.tables.indexOf(t[0]) >= 0; const small = t[3] < total;
+        return { name: t[1].replace('Table ', 'T') + ' · ' + t[3], on: on ? 'true' : 'false', disabled: busy ? 'disabled' : '', op: busy ? '0.4' : '1',
+          title: busy ? t[1] + ' is taken at ' + this.hm(s.time) : t[1] + ' seats ' + t[3] + (small ? ' — smaller than the party' : ''),
+          bd: on ? accent : (small ? '#ECEAE4' : '#D9D7D0'), bg: on ? accent : '#FFFFFF', fg: on ? '#FFFFFF' : (small || busy ? '#8A8C8F' : '#17191C'),
+          toggle: () => { if (busy) return; const cur = s.tables.slice(); const i = cur.indexOf(t[0]); if (i >= 0) cur.splice(i, 1); else cur.push(t[0]); set({ tables: cur }); } }; }),
+      req: s.req, setReq: (e) => set({ req: e.target.value }),
+      reqChips: this.quick.filter((q) => s.req.indexOf(q) < 0).map((q) => ({ name: q.replace(' — ', ''), add: () => set({ req: s.req.trim() ? s.req.trim() + ', ' + q : q }) })),
+      summary: nameOk ? total + (total === 1 ? ' guest' : ' guests') + ' · ' + this.shortLabel(s.date) + ' at ' + this.hm(s.time) + (s.tables.length ? ' · ' + picked.join(' + ') : ' · no table yet') : 'Add a name to save the reservation',
+      summaryFg: nameOk ? '#5B5E63' : '#7E2A1B', saveDisabled: nameOk ? '' : 'disabled', saveOp: nameOk ? '1' : '0.5',
+      save: () => { if (!nameOk) { this.setState({ touched: true }); return; } this.booked.push({ date: s.date, time: s.time, dur: s.dur, tables: s.tables.slice() }); this.setState({ view: 'done', saved: { name: s.name.trim(), phone: s.phone.trim(), adults: s.adults, kids: s.kids, date: s.date, time: s.time, tables: picked.slice(), req: s.req.trim() } }); },
+      again: () => this.setState({ view: 'form', name: '', phone: '', adults: 2, kids: 0, tables: [], req: '', touched: false, saved: null }),
+      doneLine: saved ? saved.name + ' · ' + this.label(saved.date) + ' at ' + this.hm(saved.time) : '',
+      doneRows: saved ? [
+        { label: 'Name', value: saved.name, weight: '700', fg: '#17191C' },
+        { label: 'Telephone', value: saved.phone || 'Not given', weight: '500', fg: saved.phone ? '#17191C' : '#8A8C8F' },
+        { label: 'Guests', value: (saved.adults + saved.kids) + ' · ' + saved.adults + (saved.adults === 1 ? ' adult' : ' adults') + (saved.kids ? ' · ' + saved.kids + (saved.kids === 1 ? ' minor' : ' minors') : ''), weight: '500', fg: '#17191C' },
+        { label: 'When', value: this.shortLabel(saved.date) + ' at ' + this.hm(saved.time) + ' · 2 hours', weight: '500', fg: '#17191C' },
+        { label: 'Table', value: saved.tables.length ? saved.tables.join(' + ') : 'No table yet', weight: saved.tables.length ? '500' : '700', fg: saved.tables.length ? '#17191C' : '#6E4206' },
+        { label: 'Requests', value: saved.req || 'None', weight: '500', fg: saved.req ? '#17191C' : '#8A8C8F' }
+      ] : [],
+      doneHint: saved && !saved.tables.length ? 'It sits in “No table yet” on the timeline — assign a table when the plan for the night is clear.' : 'It is on the timeline now; the waiters see the requests on the table.',
+      guestsText: guestsText
+    };
+  }
+}
+</script>
+</body>
+</html>

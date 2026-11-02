@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My hours — start &amp; end shift (phone)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E6B4E}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; position: relative; background: #F5F4F0; color: #17191C; font-family: 'DM Sans', system-ui, sans-serif; overflow: hidden">
+
+<sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
+<div style="padding: 24px 20px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #FFFFFF; border-bottom: 1px solid #E3E1DA; flex: none">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-size: 13px; color: #5B5E63">[RESTAURANT NAME] · {{dateLine}}</span>
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.5px">My hours</h1>
+</div>
+<a href="Home.dc.html" aria-label="All mini apps" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #D9D7D0; background: #F5F4F0; display: flex; align-items: center; justify-content: center; color: #17191C; text-decoration: none; flex: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg></a>
+</div>
+
+<div style="flex: 1; overflow-y: auto; padding: 16px 20px 24px; display: flex; flex-direction: column; gap: 14px">
+
+<section aria-label="Shift" style="background: {{clockBg}}; border: 1px solid {{clockBd}}; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 12px">
+<span style="display: flex; align-items: center; gap: 7px; height: 26px; padding: 0 11px; border-radius: 13px; background: {{pillBg}}; color: {{pillFg}}; font-size: 12px; font-weight: 700"><span style="width: 8px; height: 8px; border-radius: 4px; background: {{pillDot}}"></span>{{stateText}}</span>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 46px; font-weight: 700; line-height: 1; color: {{bigFg}}">{{bigValue}}</span>
+<span style="font-size: 13px; color: {{subFg}}; text-align: center">{{bigSub}}</span>
+<button onClick="{{ toggle }}" style="width: 100%; min-height: 62px; border-radius: 18px; border: none; background: {{btnBg}}; color: #FFFFFF; font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px">
+<sc-if value="{{ onShift }}" hint-placeholder-val="{{ true }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg></sc-if>
+<sc-if value="{{ offShift }}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5l12 7-12 7z"></path></svg></sc-if>
+{{btnLabel}}</button>
+<span style="font-size: 12px; color: {{subFg}}; text-align: center">{{btnNote}}</span>
+</section>
+
+<sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: #E8F0EC; color: #14503A; font-size: 13px; font-weight: 500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4 12.5l5 5L20 6.5"></path></svg><span style="flex: 1; min-width: 0">{{toastText}}</span></div>
+</sc-if>
+
+<section aria-label="This month" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 700">{{thisMonthName}} so far</h2>
+<span style="font-size: 12px; color: #5B5E63">{{rateText}}</span>
+</div>
+<div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px">
+<sc-for list="{{ monthTiles }}" as="t" hint-placeholder-count="3">
+<div style="padding: 10px; border-radius: 12px; background: #F5F4F0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; color: #5B5E63">{{t.label}}</span><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 19px; font-weight: 700; line-height: 1.1">{{t.value}}</span></div>
+</sc-for>
+</div>
+<span style="font-size: 12px; color: #5B5E63">{{monthNote}}</span>
+</section>
+
+<span style="font-size: 12px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.5px; padding-top: 2px">Month by month</span>
+<section aria-label="Months" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column">
+<sc-for list="{{ months }}" as="m" hint-placeholder-count="5">
+<button onClick="{{ m.open }}" style="display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 13px 14px; border: none; border-top: 1px solid #ECEAE4; background: #FFFFFF; color: #17191C; text-align: left; width: 100%; box-sizing: border-box">
+<span style="display: flex; flex-direction: column; gap: 1px; min-width: 0"><span style="font-size: 15px; font-weight: 700">{{m.name}}</span><span style="font-size: 12px; color: #5B5E63">{{m.sub}}</span></span>
+<span style="display: flex; flex-direction: column; align-items: flex-end; gap: 1px"><span style="font-size: 15px; font-weight: 700">{{m.hours}}</span><span style="font-size: 12px; color: #14503A; font-weight: 700">{{m.money}}</span></span>
+<span style="color: #8A8C8F; font-size: 16px">›</span>
+</button>
+</sc-for>
+</section>
+<div style="display: flex; justify-content: space-between; gap: 10px; padding: 0 2px; font-size: 13px"><span style="color: #5B5E63">{{yearLabel}}</span><span style="font-weight: 700">{{yearTotal}}</span></div>
+<span style="font-size: 11px; color: #8A8C8F; text-align: center">Amounts are before tax · your hourly rate is set by the manager in Staff. Forgot to end a shift? Ask a manager to correct it.</span>
+</div>
+</sc-if>
+
+<sc-if value="{{ isMonth }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 20px 20px 12px; display: flex; align-items: center; gap: 10px; background: #FFFFFF; border-bottom: 1px solid #E3E1DA; flex: none">
+<button onClick="{{ back }}" aria-label="Back to my hours" style="width: 40px; height: 40px; border-radius: 20px; border: 1px solid #D9D7D0; background: #F5F4F0; color: #17191C; font-size: 18px; flex: none">‹</button>
+<div style="display: flex; flex-direction: column; gap: 1px; min-width: 0">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700">{{mName}}</h1>
+<span style="font-size: 12px; color: #5B5E63">{{mSub}}</span>
+</div>
+</div>
+<div style="flex: 1; overflow-y: auto; padding: 16px 20px 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+<div style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5B5E63">Hours</span><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 26px; font-weight: 700; line-height: 1.1">{{mHours}}</span></div>
+<div style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5B5E63">Earned</span><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 26px; font-weight: 700; line-height: 1.1; color: #14503A">{{mMoney}}</span></div>
+</div>
+<sc-if value="{{ mHasRows }}" hint-placeholder-val="{{ true }}">
+<section aria-label="Shifts" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column">
+<div style="display: grid; grid-template-columns: 62px minmax(0, 1fr) 64px 62px; gap: 8px; padding: 10px 14px; background: #F5F4F0; font-size: 11px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.4px"><span>Day</span><span>Shift</span><span style="text-align: right">Hours</span><span style="text-align: right">Earned</span></div>
+<sc-for list="{{ mRows }}" as="r" hint-placeholder-count="8">
+<div style="display: grid; grid-template-columns: 62px minmax(0, 1fr) 64px 62px; gap: 8px; padding: 11px 14px; border-top: 1px solid #ECEAE4; font-size: 13px; align-items: center">
+<span style="font-weight: 700">{{r.day}}</span>
+<span style="display: flex; flex-direction: column; gap: 1px; min-width: 0"><span style="color: #3E4146">{{r.span}}</span><sc-if value="{{ r.flagged }}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; color: #7E2A1B; font-weight: 700">{{r.flag}}</span></sc-if></span>
+<span style="text-align: right; font-weight: 700">{{r.hours}}</span>
+<span style="text-align: right; color: #14503A; font-weight: 700">{{r.money}}</span>
+</div>
+</sc-for>
+</section>
+</sc-if>
+<sc-if value="{{ mNoRows }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 20px 16px; border-radius: 16px; border: 1px dashed #D9D7D0; background: #FFFFFF; font-size: 13px; color: #5B5E63; text-align: center">Day-by-day shifts are kept for the last three months. The total above is what went on your payslip.</div>
+</sc-if>
+<span style="font-size: 11px; color: #8A8C8F; text-align: center">{{mFoot}}</span>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1E6B4E","options":["#1E6B4E","#1F4E8C","#9C3D24","#17191C"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.me = { name: 'Maria', rate: 9 };
+    this.today = { y: 2026, m: 10, d: 31 };
+    this.now = 20 * 60 + 40;
+    const S = (d, a, b, flag) => ({ d: d, in: a, out: b, flag: flag || '' });
+    // October 2026 · out past midnight is written as minutes beyond 24:00
+    this.shifts = [
+      S(3, 1025, 1450), S(4, 1020, 1435), S(6, 720, 990), S(7, 1030, 1440), S(10, 1020, 1465), S(11, 1015, 1440),
+      S(13, 715, 1000), S(14, 1035, 1445), S(17, 1020, 1470), S(18, 1025, 1435, 'Ended by the manager'), S(20, 1020, 1450),
+      S(21, 715, 995), S(24, 1015, 1460), S(25, 1020, 1440), S(27, 720, 985), S(28, 1030, 1438), S(30, 1022, 1458)
+    ];
+    this.past = [
+      { y: 2026, m: 9, hours: 168.5, shifts: 24 }, { y: 2026, m: 8, hours: 196, shifts: 27 },
+      { y: 2026, m: 7, hours: 188.25, shifts: 26 }, { y: 2026, m: 6, hours: 142.75, shifts: 20 }
+    ];
+    this.state = { open: 1048, view: 'home', month: null, toast: '' };
+  }
+  hm(m) { const t = m % 1440, h = Math.floor(t / 60), mm = t % 60; return (h < 10 ? '0' : '') + h + ':' + (mm < 10 ? '0' : '') + mm; }
+  dur(mins) { const h = Math.floor(mins / 60), m = Math.round(mins % 60); return h + 'h ' + (m < 10 ? '0' : '') + m + 'm'; }
+  eur(n) { return '€' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  eur0(n) { return '€' + Math.round(n).toLocaleString('en-GB'); }
+  monthName(y, m) { return new Date(y + '-' + (m < 10 ? '0' : '') + m + '-15T12:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }); }
+  dayName(y, m, d) { return new Date(y + '-' + (m < 10 ? '0' : '') + m + '-' + (d < 10 ? '0' : '') + d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }); }
+  minutesOf(s) { return s.out === null ? 0 : s.out - s.in; }
+  renderVals() {
+    const s = this.state, accent = this.props.accent ?? '#1E6B4E', rate = this.me.rate;
+    const done = this.shifts.filter((x) => x.out !== null);
+    const monthMins = done.reduce((n, x) => n + this.minutesOf(x), 0);
+    const open = s.open !== null;
+    const elapsed = open ? Math.max(0, this.now - s.open) : 0;
+    const last = done.slice().sort((a, b) => b.d - a.d)[0];
+    const thisMonth = { y: this.today.y, m: this.today.m, mins: monthMins, shifts: done.length };
+    const months = [thisMonth].concat(this.past.map((p) => ({ y: p.y, m: p.m, mins: Math.round(p.hours * 60), shifts: p.shifts })));
+    const yearMins = months.reduce((n, x) => n + x.mins, 0);
+    const M = s.month === null ? null : months.filter((x) => x.y + '-' + x.m === s.month)[0];
+    const isCurrent = M && M.y === this.today.y && M.m === this.today.m;
+    return {
+      accent: accent, dateLine: 'Saturday 31 Oct',
+      isHome: s.view === 'home', isMonth: s.view === 'month',
+      onShift: open, offShift: !open,
+      stateText: open ? 'On shift since ' + this.hm(s.open) : 'Not on shift',
+      pillBg: open ? '#FCEFD9' : '#F0EEE8', pillFg: open ? '#6E4206' : '#3E4146', pillDot: open ? '#C2641B' : '#8A8C8F',
+      clockBg: open ? '#FFFFFF' : '#FFFFFF', clockBd: open ? '#F2C46B' : '#E3E1DA',
+      bigValue: open ? this.dur(elapsed) : (last ? this.dur(this.minutesOf(last)) : '0h 00m'),
+      bigFg: open ? '#17191C' : '#5B5E63',
+      bigSub: open ? 'Earned this shift so far ' + this.eur(elapsed / 60 * rate) : (last ? 'Last shift · ' + this.dayName(this.today.y, this.today.m, last.d) + ' · ' + this.hm(last.in) + ' – ' + this.hm(last.out) : 'No shifts yet'),
+      subFg: '#5B5E63',
+      btnLabel: open ? 'End shift' : 'Start shift', btnBg: open ? '#B4412C' : accent,
+      btnNote: open ? 'Tap when you leave · the time is recorded at ' + this.hm(this.now) : 'Tap when you start working · it will be recorded at ' + this.hm(this.now),
+      toggle: () => {
+        if (s.open !== null) {
+          const mins = Math.max(0, this.now - s.open);
+          if (mins < 1) { this.setState({ open: null, toast: 'Nothing recorded — that shift was under a minute' }); return; }
+          this.shifts.push({ d: this.today.d, in: s.open, out: this.now, flag: '' });
+          this.setState({ open: null, toast: 'Shift saved · ' + this.dur(mins) + ' · ' + this.eur(mins / 60 * rate) });
+        } else this.setState({ open: this.now, toast: 'Shift started at ' + this.hm(this.now) });
+      },
+      hasToast: !!s.toast, toastText: s.toast,
+      thisMonthName: this.monthName(this.today.y, this.today.m).split(' ')[0], rateText: this.eur(rate) + ' / hour',
+      monthTiles: [
+        { label: 'Hours', value: this.dur(monthMins) },
+        { label: 'Shifts', value: String(done.length) },
+        { label: 'Earned', value: this.eur0(monthMins / 60 * rate) }
+      ],
+      monthNote: open ? 'The shift running now is not counted yet.' : 'Up to and including your last shift.',
+      months: months.map((x) => ({ name: this.monthName(x.y, x.m), sub: x.shifts + (x.shifts === 1 ? ' shift' : ' shifts') + (x.y === this.today.y && x.m === this.today.m ? ' · so far' : ''), hours: this.dur(x.mins), money: this.eur0(x.mins / 60 * rate), open: () => this.setState({ view: 'month', month: x.y + '-' + x.m, toast: '' }) })),
+      yearLabel: 'Total since June 2026', yearTotal: this.dur(yearMins) + ' · ' + this.eur0(yearMins / 60 * rate),
+      back: () => this.setState({ view: 'home', month: null }),
+      mName: M ? this.monthName(M.y, M.m) : '', mSub: M ? M.shifts + (M.shifts === 1 ? ' shift' : ' shifts') + ' · ' + this.eur(rate) + ' / hour' : '',
+      mHours: M ? this.dur(M.mins) : '', mMoney: M ? this.eur0(M.mins / 60 * rate) : '',
+      mHasRows: !!isCurrent, mNoRows: !!M && !isCurrent,
+      mRows: isCurrent ? done.slice().sort((a, b) => b.d - a.d).map((x) => { const mins = this.minutesOf(x); return { day: this.dayName(M.y, M.m, x.d), span: this.hm(x.in) + ' – ' + this.hm(x.out) + (x.out >= 1440 ? ' (next day)' : ''), hours: this.dur(mins), money: this.eur0(mins / 60 * rate), flagged: !!x.flag, flag: x.flag }; }) : [],
+      mFoot: M ? (isCurrent ? 'Amounts before tax · a manager can correct a wrong entry in the back office.' : 'Amounts before tax.') : ''
+    };
+  }
+}
+</script>
+</body>
+</html>

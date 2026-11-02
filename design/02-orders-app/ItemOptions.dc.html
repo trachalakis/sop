@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Item options — Phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed}
+input{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F5F4F0; color: #17191C; font-family: 'DM Sans', system-ui, sans-serif">
+
+<div aria-hidden="true" style="padding: 24px 16px 16px; display: flex; align-items: center; gap: 10px; background: #FFFFFF">
+<span style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #D9D7D0"></span>
+<span style="display: flex; flex-direction: column"><span style="font-size: 13px; color: #5B5E63">Food · Table 7 · Round 3</span><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700">Burgers</span></span>
+</div>
+<div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(23, 25, 28, 0.5)"></div>
+
+<div role="dialog" aria-modal="true" aria-labelledby="opt-title" style="position: absolute; left: 0; right: 0; bottom: 0; top: 64px; background: #FFFFFF; border-radius: 22px 22px 0 0; display: flex; flex-direction: column">
+<div style="padding: 10px 20px 12px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid #ECEAE4">
+<div style="align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #D9D7D0"></div>
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h2 id="opt-title" style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700">Beef burger</h2>
+<span style="font-size: 14px; color: #3E4146">€12.50 · Cheddar, pickles, onion, house sauce</span>
+</div>
+<a href="MenuA.dc.html" aria-label="Close without adding" style="width: 44px; height: 44px; border-radius: 22px; background: #F0EEE8; color: #17191C; display: flex; align-items: center; justify-content: center; flex: none">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+</a>
+</div>
+</div>
+
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 20px">
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="4">
+<fieldset style="border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="padding: 0 0 8px; width: 100%; display: flex; justify-content: space-between; align-items: baseline">
+<span style="font-size: 16px; font-weight: 700">{{g.title}}</span>
+<span style="font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: {{g.tagBg}}; color: {{g.tagFg}}">{{g.tag}}</span>
+</legend>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ g.choices }}" as="c" hint-placeholder-count="3">
+<label style="min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 10px; border-radius: 22px; border: {{c.border}}; background: {{c.bg}}; font-size: 14px; font-weight: 500; cursor: pointer; box-sizing: border-box">
+<input type="{{g.type}}" name="{{g.key}}" checked="{{c.checked}}" onChange="{{c.toggle}}" style="width: 18px; height: 18px; margin: 0; accent-color: {{accent}}">
+{{c.label}}<sc-if value="{{ c.hasPrice }}" hint-placeholder-val="{{ false }}"><span style="color: #5B5E63">{{c.priceText}}</span></sc-if>
+</label>
+</sc-for>
+</div>
+</fieldset>
+</sc-for>
+
+<fieldset style="border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="padding: 0 0 8px; font-size: 16px; font-weight: 700">Kitchen timing</legend>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px; background: #F0EEE8">
+<button onClick="{{ fireNow }}" aria-pressed="{{nowPressed}}" style="min-height: 44px; border-radius: 10px; border: none; background: {{nowBg}}; color: #17191C; font-size: 14px; font-weight: 700; box-shadow: {{nowShadow}}">Send now</button>
+<button onClick="{{ fireHold }}" aria-pressed="{{holdPressed}}" style="min-height: 44px; border-radius: 10px; border: none; background: {{holdBg}}; color: #17191C; font-size: 14px; font-weight: 700; box-shadow: {{holdShadow}}">Hold until I fire</button>
+</div>
+</fieldset>
+
+<label style="display: flex; flex-direction: column; gap: 8px; font-size: 16px; font-weight: 700">Note for the kitchen
+<input value="{{note}}" onChange="{{ setNote }}" placeholder="e.g. allergy, cut in half, sauce on the side" style="height: 48px; border-radius: 12px; border: 1px solid #C9C7C0; padding: 0 14px; font-size: 15px; font-weight: 400; color: #17191C">
+</label>
+</div>
+
+<div style="padding: 12px 20px 26px; border-top: 1px solid #E3E1DA; display: flex; align-items: center; gap: 12px">
+<div style="display: flex; align-items: center; gap: 8px">
+<button onClick="{{ dec }}" disabled="{{ atMin }}" aria-label="One less" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+<span style="min-width: 22px; text-align: center; font-size: 18px; font-weight: 700">{{qty}}</span>
+<button onClick="{{ inc }}" aria-label="One more" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+</div>
+<button onClick="{{ add }}" disabled="{{ notReady }}" style="flex: 1; height: 56px; border-radius: 14px; border: none; background: {{btnBg}}; color: {{btnFg}}; font-size: 15px; font-weight: 700; padding: 0 12px">{{btnLabel}}</button>
+</div>
+
+<sc-if value="{{ added }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; left: 16px; right: 16px; bottom: 110px; padding: 14px 16px; border-radius: 14px; background: #17191C; color: #FFFFFF; font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px">
+<span>{{addedText}}</span>
+<button onClick="{{ reset }}" style="min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #5B5E63; background: transparent; color: #FFFFFF; font-size: 14px; font-weight: 700">Undo</button>
+</div>
+</sc-if>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1E6B4E","options":["#1E6B4E","#1F4E8C","#9C3D24","#17191C"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.base = 12.5;
+    this.defs = [
+      { key: 'done', title: 'How cooked', type: 'radio', required: true, choices: [['Medium rare', 0], ['Medium', 0], ['Well done', 0]] },
+      { key: 'side', title: 'Side', type: 'radio', required: true, choices: [['Fries', 0], ['Side salad', 1], ['Sweet potato fries', 1.5]] },
+      { key: 'extra', title: 'Extras', type: 'checkbox', required: false, choices: [['Extra cheese', 1], ['Bacon', 1.5], ['Fried egg', 1], ['Jalapeños', 0.5]] },
+      { key: 'without', title: 'Leave out', type: 'checkbox', required: false, choices: [['No onion', 0], ['No pickles', 0], ['No sauce', 0], ['No cheese', 0]] }
+    ];
+    this.state = { sel: { done: 'Medium', side: null, extra: {}, without: {} }, qty: 1, hold: false, note: '', added: false };
+  }
+  pick(key, label, type) {
+    const sel = Object.assign({}, this.state.sel);
+    if (type === 'radio') { sel[key] = label; }
+    else { const m = Object.assign({}, sel[key]); if (m[label]) { delete m[label]; } else { m[label] = true; } sel[key] = m; }
+    this.setState({ sel: sel });
+  }
+  renderVals() {
+    const s = this.state;
+    const accent = this.props.accent ?? '#1E6B4E';
+    const fmt = (n) => '€' + n.toFixed(2);
+    let unit = this.base;
+    let missing = null;
+    const groups = this.defs.map((d) => {
+      const picked = d.type === 'radio' ? (s.sel[d.key] ? 1 : 0) : Object.keys(s.sel[d.key]).length;
+      if (d.required && !picked && !missing) { missing = d.title.toLowerCase(); }
+      const choices = d.choices.map((c) => {
+        const on = d.type === 'radio' ? s.sel[d.key] === c[0] : !!s.sel[d.key][c[0]];
+        if (on) { unit += c[1]; }
+        return { label: c[0], checked: on, hasPrice: c[1] > 0, priceText: '+' + fmt(c[1]), bg: on ? '#EEF4F1' : '#FFFFFF', border: on ? '2px solid ' + accent : '1px solid #D9D7D0', toggle: () => this.pick(d.key, c[0], d.type) };
+      });
+      let tag = 'Optional', tagBg = '#F0EEE8', tagFg = '#3E4146';
+      if (d.required && picked) { tag = 'Done'; tagBg = '#E8F0EC'; tagFg = '#14503A'; }
+      else if (d.required) { tag = 'Required · pick 1'; tagBg = '#F6E3DF'; tagFg = '#7E2A1B'; }
+      return { key: d.key, title: d.title, type: d.type, tag: tag, tagBg: tagBg, tagFg: tagFg, choices: choices };
+    });
+    const ready = !missing;
+    const total = unit * s.qty;
+    return {
+      accent: accent, groups: groups, qty: s.qty, atMin: s.qty <= 1, note: s.note,
+      setNote: (e) => this.setState({ note: e.target.value }),
+      nowBg: s.hold ? 'transparent' : '#FFFFFF', holdBg: s.hold ? '#FFFFFF' : 'transparent',
+      nowShadow: s.hold ? 'none' : '0 1px 2px rgba(0,0,0,0.12)', holdShadow: s.hold ? '0 1px 2px rgba(0,0,0,0.12)' : 'none',
+      nowPressed: s.hold ? 'false' : 'true', holdPressed: s.hold ? 'true' : 'false',
+      fireNow: () => this.setState({ hold: false }), fireHold: () => this.setState({ hold: true }),
+      dec: () => this.setState({ qty: Math.max(1, s.qty - 1) }), inc: () => this.setState({ qty: s.qty + 1 }),
+      notReady: !ready, btnBg: ready ? accent : '#E3E1DA', btnFg: ready ? '#FFFFFF' : '#5B5E63',
+      btnLabel: ready ? 'Add ' + s.qty + ' · ' + fmt(total) : 'Choose ' + missing + ' to add',
+      add: () => this.setState({ added: true }),
+      added: s.added, addedText: s.qty + '× Beef burger added to round 3' + (s.hold ? ' · on hold' : ''),
+      reset: () => this.setState({ added: false })
+    };
+  }
+}
+</script>
+</body>
+</html>
