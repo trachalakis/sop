@@ -10,7 +10,13 @@ project"; the admin `user_scans` screen is replaced by a future design file, not
 
 - **`Scan`** (`src/Domain/Entities/Scan.php`): `check_in`, nullable `check_out`, **`hourly_rate` snapshotted at
   check-in**, `user`, `roles` (array of role names, snapshotted). `getInterval()`, `getSalary()` exist. This is
-  the payroll record and is **not** renamed or migrated.
+  the payroll record and is **not** renamed or migrated. **The builder check found its math wrong and the owner
+  chose to fix it (2026-11-03):** `getSalary()`/`getInterval()` read only `DateInterval->h/->i` and ignore whole
+  days — scan `#14238` ran 47.8 h and pays as 23.8 — and the live table holds ~20 scans over 24 h plus 4 with
+  `check_out` before `check_in`. **The entity is corrected to count days** (and an inverted interval counts as
+  zero, flagged, never negative); the admin screens and `ScansReportService`, which read the same methods, shift
+  accordingly for those broken rows — the honest span until the manager repairs them. This is a code fix, not a
+  migration: no row changes.
 - **`users.hourly_rate`** is the wage source (`User::getHourlyRate()`); the snapshot at check-in means a raise
   never rewrites history.
 - **The current flow is already a button, not a scanner**: `users_app/homepage.twig:102` binds `.start-stop` →
@@ -67,10 +73,22 @@ write path).
   shift: {...}}`. Write requests carry `X-Requested-With` (house rule). A toggle while another device already
   toggled (double submit) acts on current state — no 409 needed: the button is idempotent in intent (it ends up
   with the user's actual state on screen either way).
-- **A forgotten open scan**: no auto-anything. The card says «Σε βάρδια από …» with the *date* when `check_in`
-  is not today; ending it records what it records; the manager repairs via the legacy back-office page until its
-  redesign. The month view flags an old open span «Δεν έχει κλείσει ακόμη» — the mock's "Ended by the manager"
-  flag is **not buildable** (no column records edits) and waits for the back-office project.
+- **A forgotten open scan**: no auto-anything, and **past 24 h the button gates** (owner's decision,
+  2026-11-03): the card still shows the shift with its date but stops showing elapsed money, says the shift was
+  left open and the manager must fix it, and the toggle is disabled — End included. **The flow consequence,
+  stated plainly: that employee cannot record hours until the manager repairs the stale scan** (via the legacy
+  back-office page) — acceptable because the employee is standing in the restaurant when it bites, and the
+  repair is immediate. Under 24 h, ending records what it records. The month view flags an open span «Δεν έχει
+  κλείσει ακόμη» — the mock's "Ended by the manager" flag is **not buildable** (no column records edits) and
+  waits for the back-office project.
+- **No hourly rate set** (one live user): the shift **records at rate 0 and says so** — hours are never lost;
+  the row and the card show «δεν έχει οριστεί ωρομίσθιο — ενημερώστε τον διαχειριστή», so the pay gap is visible,
+  not silent (owner's decision, 2026-11-03). The entity's non-null `float` constructor takes `0.0`.
+- **The toggle is race-proof without a migration** (my call): the write transaction takes
+  `pg_advisory_xact_lock` keyed on the user id, so two near-simultaneous toggles serialise and the second sees
+  the first's state. A user whose table already holds **two** open scans (the state
+  `findLastUserCheckIn()` calls corrupt) gets a clean refusal naming the manager, never a 500 — repairing the
+  rows is the back-office's job.
 
 ### 1.3 The figures (every one from the rows)
 
@@ -102,8 +120,15 @@ payslip" overclaims a payroll integration that does not exist).
    `discarded` — and ONLY within 60 s (both sides of the line).
 3. The API never serves another user's rows: seed two users, assert user A's payload holds no trace of B under
    every parameter including a hostile `month`.
-4. A multi-day open scan: the card names the date, nothing auto-closes it, `End` records the real span, the month
-   detail flags it.
+4. A multi-day open scan: the card names the date, nothing auto-closes it, and **both sides of the 24 h line**
+   are pinned — at 23 h the card shows money and End works and records the real span; at 25 h the money is gone,
+   the manager line shows, the toggle answers 409 and writes nothing.
+4b. `getSalary()`/`getInterval()` count whole days (a 47.8 h fixture pays 47.8 h), an inverted interval counts
+   zero and flags, and the admin screens' figures move with the entity — one fixture asserted through
+   `ScansReportService` too, so the page and payroll agree by construction.
+4c. A toggle for a user with no rate records `hourly_rate = 0.0` and the payload carries the no-rate flag.
+4d. Two concurrent toggles serialise on the advisory lock (pinned at the SQL level, the FOR-UPDATE idiom's
+   evidence standard); a user with two open scans gets the clean 409, not «Scan table is corrupt».
 5. Money per month equals Σ per-scan `getSalary()` across a rate change (the coinciding-population rule: the
    fixture's two rates and the current rate are three different numbers).
 6. Months older than 3 answer totals with `days: []`; newer answer spans; the boundary month pinned on both sides.
@@ -117,6 +142,10 @@ payslip" overclaims a payroll integration that does not exist).
 
 `cd frontend && npm ci && npm run build`; `composer install`. **No migrations.** Old cached homepages may still
 call `GET /users-app/clock` until reloaded — it 404s and writes nothing; the next page load gets the new link.
+**Day-one fact for the owner:** one user has an open scan since 2024-09-30 — on deploy their toggle is gated, so
+repair that scan via the legacy back-office page first (or the same morning), or that employee cannot clock in.
+The ~20 multi-day rows will show their corrected (longer) spans on the admin screens the moment the entity fix
+deploys.
 
 ## 4. Left to the builder
 
