@@ -26,8 +26,6 @@ final class Homepage
 
     public function __invoke(Request $request, Response $response)
     {
-        $lastCheckIn = $this->scansRepository->findLastUserCheckIn($_SESSION['user']);
-
         //Scans card
         $hours = 0;
         $minutes = 0;
@@ -73,7 +71,6 @@ final class Homepage
 
         return $this->twig->render($response, 'users_app/homepage.twig', [
             'user' => $_SESSION['user'],
-            'userIsWorking' => $lastCheckIn != null,
             'hours' => $hours,
             'minutes' => $minutes,
 

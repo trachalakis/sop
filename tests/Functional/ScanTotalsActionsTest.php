@@ -129,6 +129,19 @@ final class ScanTotalsActionsTest extends DatabaseTestCase
         $this->assertMatchesRegularExpression('/27h\s+0m/', $html);
     }
 
+    public function test_the_employee_homepage_renders_for_a_user_with_two_open_scans(): void
+    {
+        // Two open scans is the state the toggle refuses as `two_open`; it can still exist in rows, and the front door
+        // must not 500 on it (findLastUserCheckIn() throws "Scan table is corrupt" there, and nothing reads its answer).
+        $user = StaffEntitiesTest::makeUser($this->em, 'Home Two Open', $this->email());
+        StaffEntitiesTest::makeScan($this->em, $user, '2015-03-12 01:00:00', null);
+        StaffEntitiesTest::makeScan($this->em, $user, '2015-03-12 02:00:00', null);
+
+        $html = $this->homepage($user, '2015-03-12 04:00:00');
+
+        $this->assertStringContainsString('/users-app/hours', $html);
+    }
+
     public function test_the_employee_homepage_counts_an_open_shift_up_to_now_past_24_hours(): void
     {
         // Open since yesterday 00:30, now 04:00: 27 h 30 min of running time. The old `(now)->diff(checkIn)` h/i said 3h 30m.
