@@ -35,7 +35,8 @@ describe('PersonDrawer: an existing person', () => {
     expect(w.find('[data-test="rate"]').element.value).toBe('7,50')
     expect(w.find('[data-test="notes"]').element.value).toBe('Μόνο πρωί')
     expect(w.find('[data-test="active"]').attributes('aria-checked')).toBe('true')
-    expect(w.find('[data-test="pin"]').element.value).toBe('••••')
+    expect(w.find('[data-test="pin"]').element.value).toBe('')
+    expect(w.find('[data-test="pin"]').attributes('placeholder')).toBe('••••')
     expect(w.find('[data-test="role-2"]').attributes('aria-pressed')).toBe('true')
     expect(w.find('[data-test="role-3"]').attributes('aria-pressed')).toBe('false')
   })
@@ -101,6 +102,41 @@ describe('PersonDrawer: an existing person', () => {
     expect('pin' in saved(w)[1][0]).toBe(false)
   })
 
+  it('a typed PIN is sent on save, and clearing the box omits the key again', async () => {
+    const w = mountDrawer({ person: maria() })
+    await w.find('[data-test="pin"]').setValue('12345')
+    await w.find('[data-test="save"]').trigger('click')
+    expect(saved(w)[0][0].pin).toBe('12345')
+
+    await w.find('[data-test="pin"]').setValue('  ')
+    await w.find('[data-test="save"]').trigger('click')
+    expect('pin' in saved(w)[1][0]).toBe(false)
+  })
+
+  it('typing clears the told line, which belongs to generated PINs only', async () => {
+    const w = mountDrawer({ person: maria() })
+    await w.find('[data-test="new-pin"]').trigger('click')
+    expect(w.find('[data-test="pin-told"]').text()).not.toBe('')
+    await w.find('[data-test="pin"]').setValue('9876')
+    expect(w.find('[data-test="pin-told"]').text()).toBe('')
+  })
+
+  it('the edit drawer hints that an empty box keeps the current PIN', () => {
+    const w = mountDrawer({ person: maria() })
+    expect(w.text()).toContain('αφήστε το κενό')
+  })
+
+  it('typing a PIN satisfies the new-person checklist without generating', async () => {
+    const w = mountDrawer({ person: null })
+    await w.find('[data-test="name"]').setValue('Νέος')
+    await w.find('[data-test="email"]').setValue('n@x.gr')
+    expect(w.find('[data-test="save"]').attributes('disabled')).toBeDefined()
+    await w.find('[data-test="pin"]').setValue('4321')
+    expect(w.find('[data-test="save"]').attributes('disabled')).toBeUndefined()
+    await w.find('[data-test="save"]').trigger('click')
+    expect(saved(w)[0][0].pin).toBe('4321')
+  })
+
   it('is not wiped by an unrelated change to the list: a new object with the same id and the same values leaves the draft and the pending PIN alone', async () => {
     const w = mountDrawer()
     await w.find('[data-test="name"]').setValue('Μαρία Κοκκίνου')
@@ -130,13 +166,15 @@ describe('PersonDrawer: an existing person', () => {
     const w = mountDrawer()
     await w.find('[data-test="new-pin"]').trigger('click')
     await w.setProps({ person: maria({ id: 11, name: 'Νίκος' }) })
-    expect(w.find('[data-test="pin"]').element.value).toBe('••••')
+    expect(w.find('[data-test="pin"]').element.value).toBe('')
+    expect(w.find('[data-test="pin"]').attributes('placeholder')).toBe('••••')
     expect(w.find('[data-test="pin-told"]').text()).toBe('')
   })
 
   it('never renders a stored PIN: the box shows the mask, whatever the person carries', () => {
     const w = mountDrawer({ person: maria({ pin: '4821', password: '$2y$10$abc' }) })
-    expect(w.find('[data-test="pin"]').element.value).toBe('••••')
+    expect(w.find('[data-test="pin"]').element.value).toBe('')
+    expect(w.find('[data-test="pin"]').attributes('placeholder')).toBe('••••')
     expect(w.text()).not.toContain('4821')
   })
 
@@ -304,7 +342,8 @@ describe('PersonDrawer: a new person', () => {
     expect(w.find('.bo-drawer__title').text()).toBe('Νέο άτομο')
     expect(w.find('[data-test="delete"]').exists()).toBe(false)
     expect(w.find('[data-test="name"]').element.value).toBe('')
-    expect(w.find('[data-test="pin"]').element.value).toBe('••••')
+    expect(w.find('[data-test="pin"]').element.value).toBe('')
+    expect(w.find('[data-test="pin"]').attributes('placeholder')).toBe('••••')
     expect(w.find('[data-test="active"]').attributes('aria-checked')).toBe('true')
     expect(w.findAll('[aria-pressed="true"]')).toHaveLength(0)
   })

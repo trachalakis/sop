@@ -114,7 +114,15 @@ const alertText = computed(() => {
   return [props.refusal, ...other].filter(Boolean).join(' ')
 })
 
-const pinDisplay = computed(() => shownPin.value ?? t('staff.pinMask'))
+// What the box shows: the value the next save will send, else a just-generated value kept visible after its save
+// (it can never be shown again), else empty - and empty means the stored PIN stays as it is.
+const pinBoxValue = computed(() => pendingPin.value ?? shownPin.value ?? '')
+function typePin(value) {
+  const typed = value.trim()
+  pendingPin.value = typed === '' ? null : typed
+  shownPin.value = null // the told line belongs to generated PINs; a typed one is the owner's own to repeat
+  touch('pin')
+}
 const pinTold = computed(() => (shownPin.value !== null && displayName.value ? t('staff.drawer.pinTold', { name: displayName.value }) : ''))
 
 function newPin() {
@@ -187,9 +195,9 @@ function save() {
         </div>
       </BoField>
 
-      <BoField :label="t('staff.drawer.pin')" :hint="plain(t('staff.drawer.pinHint'))" :error="errorOf('pin')" for="staff-pin">
+      <BoField :label="t('staff.drawer.pin')" :hint="plain(isNew ? t('staff.drawer.pinHint') : t('staff.drawer.pinHintEdit'))" :error="errorOf('pin')" for="staff-pin">
         <div class="bo-pin-box">
-          <input id="staff-pin" class="bo-pin" readonly :value="pinDisplay" :aria-invalid="invalid('pin')" :aria-describedby="describedBy('pin', 'staff-pin', true)" data-test="pin" />
+          <input id="staff-pin" class="bo-pin" :value="pinBoxValue" :placeholder="t('staff.pinMask')" inputmode="numeric" autocomplete="new-password" :aria-invalid="invalid('pin')" :aria-describedby="describedBy('pin', 'staff-pin', true)" data-test="pin" @input="typePin($event.target.value)" />
           <button type="button" class="bo-btn bo-btn--outline bo-btn--sm" data-test="new-pin" @click="newPin">{{ t('staff.drawer.newPin') }}</button>
         </div>
         <span class="bo-field__hint bo-pin-told" role="status" data-test="pin-told">{{ pinTold }}</span>
