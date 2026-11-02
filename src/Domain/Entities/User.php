@@ -39,6 +39,12 @@ class User
     #[ORM\Column(type: 'string', name: 'password_hash')]
     private string $passwordHash;
 
+    // The PIN, SEPARATE from the password since 2026-11-04: /login verifies the password only; the users-app PIN
+    // paths verify this. Nullable because the column arrived by migration; the seed copied password_hash, so live
+    // rows carry the pre-split shared secret until either is changed.
+    #[ORM\Column(type: 'string', name: 'pin_hash', nullable: true)]
+    private ?string $pinHash = null;
+
     #[ORM\ManyToMany(targetEntity: Role::class)]
     #[ORM\JoinTable(name: 'user_roles')]
     #[ORM\JoinColumn(onDelete: 'CASCADE')]
@@ -170,6 +176,16 @@ class User
     public function setPassword(string $password): void
     {
         $this->passwordHash = password_hash($password, PASSWORD_BCRYPT);
+    }
+
+    public function setPin(string $pin): void
+    {
+        $this->pinHash = password_hash($pin, PASSWORD_BCRYPT);
+    }
+
+    public function getPinHash(): ?string
+    {
+        return $this->pinHash;
     }
 
     public function setRoles(array $roles): void

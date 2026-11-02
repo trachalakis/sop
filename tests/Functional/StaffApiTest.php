@@ -381,6 +381,84 @@ final class StaffApiTest extends ApiTestCase
     // ---- Task 5: create and update a person ------------------------------------------------------------------
 
     /** Actions are built by hand so a test can say who is logged in. */
+    /**
+     * The 2026-11-04 split: the PIN and the password are separate columns. Changing one from the drawer must never
+     * move the other -- /login accepts the password only, the users-app PIN paths the PIN only.
+     */
+    public function test_a_pin_change_touches_only_the_pin_column(): void
+    {
+        $user = StaffEntitiesTest::makeUser($this->em, 'Split Pin', $this->email());
+        $user->setPin('1234');
+        $this->em->flush();
+        $passwordHashBefore = $user->getPasswordHash();
+
+        $this->assertSame(200, $this->update($user->getId(), ['pin' => '555666'])->getStatusCode());
+
+        $this->assertSame($passwordHashBefore, $user->getPasswordHash(), 'the password hash must not move on a PIN change');
+        $this->assertTrue(password_verify('555666', $user->getPinHash()));
+        $this->assertFalse(password_verify('555666', $user->getPasswordHash()), 'the new PIN must not sign in at /login');
+    }
+
+    public function test_a_password_change_touches_only_the_password_column(): void
+    {
+        $user = StaffEntitiesTest::makeUser($this->em, 'Split Pass', $this->email());
+        $user->setPin('1234');
+        $this->em->flush();
+        $pinHashBefore = $user->getPinHash();
+
+        $this->assertSame(200, $this->update($user->getId(), ['password' => 'καινούριος8'])->getStatusCode());
+
+        $this->assertSame($pinHashBefore, $user->getPinHash(), 'the pin hash must not move on a password change');
+        $this->assertTrue(password_verify('καινούριος8', $user->getPasswordHash()));
+        $this->assertFalse(password_verify('καινούριος8', $user->getPinHash()));
+    }
+
+    /** Empty means unchanged, for both: a body without the keys leaves both hashes byte-identical. */
+    public function test_absent_credential_keys_keep_both_hashes(): void
+    {
+        $user = StaffEntitiesTest::makeUser($this->em, 'Keeps Both', $this->email());
+        $user->setPin('4321');
+        $this->em->flush();
+        $password = $user->getPasswordHash();
+        $pin = $user->getPinHash();
+
+        $this->assertSame(200, $this->update($user->getId(), ['name' => 'Keeps Both Renamed'])->getStatusCode());
+
+        $this->assertSame($password, $user->getPasswordHash());
+        $this->assertSame($pin, $user->getPinHash());
+    }
+
+    public function test_a_short_or_non_string_password_is_refused(): void
+    {
+        $user = StaffEntitiesTest::makeUser($this->em, 'Short Pass', $this->email());
+        $hash = $user->getPasswordHash();
+
+        $short = $this->update($user->getId(), ['password' => 'μικρός7']);
+        $this->assertSame(422, $short->getStatusCode());
+        $this->assertSame('Ο κωδικός πρέπει να έχει τουλάχιστον 8 χαρακτήρες', $this->json($short)['error']['fields']['password']);
+
+        $this->assertSame(422, $this->update($user->getId(), ['password' => 12345678])->getStatusCode());
+        $this->assertSame($hash, $user->getPasswordHash(), 'a refused password writes nothing');
+    }
+
+    /**
+     * A person created PIN-only can still sign in at /login with it -- the same copy-to-both rule the split
+     * migration applied to existing rows. Created with both, the two secrets are apart from the first moment.
+     */
+    public function test_create_seeds_the_password_from_the_pin_only_when_no_password_is_given(): void
+    {
+        $pinOnly = $this->json($this->create(['name' => 'Pin Only', 'email' => $this->email(), 'pin' => '2468']))['person'];
+        $stored = $this->support()->users()->find($pinOnly['id']);
+        $this->assertTrue(password_verify('2468', $stored->getPinHash()));
+        $this->assertTrue(password_verify('2468', $stored->getPasswordHash()), 'PIN-only create: the PIN seeds the password too');
+
+        $both = $this->json($this->create(['name' => 'Both Secrets', 'email' => $this->email(), 'pin' => '1357', 'password' => 'ασφαλής123']))['person'];
+        $storedBoth = $this->support()->users()->find($both['id']);
+        $this->assertTrue(password_verify('1357', $storedBoth->getPinHash()));
+        $this->assertTrue(password_verify('ασφαλής123', $storedBoth->getPasswordHash()));
+        $this->assertFalse(password_verify('1357', $storedBoth->getPasswordHash()), 'created with both, the PIN does not sign in');
+    }
+
     private function create(?array $body, ?int $sessionUserId = null): ResponseInterface
     {
         $request = (new ServerRequestFactory())->createServerRequest('POST', '/admin/api/staff');
@@ -628,6 +706,8 @@ final class StaffApiTest extends ApiTestCase
 
     public function test_update_can_change_the_pin(): void
     {
+        // Reversed with the 2026-11-04 split: a PIN change writes pin_hash, never password_hash. The old version of
+        // this test pinned the single-secret behaviour (the PIN WAS the password); the no-leak assertions stay.
         $user = StaffEntitiesTest::makeUser($this->em, 'Pin Changer', $this->email(), [], true, '1111');
 
         $response = $this->update($user->getId(), ['pin' => '7777']);
@@ -635,10 +715,11 @@ final class StaffApiTest extends ApiTestCase
         $this->assertSame(200, $response->getStatusCode());
         $this->assertStringNotContainsString('7777', (string) $response->getBody());
         $this->assertArrayNotHasKey('pin', $this->json($response)['person']);
-        $hash = $this->fresh($user)->getPasswordHash();
+        $hash = $this->fresh($user)->getPinHash();
         $this->assertTrue(password_verify('7777', $hash));
         $this->assertFalse(password_verify('1111', $hash));
         $this->assertStringNotContainsString($hash, (string) $response->getBody());
+        $this->assertTrue(password_verify('1111', $this->fresh($user)->getPasswordHash()), 'the password keeps the pre-split secret');
     }
 
     public function test_update_replaces_the_role_list(): void

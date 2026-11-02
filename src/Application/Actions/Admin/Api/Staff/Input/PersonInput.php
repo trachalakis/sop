@@ -20,7 +20,7 @@ final class PersonInput
      * `email` on update is only type-checked here (a string); a value that differs from the stored one is
      * format-checked in StaffGuards::lookupErrors().
      *
-     * `data` keys: name, email, pin, roleIds (int[], not yet looked up), hourlyRate (float), phone, notes, isActive.
+     * `data` keys: name, email, pin, password, roleIds (int[], not yet looked up), hourlyRate (float), phone, notes, isActive.
      *
      * `hourlyRate`: absent on create means 0 (unpaid), absent on update means unchanged. A present value must be
      * a JSON number from 0 to 200; `null` is refused because the column cannot be cleared through the entity
@@ -60,6 +60,18 @@ final class PersonInput
                 $errors['pin'] = 'Το PIN πρέπει να αποτελείται από 4 έως 8 ψηφία';
             } else {
                 $data['pin'] = $pin;
+            }
+        }
+
+        // The password, SEPARATE from the PIN since the 2026-11-04 split: /login checks it, the users-app PIN paths
+        // do not. Optional on create and on update alike - an absent key means the stored password stays as it is
+        // (the drawer omits the key when its box is empty).
+        if (array_key_exists('password', $body)) {
+            $password = $body['password'] ?? null;
+            if (!is_string($password) || mb_strlen($password) < 8) {
+                $errors['password'] = 'Ο κωδικός πρέπει να έχει τουλάχιστον 8 χαρακτήρες';
+            } else {
+                $data['password'] = $password;
             }
         }
 
@@ -114,7 +126,11 @@ final class PersonInput
     }
 
     /**
-     * A new person from validated create data. The PIN is hashed by the entity; nothing here keeps it.
+     * A new person from validated create data. Both secrets are hashed by the entity; nothing here keeps either.
+     *
+     * With no password given, the PIN seeds the password too - the same copy-to-both rule the split migration
+     * applied to existing rows, so a person created PIN-only can still sign in at /login with it until a real
+     * password is set.
      *
      * @param array<int, Role> $rolesById the looked-up roles for `data['roleIds']`
      */
@@ -123,11 +139,12 @@ final class PersonInput
         $user = new User(
             $data['isActive'] ?? true,
             $data['email'],
-            $data['pin'],
+            $data['password'] ?? $data['pin'],
             $data['name'],
             $data['hourlyRate'] ?? 0.0,
             array_values($rolesById)
         );
+        $user->setPin($data['pin']);
         $user->setNotes($data['notes'] ?? null);
         $user->setPhone($data['phone'] ?? null);
         return $user;
@@ -147,7 +164,11 @@ final class PersonInput
             $user->setEmailAddress($data['email']);
         }
         if (array_key_exists('pin', $data)) {
-            $user->setPassword($data['pin']);
+            // The PIN column only: since the split, changing a PIN never changes what /login accepts.
+            $user->setPin($data['pin']);
+        }
+        if (array_key_exists('password', $data)) {
+            $user->setPassword($data['password']);
         }
         if (array_key_exists('roleIds', $data)) {
             $user->setRoles(array_values($rolesById));

@@ -27,8 +27,9 @@ final class UpdatePin
             $requestParams = $request->getParsedBody();
 
             if ($user != null) {
-                if (password_verify($requestParams['oldPin'], $user->getPasswordHash())) {
-                    $user->setPassword($requestParams['newPin']);
+                // The PIN column, not the password: the two split on 2026-11-04 (/login checks the password only).
+                if ($user->getPinHash() !== null && password_verify($requestParams['oldPin'], $user->getPinHash())) {
+                    $user->setPin($requestParams['newPin']);
 
                     $this->usersRepository->persist($user);
 

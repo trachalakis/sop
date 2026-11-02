@@ -126,6 +126,30 @@ describe('PersonDrawer: an existing person', () => {
     expect(w.text()).toContain('αφήστε το κενό')
   })
 
+  it('a typed password is sent on save; empty or cleared omits the key; a person switch clears it', async () => {
+    const w = mountDrawer({ person: maria() })
+    await w.find('[data-test="save"]').trigger('click')
+    expect('password' in saved(w)[0][0]).toBe(false)
+
+    await w.find('[data-test="password"]').setValue('καινούριος8')
+    await w.find('[data-test="save"]').trigger('click')
+    expect(saved(w)[1][0].password).toBe('καινούριος8')
+
+    await w.find('[data-test="password"]').setValue('   ')
+    await w.find('[data-test="save"]').trigger('click')
+    expect('password' in saved(w)[2][0]).toBe(false)
+
+    await w.find('[data-test="password"]').setValue('διαρροή123')
+    await w.setProps({ person: { ...maria(), id: 99, name: 'Άλλος' } })
+    expect(w.find('[data-test="password"]').element.value).toBe('')
+  })
+
+  it('a new person needs no password, and the field says it is optional', () => {
+    const w = mountDrawer({ person: null })
+    expect(w.text()).toContain('Κωδικός πρόσβασης')
+    expect(w.text()).toContain('προαιρετικ')
+  })
+
   it('typing a PIN satisfies the new-person checklist without generating', async () => {
     const w = mountDrawer({ person: null })
     await w.find('[data-test="name"]').setValue('Νέος')

@@ -19,7 +19,7 @@ const props = defineProps({
 const emit = defineEmits(['save', 'delete', 'close'])
 
 // The form's own boxes; an error under any other key (isActive) has nowhere to sit and goes to the alert.
-const FIELD_KEYS = ['name', 'email', 'phone', 'hourlyRate', 'notes', 'pin', 'roleIds']
+const FIELD_KEYS = ['name', 'email', 'phone', 'hourlyRate', 'notes', 'pin', 'password', 'roleIds']
 
 const rateInput = (rate) => rateText(rate)
 
@@ -63,6 +63,7 @@ watch(() => props.person, (next, prev) => {
   awaitingAnswer = false
   draft.value = draftOf(next)
   pendingPin.value = null
+  typedPassword.value = ''
   confirming.value = false
   edited.value = {}
   if (!samePerson && !(prev === null && next !== null)) shownPin.value = null
@@ -117,6 +118,9 @@ const alertText = computed(() => {
 // What the box shows: the value the next save will send, else a just-generated value kept visible after its save
 // (it can never be shown again), else empty - and empty means the stored PIN stays as it is.
 const pinBoxValue = computed(() => pendingPin.value ?? shownPin.value ?? '')
+// The password, separate from the PIN since the 2026-11-04 split: /login accepts it, the PIN no longer does.
+// Empty means the stored one stays; there is no generate - a password is chosen, not dealt.
+const typedPassword = ref('')
 function typePin(value) {
   const typed = value.trim()
   pendingPin.value = typed === '' ? null : typed
@@ -171,6 +175,7 @@ function save() {
   const rate = rateValue()
   if (rate !== undefined) form.hourlyRate = rate
   if (pendingPin.value !== null) form.pin = pendingPin.value
+  if (typedPassword.value.trim() !== '') form.password = typedPassword.value.trim()
   awaitingAnswer = true
   emit('save', form)
 }
@@ -201,6 +206,10 @@ function save() {
           <button type="button" class="bo-btn bo-btn--outline bo-btn--sm" data-test="new-pin" @click="newPin">{{ t('staff.drawer.newPin') }}</button>
         </div>
         <span class="bo-field__hint bo-pin-told" role="status" data-test="pin-told">{{ pinTold }}</span>
+      </BoField>
+
+      <BoField :label="`${t('staff.drawer.password')} ${isNew ? t('staff.drawer.optional') : ''}`" :hint="plain(isNew ? t('staff.drawer.passwordHint') : t('staff.drawer.passwordHintEdit'))" :error="errorOf('password')" for="staff-password">
+        <input id="staff-password" v-model="typedPassword" type="password" autocomplete="new-password" class="bo-input" :aria-invalid="invalid('password')" :aria-describedby="describedBy('password', 'staff-password', true)" data-test="password" @input="touch('password')" />
       </BoField>
 
       <BoField :label="t('staff.drawer.email')" :hint="t('staff.drawer.emailHint')" :error="errorOf('email')" for="staff-email">
