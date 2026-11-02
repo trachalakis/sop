@@ -110,7 +110,7 @@ is what keeps them honest, and the legacy page's 24-h blanket dies with it:
 |---|---|---|
 | Pending | every `pending` row, any age | 1 |
 | Failed | every `failed` row still in the table — including the 37 NULL-`failed_at` backlog rows, until cancelled | 37 |
-| Printed | `completed` within 24 h (the design's "printed today"; retention holds them 7 days, the chip shows the day) | 0 |
+| Printed | `completed` within 24 h **by `COALESCE(last_attempted_at, created_at)`** — the clock retention already uses; `created_at` alone would make a retried old job vanish at the printer (amended at Task 3's fix round) | 0 |
 | Cancelled | every `cancelled` row still in the table (≤ 7 days by retention) | 0 |
 | All | the union of the four | 38 |
 
