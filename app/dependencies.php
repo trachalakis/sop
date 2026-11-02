@@ -82,6 +82,8 @@ use Application\Services\Translator;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManager;
+use Domain\Services\PrintJobCreator;
+use Domain\Services\PrintJobRetention;
 use Doctrine\ORM\ORMSetup;
 use Monolog\Logger;
 use Monolog\Handler\RotatingFileHandler;
@@ -320,6 +322,14 @@ return function (ContainerBuilder $containerBuilder) {
             $em = $c->get(EntityManager::class);
 
             return $em->getRepository(PrintJob::class);
+        },
+        PrintJobCreator::class => function (ContainerInterface $c) {
+            return new PrintJobCreator(
+                $c->get(EntityManager::class),
+                $c->get(PrintJobRetention::class),
+                // Read lazily: the session user is only known once the request is being handled.
+                fn() => $c->get('SessionUser')
+            );
         },
         PoStringsRepository::class => function (ContainerInterface $c) {
             $em = $c->get(EntityManager::class);

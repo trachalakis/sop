@@ -5,30 +5,29 @@ declare(strict_types=1);
 namespace Application\Actions\Admin;
 
 use DateTimeImmutable;
-use Domain\Entities\PrintJob;
-use Domain\Repositories\PrintJobsRepository;
+use Domain\Services\PrintJobCreator;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
-use Domain\Enums\PrintJobStatus;
 
 final class CreatePrintJob
 {
-    public function __construct(private PrintJobsRepository $printJobsRepository)
+    public function __construct(private PrintJobCreator $creator)
     {
     }
 
     public function __invoke(Request $request, Response $response)
 	{
 		if ($request->getMethod() == 'POST') {
-            $requestData = json_decode(file_get_contents("php://input"), true);
+            $requestData = json_decode((string) $request->getBody(), true);
 
-            $printJob = new PrintJob;
-            $printJob->setPrinter($requestData['printer']);
-            $printJob->setXml($requestData['xml']);
-            $printJob->setStatus(PrintJobStatus::pending);
-            $printJob->setCreatedAt(new DateTimeImmutable);
-
-            $this->printJobsRepository->persist($printJob);
+            // `title` is optional and never a reason to refuse (a stale client sends none); `created_by` is the session
+            // user, stamped by the creator, and nothing in this body is read for it.
+            $this->creator->create(
+                $requestData['printer'],
+                $requestData['xml'],
+                $requestData['title'] ?? null,
+                new DateTimeImmutable
+            );
 
             $response->getBody()->write('ok');
 			return $response;

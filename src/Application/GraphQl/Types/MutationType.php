@@ -310,17 +310,18 @@ class MutationType extends ObjectType
                     'args' => [
                         'printer' => Type::nonNull(Type::string()),
                         'xml' => Type::nonNull(Type::string()),
+                        // Optional on purpose: the iOS app calls without it (spec 2026-11-02-print-queue-page claim 7).
+                        'title' => Type::string(),
                     ],
                     'resolve' => function ($root, $args, $context, $info) {
                         $this->assertOrdersRole($context);
 
-                        $printJob = new \Domain\Entities\PrintJob();
-                        $printJob->setPrinter($args['printer']);
-                        $printJob->setXml($args['xml']);
-                        $printJob->setStatus(\Domain\Enums\PrintJobStatus::pending);
-                        $printJob->setCreatedAt(new \DateTimeImmutable());
-
-                        $context->get(\Domain\Repositories\PrintJobsRepository::class)->persist($printJob);
+                        $context->get(\Domain\Services\PrintJobCreator::class)->create(
+                            $args['printer'],
+                            $args['xml'],
+                            $args['title'] ?? null,
+                            new \DateTimeImmutable()
+                        );
 
                         return true;
                     },

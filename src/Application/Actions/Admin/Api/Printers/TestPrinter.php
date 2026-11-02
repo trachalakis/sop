@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace Application\Actions\Admin\Api\Printers;
 
 use Application\Http\JsonResponse;
-use Domain\Entities\PrintJob;
-use Domain\Enums\PrintJobStatus;
+use Domain\Services\PrintJobCreator;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
@@ -41,7 +40,10 @@ final class TestPrinter
      */
     public const MAX_XML_BYTES = 1048576;
 
-    public function __construct(private PrinterApiSupport $support, private ListPrinters $list)
+    /** The queue page's line for this job; the printer's name follows it, so two test pages tell apart. */
+    public const TITLE = 'Δοκιμαστική σελίδα';
+
+    public function __construct(private PrinterApiSupport $support, private ListPrinters $list, private PrintJobCreator $creator)
     {
     }
 
@@ -70,12 +72,8 @@ final class TestPrinter
             return JsonResponse::error($response, 422, 'validation', 'Μη έγκυρα στοιχεία', ['xml' => 'Η σελίδα δοκιμής δεν είναι έγκυρο κείμενο']);
         }
 
-        $job = new PrintJob();
-        $job->setPrinter($printer->getName());
-        $job->setXml($xml);
-        $job->setStatus(PrintJobStatus::pending);
-        $job->setCreatedAt($this->support->now());
-        $this->support->em()->persist($job);
+        $job = $this->creator->create($printer->getName(), $xml, self::TITLE . ' · ' . $printer->getName(), $this->support->now());
+        // The creator has committed; this is the cache clear every printers write ends with, after the commit.
         $this->support->flush();
 
         return JsonResponse::ok(
