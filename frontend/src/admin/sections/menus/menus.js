@@ -269,23 +269,31 @@ export function sectionDraft(section, languages) {
     // The category's OWN default - what an item with no printers of its own inherits. Not section.printerIds, which
     // is the items' derived union and has nothing to seed from.
     ownPrinterIds: [...(section.ownPrinterIds || [])],
+    // What the default was when this draft was seeded, so sectionInput() can tell an edit from a bystander.
+    savedOwnPrinterIds: [...(section.ownPrinterIds || [])],
     optionGroups: groupsFromApi(section.optionGroups),
   }
 }
 
 /**
- * `ownPrinterIds` is the category's own default and the one routing field this body writes, replaced wholesale
- * (`[]` clears it). It touches `menu_sections_printers` only, never an item, so resending it on a rename is safe -
- * the old reason this body carried no printers (the prefill came from a mirror and the write went through to
- * items) no longer exists.
+ * `ownPrinterIds` is the category's own default and the one routing field this body can write, replaced wholesale
+ * (`[]` clears it). It is sent ONLY when the draft differs from the value it was seeded with (`savedOwnPrinterIds`,
+ * compared as a set: the API publishes the list in name order, so order is not a difference). A body without the key
+ * leaves the list alone, so fixing a typo in a name from a tab opened before someone else set the default cannot
+ * clear it; a deliberate edit, including a deliberate clear, still differs from its seed and flows.
  *
- * `printerIds` is deliberately never sent: it is the items' derived union (with `partialPrinterIds`), output-only,
- * and the API ignores it. Sending it would suggest the owner could edit what the items actually print to from here.
+ * It touches `menu_sections_printers` only, never an item. `printerIds` is deliberately never sent: it is the items'
+ * derived union (with `partialPrinterIds`), output-only, and the API ignores it.
  */
 export function sectionInput(draft) {
   const translations = {}
   for (const [languageId, tr] of Object.entries(draft.translations)) translations[languageId] = { name: tr.name.trim() }
-  return { translations, ownPrinterIds: [...draft.ownPrinterIds], optionGroups: groupsToInput(draft.optionGroups) }
+  const body = { translations, optionGroups: groupsToInput(draft.optionGroups) }
+  const saved = new Set(draft.savedOwnPrinterIds || [])
+  const now = new Set(draft.ownPrinterIds)
+  const changed = saved.size !== now.size || [...now].some((id) => !saved.has(id))
+  if (changed) body.ownPrinterIds = [...draft.ownPrinterIds]
+  return body
 }
 
 /** How many non-archived items lack at least one of the given group titles (case- and accent-insensitive). */

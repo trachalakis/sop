@@ -211,12 +211,28 @@ describe('drafts', () => {
     expect(draft.ownPrinterIds).toEqual([2])
     // ownPrinterIds is sent; printerIds never is, even though the section payload carries it: it is the items'
     // derived union, output-only, and the API ignores it.
+    // Untouched since it was seeded, so the key is absent: a body without it leaves the list alone.
     expect(sectionInput(draft)).toEqual({
       translations: { 2: { name: 'Σαλάτες' }, 1: { name: 'Salads' } },
-      ownPrinterIds: [2],
       optionGroups: [{ title: 'Μέγεθος', isRequired: true, maxChoices: 1, choices: [{ name: 'Μικρό', price: 0 }] }],
     })
     expect(Object.keys(sectionInput(draft))).not.toContain('printerIds')
+    // Edited: now it is sent, and printerIds still is not.
+    draft.ownPrinterIds = [2, 1]
+    expect(sectionInput(draft).ownPrinterIds).toEqual([2, 1])
+    expect(Object.keys(sectionInput(draft))).not.toContain('printerIds')
+    // A deliberate clear differs from a non-empty seed and is sent as [].
+    draft.ownPrinterIds = []
+    expect(sectionInput(draft).ownPrinterIds).toEqual([])
+    // The same set in another order is not a change (the API publishes in name order).
+    const reordered = sectionDraft({ ...sections[0], ownPrinterIds: [1, 2] }, languages)
+    reordered.ownPrinterIds = [2, 1]
+    expect(Object.keys(sectionInput(reordered))).not.toContain('ownPrinterIds')
+    // The seed is the saved default, not the derived union: ownPrinterIds equal to printerIds is not "unchanged".
+    const derived = sectionDraft({ ...sections[0], ownPrinterIds: [2], printerIds: [1] }, languages)
+    derived.ownPrinterIds = [1]
+    expect(sectionInput(derived).ownPrinterIds).toEqual([1])
+    expect(Object.keys(sectionInput(derived))).not.toContain('savedOwnPrinterIds')
     const items = [item({ optionGroups: [{ title: 'μέγεθος' }] }), item({ id: 2, optionGroups: [] }), item({ id: 3, isArchived: true, optionGroups: [] })]
     expect(itemsMissingGroups(['Μέγεθος'], items)).toBe(1)
     expect(itemsMissingGroups([], items)).toBe(0)

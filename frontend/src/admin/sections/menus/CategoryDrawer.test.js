@@ -33,9 +33,9 @@ describe('CategoryDrawer', () => {
     await w.find('[data-test="name-default"]').setValue('Σαλάτες & ορεκτικά')
     await w.find('[data-test="save"]').trigger('click')
     await flushPromises()
-    // ownPrinterIds is the category's own default, carried through a rename untouched; printerIds is the derived
-    // line and is never sent.
-    expect(onSave).toHaveBeenCalledWith(10, { translations: { 2: { name: 'Σαλάτες & ορεκτικά' }, 1: { name: 'Salads' } }, ownPrinterIds: [2], optionGroups: [] })
+    // A rename leaves the default alone: no ownPrinterIds key at all (a stale tab must not clear it), and printerIds,
+    // the derived line, is never sent.
+    expect(onSave).toHaveBeenCalledWith(10, { translations: { 2: { name: 'Σαλάτες & ορεκτικά' }, 1: { name: 'Salads' } }, optionGroups: [] })
     expect(w.emitted('close')).toHaveLength(1)
   })
 
@@ -138,8 +138,9 @@ describe('CategoryDrawer', () => {
     const { w } = twoLines()
     expect(w.find('[data-test="cat-default"] .bo-field__label').text()).toBe('Προεπιλογή κατηγορίας')
     expect(w.find('[data-test="cat-default"]').text()).toContain('Τα προϊόντα χωρίς δικούς τους εκτυπωτές εκτυπώνονται εδώ.')
-    expect(w.find('[data-test="cat-printers"] .bo-field__label').text()).toBe('Πού εκτυπώνονται σήμερα τα προϊόντα')
-    expect(w.find('[data-test="cat-printers"]').text()).toContain('Μόνο ανάγνωση')
+    expect(w.find('[data-test="cat-printers"] .bo-field__label').text()).toBe('Εκτυπωτές ορισμένοι στα ίδια τα προϊόντα')
+    expect(w.find('[data-test="cat-printers"]').text()).toContain('Μόνο ανάγνωση. Τα προϊόντα που δεν έχουν δικούς τους εκτυπωτές εκτυπώνονται στην προεπιλογή παραπάνω και δεν εμφανίζονται εδώ.')
+    expect(w.text()).not.toContain('Πού εκτυπώνονται σήμερα')
     expect(w.text()).not.toContain('από τη σελίδα Εκτυπωτές')
     expect(w.find('a[href="/admin/printers"]').exists()).toBe(false)
   })
@@ -162,6 +163,8 @@ describe('CategoryDrawer', () => {
     expect(w.find('[data-test="prints-nowhere"]').exists()).toBe(false)
     expect(w.find('[data-test="cat-printer-1"]').text()).toBe('Κουζίνα')
     expect(w.find('[data-test="cat-printer-2"]').text()).toBe('Μπαρ')
+    // The empty state follows the items' own lists, not the default: the default is empty here and the line is not.
+    expect(w.find('[data-test="cat-printers-empty"]').exists()).toBe(false)
   })
 
   it('marks a partial route in the read-only line, and says so when there is none', () => {
@@ -170,7 +173,10 @@ describe('CategoryDrawer', () => {
     expect(w.find('[data-test="cat-printer-2"]').text()).toBe('Μπαρ · μόνο σε μερικά προϊόντα')
 
     const { w: empty } = mountDrawer({ section: section({ printerIds: [], partialPrinterIds: [] }) })
-    expect(empty.find('[data-test="cat-printers-empty"]').text()).toBe('Κανένα προϊόν της κατηγορίας δεν εκτυπώνεται κάπου.')
+    // The default here is Μπαρ (non-empty) while no item owns a printer: the empty state is about the items' own
+    // lists, so it shows, and it must not claim the items print nowhere (they follow the default).
+    expect(empty.find('[data-test="cat-printers-empty"]').text()).toBe('Κανένα προϊόν δεν έχει δικούς του εκτυπωτές· όσα δεν έχουν ακολουθούν την προεπιλογή παραπάνω.')
+    expect(empty.text()).not.toContain('εκτυπώνεται κάπου')
   })
 
   it('renders no checkbox for the derived line, and clicking it writes nothing', async () => {
@@ -184,7 +190,26 @@ describe('CategoryDrawer', () => {
     await derived.find('[data-test="cat-printer-3"]').trigger('click')
     await w.find('[data-test="save"]').trigger('click')
     await flushPromises()
-    expect(onSave.mock.calls[0][1].ownPrinterIds).toEqual([2])
+    expect(Object.keys(onSave.mock.calls[0][1])).not.toContain('ownPrinterIds')
+  })
+
+  it('sends ownPrinterIds only once the default differs from what the drawer opened with', async () => {
+    const { w, onSave } = twoLines()
+    const chip = (id) => w.find(`[data-test="cat-default"] [data-test="printer-${id}"]`)
+    // Toggled away and back: the same set as the seed, so nothing to send.
+    await chip(1).trigger('click')
+    await chip(1).trigger('click')
+    await w.find('[data-test="save"]').trigger('click')
+    await flushPromises()
+    expect(Object.keys(onSave.mock.calls[0][1])).not.toContain('ownPrinterIds')
+  })
+
+  it('a section whose default was empty sends the first printer chosen', async () => {
+    const { w, onSave } = mountDrawer({ section: section({ ownPrinterIds: [] }) })
+    await w.find('[data-test="cat-default"] [data-test="printer-3"]').trigger('click')
+    await w.find('[data-test="save"]').trigger('click')
+    await flushPromises()
+    expect(onSave.mock.calls[0][1].ownPrinterIds).toEqual([3])
   })
 
   /**
