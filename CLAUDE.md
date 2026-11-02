@@ -203,7 +203,19 @@ test bans any second spelling; `earnedSoFar` is **absent** when stale, never zer
 `inverted` | `future` | `no_rate`; months are the trailing 12, day detail the current month and two before, an
 out-of-window `month` opens the current one (which also keeps the 2021 NULL-rate rows unfetched). Note the
 middleware gap until the toggle closes it: `Authentication` enforces `X-Requested-With` and JSON 401s only under
-`/admin/api/` — `/users-app/api/*` writes must bring their own.
+`/admin/api/` — `/users-app/api/*` writes must bring their own — **closed at Task 3**: `JsonResponse::API_PREFIXES` is now
+`['/admin/api/', '/users-app/api/']`, `Authentication` (JSON 401, `X-Requested-With` on writes) and
+`Authorization` (JSON 403) both follow it, a new API namespace joins that list, and `isApiRequest()`
+**`rawurldecode()`s the path once, exactly as Slim's router does** — tested against `%61pi`, double-encoded and
+prefix-adjacent spellings, because a raw-path check let an encoded POST skip the header guard. **The toggle**
+(`POST /users-app/api/hours/toggle`): `HoursSupport::write()` is the one door — transaction, then
+`pg_advisory_xact_lock(20261103, userId)` (exclusivity and lock-inside-transaction both pinned via `QueryLog`'s
+nesting levels), then ONE Athens `$now` for the check-out and every figure. `DOUBLE_TAP_SECONDS` (60) and
+`STALE_AFTER_SECONDS` (86400) are spelled nowhere else — structural tests ban respellings. The app's only DELETE
+is `ScansRepository::deleteOpenScanYoungerThan()`, one statement scoped by id, user, open-only and a
+`date_trunc('second')`-aligned age window (PHP floors seconds; SQL must too, or a sub-second double-tap answers
+«changed» instead of discarding). A future-dated check-in is a typo, not a double-tap: closed, never deleted.
+Refusals: 409 `stale` / `two_open` / `changed` (race-only, deliberately untested).
 
 ## Architecture
 
