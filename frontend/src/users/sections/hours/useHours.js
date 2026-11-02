@@ -18,10 +18,9 @@ const MONTH_KEY = /^\d{4}-\d{2}$/
  * timers stop and the tick would otherwise show the shift as shorter than it is.
  *
  * **Money is anchored, not recomputed.** The open shift's rate was snapshotted when it started and may differ from
- * `rateNow`, so the earned figure grows from `earnedSoFar` at the slope the payload's own two numbers imply
- * (`earnedSoFar / elapsedMinutes` per minute). `rateNow` is used for one case only: a shift less than a minute old
- * (`elapsedMinutes` 0), where there is no slope to read yet and a shift that young was snapshotted at the rate in force
- * a moment ago.
+ * `rateNow`, so the earned figure grows from `earnedSoFar` at the payload's `openShift.rate`, the scan's own snapshot.
+ * It is never derived back from `earnedSoFar / elapsedMinutes` (that figure is rounded to the cent, and a slope read off
+ * it at minute 1 is about 3% out) and never from `rateNow`.
  */
 export function useHours(props, { now = () => performance.now() } = {}) {
   const me = ref(props.me || { name: '', rateNow: null, hasRate: false })
@@ -93,15 +92,24 @@ export function useHours(props, { now = () => performance.now() } = {}) {
 
   /**
    * «Κερδισμένα ως τώρα», or null when there is nothing honest to show: no open shift, a stale one (`earnedSoFar` is
-   * ABSENT then, which is not the same as 0), or a shift worth nothing because no rate was ever set.
+   * ABSENT then, which is not the same as 0), or a shift snapshotted at no rate (`rate` 0: its money is not knowable,
+   * and «0,00 €» would claim it is; the card shows the no-rate note instead, see `cardHasRate`).
    */
   const earned = computed(() => {
     const shift = openShift.value
     if (!shift || shift.stale || typeof shift.earnedSoFar !== 'number') return null
-    const perMinute = shift.elapsedMinutes > 0 ? shift.earnedSoFar / shift.elapsedMinutes : (me.value.rateNow || 0) / 60
-    if (perMinute === 0 && shift.earnedSoFar === 0 && !me.value.hasRate) return null
+    if (!(shift.rate > 0)) return null
     const sinceAnchorMinutes = (elapsedSeconds.value - shift.elapsedMinutes * 60) / 60
-    return shift.earnedSoFar + perMinute * Math.max(0, sinceAnchorMinutes)
+    return shift.earnedSoFar + (shift.rate / 60) * Math.max(0, sinceAnchorMinutes)
+  })
+
+  /**
+   * Whether the card should claim a rate exists. While a shift runs it is THAT shift's snapshot that matters (a rate
+   * set after the shift began does not price it); otherwise it is the rate in force now.
+   */
+  const cardHasRate = computed(() => {
+    const shift = openShift.value
+    return shift && !shift.stale ? shift.rate > 0 : me.value.hasRate
   })
 
   const cardState = computed(() => (!openShift.value ? 'off' : stale.value ? 'stale' : 'on'))
@@ -110,13 +118,17 @@ export function useHours(props, { now = () => performance.now() } = {}) {
   const currentMonthKey = computed(() => monthKeyOf(serverNow.value))
   const currentMonth = computed(() => months.value.find((m) => m.current) || { month: currentMonthKey.value, shifts: 0, minutes: 0, money: 0, current: true })
 
-  /** The newest finished span of the current month, from the detail the page opened on. Null when none is known. */
+  /**
+   * The newest REAL finished span of the current month, from the detail the page opened on. Null when none is known.
+   * A span the server could not account for (zero minutes, or `inverted`/`future`) is a typo row, not «your last
+   * shift»; a `no_rate` span is real work with no money and still counts.
+   */
   const lastShift = computed(() => {
     const d = homeDetail.value
     if (!d || d.month !== currentMonthKey.value) return null
     for (const day of d.days || []) {
       for (const span of [...day.spans].reverse()) {
-        if (!span.open && span.out && typeof span.minutes === 'number') return span
+        if (!span.open && span.out && span.minutes > 0 && span.reason !== 'inverted' && span.reason !== 'future') return span
       }
     }
     return null
@@ -215,7 +227,7 @@ export function useHours(props, { now = () => performance.now() } = {}) {
 
   return {
     me, openShift, months, detail, serverNow, month, toast,
-    nowMs, elapsedSeconds, elapsedText, earned, cardState, stale,
+    nowMs, elapsedSeconds, elapsedText, earned, cardHasRate, cardState, stale,
     currentMonth, currentMonthKey, lastShift, yearLine,
     busy, failed, toggle, reload, openMonth, closeMonth, start, stop,
   }

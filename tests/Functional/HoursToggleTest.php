@@ -508,6 +508,13 @@ final class HoursToggleTest extends DatabaseTestCase
         $now = $this->now();
         $a = $this->user('Del A', 15.0);
         $b = $this->user('Del B', 15.0);
+        // The session user is the scan's owner unless a row says otherwise: the DELETE binds THAT id, not the scan's.
+        $del = fn(Scan $s, DateTimeImmutable $at, int $seconds, ?int $sessionUser = null): int => $scans->deleteOpenScanYoungerThan(
+            $s,
+            $sessionUser ?? (int) $s->getUser()->getId(),
+            $at,
+            $seconds
+        );
 
         $young = $this->scan($a, $this->ago(10), null);
         $this->em->clear();
@@ -517,47 +524,52 @@ final class HoursToggleTest extends DatabaseTestCase
         $impostor = new Scan(15.0, $this->at($this->ago(10)), null, $this->em->getRepository(User::class)->find($b->getId()));
         $ref = new \ReflectionProperty(Scan::class, 'id');
         $ref->setValue($impostor, $young->getId());
-        $this->assertSame(0, $scans->deleteOpenScanYoungerThan($impostor, $now, 60), 'the id of ANOTHER user\'s scan');
+        $this->assertSame(0, $del($impostor, $now, 60), 'the id of ANOTHER user\'s scan');
+        $this->assertCount(1, $this->rows($a));
+
+        // Another user's REAL scan, hydrated and young and open, passed with the session user of someone else: the
+        // statement binds the session user's id, so it deletes nothing (the scan's own user would have matched).
+        $this->assertSame(0, $del($fresh($young), $now, 60, (int) $b->getId()), "a real scan of A, asked for by B's session");
         $this->assertCount(1, $this->rows($a));
 
         // The scope the open scan has: closed rows are payroll history.
         $closed = $this->scan($a, $this->ago(10), $this->ago(5));
-        $this->assertSame(0, $scans->deleteOpenScanYoungerThan($closed, $now, 60), 'a closed scan');
+        $this->assertSame(0, $del($closed, $now, 60), 'a closed scan');
         $this->assertCount(2, $this->rows($a));
 
         // The age scope, both sides of both lines.
         $edgeUser = $this->user('Del Edge', 15.0);
         $onLine = $this->scan($edgeUser, $this->ago(60), null);
-        $this->assertSame(0, $scans->deleteOpenScanYoungerThan($onLine, $now, 60), 'exactly 60 s is a shift');
+        $this->assertSame(0, $del($onLine, $now, 60), 'exactly 60 s is a shift');
         $old = $this->scan($this->user('Del Old', 15.0), $this->ago(3600), null);
-        $this->assertSame(0, $scans->deleteOpenScanYoungerThan($old, $now, 60), 'an hour old');
+        $this->assertSame(0, $del($old, $now, 60), 'an hour old');
         $future = $this->scan($this->user('Del Future', 15.0), $this->ago(-5), null);
-        $this->assertSame(0, $scans->deleteOpenScanYoungerThan($future, $now, 60), 'checked in after now');
+        $this->assertSame(0, $del($future, $now, 60), 'checked in after now');
         $this->assertSame(1, count($this->rows($edgeUser)));
 
         $justUnder = $this->scan($this->user('Del 59', 15.0), $this->ago(59), null);
-        $this->assertSame(1, $scans->deleteOpenScanYoungerThan($justUnder, $now, 60), '59 s goes');
+        $this->assertSame(1, $del($justUnder, $now, 60), '59 s goes');
         $same = $this->scan($this->user('Del 0', 15.0), $this->ago(0), null);
-        $this->assertSame(1, $scans->deleteOpenScanYoungerThan($same, $now, 60), 'the same second goes');
+        $this->assertSame(1, $del($same, $now, 60), 'the same second goes');
 
         // The window is in absolute instants: a UTC "now" (an offset-less spelling would be read as Athens, two
         // hours off) draws the same lines.
         $utc = new \DateTimeZone('UTC');
         $sixty = $this->scan($this->user('Del UTC 60', 15.0), $this->ago(60), null);
-        $this->assertSame(0, $scans->deleteOpenScanYoungerThan($sixty, $now->setTimezone($utc), 60), '60 s is a shift in any zone');
+        $this->assertSame(0, $del($sixty, $now->setTimezone($utc), 60), '60 s is a shift in any zone');
         $fiftyNine = $this->scan($this->user('Del UTC 59', 15.0), $this->ago(59), null);
-        $this->assertSame(1, $scans->deleteOpenScanYoungerThan($fiftyNine, $now->setTimezone($utc), 60), '59 s goes in any zone');
+        $this->assertSame(1, $del($fiftyNine, $now->setTimezone($utc), 60), '59 s goes in any zone');
 
         // A fraction is floored to its second on BOTH sides, as PHP's whole-second verdict floors it.
         $below = $this->scan($this->user('Del Frac 60', 15.0), $this->ago(60), null);
         $this->em->getConnection()->executeStatement("UPDATE scans SET check_in = check_in + interval '0.5 seconds' WHERE id = ?", [$below->getId()]);
-        $this->assertSame(0, $scans->deleteOpenScanYoungerThan($below, $now, 60), '60.5 s old floors to 60 s: a shift');
+        $this->assertSame(0, $del($below, $now, 60), '60.5 s old floors to 60 s: a shift');
         $above = $this->scan($this->user('Del Frac 0', 15.0), $this->ago(0), null);
         $this->em->getConnection()->executeStatement("UPDATE scans SET check_in = check_in + interval '0.5 seconds' WHERE id = ?", [$above->getId()]);
-        $this->assertSame(1, $scans->deleteOpenScanYoungerThan($above, $now, 60), 'checked in half a second after the whole second of now: still the same second');
+        $this->assertSame(1, $del($above, $now, 60), 'checked in half a second after the whole second of now: still the same second');
 
         // And the young, open, own scan - the one case that deletes - deletes exactly itself.
-        $this->assertSame(1, $scans->deleteOpenScanYoungerThan($fresh($young), $now, 60));
+        $this->assertSame(1, $del($fresh($young), $now, 60));
         $this->assertSame([(int) $closed->getId()], array_map(fn($r) => (int) $r['id'], $this->rows($a)));
     }
 

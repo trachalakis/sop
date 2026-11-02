@@ -60,7 +60,7 @@ const rows = computed(() =>
           :last-shift="h.lastShift.value"
           :elapsed-text="h.elapsedText.value"
           :earned="h.earned.value"
-          :has-rate="h.me.value.hasRate"
+          :has-rate="h.cardHasRate.value"
           :now-ms="h.nowMs.value"
           :busy="h.busy.value"
           @toggle="h.toggle"

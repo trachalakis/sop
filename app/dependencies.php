@@ -163,6 +163,10 @@ return function (ContainerBuilder $containerBuilder) {
             $config->enableNativeLazyObjects(true);
             $config->addCustomDatetimeFunction('DATE', DoctrineExtensions\Query\Postgresql\Date::class);
             
+            // Every connection runs in Athens time, so a stored Athens wall time is the instant it names whatever
+            // the database's own default says (see PinnedSessionZone).
+            $config->setMiddlewares([new Application\Database\PinnedSessionZone()]);
+
             $eventManager = new Doctrine\Common\EventManager();
             $eventManager->addEventListener(
                 [Doctrine\ORM\Events::onFlush], 

@@ -343,7 +343,8 @@ final class HoursApiTest extends DatabaseTestCase
         $this->assertArrayNotHasKey('earnedSoFar', $stale, 'absent, not zero');
         $this->assertSame(1440, $stale['elapsedMinutes']);
         $this->assertSame('2026-11-14T11:59:59+02:00', $stale['checkInAt']);
-        $this->assertSame(['checkInAt', 'elapsedMinutes', 'stale'], array_keys($stale));
+        $this->assertSame(['checkInAt', 'elapsedMinutes', 'stale', 'rate'], array_keys($stale));
+        $this->assertSame(12.0, $stale['rate']);
     }
 
     public function test_the_stale_rule_has_one_owner(): void
@@ -378,6 +379,7 @@ final class HoursApiTest extends DatabaseTestCase
 
         $this->assertSame(149, $open['elapsedMinutes'], 'whole minutes, seconds dropped');
         $this->assertSame(29.8, $open['earnedSoFar']);                          // 149/60 h x 12
+        $this->assertSame(12.0, $open['rate'], "the scan's own snapshot, not the user's 30: the card ticks on it");
         $this->assertSame('2026-11-15T09:30:45+02:00', $open['checkInAt']);
         $this->assertSame('2026-11-15T12:00:00+02:00', $this->payload($user)['serverNow']);
     }
@@ -458,6 +460,7 @@ final class HoursApiTest extends DatabaseTestCase
 
         $this->assertSame(120, $card['elapsedMinutes']);
         $this->assertSame(0.0, $card['earnedSoFar']);
+        $this->assertSame(0.0, $card['rate'], 'a NULL snapshot publishes as 0, never as an error');
     }
 
     // ---------------------------------------------------------------- Task 1's flags, told apart

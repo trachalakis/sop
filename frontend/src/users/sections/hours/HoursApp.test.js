@@ -87,6 +87,39 @@ describe('HoursApp', () => {
     expect(text(noRate, 'rate')).toBe('Δεν έχει οριστεί ωρομίσθιο')
   })
 
+  it('the stale card names the year when the shift is not from this one', () => {
+    // user 5's shape: a shift left open since 30 Sep 2024, seen in Nov 2026 — «30 Σεπ» alone reads as this September
+    const old = open(stalePayload({ openShift: { checkInAt: '2024-09-30T10:00:00+03:00', elapsedMinutes: 1100000, stale: true, rate: 9 } }))
+    expect(text(old, 'pill')).toBe('Ανοιχτή βάρδια από Δευ 30 Σεπ 2024')
+    expect(text(old, 'big')).toBe('Δευ 30 Σεπ 2024')
+    expect(text(old, 'sub')).toBe('Ξεκίνησε Δευ 30 στις 10:00')
+    old.unmount()
+  })
+
+  it('a shift snapshotted at no rate shows the no-rate note, not «0,00 €», even though a rate is set now', () => {
+    // rateNow is 12 and hasRate true (offPayload's me); the running shift itself was started at rate 0
+    const w = open(onPayload({ openShift: { checkInAt: '2026-11-03T20:28:00+02:00', elapsedMinutes: 12, earnedSoFar: 0, stale: false, rate: 0 } }))
+    expect(w.find('[data-testid="earned"]').exists()).toBe(false)
+    expect(card(w).textContent).not.toContain('0,00')
+    expect(text(w, 'no-rate')).toBe('Δεν έχει οριστεί ωρομίσθιο — ενημερώστε τον διαχειριστή')
+  })
+
+  it("the off card's last shift is the last REAL one, not a typo row after it", () => {
+    const w = open(offPayload({
+      detail: {
+        month: '2026-11', minutes: 0, money: 0,
+        days: [
+          { date: '2026-11-03', spans: [
+            span({ in: '2026-11-03T12:00:00+02:00', out: '2026-11-03T15:00:00+02:00', minutes: 180, money: 36 }),
+            span({ in: '2026-11-03T18:00:00+02:00', out: '2026-11-03T17:00:00+02:00', minutes: 0, money: 0, reason: 'inverted' }),
+          ], flagged: true },
+        ],
+      },
+    }))
+    expect(text(w, 'big')).toBe('3ω 00λ')
+    expect(text(w, 'sub')).toBe('Τελευταία βάρδια · Τρί 3 · 12:00 – 15:00')
+  })
+
   it('a stale shift never shows money, even if the payload wrongly carried earnedSoFar', () => {
     const w = open(stalePayload({ openShift: { ...stalePayload().openShift, earnedSoFar: 31.5 } }))
     expect(card(w).textContent).not.toMatch(/€|κερδισμένα|31/)
@@ -158,7 +191,7 @@ describe('HoursApp', () => {
 
   it('the discarded toast shows the under-a-minute copy verbatim', async () => {
     api.post.mockResolvedValue({ ...offPayload(), result: 'discarded' })
-    const w = open(onPayload({ openShift: { checkInAt: '2026-11-03T20:39:50+02:00', elapsedMinutes: 0, earnedSoFar: 0, stale: false } }))
+    const w = open(onPayload({ openShift: { checkInAt: '2026-11-03T20:39:50+02:00', elapsedMinutes: 0, earnedSoFar: 0, stale: false, rate: 9 } }))
 
     await button(w).trigger('click')
     await flushPromises()
@@ -213,7 +246,7 @@ describe('HoursApp', () => {
 
     // Ten hours into a shift: the tiles are the closed shifts' figures, to the cent of the payload — the running
     // shift is in the card and nowhere else — and the note under them says so.
-    const running = open(onPayload({ openShift: { checkInAt: '2026-11-03T10:40:00+02:00', elapsedMinutes: 600, earnedSoFar: 90, stale: false } }))
+    const running = open(onPayload({ openShift: { checkInAt: '2026-11-03T10:40:00+02:00', elapsedMinutes: 600, earnedSoFar: 90, stale: false, rate: 9 } }))
     expect(tiles(running)).toEqual(before)
     expect(text(running, 'month-note')).toBe('Η βάρδια που τρέχει δεν μετράει ακόμη.')
   })

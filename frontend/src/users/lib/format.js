@@ -12,6 +12,8 @@ const clockFmt = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-d
 const dayFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', timeZone: ZONE })
 const dayMonthFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', month: 'short', timeZone: ZONE })
 const dateKeyFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', timeZone: 'UTC' })
+const dayMonthYearFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: ZONE })
+const yearFmt = new Intl.DateTimeFormat(LOCALE, { year: 'numeric', timeZone: ZONE })
 const longDayFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long', timeZone: ZONE })
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -41,6 +43,13 @@ export function dayOfDate(key) {
   return dateKeyFmt.format(new Date(Date.UTC(y, m - 1, d, 12)))
 }
 export const dayMonthOf = (value) => dayMonthFmt.format(at(value))
+/**
+ * «Δευ 30 Σεπ» for an instant in the same Athens year as `reference`, «Δευ 30 Σεπ 2024» for any other: a date a year
+ * or more old must not read as the one this calendar has just had. `reference` is the server's now.
+ */
+export function dayMonthOfNear(value, reference) {
+  return yearFmt.format(at(value)) === yearFmt.format(at(reference)) ? dayMonthFmt.format(at(value)) : dayMonthYearFmt.format(at(value))
+}
 export const longDayOf = (value) => longDayFmt.format(at(value))
 
 /** «Νοέμβριος» for '2026-11'. */

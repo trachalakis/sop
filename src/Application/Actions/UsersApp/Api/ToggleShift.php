@@ -29,14 +29,15 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  *  - one, < 60 s old -> the row is DELETED: a double-tap is not work. Exactly 60 s is a shift.       `discarded`
  *  - one, <= 24 h    -> check-out = now.                                                             `ended`
  *  - one, > 24 h     -> 409 `fields.status = stale`, nothing written: a forgotten shift is the manager's to repair.
- *  - two or more     -> 409 `fields.status = two_open`, nothing written: the corrupt state `findLastUserCheckIn()`
- *                       throws on; a repair is the back office's job, and the employee must not meet a 500.
+ *  - two or more     -> 409 `fields.status = two_open`, nothing written: a corrupt state (the retired
+ *                       clock threw on it); a repair is the back office's job, and the employee must not meet a 500.
  *
  * **One `$now`.** {@see HoursSupport::write()} builds it once, in Athens, after the lock is held; the check-in or
  * check-out is set from it and the very same instant goes to every figure of the answer. A second clock would
  * answer a just-ended shift as a check-out "in the future" - zero minutes, €0 (Task 1's caution). The stored
  * `Datetime` is therefore Athens-built too: the `scans` column is timestamptz and the mapping zone-less, so the
- * driver sends the wall-clock digits and Postgres reads them in the session zone.
+ * driver sends the wall-clock digits and Postgres reads them in the session zone, which
+ * {@see \Application\Database\PinnedSessionZone} pins to Athens on every connection.
  *
  * The stale line is {@see HoursSupport::isStale()} and the double-tap line is {@see HoursSupport::isDoubleTap()};
  * neither number is written here, so the gate and the payload's `openShift.stale` cannot disagree.
@@ -112,7 +113,7 @@ final class ToggleShift
             // The DELETE floors the check-in the way isDoubleTap() does, so a sub-second-old scan discards cleanly.
             // Zero rows is therefore a true race only (an admin edit between our read and here, outside the lock);
             // that is why this branch has no deterministic test.
-            if ($this->scans->deleteOpenScanYoungerThan($scan, $now, HoursSupport::DOUBLE_TAP_SECONDS) !== 1) {
+            if ($this->scans->deleteOpenScanYoungerThan($scan, $userId, $now, HoursSupport::DOUBLE_TAP_SECONDS) !== 1) {
                 throw new HoursRefusal(409, 'conflict', self::MESSAGE_CHANGED, ['status' => 'changed']);
             }
 

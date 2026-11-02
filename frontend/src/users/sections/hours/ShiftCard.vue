@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { t } from '../../lib/i18n.js'
-import { duration, euros, timeOf, dayMonthOf, dayOf } from '../../lib/format.js'
+import { duration, euros, timeOf, dayMonthOfNear, dayOf } from '../../lib/format.js'
 
 // The clock card (design/07-employee-apps/Hours.dc.html). Three looks, one per `state`:
 //   off   — big value is the last shift's length, green Start;
@@ -27,15 +27,18 @@ const isOn = computed(() => props.state === 'on')
 const isStale = computed(() => props.state === 'stale')
 const recordedAt = computed(() => timeOf(props.nowMs))
 
+/** The stale shift's date; with the year when it is not this one, so 30 Sep 2024 cannot pass for last September. */
+const staleDate = computed(() => dayMonthOfNear(props.openShift.checkInAt, props.nowMs))
+
 const pill = computed(() => {
   if (isOn.value) return t('hours.state.on', { time: timeOf(props.openShift.checkInAt) })
-  if (isStale.value) return t('hours.state.stale', { date: dayMonthOf(props.openShift.checkInAt) })
+  if (isStale.value) return t('hours.state.stale', { date: staleDate.value })
   return t('hours.state.off')
 })
 
 const big = computed(() => {
   if (isOn.value) return props.elapsedText
-  if (isStale.value) return dayMonthOf(props.openShift.checkInAt)
+  if (isStale.value) return staleDate.value
   return props.lastShift ? duration(props.lastShift.minutes) : duration(0)
 })
 

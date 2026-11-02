@@ -66,20 +66,24 @@ final class HoursSerializer
 
     /**
      * The running shift. Past the stale line `earnedSoFar` is ABSENT (not zero): the card must not show money
-     * for a shift somebody forgot.
+     * for a shift somebody forgot. `rate` is the rate this scan was snapshotted at (0 when none), published so the
+     * card's ticking money grows at the shift's OWN rate and not at a slope read back off the cent-rounded
+     * `earnedSoFar`, nor at the user's current rate, which may have changed since the shift began.
      */
     public static function openShift(Scan $open, DateTimeInterface $now): array
     {
         $stale = HoursSupport::isStale($open, $now);
         $minutes = intdiv(HoursSupport::elapsedSeconds($open, $now), 60);
+        $rate = self::rateOf($open) ?? 0.0;
 
         $shift = [
             'checkInAt' => HoursSupport::iso($open->getCheckIn()),
             'elapsedMinutes' => $minutes,
             'stale' => $stale,
+            'rate' => $rate,
         ];
         if (!$stale) {
-            $shift['earnedSoFar'] = self::money(($minutes / 60) * (self::rateOf($open) ?? 0.0));
+            $shift['earnedSoFar'] = self::money(($minutes / 60) * $rate);
         }
 
         return $shift;

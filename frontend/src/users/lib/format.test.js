@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { monthName, duration, clock, euros, eurosWhole, timeOf, dayOf, dayOfDate, longDayOf, monthKeyOf, yearOf } from './format.js'
+import { monthName, duration, clock, euros, eurosWhole, timeOf, dayOf, dayOfDate, dayMonthOfNear, longDayOf, monthKeyOf, yearOf } from './format.js'
 
 const plain = (s) => s.replace(/ /g, ' ')
 
@@ -28,6 +28,15 @@ describe('format', () => {
     expect(clock(7805)).toBe('2:10:05')
     expect(plain(euros(19.5))).toBe('19,50 €')
     expect(plain(eurosWhole(1517.25))).toBe('1.517 €')
+  })
+
+  it('adds the year to a date that is not in the reference instant\'s Athens year', () => {
+    const now = '2026-11-03T20:40:05+02:00'
+    expect(dayMonthOfNear('2026-11-02T01:10:00+02:00', now)).toBe('Δευ 2 Νοε')
+    expect(dayMonthOfNear('2024-09-30T10:00:00+03:00', now)).toBe('Δευ 30 Σεπ 2024')
+    // the year is the Athens year: 23:30 UTC on New Year's Eve is already next year there, so it is the SAME year as a January now
+    expect(dayMonthOfNear('2025-12-31T23:30:00Z', '2026-01-05T12:00:00+02:00')).toBe('Πέμ 1 Ιαν')
+    expect(dayMonthOfNear('2025-12-31T21:30:00+02:00', '2026-01-05T12:00:00+02:00')).toBe('Τετ 31 Δεκ 2025')
   })
 
   it('reads the Athens month and year off the server ISO string', () => {

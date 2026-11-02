@@ -197,7 +197,7 @@ describe('MonthView', () => {
     expect(api.get).toHaveBeenCalledTimes(1)
 
     // the toggle answers with the CURRENT month's detail and the shift now open
-    const started = onPayload({ openShift: { checkInAt: '2026-11-03T20:41:00+02:00', elapsedMinutes: 0, earnedSoFar: 0, stale: false } })
+    const started = onPayload({ openShift: { checkInAt: '2026-11-03T20:41:00+02:00', elapsedMinutes: 0, earnedSoFar: 0, stale: false, rate: 9 } })
     answer({ ...started, result: 'started', shift: { in: '2026-11-03T20:41:00+02:00' } })
     await flushPromises()
     expect(api.get).toHaveBeenCalledTimes(2)

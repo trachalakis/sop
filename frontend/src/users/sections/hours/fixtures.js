@@ -41,14 +41,14 @@ export const offPayload = (over = {}) => ({
 /** On shift since 18:30: 130 whole minutes, €19.50 — the shift's OWN rate is 9/h, while rateNow is 12/h. */
 export const onPayload = (over = {}) =>
   offPayload({
-    openShift: { checkInAt: '2026-11-03T18:30:00+02:00', elapsedMinutes: 130, earnedSoFar: 19.5, stale: false },
+    openShift: { checkInAt: '2026-11-03T18:30:00+02:00', elapsedMinutes: 130, earnedSoFar: 19.5, stale: false, rate: 9 },
     ...over,
   })
 
 /** A shift left open since Monday 01:10: past the 24 h line the payload drops `earnedSoFar` altogether. */
 export const stalePayload = (over = {}) =>
   offPayload({
-    openShift: { checkInAt: '2026-11-02T01:10:00+02:00', elapsedMinutes: 2490, stale: true },
+    openShift: { checkInAt: '2026-11-02T01:10:00+02:00', elapsedMinutes: 2490, stale: true, rate: 9 },
     ...over,
   })
 
@@ -56,7 +56,7 @@ export const stalePayload = (over = {}) =>
 export const noRatePayload = (over = {}) =>
   offPayload({
     me: { name: 'Μαρία', rateNow: null, hasRate: false },
-    openShift: { checkInAt: '2026-11-03T20:28:00+02:00', elapsedMinutes: 12, earnedSoFar: 0, stale: false },
+    openShift: { checkInAt: '2026-11-03T20:28:00+02:00', elapsedMinutes: 12, earnedSoFar: 0, stale: false, rate: 0 },
     ...over,
   })
 

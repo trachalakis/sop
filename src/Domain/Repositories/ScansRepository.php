@@ -31,31 +31,6 @@ class ScansRepository extends EntityRepository
         $this->getEntityManager()->flush();
     }
 
-	public function findLastUserCheckIn($user)
-	{
-		$qb = $this->getEntityManager()->createQueryBuilder();
-        $qb->select('s')
-            ->from(Scan::class, 's')
-            ->andWhere(
-                $qb->expr()->andX(
-                    $qb->expr()->isNotNull('s.checkIn'),
-                    $qb->expr()->isNull('s.checkOut'),
-                    $qb->expr()->eq('s.user', ':user')
-                )
-            )
-            ->setParameter(':user', $user);
-
-        $result = $qb->getQuery()->getResult();
-
-       	if (count($result) == 0) {
-       		return null;
-       	} else if (count($result) == 1) {
-       		return $qb->getQuery()->getResult()[0];
-       	} else {
-       		throw new \Exception('Scan table is corrupt');
-       	}
-	}
-
     public function findCheckInsByDate(\Datetime $datetime)
     {
         $qb = $this->getEntityManager()->createQueryBuilder();
@@ -91,8 +66,8 @@ class ScansRepository extends EntityRepository
     }
 
     /**
-     * The user's scans with no check-out, newest check-in first. Normally zero or one; two is the state
-     * findLastUserCheckIn() calls corrupt, and a read endpoint must still be able to describe it.
+     * The user's scans with no check-out, newest check-in first. Normally zero or one; two is a corrupt
+     * state (a repair is the back office's job), and a read endpoint must still be able to describe it.
      *
      * @return Scan[]
      */
@@ -115,14 +90,15 @@ class ScansRepository extends EntityRepository
      * Deletes ONE scan - the only DELETE the employee app performs - and says how many rows went (0 or 1).
      *
      * It removes a double-tap (spec 2026-11-03 §1.2) and nothing else, so the statement itself carries every limit
-     * instead of trusting the caller: this id, this user's, still OPEN, and checked in strictly less than $seconds
-     * before $now but not after it. A caller that mixed up a row, a user or a clock deletes nothing.
+     * instead of trusting the caller: this id, the SESSION user's (`$sessionUserId`, who the request is made by; the
+     * scan's own user is true of every hydrated row and would limit nothing), still OPEN, and checked in strictly
+     * less than $seconds before $now but not after it. A caller that mixed up a row, a user or a clock deletes nothing.
      * The instants go out as offset-carrying timestamps, so the session zone cannot move the window. The stored
      * check-in is floored to the second before it is compared, because PHP's verdict (HoursSupport::isDoubleTap())
      * works in whole seconds: a check-in with a fraction (a raw-SQL writer, the legacy clock) must not be a
      * double-tap to PHP and survive the DELETE.
      */
-    public function deleteOpenScanYoungerThan(Scan $scan, DateTimeInterface $now, int $seconds): int
+    public function deleteOpenScanYoungerThan(Scan $scan, int $sessionUserId, DateTimeInterface $now, int $seconds): int
     {
         $upper = DateTimeImmutable::createFromInterface($now)->setTimestamp($now->getTimestamp());
         $lower = $upper->setTimestamp($upper->getTimestamp() - $seconds);
@@ -136,7 +112,7 @@ class ScansRepository extends EntityRepository
                AND date_trunc(\'second\', check_in) <= CAST(:upper AS timestamptz)',
             [
                 'id' => $scan->getId(),
-                'user' => $scan->getUser()->getId(),
+                'user' => $sessionUserId,
                 'lower' => $lower->format('c'),
                 'upper' => $upper->format('c'),
             ]
