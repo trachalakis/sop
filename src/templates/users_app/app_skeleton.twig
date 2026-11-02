@@ -1,0 +1,16 @@
+{# The employee app's Vue pages: phone-lean, no sidebar and no admin shell. Expects: section, props; pageTitle optional (defaults to the Hours title). #}
+{% set sectionAssets = vite_asset('src/users/sections/' ~ section ~ '/main.js') %}
+<!doctype html>
+<html lang="el">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>{{ pageTitle|default('Οι ώρες μου'|_) }} | {{ siteName }}</title>
+    {% for css in sectionAssets.css %}<link rel="stylesheet" href="{{ css }}">
+    {% endfor %}
+</head>
+<body>
+<main id="users-app" data-props="{{ props|json_encode(constant('JSON_UNESCAPED_UNICODE') b-or constant('JSON_THROW_ON_ERROR'))|e('html') }}"></main>
+<script type="module" src="{{ sectionAssets.js }}"></script>
+</body>
+</html>

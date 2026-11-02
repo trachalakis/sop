@@ -4,18 +4,11 @@
 <div class="row mb-3">
 	<div class="col-6">
         <div class="card text-bg-light mb-3">
-            <div class="card-header"><a class="text-decoration-none" href="/users-app/scans">Ώρες εργασίας</a></div>
+            <div class="card-header"><a class="text-decoration-none" href="/users-app/hours">Ώρες εργασίας</a></div>
             <div class="card-body">
                 <h5 class="card-title">Σήμερα</h5>
                 <p class="card-text">
                 	{{hours}}h {{minutes}}m
-                </p>
-                <p class="card-text">
-                	{% if userIsWorking %}
-                		<button type="button" class="btn btn-danger btn-lg start-stop">Λήξη εργασίας</button>
-                	{% else %}
-                		<button type="button" class="btn btn-success btn-lg start-stop">Έναρξη εργασίας</button>
-                	{% endif %}
                 </p>
             </div>
         </div>
@@ -92,24 +85,4 @@
 		integrity="sha256-pvPw+upLPUjgMXY0G+8O0xUf+/Im1MZjXxxgOcBQBXU="
 		crossorigin="anonymous"
 	></script>
-	<script
-    	src="https://cdnjs.cloudflare.com/ajax/libs/bootbox.js/6.0.0/bootbox.min.js"
-    	integrity="sha512-oVbWSv2O4y1UzvExJMHaHcaib4wsBMS5tEP3/YkMP6GmkwRJAa79Jwsv+Y/w7w2Vb/98/Xhvck10LyJweB8Jsw=="
-    	crossorigin="anonymous"
-    	referrerpolicy="no-referrer"
-    ></script>
-    <script>
-    	$('.start-stop').click(function () {
-	        axios.get('/users-app/clock')
-			.then(function (response) {
-				bootbox.alert(response.data);
-				$('.start-stop').toggleClass('btn-danger');
-				$('.start-stop').toggleClass('btn-success');
-				$('.start-stop').html($('.start-stop').html() == 'Λήξη εργασίας' ? 'Έναρξη εργασίας' : 'Λήξη εργασίας');
-			})
-			.catch(function (error) {
-				bootbox.alert('Something bad happened. Please try again');
-			});
-	    });
-  	</script>
 {% endblock %}

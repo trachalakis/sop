@@ -158,12 +158,12 @@ use Application\Actions\ReservationsApp\CreateReservation;
 use Application\Actions\ReservationsApp\UpdateReservation;
 use Application\Actions\ReservationsApp\AssignReservationTables;
 use Application\Actions\UsersApp\Homepage as UsersAppHomepage;
-use Application\Actions\UsersApp\Scans as UsersAppScans;
+use Application\Actions\UsersApp\Hours as UsersAppHours;
+use Application\Actions\UsersApp\ScansRedirect as UsersAppScansRedirect;
 use Application\Actions\UsersApp\Orders as UsersAppOrders;
 use Application\Actions\UsersApp\CreateOrder as UsersAppCreateOrder;
 use Application\Actions\UsersApp\ViewOrder as UsersAppViewOrder;
 use Application\Actions\UsersApp\UpdatePin as UsersAppUpdatePin;
-use Application\Actions\UsersApp\Clock;
 use Application\Actions\UsersApp\Api\ListHours as ApiListHours;
 use Application\Actions\UsersApp\Api\ToggleShift as ApiToggleShift;
 use Application\Actions\Api\EcrJobs;
@@ -407,12 +407,12 @@ return function (App $app, $container) {
 
     $app->group('/users-app', function (RouteCollectorProxy $group) {
         $group->get('/', UsersAppHomepage::class);
-        $group->get('/scans', UsersAppScans::class);
+        $group->get('/hours', UsersAppHours::class);
+        $group->get('/scans', UsersAppScansRedirect::class);
         $group->get('/orders', UsersAppOrders::class);
         $group->get('/view-order', UsersAppViewOrder::class);
         $group->map(['GET', 'POST'], '/create-order', UsersAppCreateOrder::class);
         $group->map(['GET', 'POST'], '/update-pin', UsersAppUpdatePin::class);
-        $group->get('/clock', Clock::class);
         $group->get('/api/hours', ApiListHours::class);
         $group->post('/api/hours/toggle', ApiToggleShift::class);
     })
