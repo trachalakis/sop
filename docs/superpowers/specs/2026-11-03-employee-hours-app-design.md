@@ -16,7 +16,17 @@ project"; the admin `user_scans` screen is replaced by a future design file, not
   `check_out` before `check_in`. **The entity is corrected to count days** (and an inverted interval counts as
   zero, flagged, never negative); the admin screens and `ScansReportService`, which read the same methods, shift
   accordingly for those broken rows — the honest span until the manager repairs them. This is a code fix, not a
-  migration: no row changes.
+  migration: no row changes. **Amended at Task 1's review (2026-11-03), which measured the money over all 14,166
+  live rows:** normal rows pay identically to the cent; the inverted four drop €132.37; but the over-24 h rows
+  move **+€386,856**, because nine of them are check-out TYPOS (one checks out in 2028 — €197,343.75 for one
+  shift; three run April→December 2025 at ~€41–44k each) that the old hours-only math accidentally paid as their
+  intended shifts. Two consequences: **a check-out in the future counts zero and flags, like an inverted row**
+  (its span is equally unknowable — the review's proposal, accepted), and **§3's deploy precondition is now
+  load-bearing: repair the typo rows before the admin screens show these figures.** Also recorded: the seconds
+  policy stands (the old salary math already dropped seconds per scan — nobody's pay changes; paying to the
+  second would be ≈ €1 per employee per month, the owner's wage decision, not a defect), and 458 rows from 2021
+  carry a NULL rate and have always thrown in `getSalary()` — pre-existing, outside the Hours app's 12-month
+  window, the back-office project's list.
 - **`users.hourly_rate`** is the wage source (`User::getHourlyRate()`); the snapshot at check-in means a raise
   never rewrites history.
 - **The current flow is already a button, not a scanner**: `users_app/homepage.twig:102` binds `.start-stop` →
@@ -142,10 +152,12 @@ payslip" overclaims a payroll integration that does not exist).
 
 `cd frontend && npm ci && npm run build`; `composer install`. **No migrations.** Old cached homepages may still
 call `GET /users-app/clock` until reloaded — it 404s and writes nothing; the next page load gets the new link.
-**Day-one fact for the owner:** one user has an open scan since 2024-09-30 — on deploy their toggle is gated, so
-repair that scan via the legacy back-office page first (or the same morning), or that employee cannot clock in.
-The ~20 multi-day rows will show their corrected (longer) spans on the admin screens the moment the entity fix
-deploys.
+**Day-one facts for the owner, now load-bearing:** (1) one user has an open scan since 2024-09-30 — on deploy
+their toggle is gated, so repair that scan via the legacy back-office page first (or the same morning), or that
+employee cannot clock in. (2) **Repair the nine check-out-typo rows before deploy** (ids in the Task 1 review's
+table: #13393 → 2028, #1280 → 2022, #12489/#12729/#13634 → wrong months, plus four smaller), or the admin screens
+will show ~€383k of typo-money the moment the entity fix is live — the future-dated typos display €0 flagged
+thanks to the future-check-out rule, but past-dated ones show their written spans until repaired.
 
 ## 4. Left to the builder
 
