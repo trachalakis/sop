@@ -17,7 +17,11 @@
  * encoder, `x(n==16?32:n)`), and the printer receives the same, so the preview shows what the paper will show.
  */
 
-/** Largest raster the preview will allocate (RGBA is four bytes a pixel): a 576-dot ticket this tall is 28 metres. */
+/**
+ * Largest raster the preview will allocate (RGBA is four bytes a pixel, so 64 MB): a 576-dot ticket this tall is about
+ * 3.6 m of paper. The exact-length check does not make this redundant: a stored document of a few megabytes has a
+ * matching length and would otherwise allocate hundreds of megabytes of pixels.
+ */
 const MAX_PIXELS = 16 * 1024 * 1024
 
 const IMAGE = /<image\b([^>]*)>([\s\S]*?)<\/image>/i

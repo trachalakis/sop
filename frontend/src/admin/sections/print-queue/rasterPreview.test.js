@@ -69,6 +69,14 @@ describe('decodeEposImage', () => {
   })
 })
 
+describe('decodeEposImage size guard', () => {
+  it('refuses a raster over the pixel cap even when its payload length matches its size', () => {
+    // 8 x 2,100,000 = 16.8M pixels > 16Mi, and 2,100,000 zero bytes are exactly the length that size needs.
+    const body = 'A'.repeat(2_800_000)
+    expect(decodeEposImage(doc('width="8" height="2100000" mode="mono"', body))).toBeNull()
+  })
+})
+
 describe('byteSize', () => {
   it('counts bytes, not characters', () => {
     expect(byteSize('abc')).toBe(3)

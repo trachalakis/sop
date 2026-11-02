@@ -316,6 +316,48 @@ describe('JobDrawer', () => {
       w.unmount()
     })
 
+    it('marks a target that has not been heard from, and leaves it enabled', async () => {
+      open(12)
+      serve({ read: (id) => detail(id) })
+      const w = mountApp(payload({ printers: [printer(1, 'Κουζίνα'), printer(2, 'Μπαρ'), printer(4, 'Pass', 'notSeen'), printer(5, 'Νέος', 'neverSeen'), printer(3, 'Ψητά', 'inactive')] }))
+      await flushPromises()
+      const target = (id) => w.find(`[data-printer="${id}"]`)
+      const dot = (id) => target(id).find('[data-test="move-offline-dot"]')
+
+      expect(dot(4).exists()).toBe(true)
+      expect(dot(4).attributes('title')).toBe('Ο εκτυπωτής δεν απαντά')
+      expect(dot(5).attributes('title')).toBe('Ο εκτυπωτής δεν έχει επικοινωνήσει ποτέ')
+      expect(dot(2).exists()).toBe(false)
+      expect(dot(3).exists()).toBe(false)
+      expect(target(4).attributes('disabled')).toBeUndefined()
+      expect(target(5).attributes('disabled')).toBeUndefined()
+      w.unmount()
+    })
+
+    it('a dead job printer does not put the mark on a healthy target', async () => {
+      open(12)
+      serve({ read: (id) => detail(id) })
+      const w = mountApp(payload({ printers: [printer(1, 'Κουζίνα', 'neverSeen'), printer(2, 'Μπαρ')] }))
+      await flushPromises()
+      expect(w.find('[data-printer="2"] [data-test="move-offline-dot"]').exists()).toBe(false)
+      w.unmount()
+    })
+
+    it('a 422 toasts the sentence in fields.printer, not the generic message, and reads the job again', async () => {
+      open(12)
+      serve({ read: (id) => detail(id) })
+      const w = mountApp(payload({ printers }))
+      await flushPromises()
+      const reads = () => api.get.mock.calls.filter(([u]) => u === '/admin/api/print-jobs/12').length
+      expect(reads()).toBe(1)
+      api.post.mockRejectedValue(new ApiError(422, 'validation', 'Μη έγκυρα στοιχεία', { printer: 'Ο εκτυπωτής είναι ανενεργός' }))
+      await w.find('[data-printer="2"]').trigger('click')
+      await flushPromises()
+      expect(useToast().message.value).toBe('Ο εκτυπωτής είναι ανενεργός')
+      expect(reads()).toBe(2)
+      w.unmount()
+    })
+
     it('moves by printer id and says where it went', async () => {
       open(12)
       let row = detail(12)
@@ -433,6 +475,49 @@ describe('JobDrawer', () => {
 
       await advance(5000)
       expect(reads()).toBe(3)
+      w.unmount()
+    })
+
+    it('a 409 reads the open job again, so a ticket the device just took stops offering Cancel', async () => {
+      open(12)
+      let row = detail(12)
+      serve({ read: () => row })
+      const w = mountApp()
+      await flushPromises()
+      const reads = () => api.get.mock.calls.filter(([u]) => u === '/admin/api/print-jobs/12').length
+      expect(reads()).toBe(1)
+      expect($(w, 'd-cancel').attributes('disabled')).toBeUndefined()
+
+      row = detail(12, { displayStatus: 'printing', isInFlight: true, attempts: 1, lastAttemptedAt: '2026-11-02T21:47:20+02:00' })
+      api.post.mockRejectedValue(new ApiError(409, 'conflict', 'Η εργασία τυπώνεται αυτή τη στιγμή — δοκιμάστε ξανά σε ένα λεπτό', { status: 'printing' }))
+      await $(w, 'd-cancel').trigger('click')
+      await flushPromises()
+      expect(reads()).toBe(2)
+      expect($(w, 'd-status').text()).toBe('Τυπώνεται')
+      expect($(w, 'd-cancel').attributes('disabled')).toBeDefined()
+      w.unmount()
+    })
+
+    it('while the list is paused the drawer still reads the newest printers and clock, and the list stays frozen', async () => {
+      open(12)
+      // Frozen on screen: Κουζίνα not heard from, serverNow 21:47:30. Newest answer: it is back, serverNow 21:57:30.
+      const later = '2026-11-02T21:57:30+02:00'
+      serve({
+        list: payload({ jobs: [job(12)], serverNow: later, printers: [printer(1, 'Κουζίνα', 'seen', { lastSeenAt: '2026-11-02T21:56:30+02:00' })] }),
+        read: (id) => detail(id, { status: 'completed', displayStatus: 'completed', attempts: 1, lastAttemptedAt: '2026-11-02T21:50:00+02:00' }),
+      })
+      const w = mountApp(payload({ jobs: [job(12)], printers: [printer(1, 'Κουζίνα', 'notSeen', { lastSeenAt: '2026-11-02T21:33:30+02:00' })] }))
+      await flushPromises()
+      await $(w, 'toggle-pause').trigger('click')
+      expect($(w, 'd-health').text()).toBe('Ο εκτυπωτής δεν απαντά · τελευταία επικοινωνία πριν από 14 λεπτά')
+
+      await advance(5000)
+      expect($(w, 'd-status').text()).toBe('Εκτυπώθηκε')
+      expect($(w, 'd-health').text()).toBe('Ο εκτυπωτής απαντά · τελευταία επικοινωνία πριν από 1 λεπτό')
+      expect($(w, 'd-created').text()).toBe('Σήμερα 21:45 · πριν από 12 λεπτά')
+      expect($(w, 'd-offline-dot').exists()).toBe(false)
+      // The list underneath did not move: its row still shows the frozen offline dot.
+      expect(w.find('[data-job="12"] [data-test="offline-dot"]').exists()).toBe(true)
       w.unmount()
     })
 

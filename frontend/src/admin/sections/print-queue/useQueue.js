@@ -73,6 +73,13 @@ export function useQueue(props) {
   const counts = computed(() => applied.value.counts)
   const printers = computed(() => applied.value.printers)
   const serverNow = computed(() => applied.value.serverNow)
+  /**
+   * What the DRAWER reads for printers and `serverNow`: the newest answer received, not the newest applied. Pause freezes
+   * the LIST, but the open job is re-read live, and a live job beside frozen printer health and a frozen clock says
+   * «Εκτυπώθηκε» above «δεν απαντά». Both are valid whatever the chip, so no chip check is needed.
+   */
+  const freshPrinters = computed(() => (fetched.value ? fetched.value.printers || [] : applied.value.printers))
+  const freshNow = computed(() => (fetched.value ? fetched.value.serverNow || null : applied.value.serverNow))
 
   /**
    * Ids in the newest held-back answer that the frozen list does not show. Counted from the FETCHED answer against the
@@ -227,10 +234,12 @@ export function useQueue(props) {
 
       return { ok: true, answer }
     } catch (e) {
-      const message = refusalMessage(e)
+      // A 422 puts its real sentence in `fields.printer` and a generic one in the message (`QueueRefusal::invalid()`).
+      const field = e && e.fields && typeof e.fields.printer === 'string' ? e.fields.printer : ''
+      const message = field || refusalMessage(e)
       if (!(e && e.status === 401)) show(message)
-      // A refusal means the screen disagreed with the server about this job.
-      if (e && e.status === 409) {
+      // A refusal means the screen disagreed with the server about this job (a 409 on its state, a 422 on its target).
+      if (e && (e.status === 409 || e.status === 422)) {
         tick()
         loadDetail()
       }
@@ -291,6 +300,8 @@ export function useQueue(props) {
     counts,
     printers,
     serverNow,
+    freshPrinters,
+    freshNow,
     paused,
     pausedAt,
     arrivals,

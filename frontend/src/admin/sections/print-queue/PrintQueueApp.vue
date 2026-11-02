@@ -22,7 +22,7 @@ const props = defineProps({
 })
 
 const q = useQueue(props)
-const { chip, jobs, counts, printers, serverNow, paused, pausedAt, arrivals, failing, busy, clearing, selectedId, detail, detailFailed } = q
+const { chip, jobs, counts, printers, serverNow, paused, pausedAt, arrivals, failing, busy, clearing, selectedId, detail, detailFailed, freshPrinters, freshNow } = q
 
 const printerByName = computed(() => new Map(printers.value.map((p) => [p.name, p])))
 
@@ -138,8 +138,8 @@ const emptyKey = computed(() => (chip.value === 'pending' ? 'pending' : 'other')
     :job-id="selectedId"
     :job="detail"
     :failed="detailFailed"
-    :printers="printers"
-    :server-now="serverNow"
+    :printers="freshPrinters"
+    :server-now="freshNow"
     :busy="busy"
     @close="q.select(null)"
     @retry="q.retry"

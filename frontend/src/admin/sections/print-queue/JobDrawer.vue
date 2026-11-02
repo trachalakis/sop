@@ -13,11 +13,13 @@ import { decodeEposImage, byteSize, drawRaster } from './rasterPreview.js'
  *
  *  - **Actions follow `displayStatus`**, not the stored `status`. A job in flight is stored `pending`; keyed to that, the
  *    drawer would offer a live Cancel for a ticket the device may be printing this second. In flight there is a disabled
- *    Cancel and a visible reason, and no Move.
+ *    Cancel, every Move target disabled, and the reason shown once beside the buttons and on each as its title.
  *  - **The server is the authority.** The drawer pre-disables only what the payload PROVES: the job's own printer is not
- *    offered, a parked printer is greyed, a job in flight offers nothing, and a failed job that is not retryable (too old
- *    for the queue to hand out) is offered no destination, since Move refuses it exactly as Retry does. Everything else is
- *    sent, and a refusal is toasted in the server's own sentence.
+ *    offered, a parked printer is greyed, a job in flight can be moved nowhere, and a failed job that is not retryable (too
+ *    old for the queue to hand out) is offered no destination, since Move refuses it exactly as Retry does. Everything
+ *    else is sent. A printer that has not been heard from is MARKED, not disabled: health feeds display only (it never
+ *    gates a write), and a printer that has never polled may simply predate the liveness deploy. A refusal is toasted in
+ *    the server's own sentence (`useQueue` reads `fields.printer` of a 422, whose top-level message is generic).
  *  - **Print again disables while its request is out.** A second click is a second kitchen ticket.
  */
 const props = defineProps({
@@ -77,6 +79,8 @@ const canPrintAgain = computed(() => ['completed', 'cancelled'].includes(st.valu
 const movable = computed(() => ['pending', 'printing', 'failed'].includes(st.value))
 const strandedFailure = computed(() => st.value === 'failed' && !props.job.isRetryable)
 const others = computed(() => (props.job ? props.printers.filter((p) => p.name !== props.job.printer) : []))
+
+const offlineTarget = (p) => OFFLINE.has(p.health)
 
 function reasonFor(p) {
   if (inFlight.value) return t('printQueue.action.cancelInFlight')
@@ -153,7 +157,9 @@ function reasonFor(p) {
             :disabled="busy || inFlight || !p.isActive"
             :title="reasonFor(p)"
             @click="emit('move', job, p)"
-          >{{ p.name }}<span v-if="!p.isActive" class="bo-pq-row__parked">{{ t('printQueue.printer.inactive') }}</span></button>
+          >
+            <span v-if="offlineTarget(p)" class="bo-pq-dot bo-pq-dot--red" data-test="move-offline-dot" role="img" :title="t(`printQueue.printer.${p.health}`)" :aria-label="t(`printQueue.printer.${p.health}`)" />{{ p.name }}<span v-if="!p.isActive" class="bo-pq-row__parked">{{ t('printQueue.printer.inactive') }}</span>
+          </button>
         </div>
       </section>
     </template>

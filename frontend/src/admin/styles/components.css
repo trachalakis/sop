@@ -898,7 +898,8 @@
 .bo-pq-d-section { display: flex; flex-direction: column; gap: 8px; }
 .bo-pq-d-h { margin: 0; font-size: 13px; font-weight: 700; }
 .bo-pq-d-ticket { padding: 14px; background: var(--bo-bg); border-radius: 12px; display: flex; justify-content: center; overflow: hidden; }
-.bo-pq-d-canvas { display: block; max-width: 100%; height: auto; background: #FFFFFF; box-shadow: 0 1px 3px rgba(23, 25, 28, 0.18); }
+/* pixelated: at 412 CSS px the 576-dot raster is downscaled, and smoothing would blur every thin stroke. */
+.bo-pq-d-canvas { image-rendering: pixelated; display: block; max-width: 100%; height: auto; background: #FFFFFF; box-shadow: 0 1px 3px rgba(23, 25, 28, 0.18); }
 .bo-pq-d-nopreview { padding: 14px; background: var(--bo-bg); border-radius: 12px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--bo-ink-3); }
 .bo-pq-d-log { display: flex; gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--bo-divider); font-size: 13px; }
 .bo-pq-d-log__at { flex: none; min-width: 78px; font-size: 12px; color: var(--bo-ink-3); }
