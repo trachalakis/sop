@@ -18,8 +18,14 @@ use Application\Actions\Admin\Api\Languages\DeleteLanguage as ApiDeleteLanguage;
 use Application\Actions\Admin\Api\Languages\ListLanguages as ApiListLanguages;
 use Application\Actions\Admin\Api\Languages\SetDefaultLanguage as ApiSetDefaultLanguage;
 use Application\Actions\Admin\Api\Languages\UpdateLanguage as ApiUpdateLanguage;
+use Application\Actions\Admin\Api\PrintQueue\CancelJob as ApiCancelPrintJob;
+use Application\Actions\Admin\Api\PrintQueue\ClearPrinted as ApiClearPrintedJobs;
 use Application\Actions\Admin\Api\PrintQueue\GetJob as ApiGetPrintJob;
 use Application\Actions\Admin\Api\PrintQueue\ListJobs as ApiListPrintJobs;
+use Application\Actions\Admin\Api\PrintQueue\MoveJob as ApiMovePrintJob;
+use Application\Actions\Admin\Api\PrintQueue\PrintAgain as ApiPrintJobAgain;
+use Application\Actions\Admin\Api\PrintQueue\RetryAllFailed as ApiRetryAllFailedPrintJobs;
+use Application\Actions\Admin\Api\PrintQueue\RetryJob as ApiRetryPrintJob;
 use Application\Actions\Admin\Api\Printers\CreatePrinter as ApiCreatePrinter;
 use Application\Actions\Admin\Api\Printers\DeletePrinter as ApiDeletePrinter;
 use Application\Actions\Admin\Api\Printers\DiscardJobs as ApiDiscardPrinterJobs;
@@ -255,6 +261,12 @@ return function (App $app, $container) {
         // (`retry-all`, `clear-printed`) before any `{id}` route a parameter could swallow.
         $group->get('/api/print-jobs', ApiListPrintJobs::class);
         $group->get('/api/print-jobs/{id:[0-9]+}', ApiGetPrintJob::class);
+        $group->post('/api/print-jobs/retry-all', ApiRetryAllFailedPrintJobs::class);
+        $group->post('/api/print-jobs/clear-printed', ApiClearPrintedJobs::class);
+        $group->post('/api/print-jobs/{id:[0-9]+}/retry', ApiRetryPrintJob::class);
+        $group->post('/api/print-jobs/{id:[0-9]+}/cancel', ApiCancelPrintJob::class);
+        $group->post('/api/print-jobs/{id:[0-9]+}/move', ApiMovePrintJob::class);
+        $group->post('/api/print-jobs/{id:[0-9]+}/print-again', ApiPrintJobAgain::class);
 
         // JSON API — Staff
         $group->get('/api/staff', ApiListStaff::class);

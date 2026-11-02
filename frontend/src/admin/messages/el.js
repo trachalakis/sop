@@ -810,11 +810,12 @@ export default {
       link: 'Δείτε την ουρά',
       requeued: { one: '{n} εκτύπωση ξαναμπήκε στην ουρά', other: '{n} εκτυπώσεις ξαναμπήκαν στην ουρά' },
       requeuedNone: 'Καμία εκτύπωση δεν ήταν αρκετά πρόσφατη για να ξαναμπεί στην ουρά.',
-      // Discard DELETES the rows and a job's content exists nowhere else, so the dialog names the count.
+      // Discard CANCELS the rows: they leave the queue but are kept (as cancelled) for a few days, so the dialog says
+      // removed-from-the-queue and names the count, and never "deleted".
       confirmDiscard: {
-        title: { one: 'Να διαγραφεί 1 αποτυχημένη εκτύπωση;', other: 'Να διαγραφούν {n} αποτυχημένες εκτυπώσεις;' },
-        hint: 'Διαγράφονται οριστικά· το περιεχόμενό τους δεν υπάρχει πουθενά αλλού.',
-        yes: 'Ναι, διαγραφή',
+        title: { one: 'Να αφαιρεθεί 1 αποτυχημένη εκτύπωση από την ουρά;', other: 'Να αφαιρεθούν {n} αποτυχημένες εκτυπώσεις από την ουρά;' },
+        hint: 'Ακυρώνονται και δεν θα ξαναδοκιμαστούν· θα τις βρείτε για λίγες ημέρες στις Εκτυπώσεις, ως ακυρωμένες.',
+        yes: 'Ναι, αφαίρεση',
       },
       discarded: { one: '{n} εκτύπωση απορρίφθηκε', other: '{n} εκτυπώσεις απορρίφθηκαν' },
       discardedNone: 'Δεν υπήρχε καμία εκτύπωση για απόρριψη.',

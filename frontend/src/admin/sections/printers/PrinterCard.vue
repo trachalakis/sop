@@ -34,8 +34,9 @@ const ROUTES_SHOWN = 4
 
 const notice = ref(null)
 /**
- * Discard deletes print jobs, and `DiscardJobs`'s own docblock says a job's content exists nowhere else. Every other
- * destructive action on this page asks first — Remove printer, apply-all, the matrix sweep — and on this install
+ * Discard CANCELS print jobs: they leave the queue for good (they are kept a few days, as cancelled, on the queue page).
+ * Every other destructive action
+ * on this page asks first — Remove printer, apply-all, the matrix sweep — and on this install
  * `retryable` is 0 on every printer, so Discard is the ONLY queue button a card draws: there is no Try again beside
  * it to mis-click away from.
  */

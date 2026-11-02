@@ -200,19 +200,30 @@ class PrintJob
     }
 
     /**
-     * Whether Try again can work on this job: it has failed, and it is young enough for the queue to hand it out.
-     * `nextFor()` refuses a job created more than PrinterHealth::STRANDED_AFTER_SECONDS ago and `strandedFor()` re-fails
-     * it on the next poll, so re-queueing an older one either does nothing or, if nothing polls, leaves it pending for
-     * ever. The bound is `nextFor()`'s own, `createdAt >= now - STRANDED_AFTER_SECONDS`.
+     * Whether Try again can work on this job: it has failed, and it is young enough for the queue to hand it out
+     * (`isYoungEnoughToQueue()`). Re-queueing an older one either does nothing or, if nothing polls, leaves it pending
+     * for ever, because `nextFor()` refuses it and `strandedFor()` re-fails it on the next poll.
      *
      * The status is compared as its VALUE: `getStatus()` returns a string, and a string never equals an enum case, so
      * comparing against `PrintJobStatus::failed` itself would be false for every job and show up only as a missing button.
-     * A row with no `created_at` (the column is nullable) is not retryable, since its age cannot be shown to be in bounds.
      */
     public function isRetryable(DateTimeImmutable $now): bool
     {
-        return $this->getStatus() === PrintJobStatus::failed->value
-            && $this->hasCreatedAt()
+        return $this->getStatus() === PrintJobStatus::failed->value && $this->isYoungEnoughToQueue($now);
+    }
+
+    /**
+     * Whether the queue would still hand this job to a device, as far as its AGE goes: it was created no more than
+     * PrinterHealth::STRANDED_AFTER_SECONDS ago. `nextFor()` refuses an older job and `strandedFor()` fails it on the
+     * next poll, so anything that puts a job (back) in the queue - Retry, and Move onto another printer - must ask this
+     * first, or it launders a five-month-old bill onto a healthy printer. The bound is `nextFor()`'s own,
+     * `createdAt >= now - STRANDED_AFTER_SECONDS`, and it ignores the status: the caller brings that rule.
+     *
+     * A row with no `created_at` (the column is nullable) is not young enough, since its age cannot be shown to be in bounds.
+     */
+    public function isYoungEnoughToQueue(DateTimeImmutable $now): bool
+    {
+        return $this->hasCreatedAt()
             && $this->createdAt >= $now->modify('-' . PrinterHealth::STRANDED_AFTER_SECONDS . ' seconds');
     }
 

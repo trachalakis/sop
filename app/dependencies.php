@@ -82,6 +82,8 @@ use Application\Services\Translator;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManager;
+use Application\Actions\Admin\Api\PrintQueue\ListJobs;
+use Application\Actions\Admin\Api\PrintQueue\QueueSupport;
 use Domain\Services\PrintJobCreator;
 use Domain\Services\PrintJobRetention;
 use Doctrine\ORM\ORMSetup;
@@ -327,6 +329,16 @@ return function (ContainerBuilder $containerBuilder) {
             return new PrintJobCreator(
                 $c->get(EntityManager::class),
                 $c->get(PrintJobRetention::class),
+                // Read lazily: the session user is only known once the request is being handled.
+                fn() => $c->get('SessionUser')
+            );
+        },
+        QueueSupport::class => function (ContainerInterface $c) {
+            return new QueueSupport(
+                $c->get(PrintJobsRepository::class),
+                $c->get(EntityManager::class),
+                $c->get(PrintJobRetention::class),
+                $c->get(ListJobs::class),
                 // Read lazily: the session user is only known once the request is being handled.
                 fn() => $c->get('SessionUser')
             );

@@ -256,9 +256,9 @@ describe('PrintersApp', () => {
     })
 
     await w.find('.bo-printer [data-test="discard"]').trigger('click')
-    // Through the confirmation, which names the 37: Discard deletes them and nothing else holds their content.
+    // Through the confirmation, which names the 37: Discard takes them out of the queue for good, so it asks first.
     expect(api.post).not.toHaveBeenCalled()
-    expect(w.find('[data-test="confirm-discard"]').text()).toContain('Να διαγραφούν 37 αποτυχημένες εκτυπώσεις;')
+    expect(w.find('[data-test="confirm-discard"]').text()).toContain('Να αφαιρεθούν 37 αποτυχημένες εκτυπώσεις από την ουρά;')
     await w.find('[data-test="confirm-discard"] .bo-btn--danger').trigger('click')
     await flushPromises()
 

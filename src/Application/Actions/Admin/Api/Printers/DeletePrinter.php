@@ -22,7 +22,7 @@ use Throwable;
  * queue first, and that is the only way through: the guard is on the `pending`/`failed` counts, which deactivating
  * does not change, so the message must not offer it as a second remedy. Parking the printer instead of deleting it
  * is the point of the Active flag, and a parked printer keeps its history -- but that is a different decision, not a
- * step towards this one. Completed jobs do not hold it: a completed job is a record of something that already printed.
+ * step towards this one. Completed jobs do not hold it: a completed job is a record of something that already printed. Nor do cancelled ones (the Discard button cancels, and the queue page's Cancel does): a cancelled job is neither `pending` nor `failed`, so the counts this guard reads already exclude it, and retention removes it after seven days.
  *
  * **When it does proceed it clears `menu_items_printers` in the same transaction**, because there is no foreign key
  * to do it either. A routing row that outlived its printer is invisible and permanent: nothing else would ever

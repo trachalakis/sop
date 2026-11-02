@@ -115,7 +115,7 @@ final class PrinterTestPageTest extends ApiTestCase
     private function row(int $id): array|false
     {
         return $this->em->getConnection()->fetchAssociative(
-            'SELECT id, created_at, printer, status, xml, attempts, last_attempted_at, error, failed_at
+            'SELECT id, created_at, printer, status, xml, attempts, last_attempted_at, error, failed_at, cancelled_at, cancelled_by
                FROM print_jobs WHERE id = ?',
             [$id]
         );
@@ -460,7 +460,7 @@ final class PrinterTestPageTest extends ApiTestCase
 
     // ---------------------------------------------------------------- Discard
 
-    public function test_discard_deletes_only_the_stranded_failures(): void
+    public function test_discard_cancels_only_the_stranded_failures_and_keeps_the_rows(): void
     {
         $printer = $this->printer();
         $fresh = $this->job($printer->getName(), PrintJobStatus::failed, '-47 hours');
@@ -470,13 +470,40 @@ final class PrinterTestPageTest extends ApiTestCase
         ];
         $freshBefore = $this->row($fresh->getId());
         $strandedIds = array_map(fn ($j) => $j->getId(), $stranded);
+        $strandedBefore = array_map(fn ($id) => $this->row($id), $strandedIds);
+        $user = StaffEntitiesTest::makeUser($this->em, 'Discard Person', 'discard-' . bin2hex(random_bytes(4)) . '@example.test');
+        $_SESSION['user'] = $user;
 
-        [$status, $body] = $this->discard($printer);
+        // A container of its own: PHP-DI caches 'SessionUser' once resolved, and the shared one may hold nobody.
+        $builder = new \DI\ContainerBuilder();
+        (require __DIR__ . '/../../app/settings.php')($builder);
+        (require __DIR__ . '/../../app/dependencies.php')($builder);
+        $ownContainer = $builder->build();
+        $ownContainer->set(\Doctrine\ORM\EntityManager::class, $this->em);
+        $response = (new DiscardJobs(
+            $ownContainer->get(\Application\Actions\Admin\Api\Printers\PrinterApiSupport::class),
+            $ownContainer->get(\Application\Actions\Admin\Api\Printers\ListPrinters::class),
+            $ownContainer->get(\Application\Actions\Admin\Api\PrintQueue\QueueSupport::class)
+        ))(
+            (new \Slim\Psr7\Factory\ServerRequestFactory())->createServerRequest('POST', '/admin/api/printers/' . $printer->getId()),
+            new \Slim\Psr7\Response(),
+            ['id' => (string) $printer->getId()]
+        );
+        $status = $response->getStatusCode();
+        $body = $this->json($response);
 
         $this->assertSame(200, $status);
         $this->assertSame(2, $body['discarded']);
-        foreach ($strandedIds as $id) {
-            $this->assertFalse($this->row($id), 'a stranded failure is gone');
+        foreach ($strandedIds as $i => $id) {
+            // Discard is a cancel under the hood: the row SURVIVES, with its evidence, and says who and when.
+            $after = $this->row($id);
+            $this->assertNotFalse($after, 'a stranded failure is no longer deleted');
+            $this->assertSame('cancelled', $after['status']);
+            $this->assertNotNull($after['cancelled_at']);
+            $this->assertSame('Discard Person', $after['cancelled_by']);
+            foreach (['xml', 'error', 'attempts', 'printer', 'created_at', 'last_attempted_at', 'failed_at'] as $kept) {
+                $this->assertSame($strandedBefore[$i][$kept], $after[$kept], "$kept is the evidence and is kept");
+            }
         }
         $this->assertSame($freshBefore, $this->row($fresh->getId()), 'a failure Try again can still recover survives');
         $this->assertSame(['pending' => 0, 'failed' => 1, 'retryable' => 1], $body['queued']);
@@ -516,7 +543,7 @@ final class PrinterTestPageTest extends ApiTestCase
         [, $body] = $this->discard($printer);
 
         $this->assertSame(1, $body['discarded']);
-        $this->assertFalse($this->row($mine));
+        $this->assertSame('cancelled', $this->row($mine)['status']);
         $this->assertSame($before, array_map(fn ($j) => $this->row($j->getId()), $theirs));
     }
 
@@ -534,11 +561,15 @@ final class PrinterTestPageTest extends ApiTestCase
         [, $body] = $this->discard($printer);
 
         $this->assertSame(5, $body['discarded']);
-        $this->assertSame(0, $this->jobsNamed($printer->getName()));
+        // The rows are still there - cancelled - and the Printers page's figures drop to zero because of the status.
+        $this->assertSame(5, $this->jobsNamed($printer->getName()));
+        $this->assertSame(5, $this->jobsNamed($printer->getName(), 'cancelled'));
         $this->assertSame(['pending' => 0, 'failed' => 0, 'retryable' => 0], $body['queued']);
+        $listed = array_values(array_filter($body['printers'], fn ($p) => $p['id'] === $printer->getId()))[0];
+        $this->assertSame(['pending' => 0, 'failed' => 0, 'retryable' => 0], $listed['queued'], 'the list the page redraws from agrees');
     }
 
-    public function test_discard_deletes_a_failure_whose_age_is_unknown(): void
+    public function test_discard_cancels_a_failure_whose_age_is_unknown(): void
     {
         $printer = $this->printer();
         $job = $this->job($printer->getName(), PrintJobStatus::failed, '-1 hour');
@@ -549,7 +580,7 @@ final class PrinterTestPageTest extends ApiTestCase
 
         // isRetryable() refuses a job whose age cannot be shown to be in bounds, and Discard is its complement.
         $this->assertSame(1, $body['discarded']);
-        $this->assertFalse($this->row($job->getId()));
+        $this->assertSame('cancelled', $this->row($job->getId())['status']);
     }
 
     public function test_discard_with_nothing_to_discard_says_zero_and_clears_nothing(): void
@@ -590,7 +621,7 @@ final class PrinterTestPageTest extends ApiTestCase
                 $this->assertSame('pending', $this->row($id)['status'], "$label: the young failures went back in the queue");
             }
             foreach ($old as $id) {
-                $this->assertFalse($this->row($id), "$label: the old ones are gone");
+                $this->assertSame('cancelled', $this->row($id)['status'], "$label: the old ones are cancelled, not deleted");
             }
             $this->assertSame(0, $this->jobsNamed($printer->getName(), 'failed'), "$label: no failure is left over");
         }
