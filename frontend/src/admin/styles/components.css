@@ -884,3 +884,29 @@
   .bo-pq-row__actions { justify-content: flex-start; }
   .bo-pq-live { margin-left: 0; }
 }
+
+/* The print queue's job drawer (spec 2026-11-02-print-queue-page 1.8). */
+.bo-pq-d-grid { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 12px; margin: 0; font-size: 14px; align-items: start; }
+.bo-pq-d-grid dt { color: var(--bo-ink-3); padding-top: 2px; }
+.bo-pq-d-grid dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.bo-pq-d-printer { display: flex; flex-direction: column; gap: 2px; }
+.bo-pq-d-printer__line { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.bo-pq-d-sub { margin: 0; font-size: 12px; color: var(--bo-muted); }
+.bo-pq-d-sub.is-offline { color: var(--bo-red-ink); }
+.bo-pq-d-note { margin: 0; font-size: 14px; color: var(--bo-ink-3); }
+.bo-pq-d-error { padding: 12px 14px; border-radius: 12px; background: var(--bo-red-bg); color: var(--bo-red-text); font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
+.bo-pq-d-section { display: flex; flex-direction: column; gap: 8px; }
+.bo-pq-d-h { margin: 0; font-size: 13px; font-weight: 700; }
+.bo-pq-d-ticket { padding: 14px; background: var(--bo-bg); border-radius: 12px; display: flex; justify-content: center; overflow: hidden; }
+.bo-pq-d-canvas { display: block; max-width: 100%; height: auto; background: #FFFFFF; box-shadow: 0 1px 3px rgba(23, 25, 28, 0.18); }
+.bo-pq-d-nopreview { padding: 14px; background: var(--bo-bg); border-radius: 12px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--bo-ink-3); }
+.bo-pq-d-log { display: flex; gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--bo-divider); font-size: 13px; }
+.bo-pq-d-log__at { flex: none; min-width: 78px; font-size: 12px; color: var(--bo-ink-3); }
+.bo-pq-d-log__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.bo-pq-d-log.is-bad .bo-pq-d-log__text { color: var(--bo-red-ink); }
+.bo-pq-d-log.is-muted .bo-pq-d-log__text { color: var(--bo-ink-3); }
+.bo-pq-d-log.is-good .bo-pq-d-log__text { color: var(--bo-accent-dark); }
+.bo-pq-d-targets { display: flex; gap: 6px; flex-wrap: wrap; }
+.bo-pq-target { min-height: 40px; padding: 0 13px; border-radius: 20px; border: 1.5px solid var(--bo-input-border); background: var(--bo-surface); color: var(--bo-ink); font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 7px; }
+.bo-pq-target:disabled { color: var(--bo-muted); }
+.bo-pq-d-close { margin-left: auto; }

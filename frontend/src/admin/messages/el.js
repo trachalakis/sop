@@ -897,8 +897,6 @@ export default {
     col: { job: 'Εργασία', printer: 'Εκτυπωτής', status: 'Κατάσταση', created: 'Δημιουργία' },
     rowsCount: { one: '{n} εργασία', other: '{n} εργασίες' },
     row: {
-      // A job with no title (every job from before titles existed, and a stale client's): the printer and the id.
-      untitled: '{printer} · #{id}',
       failedAgo: 'απέτυχε {when}',
     },
     printer: {
@@ -961,6 +959,45 @@ export default {
       skipped: { one: '{n} δεν μπορεί (παλιά — ακυρώστε την)', other: '{n} δεν μπορούν (παλιές — ακυρώστε τις)' },
       cleared: { one: 'Διαγράφηκε {n} εκτυπωμένη εργασία', other: 'Διαγράφηκαν {n} εκτυπωμένες εργασίες' },
       clearedNone: 'Δεν υπήρχε τίποτα για διαγραφή',
+      moved: 'Η εργασία #{id} στάλθηκε στον εκτυπωτή «{printer}»',
+      // `id` is the NEW row's: a reprint is a new job, and this is the only place the owner is told its number.
+      printedAgain: 'Η εργασία #{from} στάλθηκε για εκτύπωση ξανά ως #{id}',
+    },
+    // The job drawer (spec 1.8). The design's English is placeholder; this is the copy.
+    drawer: {
+      loading: 'Φόρτωση…',
+      loadFailed: 'Δεν ήταν δυνατή η φόρτωση της εργασίας.',
+      field: { status: 'Κατάσταση', printer: 'Εκτυπωτής', created: 'Δημιουργία', sentBy: 'Στάλθηκε από', attempts: 'Προσπάθειες' },
+      noAttempts: 'Καμία προσπάθεια ακόμη',
+      attempts: { one: '{n} προσπάθεια', other: '{n} προσπάθειες' },
+      health: { seen: 'Ο εκτυπωτής απαντά' },
+      lastSeen: 'τελευταία επικοινωνία {when}',
+      preview: {
+        ahead: 'Τι θα τυπωθεί',
+        done: 'Το εισιτήριο',
+        label: 'Προεπισκόπηση εισιτηρίου',
+        none: 'Δεν υπάρχει προεπισκόπηση',
+        size: 'Αποθηκευμένο μέγεθος: {n} bytes',
+      },
+      history: {
+        title: 'Ιστορικό',
+        created: 'Δημιουργήθηκε από {by}',
+        createdAnon: 'Δημιουργήθηκε',
+        attempt: 'Τελευταία προσπάθεια · {n} συνολικά',
+        failed: 'Απέτυχε',
+        failedWith: 'Απέτυχε · {error}',
+        cancelled: 'Ακυρώθηκε από {by}',
+        cancelledAnon: 'Ακυρώθηκε',
+        printedAnyway: 'Η συσκευή την τύπωσε παρά την ακύρωση',
+        note: 'Καταγράφεται μόνο η ώρα της τελευταίας προσπάθειας.',
+      },
+      move: {
+        title: 'Αποστολή σε άλλον εκτυπωτή',
+        none: 'Δεν υπάρχει άλλος εκτυπωτής.',
+        stranded: 'Η εργασία είναι πολύ παλιά για να ξανασταλεί — ακυρώστε την.',
+        inactive: 'Ο εκτυπωτής είναι ανενεργός — ενεργοποιήστε τον στους Εκτυπωτές.',
+      },
+      printAgain: 'Εκτύπωση ξανά',
     },
   },
 }

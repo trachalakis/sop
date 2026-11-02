@@ -10,7 +10,10 @@ import {
   cancelJob,
   clearPrinted,
   clock,
+  getJob,
   listJobs,
+  moveJob,
+  printJobAgain,
   retryAllFailed,
   retryJob,
 } from './queue.js'
@@ -119,7 +122,10 @@ export function useQueue(props) {
 
   function start() {
     stop()
-    timer = setInterval(() => tick(), POLL_MS)
+    timer = setInterval(() => {
+      tick()
+      loadDetail()
+    }, POLL_MS)
   }
 
   function stop() {
@@ -157,6 +163,49 @@ export function useQueue(props) {
   const select = (id) => { jobParam.value = id === null ? null : String(id) }
   const selectedId = computed(() => (jobParam.value && /^\d+$/.test(jobParam.value) ? Number(jobParam.value) : null))
 
+  /**
+   * The open job, read on its own (`GET /admin/api/print-jobs/{id}`): the list rows carry no xml, and the detail answers
+   * for ANY id, so a pasted `?job=` link opens a job no chip lists. It is re-read on every poll tick and after every
+   * write, because the troubleshooting moment is watching *Τυπώνεται* become *Εκτυπώθηκε* in place. Pause freezes the
+   * LIST; it does not freeze the one job the owner is looking at.
+   *
+   * A 404 means the job is gone (pruned, or a stale link): toast the server's sentence and drop `?job=`. Any other
+   * failure keeps what is on screen, and only a drawer with nothing to show says it could not load.
+   */
+  const detail = ref(null)
+  const detailFailed = ref(false)
+  let detailToken = 0
+
+  async function loadDetail() {
+    const id = selectedId.value
+    if (id === null) return
+    const mine = ++detailToken
+    try {
+      const row = await getJob(id)
+      if (mine !== detailToken) return
+      detail.value = row
+      detailFailed.value = false
+    } catch (e) {
+      if (mine !== detailToken) return
+      if (e && e.status === 404) {
+        show(refusalMessage(e))
+        select(null)
+
+        return
+      }
+      if (e && e.status === 401) return
+      if (!detail.value) detailFailed.value = true
+    }
+  }
+
+  // A different job (or none) invalidates whatever is in flight and empties the drawer before the new one arrives.
+  watch(selectedId, (id) => {
+    detailToken++
+    detail.value = null
+    detailFailed.value = false
+    if (id !== null) loadDetail()
+  }, { immediate: true })
+
   if (chip.value !== DEFAULT_CHIP) {
     // Opened on `?chip=failed`: the embedded rows are the default chip's, so ask now rather than in five seconds.
     tick(true)
@@ -174,13 +223,17 @@ export function useQueue(props) {
       failing.value = false
       const message = done(answer)
       if (message) show(message)
+      loadDetail()
 
       return { ok: true, answer }
     } catch (e) {
       const message = refusalMessage(e)
       if (!(e && e.status === 401)) show(message)
       // A refusal means the screen disagreed with the server about this job.
-      if (e && e.status === 409) tick()
+      if (e && e.status === 409) {
+        tick()
+        loadDetail()
+      }
 
       return { ok: false, status: (e && e.status) || 0, message }
     } finally {
@@ -190,6 +243,11 @@ export function useQueue(props) {
 
   const retry = (job) => write(() => retryJob(job.id, chip.value), () => t('printQueue.toast.retried', { id: job.id }))
   const cancel = (job) => write(() => cancelJob(job.id, chip.value), () => t('printQueue.toast.cancelled', { id: job.id }))
+
+  const move = (job, target) => write(() => moveJob(job.id, target.id, chip.value), () => t('printQueue.toast.moved', { id: job.id, printer: target.name }))
+  // Stays on the job it was pressed on (history is not rewritten); the toast names the NEW row's id.
+  const printAgain = (job) =>
+    write(() => printJobAgain(job.id, chip.value), (a) => t('printQueue.toast.printedAgain', { from: a.fromJobId ?? job.id, id: a.job ? a.job.id : '' }))
 
   const retryAll = () =>
     write(
@@ -241,6 +299,9 @@ export function useQueue(props) {
     clearing,
     selectedId,
     select,
+    detail,
+    detailFailed,
+    loadDetail,
     tick,
     start,
     stop,
@@ -250,6 +311,8 @@ export function useQueue(props) {
     refreshOnce,
     retry,
     cancel,
+    move,
+    printAgain,
     retryAll,
     askClear,
     cancelClear,

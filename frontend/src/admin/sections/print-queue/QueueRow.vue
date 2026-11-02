@@ -10,7 +10,7 @@ import { created, relative } from './queue.js'
  * Three things are deliberate:
  *
  *  - **A job may have no title** (the 38 that predate the column, and any stale client's), so the second line falls
- *    back to the printer and the id rather than going blank.
+ *    back to the printer rather than going blank (the id is the heading above it, so it is not said twice).
  *  - **The dot is the worst two health states only** (`notSeen`, `neverSeen`). A parked printer is text, not an alarm,
  *    and a printer that has been deleted has no entry at all and shows its name alone.
  *  - **Cancel is disabled WITH its reason while the job is in flight**, not hidden: the device may be mid-print, and
@@ -27,7 +27,7 @@ const emit = defineEmits(['open', 'retry', 'cancel'])
 
 const OFFLINE = new Set(['notSeen', 'neverSeen'])
 
-const subtitle = computed(() => props.job.title || t('printQueue.row.untitled', { printer: props.job.printer, id: props.job.id }))
+const subtitle = computed(() => props.job.title || props.job.printer)
 const offline = computed(() => Boolean(props.printer) && OFFLINE.has(props.printer.health))
 const parked = computed(() => Boolean(props.printer) && props.printer.health === 'inactive')
 const offlineTitle = computed(() => t(`printQueue.printer.${props.printer.health}`))

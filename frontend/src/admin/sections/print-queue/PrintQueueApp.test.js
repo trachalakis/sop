@@ -242,8 +242,9 @@ describe('PrintQueueApp', () => {
     }))
     const row = w.find('[data-job="7"]')
     expect(row.exists()).toBe(true)
-    // No title: the printer and the id.
-    expect(row.find('[data-test="what"]').text()).toBe('Κουζίνα · #7')
+    // No title: the printer alone. The id is the heading above it, and was said twice.
+    expect(row.find('[data-test="what"]').text()).toBe('Κουζίνα')
+    expect(row.find('[data-test="id"]').text()).toBe('#7')
     expect(row.find('[data-test="error"]').text()).toBe('Μη διαθέσιμος εκτυπωτής')
     expect(row.find('[data-test="failed-at"]').exists()).toBe(false)
     expect(row.find('[data-test="created"]').text()).toBe('01/06 10:00')

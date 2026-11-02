@@ -36,3 +36,14 @@ export const payload = (over = {}) => ({
   serverNow: NOW,
   ...over,
 })
+
+/**
+ * A tiny real ticket: ONE 16x2 `<image>` (bytes B0 01 / 60 C4, asymmetric in both axes), then a cut. Its decoded rows are
+ * `#.##...........#` and `.##.....##...#..`.
+ */
+export const TICKET_XML =
+  '<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print"><image width="16" height="2" color="color_1" mode="mono">sAFgxA==</image><cut type="feed"/></epos-print>'
+export const TICKET_ROWS = Object.freeze(['#.##...........#', '.##.....##...#..'])
+
+/** The `GET /admin/api/print-jobs/{id}` read: the row plus `xml` and `lastAttemptedAt`. */
+export const detail = (id, over = {}) => ({ ...job(id), lastAttemptedAt: null, xml: TICKET_XML, ...over })

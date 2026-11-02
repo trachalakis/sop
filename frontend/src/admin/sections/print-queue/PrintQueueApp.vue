@@ -5,12 +5,14 @@ import { t, plural } from '../../lib/i18n.js'
 import { CHIPS } from './queue.js'
 import { useQueue } from './useQueue.js'
 import QueueRow from './QueueRow.vue'
+import JobDrawer from './JobDrawer.vue'
 
 /**
  * The print queue page's list half (spec 2026-11-02-print-queue-page 1.1, 1.4, 1.5). The props ARE the
  * `GET /admin/api/print-jobs` payload for the default chip, which `Admin\PrintQueue` embeds.
  *
- * The drawer is Task 7's: a row's open click sets `?job=` and nothing renders from it yet.
+ * A row's open click sets `?job=`, and the drawer (`JobDrawer`) is keyed on it: it opens on any id, the detail read
+ * answering for jobs no chip lists.
  */
 const props = defineProps({
   jobs: { type: Array, default: () => [] },
@@ -20,7 +22,7 @@ const props = defineProps({
 })
 
 const q = useQueue(props)
-const { chip, jobs, counts, printers, serverNow, paused, pausedAt, arrivals, failing, busy, clearing } = q
+const { chip, jobs, counts, printers, serverNow, paused, pausedAt, arrivals, failing, busy, clearing, selectedId, detail, detailFailed } = q
 
 const printerByName = computed(() => new Map(printers.value.map((p) => [p.name, p])))
 
@@ -130,6 +132,21 @@ const emptyKey = computed(() => (chip.value === 'pending' ? 'pending' : 'other')
       <button type="button" class="bo-btn bo-btn--danger" data-test="clear-confirm" :disabled="busy" @click="q.confirmClear">{{ t('printQueue.clear.confirm') }}</button>
     </template>
   </BoModal>
+
+  <JobDrawer
+    :open="selectedId !== null"
+    :job-id="selectedId"
+    :job="detail"
+    :failed="detailFailed"
+    :printers="printers"
+    :server-now="serverNow"
+    :busy="busy"
+    @close="q.select(null)"
+    @retry="q.retry"
+    @cancel="q.cancel"
+    @move="q.move"
+    @print-again="q.printAgain"
+  />
 
   <BoToast />
 </template>
