@@ -187,7 +187,9 @@ final class HoursApiTest extends DatabaseTestCase
         $this->assertSame('Through Middleware', json_decode((string) $response->getBody(), true)['me']['name']);
 
         $_SESSION['user'] = $this->user('No Role', 15.0);
-        $this->assertSame(302, $app->handle($request)->getStatusCode(), 'the wildcard row is for the employee role only');
+        $denied = $app->handle($request);
+        $this->assertSame(403, $denied->getStatusCode(), 'the wildcard row is for the employee role only');
+        $this->assertSame('forbidden', json_decode((string) $denied->getBody(), true)['error']['code'], 'JSON, not a redirect: /users-app/api/ is an API path');
     }
 
     // ---------------------------------------------------------------- claim 5: money

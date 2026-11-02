@@ -7,10 +7,16 @@ namespace Application\Http;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
-/** Helpers for the /admin/api JSON endpoints. One body shape for every error. */
+/** Helpers for the JSON endpoints (/admin/api and /users-app/api). One body shape for every error. */
 final class JsonResponse
 {
-    public const API_PREFIX = '/admin/api/';
+    /**
+     * The path prefixes that are JSON APIs, not pages. `Middleware\Authentication` and `Middleware\Authorization`
+     * answer these with JSON 401/403 instead of a redirect, and `Authentication` demands `X-Requested-With` on
+     * their writes. A new API namespace joins here and is then covered by every middleware at once; the Hours app's
+     * toggle (a POST that writes payroll) was the first outside /admin.
+     */
+    public const API_PREFIXES = ['/admin/api/', '/users-app/api/'];
 
     public static function ok(Response $response, ?array $data, int $status = 200): Response
     {
@@ -37,7 +43,14 @@ final class JsonResponse
 
     public static function isApiRequest(Request $request): bool
     {
-        return str_starts_with($request->getUri()->getPath(), self::API_PREFIX);
+        $path = $request->getUri()->getPath();
+        foreach (self::API_PREFIXES as $prefix) {
+            if (str_starts_with($path, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function encode(array $data): string

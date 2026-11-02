@@ -84,4 +84,65 @@ final class AuthenticationMiddlewareTest extends TestCase
 
         $this->assertTrue($handler->called);
     }
+
+    // ---- the users app's JSON API (spec 2026-11-03 ruling 6): the same two guarantees as /admin/api, from the same code
+
+    public function test_users_app_api_write_without_xhr_header_is_403_and_handler_not_run(): void
+    {
+        $_SESSION['user'] = new \stdClass();
+        $handler = new RecordingHandler();
+        $response = (new Authentication())->process((new ServerRequestFactory())->createServerRequest('POST', '/users-app/api/hours/toggle'), $handler);
+
+        $this->assertFalse($handler->called);
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertSame('forbidden', json_decode((string) $response->getBody(), true)['error']['code']);
+    }
+
+    public function test_users_app_api_write_with_xhr_header_runs_handler(): void
+    {
+        $_SESSION['user'] = new \stdClass();
+        $handler = new RecordingHandler();
+        $request = (new ServerRequestFactory())->createServerRequest('POST', '/users-app/api/hours/toggle')->withHeader('X-Requested-With', 'XMLHttpRequest');
+        (new Authentication())->process($request, $handler);
+
+        $this->assertTrue($handler->called);
+    }
+
+    public function test_users_app_api_get_without_header_runs_handler(): void
+    {
+        $_SESSION['user'] = new \stdClass();
+        $handler = new RecordingHandler();
+        (new Authentication())->process((new ServerRequestFactory())->createServerRequest('GET', '/users-app/api/hours'), $handler);
+
+        $this->assertTrue($handler->called);
+    }
+
+    public function test_anonymous_users_app_api_request_gets_401_json_not_a_redirect(): void
+    {
+        $handler = new RecordingHandler();
+        $response = (new Authentication())->process((new ServerRequestFactory())->createServerRequest('GET', '/users-app/api/hours'), $handler);
+
+        $this->assertFalse($handler->called);
+        $this->assertSame(401, $response->getStatusCode());
+        $this->assertSame('', $response->getHeaderLine('Location'));
+        $this->assertSame('unauthenticated', json_decode((string) $response->getBody(), true)['error']['code']);
+    }
+
+    public function test_users_app_pages_keep_their_redirect_and_their_header_free_posts(): void
+    {
+        $anonymous = (new Authentication())->process((new ServerRequestFactory())->createServerRequest('GET', '/users-app/'), new RecordingHandler());
+        $this->assertSame(302, $anonymous->getStatusCode());
+        $this->assertSame('/login', $anonymous->getHeaderLine('Location'));
+
+        // The legacy PIN form posts without the header: only the API namespace demands it.
+        $_SESSION['user'] = new \stdClass();
+        $handler = new RecordingHandler();
+        (new Authentication())->process((new ServerRequestFactory())->createServerRequest('POST', '/users-app/update-pin'), $handler);
+        $this->assertTrue($handler->called);
+
+        // A path that merely starts with the same letters is not the API.
+        $handler = new RecordingHandler();
+        (new Authentication())->process((new ServerRequestFactory())->createServerRequest('POST', '/users-app/apiary'), $handler);
+        $this->assertTrue($handler->called);
+    }
 }

@@ -6,6 +6,7 @@ namespace Domain\Repositories;
 
 use DatePeriod;
 use DateTimeImmutable;
+use DateTimeInterface;
 use Domain\Entities\Scan;
 use Domain\Entities\User;
 use Doctrine\ORM\EntityRepository;
@@ -108,6 +109,40 @@ class ScansRepository extends EntityRepository
             ->addOrderBy('s.id', 'DESC')
             ->getQuery()
             ->getResult();
+    }
+
+    /**
+     * Deletes ONE scan - the only DELETE the employee app performs - and says how many rows went (0 or 1).
+     *
+     * It removes a double-tap (spec 2026-11-03 §1.2) and nothing else, so the statement itself carries every limit
+     * instead of trusting the caller: this id, this user's, still OPEN, and checked in strictly less than $seconds
+     * before $now but not after it. A caller that mixed up a row, a user or a clock deletes nothing.
+     * The instants go out as offset-carrying timestamps, so the session zone cannot move the window.
+     */
+    public function deleteOpenScanYoungerThan(Scan $scan, DateTimeInterface $now, int $seconds): int
+    {
+        $upper = DateTimeImmutable::createFromInterface($now)->setTimestamp($now->getTimestamp());
+        $lower = $upper->setTimestamp($upper->getTimestamp() - $seconds);
+
+        $deleted = (int) $this->getEntityManager()->getConnection()->executeStatement(
+            'DELETE FROM scans
+             WHERE id = :id
+               AND user_id = :user
+               AND check_out IS NULL
+               AND check_in > CAST(:lower AS timestamptz)
+               AND check_in <= CAST(:upper AS timestamptz)',
+            [
+                'id' => $scan->getId(),
+                'user' => $scan->getUser()->getId(),
+                'lower' => $lower->format('c'),
+                'upper' => $upper->format('c'),
+            ]
+        );
+        if ($deleted > 0) {
+            $this->getEntityManager()->detach($scan);
+        }
+
+        return $deleted;
     }
 
     /**
