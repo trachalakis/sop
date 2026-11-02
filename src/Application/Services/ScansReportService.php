@@ -20,41 +20,38 @@ final class ScansReportService
      */
     public function buildReport(iterable $scans): array
     {
-        $manHours        = 0;
-        $manMinutes      = 0;
-        $manSeconds      = 0;
+        $totalMinutes    = 0;
         $salaries        = 0.0;
         $salariesPerRole = [];
 
         foreach ($scans as $scan) {
-            $interval = $scan->getInterval();
+            // The entity owns the arithmetic (whole days included, an inverted row counted as zero); an open shift
+            // has no span yet and contributes nothing.
+            $minutes = $scan->getMinutes();
 
-            if ($interval === null) {
+            if ($minutes === null) {
                 continue;
             }
 
-            $manHours   += $interval->h;
-            $manMinutes += $interval->i;
-            $manSeconds += $interval->s;
+            $totalMinutes += $minutes;
 
-            $manMinutes += intdiv($manSeconds, 60);
-            $manSeconds  = $manSeconds % 60;
-            $manHours   += intdiv($manMinutes, 60);
-            $manMinutes  = $manMinutes % 60;
-
-            $salaries += $scan->getSalary();
+            $salary    = $scan->getSalary();
+            $salaries += $salary;
 
             if ($scan->getRoles() !== null) {
                 foreach ($scan->getRoles() as $role) {
-                    $salariesPerRole[$role] = ($salariesPerRole[$role] ?? 0.0) + $scan->getSalary();
+                    $salariesPerRole[$role] = ($salariesPerRole[$role] ?? 0.0) + $salary;
                 }
             }
         }
 
+        $manHours   = intdiv($totalMinutes, 60);
+        $manMinutes = $totalMinutes % 60;
+
         return [
             'manHours'        => $manHours,
             'manMinutes'      => $manMinutes,
-            'manSeconds'      => $manSeconds,
+            'manSeconds'      => 0, // per-scan minutes drop seconds, so there are none to carry; the key stays for the screens
             'salaries'        => $salaries,
             'salariesPerRole' => $salariesPerRole,
         ];

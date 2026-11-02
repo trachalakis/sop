@@ -78,16 +78,43 @@ class Scan
         return null;
     }
 
-    public function getSalary()
+    /**
+     * True when the shift ends before it starts (check_out < check_in) - a row somebody keyed wrong, never a real
+     * shift. Decided on the two instants, not on DateInterval::$invert: getInterval() diffs check_in FROM check_out,
+     * so PHP flags every NORMAL row as inverted and a backwards one as not.
+     */
+    public function isInverted(): bool
     {
-        $salary = 0;
+        return $this->checkOut !== null && $this->checkOut < $this->checkIn;
+    }
 
-        if ($this->getInterval() != null) {
-            $salary += ($this->getInterval()->h) * $this->hourlyRate;
-            $salary += ($this->getInterval()->i / 60) * $this->hourlyRate;
+    /**
+     * The worked time in whole minutes, the one figure payroll and every screen derive from. Null while the shift is
+     * open; 0 for an inverted row (the honest span is unknowable, and it must never pay negative money).
+     *
+     * It counts the WHOLE span - DateInterval::$h and ::$i alone drop every full day, so a 47.8 h shift paid as 23.8
+     * (spec 2026-11-03 §0). It is taken from the two instants' timestamps rather than days*1440 + h*60 + i because
+     * the days component is wall-clock: a two-day shift across the Athens clock change is 49 real hours, and the
+     * interval would say 48. Seconds are dropped, never rounded up.
+     */
+    public function getMinutes(): ?int
+    {
+        if ($this->checkOut === null) {
+            return null;
         }
 
-        return $salary;
+        if ($this->isInverted()) {
+            return 0;
+        }
+
+        return intdiv($this->checkOut->getTimestamp() - $this->checkIn->getTimestamp(), 60);
+    }
+
+    public function getSalary(): float
+    {
+        $minutes = $this->getMinutes();
+
+        return $minutes === null ? 0.0 : ($minutes / 60) * $this->hourlyRate;
     }
 
     public function getUser(): User
