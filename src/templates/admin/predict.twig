@@ -211,7 +211,7 @@
                     this.printStatus = null;
                     try {
                         const xml = this.buildReceiptXml();
-                        await axios.post('/admin/print-jobs/create', { printer: printer.name, xml });
+                        await axios.post('/admin/print-jobs/create', { printer: printer.name, xml, title: `Πρόβλεψη · ${predictionData.date}` });
                         this.printStatus = 'printed';
                     } catch (e) {
                         this.printStatus = 'error';

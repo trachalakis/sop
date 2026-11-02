@@ -272,6 +272,7 @@
 		    					axios.post('/admin/print-jobs/create', {
 		    						printer: printer.name,
 		    						xml,
+		    						title: `Take-away · #${ticketNumber}`,
 		    					}).catch(error => console.error(error));
 		    				}
 		    			}

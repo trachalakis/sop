@@ -410,7 +410,8 @@
 		    			await Promise.all(xmls.map(xml =>
 		    				axios.post('/admin/print-jobs/create', {
 		    					printer: printer.name,
-		    					xml
+		    					xml,
+		    					title: `Λογαριασμός · Τραπέζι ${this.order.table.name}`
 		    				})
 		    			));
 		    			window.location.href = '/orders-app/';

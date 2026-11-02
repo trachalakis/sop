@@ -530,6 +530,7 @@
 		    					axios.post('/admin/print-jobs/create', {
 		    						printer: printer.name,
 		    						xml: pr.toString(),
+		    						title: `Αυτοπαράδοση · ${this.order.employee.fullName}`,
 		    					}).catch(error => alert(error))
 		    				);
 		    			}

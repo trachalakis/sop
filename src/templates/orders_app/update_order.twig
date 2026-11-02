@@ -1273,7 +1273,8 @@
                             '/admin/print-jobs/create',
                             {
                                 printer: printer.name,
-                                xml: epos.toString()
+                                xml: epos.toString(),
+                                title: `${printer.name} · Τραπέζι ${this.order.table.name} · γύρος ${this.order.orderEntryGroups.filter(g => g.createdAt <= orderEntryGroup.createdAt).length} · επανεκτύπωση`
                             }
                         ).then(response => {
                             if (response.data == 'ok') {
@@ -1321,7 +1322,8 @@
 		    					'/admin/print-jobs/create',
 		    					{
 		    						printer: printer.name,
-		    						xml: pr.toString()
+		    						xml: pr.toString(),
+		    						title: `${printer.name} · Τραπέζι ${this.order.table.name} · γύρος ${this.order.orderEntryGroups.length + 1}`
 		    					}
 		    				).then(response => {
 		    					if (response.data == 'ok') {

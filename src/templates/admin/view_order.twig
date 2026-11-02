@@ -271,7 +271,7 @@
 					try {
 						const xmls = this.selectedFamilies.map(family => this.buildXml(family));
 						await Promise.all(xmls.map(xml =>
-							axios.post('/admin/print-jobs/create', { printer: printer.name, xml })
+							axios.post('/admin/print-jobs/create', { printer: printer.name, xml, title: `Απόδειξη · Παραγγελία #${this.order.id}` })
 						));
 						this.message = 'Στάλθηκε στον εκτυπωτή.';
 					} catch (error) {

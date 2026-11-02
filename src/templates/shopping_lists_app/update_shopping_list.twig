@@ -385,6 +385,7 @@
                         await axios.post('/admin/print-jobs/create', {
                             printer: printer.name,
                             xml,
+                            title: `Λίστα αγορών · ${this.formatDate(this.targetDate)}`,
                         });
                         this.printStatus = 'printed';
                     } catch (error) {

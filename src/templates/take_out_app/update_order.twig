@@ -478,7 +478,8 @@
 		    				pr.addCut(pr.CUT_FEED);
 		    				axios.post('/admin/print-jobs/create', {
 		    					printer: printer.name,
-		    					xml: pr.toString()
+		    					xml: pr.toString(),
+		    					title: `Take-away · #${this.order.ticketNumber} · επανεκτύπωση`
 		    				}).then(response => {
 		    					if (response.data == 'ok') {
 		    						this.reprinting = false;

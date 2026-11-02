@@ -763,7 +763,8 @@
 		    					'/admin/print-jobs/create',
 		    					{
 		    						printer: printer.name,
-		    						xml: pr.toString()
+		    						xml: pr.toString(),
+		    						title: `${printer.name} · Τραπέζι ${this.order.table.name} · γύρος 1`
 		    					}
 		    				).then(response => {
 		    					if (response.data == 'ok') {

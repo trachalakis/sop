@@ -256,6 +256,7 @@
                         await axios.post('/admin/print-jobs/create', {
                             printer: printer.name,
                             xml,
+                            title: `Συνταγή · ${this.recipe.name ?? '—'}`,
                         });
                         this.printStatus = 'printed';
                     } catch (error) {
