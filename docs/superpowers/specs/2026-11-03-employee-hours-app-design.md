@@ -72,7 +72,8 @@ write path).
 
 - `GET /users-app/api/hours?month=YYYY-MM` → `{me: {name, rateNow}, openShift: {checkInAt, elapsedMinutes,
   earnedSoFar} | null, months: [{month, shifts, minutes, money, current}], detail: {month, minutes, money, days:
-  [{date, spans: [{in, out|null, minutes|null, money|null, open}], flagged}] } | null, serverNow}` — always the
+  [{date, spans: [{in, out|null, minutes|null, money|null, open}], flagged}] }, serverNow}` — `detail` is **never
+  null** (an empty month answers zeros and `days: []`; amended to match the build` — always the
   **session user's own rows**, never a user parameter (the one anti-leak rule). `month` defaults to the current
   month; an unknown/garbled `month` opens the default, never a 422 (the Reports precedent). All timestamps ISO
   8601 with offset; every "now" built in `Europe/Athens`.
@@ -155,6 +156,10 @@ payslip" overclaims a payroll integration that does not exist).
 
 `cd frontend && npm ci && npm run build`; `composer install`. **No migrations.** Old cached homepages may still
 call `GET /users-app/clock` until reloaded — it 404s and writes nothing; the next page load gets the new link.
+**Re-run on production at deploy** (every figure below comes from a database copy whose newest row is
+2026-04-05, so production has a season of rows since): the §3 guard query; open scans older than 24 h (each is an
+employee who cannot clock in on day one); users with a NULL or 0 rate; users with two open scans.
+
 **Day-one facts for the owner, now load-bearing:** (1) one user has an open scan since 2024-09-30 — on deploy
 their toggle is gated, so repair that scan via the legacy back-office page first (or the same morning), or that
 employee cannot clock in. (2) **Repair the nine check-out-typo rows before deploy** (ids in the Task 1 review's

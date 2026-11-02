@@ -193,17 +193,15 @@ The queue retries, and it also **refuses to print history**: a `pending` job old
 `getInterval()` diffs in-from-out, so PHP flags every NORMAL row inverted (a test pins the trap). Screens flag on
 `isUnaccountable()`, not `isInverted()`, or a future-dated row shows €0 unexplained. `ScansReportService` and the
 legacy actions (`Admin\Scans`, `Admin\UserScans`, `UsersApp\Homepage` — which has an injectable clock) sum
-`getMinutes()`; only the retiring `UsersApp\Scans` still drops days. Writes beware: the column is `timestamptz`
+`getMinutes()`; every consumer sums it (the legacy `UsersApp\Scans` that still dropped days is deleted). Writes beware: the column is `timestamptz`
 with a timezone-less Doctrine mapping, so build every stored `Datetime` in `Europe/Athens` or a UTC-default
 server stores instants 2–3 h early; and a toggle must create ONE `$now` for the check-out and the figures, or a
 just-ended shift answers €0. **The Hours API**: `GET /users-app/api/hours?month=` through
-`Api\UsersApp\ListHours::payload(User, ?month, ?now)` — the session user's rows only, **no user parameter
+`Application\Actions\UsersApp\Api\ListHours::payload(User, ?month, ?now)` — the session user's rows only, **no user parameter
 exists anywhere**; staleness is owned by `HoursSupport::STALE_AFTER_SECONDS` (86400, strict `>`) and a structural
 test bans any second spelling; `earnedSoFar` is **absent** when stale, never zero; rows flag with `reason`
 `inverted` | `future` | `no_rate`; months are the trailing 12, day detail the current month and two before, an
-out-of-window `month` opens the current one (which also keeps the 2021 NULL-rate rows unfetched). Note the
-middleware gap until the toggle closes it: `Authentication` enforces `X-Requested-With` and JSON 401s only under
-`/admin/api/` — `/users-app/api/*` writes must bring their own — **closed at Task 3**: `JsonResponse::API_PREFIXES` is now
+out-of-window `month` opens the current one (which also keeps the 2021 NULL-rate rows unfetched). **The JSON API namespaces**: `JsonResponse::API_PREFIXES` is now
 `['/admin/api/', '/users-app/api/']`, `Authentication` (JSON 401, `X-Requested-With` on writes) and
 `Authorization` (JSON 403) both follow it, a new API namespace joins that list, and `isApiRequest()`
 **`rawurldecode()`s the path once, exactly as Slim's router does** — tested against `%61pi`, double-encoded and
