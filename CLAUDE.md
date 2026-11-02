@@ -184,6 +184,20 @@ The queue retries, and it also **refuses to print history**: a `pending` job old
 
 **Fixed, and worth knowing because the shape recurs:** `MenuApiSupport::printersFor()` once filtered its ids by `is_utility_printer` and then by `is_active`, so an item routed to a printer in either state could not be saved from the Menus page at all — a 422 `Άγνωστος εκτυπωτής` naming an id that, by then, appeared on no screen. It now accepts **any** id that exists, because those ids are the owner's own stored rows; `activePrinters()` stays active-only, because that is the list a drawer *offers as a new choice* and the waiter apps' GraphQL query filters `is_active`, so a fresh route to a parked printer would carry no ticket. Re-pending a job goes through `PrintJob::requeue()`, which resets `attempts`, `last_attempted_at`, `error` and `failed_at` together — a status change alone left the attempt count spent, so the next poll failed the job again and the owner's "back to pending" did nothing. It deliberately does **not** fire when the job is already pending: zeroing `last_attempted_at` on a job in flight would let the next poll hand the same bill out twice. The legacy requeue form is deleted; *Try again* on either page is the gated path. GraphQL still publishes `lastPollAt`, `lastSeenAt`, `lastStatus`, `lastError` and a derived `health` on `Printer`, and `attempts`, `error` and `isStranded` on `PrintJob` (the `printJobs` query itself currently has no consumer).
 
+## Scans and pay (the employee Hours app's foundation, 2026-11-03)
+
+`scans` is the payroll record. `Scan::getMinutes(?$now)` is the one source of worked time — from raw timestamps
+(`intdiv(out−in, 60)`), so a clock change counts real minutes; null while open; **0 when `isUnaccountable($now)`**
+= `isInverted()` (ends before it starts) `|| endsInFuture($now)` (strict `>`; exactly-now counts in full).
+`getSalary(?$now)` = minutes/60 × the snapshotted `hourly_rate`. **Never read `DateInterval::$invert`** —
+`getInterval()` diffs in-from-out, so PHP flags every NORMAL row inverted (a test pins the trap). Screens flag on
+`isUnaccountable()`, not `isInverted()`, or a future-dated row shows €0 unexplained. `ScansReportService` and the
+legacy actions (`Admin\Scans`, `Admin\UserScans`, `UsersApp\Homepage` — which has an injectable clock) sum
+`getMinutes()`; only the retiring `UsersApp\Scans` still drops days. Writes beware: the column is `timestamptz`
+with a timezone-less Doctrine mapping, so build every stored `Datetime` in `Europe/Athens` or a UTC-default
+server stores instants 2–3 h early; and a toggle must create ONE `$now` for the check-out and the figures, or a
+just-ended shift answers €0.
+
 ## Architecture
 
 **Request lifecycle**: `public/index.php` → Slim Router → Middleware → Action `__invoke()` → Repository/Service → Doctrine ORM → PostgreSQL.

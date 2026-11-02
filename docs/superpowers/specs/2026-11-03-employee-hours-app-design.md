@@ -157,7 +157,10 @@ their toggle is gated, so repair that scan via the legacy back-office page first
 employee cannot clock in. (2) **Repair the nine check-out-typo rows before deploy** (ids in the Task 1 review's
 table: #13393 → 2028, #1280 → 2022, #12489/#12729/#13634 → wrong months, plus four smaller), or the admin screens
 will show ~€383k of typo-money the moment the entity fix is live — the future-dated typos display €0 flagged
-thanks to the future-check-out rule, but past-dated ones show their written spans until repaired.
+thanks to the future-check-out rule (**until their written date arrives**: #13393 starts paying €197k on
+2028-05-17 if never repaired), but past-dated ones show their written spans until repaired. The guard nothing
+else enforces: before deploy, `SELECT id FROM scans WHERE check_out - check_in > interval '7 days'` must come
+back empty or each id be acknowledged.
 
 ## 4. Left to the builder
 
