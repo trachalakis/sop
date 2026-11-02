@@ -1,3 +1,5 @@
-// Placeholder so the page renders and the build emits this entry; Task 6 replaces it with the real section.
-// It mounts nothing: the props are left on #bo-app for the section that will read them.
-export {}
+import { createApp } from 'vue'
+import PrintQueueApp from './PrintQueueApp.vue'
+
+const el = document.getElementById('bo-app')
+createApp(PrintQueueApp, JSON.parse(el.dataset.props)).mount(el)
