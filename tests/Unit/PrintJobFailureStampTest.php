@@ -50,8 +50,8 @@ final class PrintJobFailureStampTest extends TestCase
      * this rule allows to exist, a `failed` row with no stamp (the 37 the first migration stranded).
      *
      * Its limit, stated so nobody trusts it further than it goes: it catches the literal, not a status computed at run
-     * time. `UpdatePrintJob` builds one with `PrintJobStatus::from($input)`, which no grep can see, and is covered by
-     * a test of its own instead.
+     * time. The one place that built a status from input, the legacy `UpdatePrintJob`, was deleted with the print queue
+     * page; the queue's own writes name their status (`markFailed()`, `cancel()`, `requeue()`).
      */
     public function test_nothing_in_production_fails_a_job_without_stamping_it(): void
     {

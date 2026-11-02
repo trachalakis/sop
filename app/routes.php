@@ -92,7 +92,6 @@ use Application\Actions\Admin\Roles;
 use Application\Actions\Admin\CreatePrintJob;
 use Application\Actions\Admin\CreateScan;
 use Application\Actions\Admin\DeleteOrder;
-use Application\Actions\Admin\DeletePrintJob;
 use Application\Actions\Admin\DeleteScan;
 use Application\Actions\Admin\GraphQl;
 use Application\Actions\Admin\Homepage as AdminHomepage;
@@ -106,7 +105,7 @@ use Application\Actions\Admin\Predict;
 use Application\Actions\Admin\Printers;
 use Application\Actions\Admin\PrinterRequests;
 use Application\Actions\Admin\PrinterRequestsData;
-use Application\Actions\Admin\PrintJobs;
+use Application\Actions\Admin\PrintQueue;
 use Application\Actions\Admin\PrintMenu;
 use Application\Actions\Admin\Report;
 use Application\Actions\Admin\Reports;
@@ -118,7 +117,6 @@ use Application\Actions\ShoppingListsApp\SaveShoppingList as ShoppingListsAppSav
 use Application\Actions\Admin\Suppliers;
 use Application\Actions\Admin\Supplies;
 use Application\Actions\Admin\Tables;
-use Application\Actions\Admin\UpdatePrintJob;
 use Application\Actions\Admin\UpdateScan;
 use Application\Actions\ShoppingListsApp\UpdateShoppingList as ShoppingListsAppUpdateShoppingList;
 use Application\Actions\Admin\UpdateUser;
@@ -351,10 +349,8 @@ return function (App $app, $container) {
         $group->get('/printers', Printers::class);
         $group->get('/printers/requests', PrinterRequests::class);
         $group->get('/printers/requests/data', PrinterRequestsData::class);
-        $group->get('/print-jobs', PrintJobs::class);
+        $group->get('/print-jobs', PrintQueue::class);
         $group->post('/print-jobs/create', CreatePrintJob::class);
-        $group->map(['GET', 'POST'], '/print-jobs/update', UpdatePrintJob::class);
-        $group->map(['GET', 'POST'], '/print-jobs/delete', DeletePrintJob::class);
 
         $group->get('/report', Report::class);
         $group->get('/reports', Reports::class);

@@ -431,6 +431,38 @@ class PrintJobsRepository extends EntityRepository
 		return $counts;
 	}
 
+	/**
+	 * What the sidebar badge shows (spec 2026-11-02-print-queue-page 1.1): the jobs that need a person's attention, which
+	 * is `pending` and `failed` and nothing else -- not `cancelled`, not `completed`, and not the chip windows. A failed
+	 * job counts at ANY age, so the 37 rows the stranding migration failed count until someone cancels them (spec claim 6):
+	 * the badge is the honest size of the queue, and the Failed chip's seven-day window is a view, not the queue.
+	 *
+	 * One grouped query over `print_jobs_status_idx`, run on every back-office page load, so it selects nothing but the
+	 * status and the count.
+	 *
+	 * @return array{pending: int, failed: int}
+	 */
+	public function badgeCounts(): array
+	{
+		$rows = $this->createQueryBuilder('p')
+			->select('p.status AS status', 'COUNT(p.id) AS n')
+			->where('p.status IN (:statuses)')
+			->setParameter('statuses', [PrintJobStatus::pending, PrintJobStatus::failed])
+			->groupBy('p.status')
+			->getQuery()
+			->getArrayResult();
+
+		$counts = ['pending' => 0, 'failed' => 0];
+		foreach ($rows as $row) {
+			$status = $row['status'] instanceof PrintJobStatus ? $row['status'] : PrintJobStatus::from($row['status']);
+			if (array_key_exists($status->value, $counts)) {
+				$counts[$status->value] = (int) $row['n'];
+			}
+		}
+
+		return $counts;
+	}
+
 	private function printedCutoff(DateTimeImmutable $now): DateTimeImmutable
 	{
 		return $now->modify('-' . self::PRINTED_WINDOW_SECONDS . ' seconds');

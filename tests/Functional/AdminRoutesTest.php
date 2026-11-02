@@ -7,6 +7,7 @@ namespace Tests\Functional;
 use Application\Actions\Admin\Homepage;
 use Application\Actions\Admin\Permissions;
 use Application\Actions\Admin\Printers as PrintersPage;
+use Application\Actions\Admin\PrintQueue;
 use Application\Actions\Admin\Roles;
 use Application\Actions\Admin\UpdateUser;
 use Application\Actions\Admin\Users;
@@ -310,6 +311,80 @@ final class AdminRoutesTest extends TestCase
         }
     }
 
+    /**
+     * The legacy print-jobs editors are gone for EVERY verb, and the page that replaced the list is the one GET route.
+     *
+     * `/admin/print-jobs/update` offered every status in a dropdown and set it through a plain setter, which is how
+     * `cancelled` could be written with no `cancelled_at` or `cancelled_by`; `/admin/print-jobs/delete` removed a job on a
+     * GET. The JSON API replaces both, so neither path may resolve at all: this goes through the router itself, not a
+     * list of patterns. `POST /admin/print-jobs/create` stays -- it is the floor's write path.
+     */
+    public function test_the_legacy_routes_are_gone(): void
+    {
+        $resolver = $this->app()->getRouteResolver();
+        foreach (['/admin/print-jobs/update', '/admin/print-jobs/delete'] as $path) {
+            foreach (['GET', 'POST', 'PUT', 'DELETE'] as $method) {
+                $this->assertSame(
+                    RoutingResults::NOT_FOUND,
+                    $resolver->computeRoutingResults($path, $method)->getRouteStatus(),
+                    "$method $path"
+                );
+            }
+        }
+        foreach ($this->routes() as $route) {
+            foreach (['/admin/print-jobs/update', '/admin/print-jobs/delete'] as $pattern) {
+                $this->assertStringEndsNotWith(' ' . $pattern, $route, "$pattern should be gone (any method)");
+            }
+        }
+
+        // The checks above can only fail if they can see routes that are there.
+        $this->assertSame(RoutingResults::FOUND, $resolver->computeRoutingResults('/admin/print-jobs', 'GET')->getRouteStatus());
+        $this->assertSame(RoutingResults::FOUND, $resolver->computeRoutingResults('/admin/print-jobs/create', 'POST')->getRouteStatus());
+
+        $callables = [];
+        foreach ($this->app()->getRouteCollector()->getRoutes() as $route) {
+            if ($route->getPattern() === '/admin/print-jobs' && $route->getMethods() === ['GET']) {
+                $callables[] = $route->getCallable();
+            }
+        }
+        $this->assertSame([PrintQueue::class], $callables, 'one GET route, and it is the Vue page action');
+    }
+
+    /**
+     * The print queue permissions migration grants the paths the routes actually have.
+     *
+     * The migration is a bare PDO script with no autoloader, so nothing else holds its path strings to the router: a
+     * typo in `admin/api/print-jobs` would insert a row that guards nothing and leave every API call of the page a 403
+     * for a granted role. This reads the strings out of the script and runs the Authorization middleware's own matching
+     * rule (an unanchored regex, `migrations/lib/permission_roles.php`) over every print-jobs route the app registers.
+     */
+    public function test_the_print_queue_permissions_migration_covers_every_print_jobs_route(): void
+    {
+        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/migrations/add_api_permissions_for_print_queue.php');
+        $this->assertSame(1, preg_match('/\$targetPaths = \[([^\]]*)\];/', $source, $targets));
+        $this->assertSame(1, preg_match('/\$removedPaths = \[([^\]]*)\];/', $source, $removed));
+        preg_match_all("/'([^']+)'/", $targets[1], $targetMatches);
+        preg_match_all("/'([^']+)'/", $removed[1], $removedMatches);
+        $rows = array_map(fn(string $path) => ['path' => $path, 'allowed_roles' => 'probe'], $targetMatches[1]);
+        $rule = require dirname(__DIR__, 2) . '/migrations/lib/permission_roles.php';
+
+        $this->assertSame(['/admin/print-jobs', 'admin/api/print-jobs'], $targetMatches[1]);
+        $this->assertSame(['/print-jobs/update', '/print-jobs/delete'], $removedMatches[1], 'never /print-jobs/create');
+
+        $checked = 0;
+        foreach ($this->routes() as $route) {
+            [, $pattern] = explode(' ', $route, 2);
+            if (!str_contains($pattern, 'print-jobs') || $pattern === '/admin/print-jobs/create') {
+                continue;
+            }
+            $concrete = preg_replace('/\{[^}]*:[^}]*\}/', '1', $pattern);
+            $this->assertSame(['probe'], $rule($concrete, $rows), "$route is not covered by the migration's rows");
+            $checked++;
+        }
+        // The page, the list, one job, and the six writes.
+        $this->assertGreaterThanOrEqual(9, $checked);
+    }
+
     /** Asserts a 302 and returns its Location. */
     private function redirectOf(object $action, string $uri, array $query = []): string
     {
@@ -326,10 +401,10 @@ final class AdminRoutesTest extends TestCase
      * from `/admin/` as well would let one period click mint `/admin/?period=week` — a second bookmarkable
      * address for the same screen, and two URLs the owner could share that disagree about what "home" is.
      *
-     * The house icon on every legacy admin page points at `/admin/` (`print_jobs.twig`, `orders.twig`,
-     * `view_invoice.twig` and five more), so this is also what those links now reach. It used to list
-     * `printers.twig`, which the printers write path deleted: that template was reachable from no action once the
-     * legacy editors were retired.
+     * The house icon on every legacy admin page points at `/admin/` (`orders.twig`,
+     * `view_invoice.twig` and others), so this is also what those links now reach. It used to list
+     * `printers.twig` and then `print_jobs.twig`, each deleted when a Vue page replaced it: a template reachable from
+     * no action is not a specimen.
      */
     public function test_the_back_office_root_redirects_to_the_reports_page(): void
     {

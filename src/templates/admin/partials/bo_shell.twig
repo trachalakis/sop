@@ -1,7 +1,8 @@
 {# Shared back-office sidebar. Expects: siteName, currentUser, menus, activeNavLink #}
-{% macro link(active, current, href, label, sub, icon) %}
+{% macro link(active, current, href, label, sub, icon, badge) %}
     <a class="bo-sidebar__link{{ active == current ? ' is-active' : '' }}{{ sub ? ' is-sub' : '' }}" href="{{ href }}"{{ active == current ? ' aria-current="page"' : '' }}>
         {% if icon is defined and icon %}{{ icon|raw }}{% endif %}<span>{{ label }}</span>
+        {% if badge is defined and badge %}<span class="bo-sidebar__badge{{ badge.hasFailed ? ' is-alert' : '' }}">{{ badge.count }}</span>{% endif %}
     </a>
 {% endmacro %}
 {% import _self as nav %}
@@ -42,7 +43,7 @@
         {{ nav.link(activeNavLink, 'tables', '/admin/tables', 'Χώρος & τραπέζια'|_, false, icons.tables) }}
         {{ nav.link(activeNavLink, 'staff', '/admin/staff', 'Προσωπικό'|_, false, icons.staff) }}
         {{ nav.link(activeNavLink, 'printers', '/admin/printers', 'Εκτυπωτές'|_, false, icons.printers) }}
-        {{ nav.link(activeNavLink, 'printJobs', '/admin/print-jobs', 'Εκτυπώσεις'|_, true) }}
+        {{ nav.link(activeNavLink, 'printJobs', '/admin/print-jobs', 'Ουρά εκτύπωσης'|_, true, null, printQueueBadge is defined ? printQueueBadge : null) }}
         {{ nav.link(activeNavLink, 'reports', '/admin/reports', 'Αναφορές'|_, false, icons.reports) }}
         {{ nav.link(activeNavLink, 'report', '/admin/report', 'Αναφορά ημέρας'|_, true) }}
         {{ nav.link(activeNavLink, 'languages', '/admin/languages', 'Γλώσσες'|_, false, icons.languages) }}

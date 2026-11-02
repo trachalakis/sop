@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Middleware;
 
 use Application\Settings\Settings;
+use Domain\Repositories\PrintJobsRepository;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Server\RequestHandlerInterface as RequestHandler;
 use Psr\Http\Server\MiddlewareInterface;
@@ -15,7 +16,8 @@ final class Globals implements MiddlewareInterface
 {
 	public function __construct(
         private Settings $settings,
-        private Twig $twig
+        private Twig $twig,
+        private PrintJobsRepository $printJobs
     ) { }
 
     public function process(Request $request, RequestHandler $handler): Response
@@ -23,8 +25,48 @@ final class Globals implements MiddlewareInterface
         $this->twig->offsetSet('siteName', $this->settings->get('siteName'));
         $this->twig->offsetSet('appMode', $this->settings->get('appMode'));
         $this->twig->offsetSet('currentUser', $_SESSION['user'] ?? null);
-        
+
+        if (self::rendersTheShell($request->getUri()->getPath())) {
+            $this->twig->offsetSet('printQueueBadge', $this->printQueueBadge());
+        }
+
         $response = $handler->handle($request);
         return $response;
+    }
+
+    /**
+     * Whether a request can render the back-office sidebar, which is the only place the print-queue badge shows.
+     *
+     * The JSON API (the Print queue page polls it every few seconds), the GraphQL endpoint (the waiter apps poll it) and
+     * everything outside `/admin` -- the two Epson device endpoints included -- render no sidebar, so none of them may
+     * pay for a count it would throw away. The test is on whole path segments: `/administrator` is not `/admin`.
+     */
+    public static function rendersTheShell(string $path): bool
+    {
+        if ($path !== '/admin' && !str_starts_with($path, '/admin/')) {
+            return false;
+        }
+
+        foreach (['/admin/api', '/admin/graph-ql'] as $notShell) {
+            if ($path === $notShell || str_starts_with($path, $notShell . '/')) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The sidebar badge: pending plus failed, red when any failed (spec 2026-11-02-print-queue-page 1.1). Null for an
+     * empty queue, so the template renders nothing rather than a zero.
+     *
+     * @return array{count: int, hasFailed: bool}|null
+     */
+    private function printQueueBadge(): ?array
+    {
+        $counts = $this->printJobs->badgeCounts();
+        $count = $counts['pending'] + $counts['failed'];
+
+        return $count === 0 ? null : ['count' => $count, 'hasFailed' => $counts['failed'] > 0];
     }
 }

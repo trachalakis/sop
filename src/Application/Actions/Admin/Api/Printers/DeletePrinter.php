@@ -77,7 +77,7 @@ final class DeletePrinter
                         // does not lift this guard -- it is on the `pending`/`failed` counts, which deactivating does
                         // not change -- so an owner who followed the second half got the identical 409. Deactivating is
                         // an alternative to DELETING, not a way to get through it, and this is not the line to say so.
-                        'Ο εκτυπωτής έχει %d εκκρεμείς και %d αποτυχημένες εκτυπώσεις — δείτε τις στις Εκτυπώσεις και καθαρίστε την ουρά πρώτα',
+                        'Ο εκτυπωτής έχει %d εκκρεμείς και %d αποτυχημένες εκτυπώσεις — δείτε τις στην Ουρά εκτύπωσης και καθαρίστε την ουρά πρώτα',
                         $queued['pending'],
                         $queued['failed']
                     ),
