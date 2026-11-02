@@ -8,6 +8,8 @@ use Doctrine\ORM\Mapping as ORM;
 use Domain\Repositories\PrintJobsRepository;
 use Domain\Enums\PrintJobStatus;
 use Domain\Services\PrinterHealth;
+use Domain\Services\PrintJobRetry;
+use DomainException;
 use DateTimeImmutable;
 
 #[ORM\Entity(repositoryClass: PrintJobsRepository::class)]
@@ -53,6 +55,28 @@ class PrintJob
      */
     #[ORM\Column(type: 'datetimetz_immutable', name: 'failed_at', nullable: true)]
     private ?DateTimeImmutable $failedAt = null;
+
+    // The print-queue page (spec 2026-11-02-print-queue-page 1.3). All four are nullable: every row that exists before
+    // the migration, and every job a stale client or the iOS app still creates, has none of them.
+
+    /** The human line the queue page shows for this job ("Κουζίνα · Τραπέζι 7 · γύρος 2"), written by the client. */
+    #[ORM\Column(type: 'string', length: 255, name: 'title', nullable: true)]
+    private ?string $title = null;
+
+    /** Who created the job, taken from the session user server-side and never from a request body. */
+    #[ORM\Column(type: 'string', length: 64, name: 'created_by', nullable: true)]
+    private ?string $createdBy = null;
+
+    /**
+     * When this job was cancelled. Kept even if the device then prints it and `Sdp` flips the status to `completed`:
+     * a cancelled-then-printed job is a race the owner needs to be able to see (spec 1.6), so nothing clears this.
+     */
+    #[ORM\Column(type: 'datetimetz_immutable', name: 'cancelled_at', nullable: true)]
+    private ?DateTimeImmutable $cancelledAt = null;
+
+    /** Who cancelled it. */
+    #[ORM\Column(type: 'string', length: 64, name: 'cancelled_by', nullable: true)]
+    private ?string $cancelledBy = null;
 
     public function getId()
     {
@@ -190,5 +214,82 @@ class PrintJob
         return $this->getStatus() === PrintJobStatus::failed->value
             && $this->hasCreatedAt()
             && $this->createdAt >= $now->modify('-' . PrinterHealth::STRANDED_AFTER_SECONDS . ' seconds');
+    }
+
+    public function getTitle(): ?string
+    {
+        return $this->title;
+    }
+
+    public function setTitle(?string $title): void
+    {
+        $this->title = $title;
+    }
+
+    public function getCreatedBy(): ?string
+    {
+        return $this->createdBy;
+    }
+
+    public function setCreatedBy(?string $createdBy): void
+    {
+        $this->createdBy = $createdBy;
+    }
+
+    public function getCancelledAt(): ?DateTimeImmutable
+    {
+        return $this->cancelledAt;
+    }
+
+    public function getCancelledBy(): ?string
+    {
+        return $this->cancelledBy;
+    }
+
+    /**
+     * Cancel this job: the ONE transition that may set `status = cancelled`, as `markFailed()` is for `failed`, so
+     * `cancelled_at` and `cancelled_by` cannot be forgotten by a caller that only remembered the status. The retention
+     * prune ages a cancelled row from `cancelled_at`, so a cancelled row without one would never be deleted.
+     *
+     * A job that has already been printed or cancelled cannot be cancelled: the paper exists, or the work is done, and a
+     * second cancel would overwrite who cancelled it and when. The guard is one-way. The reverse race - a device that
+     * confirms a job after it was cancelled - is deliberately NOT prevented here: `Sdp` writes `completed` through the
+     * plain setter on any `SetResponse success=true` and keeps this stamp, because the paper exists and "cancelled at
+     * 21:47, and the device printed it at 21:47" is the diagnosis (spec 1.6).
+     *
+     * It touches nothing else: the XML, the device's `error` and `attempts` are the evidence of why the job was being
+     * cancelled, and a cancel that erased them would leave the owner nothing to be asked about next week. It does not
+     * check whether the job is in flight either - that is a rule about the clock, so the caller asks `isInFlight()`.
+     *
+     * @throws DomainException when the job is already `completed` or `cancelled` (a developer message, never shown)
+     */
+    public function cancel(string $by, DateTimeImmutable $at): void
+    {
+        if ($this->status === PrintJobStatus::completed || $this->status === PrintJobStatus::cancelled) {
+            throw new DomainException(sprintf('A %s print job cannot be cancelled.', $this->status->value));
+        }
+
+        $this->status = PrintJobStatus::cancelled;
+        $this->cancelledAt = $at;
+        $this->cancelledBy = $by;
+    }
+
+    /**
+     * Whether a device may be printing this job right now: it is `pending`, it has been handed out at least once, and
+     * that hand-out was within the queue's withhold (`PrintJobRetry::IN_FLIGHT_SECONDS`). Nothing may move or cancel it
+     * while this holds - the device could be mid-print, and a Move that reset `last_attempted_at` would let a second
+     * printer claim what the first is printing, which is a dish cooked twice.
+     *
+     * The line is the queue's own: `nextFor()` and `claim()` withhold a job unless `last_attempted_at < now - 60 s`, so
+     * a hand-out exactly 60 s old is still withheld and is still in flight here. The three conditions are all needed:
+     * a `failed` or `completed` job with a recent hand-out is not in flight, and a pending job with no hand-out has
+     * nothing in flight however fresh it is.
+     */
+    public function isInFlight(DateTimeImmutable $now): bool
+    {
+        return $this->status === PrintJobStatus::pending
+            && $this->attempts > 0
+            && $this->lastAttemptedAt !== null
+            && $this->lastAttemptedAt >= $now->modify('-' . PrintJobRetry::IN_FLIGHT_SECONDS . ' seconds');
     }
 }
