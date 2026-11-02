@@ -223,7 +223,13 @@ keyed by SOURCE path**, which is what `vite_asset()` looks up), same output dir 
 302s to the page; `/users-app/clock` is deleted (404) — it was the last `scans` writer outside the toggle's lock;
 the users-app homepage no longer reads the open-shift state at all, so a user with two open scans loads it
 normally and only the toggle refuses them. No permissions migration — the `/users-app/*` wildcard row covers the
-new paths.
+new paths. **The month view** (`MonthView.vue`): `useHours` re-reads whenever `?month=` is set or the page opens
+on one, and the view draws only when `detail.month === month` (until then `detail` is the CURRENT month's — the
+loading trap); a toggle answer carries the current month's detail, so it applies with `settle: false` followed by
+a re-read while a month is open; `homeDetail` keeps the home card's last shift across a month visit; the
+totals-only note keys on `days: []` with nonzero totals, **never on the month's age**; span reasons (`inverted` /
+`future` / `no_rate`) render Greek from `el.js`; the page never says "payslip"; day labels format at UTC noon so
+the payload's day key cannot shift with the phone's zone.
 
 ## Architecture
 
