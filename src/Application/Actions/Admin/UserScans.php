@@ -37,26 +37,22 @@ final class UserScans
 
         $scans = $this->scansRepository->findUserScans($user, $period);
 
-        $hours = 0;
-        $minutes = 0;
-        $seconds = 0;
+        // Worked time comes from Scan::getMinutes() (whole days included). An open shift has no span yet: skip it,
+        // as ScansReportService does - getInterval() is null for it and used to be dereferenced here (a 500).
+        $totalMinutes = 0;
         foreach ($scans as $scan) {
-            $interval = $scan->getInterval();
+            $scanMinutes = $scan->getMinutes();
 
-            $hours += $interval->h;
-            $minutes += $interval->i;
-            $seconds += $interval->s;
-
-            if ($seconds >= 60) {
-                $minutes++;
-                $seconds = $seconds - 60;
+            if ($scanMinutes === null) {
+                continue;
             }
 
-            if ($minutes >= 60) {
-                $hours++;
-                $minutes = $minutes - 60;
-            }
+            $totalMinutes += $scanMinutes;
         }
+
+        $hours = intdiv($totalMinutes, 60);
+        $minutes = $totalMinutes % 60;
+        $seconds = 0;
 
 		return $this->twig->render(
             $response,

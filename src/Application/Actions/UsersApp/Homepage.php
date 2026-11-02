@@ -40,19 +40,17 @@ final class Homepage
 
         $todaysScans = $this->scansRepository->findUserScans($_SESSION['user'], $period);
 
+        // Worked time today comes from Scan::getMinutes() (whole days included). A shift still open counts its
+        // running time up to now, by timestamps, so it is not capped at 24 h either.
+        $totalMinutes = 0;
         foreach($todaysScans as $scan) {
-            $interval = $scan->getInterval();
-            if ($interval == null) {
-                $interval = (new Datetime)->diff($scan->getCheckIn());
-            }
-            $hours += $interval->h;
-            $minutes += $interval->i;
+            $scanMinutes = $scan->getMinutes()
+                ?? intdiv(max(0, time() - $scan->getCheckIn()->getTimestamp()), 60);
 
-            if ($minutes >= 60) {
-                $hours++;
-                $minutes = $minutes - 60;
-            }
+            $totalMinutes += $scanMinutes;
         }
+        $hours = intdiv($totalMinutes, 60);
+        $minutes = $totalMinutes % 60;
 
         //Orders card
         $adults = 0;

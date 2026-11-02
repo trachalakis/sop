@@ -29,32 +29,24 @@ final class Scans
 
 		$scans = $this->scansRepository->findCheckInsByDate($date);
 
-		$hours = 0;
-        $minutes = 0;
-        $seconds = 0;
-        $salariesTotal = 0;
-        foreach ($scans as $scan) {
-            $interval = $scan->getInterval();
+		// Worked time comes from Scan::getMinutes() (whole days included; an open shift has none yet), the same
+		// figure ScansReportService sums. Seconds are dropped per scan, so the triple's seconds are always 0.
+		$totalMinutes = 0;
+		$salariesTotal = 0;
+		foreach ($scans as $scan) {
+			$scanMinutes = $scan->getMinutes();
 
-            if ($interval === null) {
-            	continue;
-            }
+			if ($scanMinutes === null) {
+				continue;
+			}
 
-            $hours += $interval->h;
-            $minutes += $interval->i;
-            $seconds += $interval->s;
-            if ($seconds >= 60) {
-                $minutes++;
-                $seconds = $seconds - 60;
-            }
+			$totalMinutes += $scanMinutes;
+			$salariesTotal += $scan->getSalary();
+		}
 
-            if ($minutes >= 60) {
-                $hours++;
-                $minutes = $minutes - 60;
-            }
-
-            $salariesTotal += $scan->getSalary();
-        }
+		$hours = intdiv($totalMinutes, 60);
+		$minutes = $totalMinutes % 60;
+		$seconds = 0;
 
 		return $this->twig->render(
 			$response,
