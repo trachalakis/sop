@@ -18,6 +18,14 @@ class PrintJobsRepository extends EntityRepository
 	/** How long a failed job stays on the page. */
 	public const FAILED_VISIBLE_DAYS = 7;
 
+	/** The queue page's chips (spec 2026-11-02-print-queue-page 1.2), in the order the page shows them. */
+	public const CHIPS = ['pending', 'failed', 'printed', 'cancelled', 'all'];
+
+	public const DEFAULT_CHIP = 'pending';
+
+	/** How long a `completed` job counts as "printed" on the page: the design's "printed today", a day. */
+	public const PRINTED_WINDOW_SECONDS = 24 * 3600;
+
 	public function persist(PrintJob $printJob)
 	{
         $this->getEntityManager()->persist($printJob);
@@ -326,5 +334,94 @@ class PrintJobsRepository extends EntityRepository
 	private function strandedCutoff(DateTimeImmutable $now): DateTimeImmutable
 	{
 		return $now->modify('-' . PrinterHealth::STRANDED_AFTER_SECONDS . ' seconds');
+	}
+
+	/**
+	 * The rows a chip of the queue page lists, newest first (spec 2026-11-02-print-queue-page 1.5):
+	 *
+	 *  - pending   every `pending` row, any age (an old pending row is the jam);
+	 *  - failed    every `failed` row still in the table, `failed_at` NULL or not -- the 37 the migration failed have
+	 *              none, and they are exactly the rows the owner has to be able to see and cancel;
+	 *  - printed   `completed` and created within PRINTED_WINDOW_SECONDS (there is no completed-at column);
+	 *  - cancelled every `cancelled` row still in the table (retention bounds it);
+	 *  - all       the union of the four windows (a completed row past the printed window is on no chip).
+	 *
+	 * An unrecognised chip is the default chip, so a caller cannot ask for an unfiltered table by accident.
+	 *
+	 * Ordering is `created_at` descending with `id` descending as the tie-break: rows created in the same instant
+	 * (a round of tickets is written in one request) would otherwise come back in whatever order the plan happens to
+	 * produce, and the list would shuffle between two polls.
+	 *
+	 * @return PrintJob[]
+	 */
+	public function findForChip(string $chip, DateTimeImmutable $now): array
+	{
+		$query = $this->createQueryBuilder('p');
+		switch (in_array($chip, self::CHIPS, true) ? $chip : self::DEFAULT_CHIP) {
+			case 'failed':
+				$query->where('p.status = :status')->setParameter('status', PrintJobStatus::failed);
+				break;
+			case 'printed':
+				$query->where('p.status = :status AND p.createdAt >= :printedSince')
+					->setParameter('status', PrintJobStatus::completed)
+					->setParameter('printedSince', $this->printedCutoff($now), Types::DATETIMETZ_IMMUTABLE);
+				break;
+			case 'cancelled':
+				$query->where('p.status = :status')->setParameter('status', PrintJobStatus::cancelled);
+				break;
+			case 'all':
+				// The four windows, spelled out rather than "everything": a completed row older than the printed
+				// window is in the table (retention keeps it a week) and is on no chip.
+				$query->where('p.status IN (:open) OR (p.status = :completed AND p.createdAt >= :printedSince)')
+					->setParameter('open', [PrintJobStatus::pending, PrintJobStatus::failed, PrintJobStatus::cancelled])
+					->setParameter('completed', PrintJobStatus::completed)
+					->setParameter('printedSince', $this->printedCutoff($now), Types::DATETIMETZ_IMMUTABLE);
+				break;
+			default:
+				$query->where('p.status = :status')->setParameter('status', PrintJobStatus::pending);
+		}
+
+		return $query->orderBy('p.createdAt', 'desc')->addOrderBy('p.id', 'desc')->getQuery()->getResult();
+	}
+
+	/**
+	 * The size of every chip, in one statement, whichever chip is being viewed. `all` is the sum of the other four,
+	 * which is what `findForChip('all')` lists.
+	 *
+	 * @return array{pending: int, failed: int, printed: int, cancelled: int, all: int}
+	 */
+	public function chipCounts(DateTimeImmutable $now): array
+	{
+		$row = $this->createQueryBuilder('p')
+			->select(
+				'SUM(CASE WHEN p.status = :pending THEN 1 ELSE 0 END) AS pending',
+				'SUM(CASE WHEN p.status = :failed THEN 1 ELSE 0 END) AS failed',
+				'SUM(CASE WHEN p.status = :completed AND p.createdAt >= :printedSince THEN 1 ELSE 0 END) AS printed',
+				'SUM(CASE WHEN p.status = :cancelled THEN 1 ELSE 0 END) AS cancelled',
+			)
+			// The enum's VALUE: the CASEs sit in the SELECT, where Doctrine infers no type from a mapped field.
+			->setParameter('pending', PrintJobStatus::pending->value)
+			->setParameter('failed', PrintJobStatus::failed->value)
+			->setParameter('completed', PrintJobStatus::completed->value)
+			->setParameter('cancelled', PrintJobStatus::cancelled->value)
+			->setParameter('printedSince', $this->printedCutoff($now), Types::DATETIMETZ_IMMUTABLE)
+			->getQuery()
+			->getSingleResult();
+
+		// SUM over no rows is NULL, which is 0 jobs.
+		$counts = [
+			'pending' => (int) ($row['pending'] ?? 0),
+			'failed' => (int) ($row['failed'] ?? 0),
+			'printed' => (int) ($row['printed'] ?? 0),
+			'cancelled' => (int) ($row['cancelled'] ?? 0),
+		];
+		$counts['all'] = array_sum($counts);
+
+		return $counts;
+	}
+
+	private function printedCutoff(DateTimeImmutable $now): DateTimeImmutable
+	{
+		return $now->modify('-' . self::PRINTED_WINDOW_SECONDS . ' seconds');
 	}
 }

@@ -18,6 +18,8 @@ use Application\Actions\Admin\Api\Languages\DeleteLanguage as ApiDeleteLanguage;
 use Application\Actions\Admin\Api\Languages\ListLanguages as ApiListLanguages;
 use Application\Actions\Admin\Api\Languages\SetDefaultLanguage as ApiSetDefaultLanguage;
 use Application\Actions\Admin\Api\Languages\UpdateLanguage as ApiUpdateLanguage;
+use Application\Actions\Admin\Api\PrintQueue\GetJob as ApiGetPrintJob;
+use Application\Actions\Admin\Api\PrintQueue\ListJobs as ApiListPrintJobs;
 use Application\Actions\Admin\Api\Printers\CreatePrinter as ApiCreatePrinter;
 use Application\Actions\Admin\Api\Printers\DeletePrinter as ApiDeletePrinter;
 use Application\Actions\Admin\Api\Printers\DiscardJobs as ApiDiscardPrinterJobs;
@@ -246,6 +248,13 @@ return function (App $app, $container) {
         $group->post('/api/printers/{id:[0-9]+}/test', ApiTestPrinter::class);
         $group->post('/api/printers/{id:[0-9]+}/retry', ApiRetryPrinterJobs::class);
         $group->post('/api/printers/{id:[0-9]+}/discard', ApiDiscardPrinterJobs::class);
+
+        // JSON API — Print queue. Every print-queue route is matched by the one stored permission path
+        // `admin/api/print-jobs` (an unanchored regex), so none needs a row of its own. The write routes
+        // (retry, cancel, move, ...) join this block as `/api/print-jobs/{id:[0-9]+}/<verb>` and fixed sub-paths
+        // (`retry-all`, `clear-printed`) before any `{id}` route a parameter could swallow.
+        $group->get('/api/print-jobs', ApiListPrintJobs::class);
+        $group->get('/api/print-jobs/{id:[0-9]+}', ApiGetPrintJob::class);
 
         // JSON API — Staff
         $group->get('/api/staff', ApiListStaff::class);
