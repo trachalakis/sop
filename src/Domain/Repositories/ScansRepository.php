@@ -90,6 +90,27 @@ class ScansRepository extends EntityRepository
     }
 
     /**
+     * The user's scans with no check-out, newest check-in first. Normally zero or one; two is the state
+     * findLastUserCheckIn() calls corrupt, and a read endpoint must still be able to describe it.
+     *
+     * @return Scan[]
+     */
+    public function findOpenScans(User $user): array
+    {
+        return $this->getEntityManager()->createQueryBuilder()
+            ->select('s')
+            ->from(Scan::class, 's')
+            ->andWhere('s.user = :user')
+            ->andWhere('s.checkIn IS NOT NULL')
+            ->andWhere('s.checkOut IS NULL')
+            ->setParameter('user', $user)
+            ->orderBy('s.checkIn', 'DESC')
+            ->addOrderBy('s.id', 'DESC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
      * Each user's most recent scan: when it started and whether it is still open (no check-out).
      * One query for everyone; users with no scan are absent. Ties on check_in go to the higher id.
      *

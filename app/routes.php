@@ -164,6 +164,7 @@ use Application\Actions\UsersApp\CreateOrder as UsersAppCreateOrder;
 use Application\Actions\UsersApp\ViewOrder as UsersAppViewOrder;
 use Application\Actions\UsersApp\UpdatePin as UsersAppUpdatePin;
 use Application\Actions\UsersApp\Clock;
+use Application\Actions\UsersApp\Api\ListHours as ApiListHours;
 use Application\Actions\Api\EcrJobs;
 use Application\Actions\Api\AckEcrJob;
 use Application\Actions\Api\ApiGraphQl;
@@ -411,6 +412,7 @@ return function (App $app, $container) {
         $group->map(['GET', 'POST'], '/create-order', UsersAppCreateOrder::class);
         $group->map(['GET', 'POST'], '/update-pin', UsersAppUpdatePin::class);
         $group->get('/clock', Clock::class);
+        $group->get('/api/hours', ApiListHours::class);
     })
     ->add(new Authorization($container->get(UserPermissionsRepository::class)))
     ->add(new Authentication());
