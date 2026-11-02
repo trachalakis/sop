@@ -215,7 +215,15 @@ nesting levels), then ONE Athens `$now` for the check-out and every figure. `DOU
 is `ScansRepository::deleteOpenScanYoungerThan()`, one statement scoped by id, user, open-only and a
 `date_trunc('second')`-aligned age window (PHP floors seconds; SQL must too, or a sub-second double-tap answers
 «changed» instead of discarding). A future-dated check-in is a typo, not a double-tap: closed, never deleted.
-Refusals: 409 `stale` / `two_open` / `changed` (race-only, deliberately untested).
+Refusals: 409 `stale` / `two_open` / `changed` (race-only, deliberately untested). **The page**:
+`/users-app/hours?month=` is the Vue section `frontend/src/users/sections/hours/` (action `UsersApp\Hours`, props
+= `ListHours::payload()`), rendered by `users_app/app_skeleton.twig` (`section`, `props`, optional `pageTitle`) —
+Vite also builds `frontend/src/users/sections/<name>/main.js` now (rollup entry `users/<name>`; **the manifest is
+keyed by SOURCE path**, which is what `vite_asset()` looks up), same output dir serving both. `/users-app/scans`
+302s to the page; `/users-app/clock` is deleted (404) — it was the last `scans` writer outside the toggle's lock;
+the users-app homepage no longer reads the open-shift state at all, so a user with two open scans loads it
+normally and only the toggle refuses them. No permissions migration — the `/users-app/*` wildcard row covers the
+new paths.
 
 ## Architecture
 
