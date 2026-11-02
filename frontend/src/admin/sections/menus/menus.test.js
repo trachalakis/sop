@@ -82,6 +82,24 @@ describe('row composition', () => {
     expect(itemSubline(item({ translations: { 2: { name: 'Χ', description: null }, 1: { name: 'X', description: null } } }), { ...ctx, searching: false })).toBe('—')
   })
 
+  it('itemSubline shows inherited printers, labelled, for an item with none of its own', () => {
+    // Per section: own default, derived union, and (item) own list are three different lists.
+    //   10: own [1] Κουζίνα, derived [2] Μπαρ.   20: own [2] Μπαρ, derived [1].   30: own [] , derived [1, 2].
+    const withDefaults = [
+      { id: 10, ownPrinterIds: [1], printerIds: [2] },
+      { id: 20, ownPrinterIds: [2], printerIds: [1] },
+      { id: 30, ownPrinterIds: [], printerIds: [1, 2] },
+    ]
+    const ctx = { languages, defaultLanguageId: 2, printers: [...printers, { id: 3, name: 'Πάσο' }], sections: withDefaults, sectionNames, searching: false }
+    const plain = { translations: { 2: { name: 'Χ', description: null }, 1: { name: 'X', description: null } } }
+    expect(itemSubline(item({ ...plain, sectionId: 10 }), ctx)).toBe('Εκτυπώνει: Κουζίνα (από την κατηγορία) · —')
+    expect(itemSubline(item({ ...plain, sectionId: 20 }), ctx)).toBe('Εκτυπώνει: Μπαρ (από την κατηγορία) · —')
+    // Its own list wins and is not labelled as inherited.
+    expect(itemSubline(item({ ...plain, sectionId: 10, printerIds: [3] }), ctx)).toBe('Εκτυπώνει: Πάσο · —')
+    // A category with no default leaves the line out, as for an item that prints nowhere.
+    expect(itemSubline(item({ ...plain, sectionId: 30 }), ctx)).toBe('—')
+  })
+
   it('languageSummary lists the other languages', () => {
     expect(languageSummary(item().translations, languages, 2)).toBe('EN ✓')
     expect(languageSummary({ 2: { name: 'Χ' }, 1: { name: '' } }, [...languages, { id: 3, code: 'de_DE', name: 'Deutsch' }], 2)).toBe('EN λείπει · DE λείπει')

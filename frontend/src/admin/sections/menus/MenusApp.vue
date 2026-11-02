@@ -44,7 +44,7 @@ const emptyText = computed(() => {
   if (currentSection.value) return t('menus.list.emptyCat', { menu: menuName.value })
   return t('menus.list.emptyMenu', { menu: menuName.value })
 })
-const ctx = computed(() => ({ languages, defaultLanguageId, printers, sectionNames: sectionNames.value, searching: searching.value }))
+const ctx = computed(() => ({ languages, defaultLanguageId, printers, sections: sections.value, sectionNames: sectionNames.value, searching: searching.value }))
 const itemDrawerOpen = computed(() => newItem.value || openItem.value !== null)
 const drawerItem = computed(() => (newItem.value ? null : openItem.value))
 const drawerKey = computed(() => (newItem.value ? 'new' : openItem.value ? openItem.value.id : 'none'))

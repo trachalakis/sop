@@ -3,13 +3,22 @@ import { mount, flushPromises } from '@vue/test-utils'
 import ItemDrawer from './ItemDrawer.vue'
 
 const languages = [{ id: 2, code: 'el_GR', name: 'Ελληνικά' }, { id: 1, code: 'en_EN', name: 'English' }]
-const printers = [{ id: 1, name: 'Κουζίνα' }, { id: 2, name: 'Μπαρ' }]
+const printers = [{ id: 1, name: 'Κουζίνα' }, { id: 2, name: 'Μπαρ' }, { id: 3, name: 'Πάσο' }, { id: 4, name: 'Ψησταριά' }]
+// Three different lists per section on purpose: `ownPrinterIds` (the category's own default, what an item with no
+// printers inherits), `printerIds` (the derived union of its items' routes, read-only) and, below, the item's own.
+// If any two coincided, an assertion about WHICH list the drawer reads would pass for the wrong one.
+//   10 Σαλάτες: own [2] Μπαρ       derived [1, 3]
+//   20 Κυρίως:  own [3] Πάσο       derived [1, 2]
+//   30 Άλλα:    own []  (no default) derived [1, 4]
+//   40 Ποτά:    own [2] Μπαρ       derived [3, 4]   (same default as 10: moving 10 -> 40 re-routes nothing)
 const sections = [
-  { id: 10, position: 1, printerIds: [1], translations: { 2: { name: 'Σαλάτες' }, 1: { name: 'Salads' } } },
-  { id: 20, position: 2, printerIds: [], translations: { 2: { name: 'Κυρίως' }, 1: { name: '' } } },
+  { id: 10, position: 1, ownPrinterIds: [2], printerIds: [1, 3], translations: { 2: { name: 'Σαλάτες' }, 1: { name: 'Salads' } } },
+  { id: 20, position: 2, ownPrinterIds: [3], printerIds: [1, 2], translations: { 2: { name: 'Κυρίως' }, 1: { name: '' } } },
+  { id: 30, position: 3, ownPrinterIds: [], printerIds: [1, 4], translations: { 2: { name: 'Άλλα' }, 1: { name: '' } } },
+  { id: 40, position: 4, ownPrinterIds: [2], printerIds: [3, 4], translations: { 2: { name: 'Ποτά' }, 1: { name: '' } } },
 ]
 const existing = {
-  id: 1, sectionId: 10, position: 1, price: 8.5, priceUnit: 'item', isActive: true, inStock: false, isArchived: false, printerIds: [2],
+  id: 1, sectionId: 10, position: 1, price: 8.5, priceUnit: 'item', isActive: true, inStock: false, isArchived: false, printerIds: [4],
   optionGroups: [{ id: 7, title: 'Μέγεθος', isRequired: true, maxChoices: 1, position: 1, choices: [{ id: 70, name: 'Μεγάλο', price: 1.5, position: 1 }] }],
   translations: { 2: { name: 'Χωριάτικη', description: 'Με φέτα' }, 1: { name: 'Greek salad', description: null } },
 }
@@ -25,9 +34,8 @@ function mountDrawer(over = {}) {
 
 describe('ItemDrawer', () => {
   it('guides a new item through name, price and groups, then saves', async () => {
-    // Section 10 on purpose: it is the one that routes somewhere (printerIds [1]). Mounted in section 20, which
-    // routes nowhere, this case could not see the chips fall back to the category's printers - the very thing
-    // ruling 17 forbids - because the fallback and the truth would both be [].
+    // Section 10 on purpose: its default (own [2]) differs from its derived union ([1, 3]) and from section 20's
+    // ([3]), so the inherited line below can only come from the right list of the right category.
     const { w, onSave } = mountDrawer({ sectionId: 10 })
     expect(w.find('.bo-drawer__title').text()).toBe('Νέο προϊόν')
     expect(w.find('.bo-drawer__kicker').text()).toBe('Νέο προϊόν · À la carte · Σαλάτες')
@@ -41,9 +49,13 @@ describe('ItemDrawer', () => {
     expect(w.find('[data-test="hint"]').text()).toBe('Δώστε τιμή.')
     await w.find('.bo-drawer [data-test="price"]').setValue('14,90')
     expect(w.find('[data-test="hint"]').text()).toBe('Χωρίς υποχρεωτικές επιλογές: προστίθεται με ένα πάτημα.')
-    // A new item in section 10 routes nowhere until a printer is picked, although the category routes to Κουζίνα:
-    // nothing honours that inheritance at print time (ruling 17), so the drawer must not show it as the item's.
-    expect(w.find('[data-test="prints-nowhere"]').text()).toContain('δεν εκτυπώνεται πουθενά')
+    // REVERSED from ruling 17. This asserted that a new item in section 10 "prints nowhere" although the category
+    // routes to Μπαρ, because back then nothing honoured inheritance at print time and showing it would have been a
+    // lie. The composer reads effectivePrinters since the routing-moves-to-menu-admin work (Task 5), so an item with
+    // no printers of its own now prints to its category's default: the drawer says so, and no chip is pressed
+    // because none of them is the ITEM's own.
+    expect(w.find('[data-test="inherited"]').text()).toBe('Κληρονομεί από την κατηγορία «Σαλάτες»: Μπαρ')
+    expect(w.find('[data-test="prints-nowhere"]').exists()).toBe(false)
     expect(w.find('[data-test="printer-1"]').attributes('aria-pressed')).toBe('false')
     expect(w.find('[data-test="printer-2"]').attributes('aria-pressed')).toBe('false')
     expect(save.attributes('disabled')).toBeUndefined()
@@ -57,7 +69,7 @@ describe('ItemDrawer', () => {
     await w.findAll('.bo-segmented__btn')[1].trigger('click') // Κιλό
     expect(w.text()).toContain('Τιμή ανά κιλό (€)')
     await w.find('[data-test="printer-1"]').trigger('click')
-    expect(w.find('[data-test="prints-nowhere"]').exists()).toBe(false)
+    expect(w.find('[data-test="inherited"]').exists()).toBe(false)
     await w.find('[data-test="printer-2"]').trigger('click')
     await save.trigger('click')
     await flushPromises()
@@ -84,7 +96,7 @@ describe('ItemDrawer', () => {
     expect(w.find('.bo-drawer__kicker').text()).toBe('Επεξεργασία προϊόντος · À la carte · Σαλάτες')
     expect(w.find('[data-test="price"]').element.value).toBe('8,50')
     expect(w.find('[data-test="in-stock"]').attributes('aria-checked')).toBe('false')
-    expect(w.find('[data-test="printer-2"]').attributes('aria-pressed')).toBe('true')
+    expect(w.find('[data-test="printer-4"]').attributes('aria-pressed')).toBe('true')
     expect(w.find('[data-test="same-as"]').exists()).toBe(false)
     expect(w.find('[data-test="prints-nowhere"]').exists()).toBe(false)
     expect(w.find('[data-test="save"]').text()).toBe('Αποθήκευση')
@@ -143,5 +155,131 @@ describe('ItemDrawer', () => {
   it('shows "Επαναφορά" for an archived item', () => {
     const { w } = mountDrawer({ item: { ...existing, isArchived: true }, sectionId: 10 })
     expect(w.find('[data-test="archive"]').text()).toBe('Επαναφορά')
+  })
+
+  describe('inheritance', () => {
+    // `existing` has its own printers ([4] Ψησταριά); `inheriting` has none, so it prints to its category's default.
+    const inheriting = { ...existing, printerIds: [] }
+    const names = (w) => w.findAll('[data-test^="printer-"]').filter((c) => c.attributes('aria-pressed') === 'true').map((c) => c.text())
+
+    it('shows the category default as inherited, naming the category, when the item has none', () => {
+      const { w } = mountDrawer({ item: inheriting, sectionId: 10 })
+      // Μπαρ is section 10's own default. Κουζίνα + Πάσο is its derived union and Ψησταριά is the item's old list:
+      // none of them may appear.
+      expect(w.find('[data-test="inherited"]').text()).toBe('Κληρονομεί από την κατηγορία «Σαλάτες»: Μπαρ')
+      expect(w.find('[data-test="inherited"]').text()).not.toMatch(/Κουζίνα|Πάσο|Ψησταριά/)
+      expect(names(w)).toEqual([])
+      expect(w.find('[data-test="prints-nowhere"]').exists()).toBe(false)
+      expect(w.find('[data-test="opt-in"]').exists()).toBe(false)
+    })
+
+    it('says the item prints nowhere when it has none and its category has no default either', () => {
+      const { w } = mountDrawer({ item: { ...inheriting, sectionId: 30 }, sectionId: 30 })
+      expect(w.find('[data-test="prints-nowhere"]').text()).toBe('Το προϊόν δεν εκτυπώνεται πουθενά: δεν έχει δικούς του εκτυπωτές και η κατηγορία «Άλλα» δεν έχει προεπιλογή.')
+      // Section 30's derived union is [1, 4]: it must not be offered as an inheritance.
+      expect(w.find('[data-test="inherited"]').exists()).toBe(false)
+      expect(w.find('a[href="/admin/printers"]').exists()).toBe(false)
+    })
+
+    it('shows the items own printers when it has them', () => {
+      const { w } = mountDrawer({ item: existing, sectionId: 10 })
+      expect(names(w)).toEqual(['Ψησταριά'])
+      expect(w.find('[data-test="inherited"]').exists()).toBe(false)
+      expect(w.find('[data-test="prints-nowhere"]').exists()).toBe(false)
+    })
+
+    it('says that clearing the list opts into the category default', async () => {
+      const { w } = mountDrawer({ item: existing, sectionId: 10 })
+      expect(w.find('[data-test="opt-in"]').text()).toBe('Αν αδειάσετε τη λίστα, το προϊόν θα εκτυπώνεται όπως η κατηγορία «Σαλάτες»: Μπαρ.')
+      // ... and the claim is made good the moment the list is emptied: the inherited line replaces it.
+      await w.find('[data-test="printer-4"]').trigger('click')
+      expect(w.find('[data-test="opt-in"]').exists()).toBe(false)
+      expect(w.find('[data-test="inherited"]').text()).toBe('Κληρονομεί από την κατηγορία «Σαλάτες»: Μπαρ')
+    })
+
+    it('says clearing the list would print nowhere when the category has no default', async () => {
+      const { w } = mountDrawer({ item: { ...existing, sectionId: 30 }, sectionId: 30 })
+      expect(w.find('[data-test="opt-in"]').text()).toBe('Αν αδειάσετε τη λίστα, το προϊόν δεν θα εκτυπώνεται πουθενά: η κατηγορία «Άλλα» δεν έχει προεπιλογή.')
+    })
+
+    it('follows the draft section, not the saved one', async () => {
+      const { w } = mountDrawer({ item: inheriting, sectionId: 10 })
+      expect(w.find('[data-test="inherited"]').text()).toBe('Κληρονομεί από την κατηγορία «Σαλάτες»: Μπαρ')
+      // The prop still says section 10; only the draft moves.
+      await w.find('[data-test="section"]').setValue('20')
+      expect(w.find('[data-test="inherited"]').text()).toBe('Κληρονομεί από την κατηγορία «Κυρίως»: Πάσο')
+      await w.find('[data-test="section"]').setValue('30')
+      expect(w.find('[data-test="inherited"]').exists()).toBe(false)
+      expect(w.find('[data-test="prints-nowhere"]').text()).toContain('«Άλλα»')
+      // The opt-in line follows it too, for an item with its own list.
+      const own = mountDrawer({ item: existing, sectionId: 10 }).w
+      await own.find('[data-test="section"]').setValue('20')
+      expect(own.find('[data-test="opt-in"]').text()).toBe('Αν αδειάσετε τη λίστα, το προϊόν θα εκτυπώνεται όπως η κατηγορία «Κυρίως»: Πάσο.')
+    })
+
+    it('inherits the draft section for a new item too, and saves it with no printers', async () => {
+      const { w, onSave } = mountDrawer({ sectionId: 20 })
+      expect(w.find('[data-test="inherited"]').text()).toBe('Κληρονομεί από την κατηγορία «Κυρίως»: Πάσο')
+      await w.find('[data-test="name-default"]').setValue('Μπριζόλα')
+      await w.find('.bo-drawer [data-test="price"]').setValue('14,90')
+      await w.find('[data-test="save"]').trigger('click')
+      await flushPromises()
+      expect(onSave.mock.calls[0][0].printerIds).toEqual([])
+      expect(w.find('[data-test="reroute-warning"]').exists()).toBe(false)
+    })
+
+    it('warns when a category change would re-route an inheriting item, naming the new printers', async () => {
+      const { w, onSave } = mountDrawer({ item: inheriting, sectionId: 10 })
+      expect(w.find('[data-test="reroute-warning"]').exists()).toBe(false)
+      await w.find('[data-test="section"]').setValue('20')
+      // Πάσο is section 20's default. Μπαρ (the old category's) and Κουζίνα + Μπαρ (its derived union) are wrong.
+      const warning = w.find('[data-test="reroute-warning"]')
+      expect(warning.text()).toBe('Με την αλλαγή κατηγορίας το προϊόν θα εκτυπώνεται στην προεπιλογή της «Κυρίως»: Πάσο.')
+      expect(warning.text()).not.toMatch(/Μπαρ|Κουζίνα/)
+      // Moving it back removes the warning.
+      await w.find('[data-test="section"]').setValue('10')
+      expect(w.find('[data-test="reroute-warning"]').exists()).toBe(false)
+      await w.find('[data-test="section"]').setValue('20')
+      await w.find('[data-test="save"]').trigger('click')
+      await flushPromises()
+      expect(onSave.mock.calls[0][0]).toMatchObject({ sectionId: 20, printerIds: [] })
+    })
+
+    it('warns that the item would print nowhere when the new category has no default', async () => {
+      const { w } = mountDrawer({ item: inheriting, sectionId: 10 })
+      await w.find('[data-test="section"]').setValue('30')
+      expect(w.find('[data-test="reroute-warning"]').text()).toBe('Με την αλλαγή κατηγορίας το προϊόν δεν θα εκτυπώνεται πουθενά: η «Άλλα» δεν έχει προεπιλογή εκτυπωτών.')
+    })
+
+    it('does not warn for an item with its own printers, or when the defaults are the same', async () => {
+      const own = mountDrawer({ item: existing, sectionId: 10 }).w
+      await own.find('[data-test="section"]').setValue('20')
+      expect(own.find('[data-test="reroute-warning"]').exists()).toBe(false)
+      // 10 -> 40: both default to Μπαρ, so nothing is re-routed and a warning would be noise.
+      const same = mountDrawer({ item: inheriting, sectionId: 10 }).w
+      await same.find('[data-test="section"]').setValue('40')
+      expect(same.find('[data-test="reroute-warning"]').exists()).toBe(false)
+    })
+
+    it('warns when an item that had its own printers is cleared and moved in one save', async () => {
+      const { w } = mountDrawer({ item: existing, sectionId: 10 })
+      await w.find('[data-test="section"]').setValue('20')
+      await w.find('[data-test="printer-4"]').trigger('click')
+      expect(w.find('[data-test="reroute-warning"]').text()).toContain('«Κυρίως»: Πάσο')
+      // Clearing the list without moving is not a category change: the inherited line says it, the warning does not fire.
+      const stay = mountDrawer({ item: existing, sectionId: 10 }).w
+      await stay.find('[data-test="printer-4"]').trigger('click')
+      expect(stay.find('[data-test="inherited"]').exists()).toBe(true)
+      expect(stay.find('[data-test="reroute-warning"]').exists()).toBe(false)
+      // What it printed to before is its OWN list, not the old category's default: Ψησταριά -> Μπαρ is a move even
+      // though sections 10 and 40 share a default.
+      const across = mountDrawer({ item: existing, sectionId: 10 }).w
+      await across.find('[data-test="section"]').setValue('40')
+      await across.find('[data-test="printer-4"]').trigger('click')
+      expect(across.find('[data-test="reroute-warning"]').text()).toBe('Με την αλλαγή κατηγορίας το προϊόν θα εκτυπώνεται στην προεπιλογή της «Ποτά»: Μπαρ.')
+      // Picking its own printers again puts the item out of the warning's reach.
+      await w.find('[data-test="printer-1"]').trigger('click')
+      expect(w.find('[data-test="reroute-warning"]').exists()).toBe(false)
+    })
   })
 })

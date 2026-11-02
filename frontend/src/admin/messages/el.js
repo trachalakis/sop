@@ -85,6 +85,7 @@ export default {
       archived: 'Αρχειοθετημένο',
       missingName: 'Χωρίς όνομα {lang}',
       prints: 'Εκτυπώνει: {names}',
+      printsInherited: 'Εκτυπώνει: {names} (από την κατηγορία)',
       noDescription: '—',
       selectAll: 'Επιλογή όλων',
       select: 'Επιλογή · {name}',
@@ -153,11 +154,17 @@ export default {
       hint: 'Αν αφήσετε μια γλώσσα κενή, οι πελάτες βλέπουν το {lang} κείμενο.',
     },
     printers: {
-      itemHint: 'Το προϊόν εκτυπώνεται μόνο στους εκτυπωτές που επιλέγετε εδώ.',
-      itemNowhere: 'Το προϊόν δεν εκτυπώνεται πουθενά. Οι εκτυπωτές της κατηγορίας ορίζονται στη σελίδα',
-      // `catHint` and `catNone` lived here until the category drawer stopped editing printers. `catHint` claimed a
-      // category's items inherit its printers unless they say otherwise, which ruling 17 established is untrue at
-      // print time; leaving an unused string in a catalogue is how a fiction comes back.
+      // An item's own list REPLACES its category's default; an empty one inherits it (spec 2026-11-01 1.2, 1.4). These
+      // strings were removed by ruling 17 while nothing honoured inheritance at print time, and are back because the
+      // composer now reads effectivePrinters. They name the category because the drawer can change the category and
+      // the printers in one save.
+      itemHint: 'Οι εκτυπωτές που επιλέγετε εδώ αντικαθιστούν την προεπιλογή της κατηγορίας.',
+      itemInherited: 'Κληρονομεί από την κατηγορία «{cat}»: {names}',
+      itemNowhere: 'Το προϊόν δεν εκτυπώνεται πουθενά: δεν έχει δικούς του εκτυπωτές και η κατηγορία «{cat}» δεν έχει προεπιλογή.',
+      itemOptIn: 'Αν αδειάσετε τη λίστα, το προϊόν θα εκτυπώνεται όπως η κατηγορία «{cat}»: {names}.',
+      itemOptInNone: 'Αν αδειάσετε τη λίστα, το προϊόν δεν θα εκτυπώνεται πουθενά: η κατηγορία «{cat}» δεν έχει προεπιλογή.',
+      itemMoves: 'Με την αλλαγή κατηγορίας το προϊόν θα εκτυπώνεται στην προεπιλογή της «{cat}»: {names}.',
+      itemMovesNowhere: 'Με την αλλαγή κατηγορίας το προϊόν δεν θα εκτυπώνεται πουθενά: η «{cat}» δεν έχει προεπιλογή εκτυπωτών.',
       // The category drawer shows TWO different facts and the labels are what keep them apart: the category's own
       // default (editable, what an item with no printers of its own inherits) and what its items actually print to
       // today (derived from the items, read-only).
@@ -171,8 +178,6 @@ export default {
       catDerivedHint: 'Μόνο ανάγνωση: προκύπτει από τους εκτυπωτές κάθε προϊόντος και δεν αλλάζει από εδώ.',
       catEmpty: 'Κανένα προϊόν της κατηγορίας δεν εκτυπώνεται κάπου.',
       catPartial: '{name} · μόνο σε μερικά προϊόντα',
-      // Still used by the item drawer's "prints nowhere" line, which points at the Printers page.
-      catLink: 'Εκτυπωτές'
     },
     groups: {
       title: 'Ομάδες επιλογών',

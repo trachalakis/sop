@@ -2,7 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import { BoDrawer, BoField, BoSegmented, BoToggleRow, BoConfirmInline, BoIcon } from '../../components/index.js'
 import { t } from '../../lib/i18n.js'
-import { itemDraft, itemDraftProblem, itemInput, nameOf } from './menus.js'
+import { itemDraft, itemDraftProblem, itemInput, nameOf, printerNames, sectionDefaultIds } from './menus.js'
 import TranslationsFields from './TranslationsFields.vue'
 import PrinterChips from './PrinterChips.vue'
 import OptionGroupsEditor from './OptionGroupsEditor.vue'
@@ -65,8 +65,27 @@ const canSave = computed(() => problem.value === null && !props.busy && !saving.
 const priceLabel = computed(() => t(draft.value.priceUnit === 'kg' ? 'menus.item.pricePerKg' : 'menus.item.price'))
 const translationErrors = computed(() => ({ name: fieldErrors.value.name || '', translations: fieldErrors.value.translations || '' }))
 
+// What an item with no printers of its own prints to: the DRAFT category's own default (`ownPrinterIds`), not the
+// saved category's - the drawer can change both in one save - and not the derived `printerIds` union.
+const inheritedIds = computed(() => sectionDefaultIds(props.sections, draft.value.sectionId))
+const categoryName = computed(() => catName.value)
+
+// Changing category re-routes an item that inherits (its list is empty in the draft, which is what will be saved).
+// What it printed to before is its own list if it had one, else its old category's default; warn only when the new
+// default really is somewhere else, since moving between two categories with the same default changes nothing.
+const rerouteWarning = computed(() => {
+  if (isNew.value || !props.item || draft.value.sectionId === props.item.sectionId || draft.value.printerIds.length > 0) return ''
+  const saved = props.item.printerIds || []
+  const before = saved.length > 0 ? saved : sectionDefaultIds(props.sections, props.item.sectionId)
+  const after = inheritedIds.value
+  if (before.length === after.length && before.every((id) => after.includes(id))) return ''
+  const names = printerNames(after, props.printers)
+  return names === ''
+    ? t('menus.printers.itemMovesNowhere', { cat: catName.value })
+    : t('menus.printers.itemMoves', { cat: catName.value, names })
+})
+
 function onPrinters(ids) {
-  // No sameAsCategory to keep in step: an item with no printers prints nowhere, not "same as the category".
   draft.value.printerIds = ids
 }
 
@@ -122,7 +141,8 @@ async function remove() {
       <BoToggleRow v-model="draft.isActive" :title="t('menus.item.active')" :description="t('menus.item.activeHint')" data-test="active" />
       <BoToggleRow v-model="draft.inStock" :title="t('menus.item.inStock')" :description="t('menus.item.inStockHint')" data-test="in-stock" />
 
-      <PrinterChips :model-value="draft.printerIds" :printers="printers" :hint="fieldErrors.printerIds || t('menus.printers.itemHint')" @update:model-value="onPrinters" />
+      <PrinterChips :model-value="draft.printerIds" :printers="printers" :category-name="categoryName" :inherited-ids="inheritedIds" :hint="fieldErrors.printerIds || t('menus.printers.itemHint')" @update:model-value="onPrinters" />
+      <span v-if="rerouteWarning" class="bo-field__hint" style="color: var(--bo-red-text)" role="status" data-test="reroute-warning">{{ rerouteWarning }}</span>
 
       <OptionGroupsEditor v-model="draft.optionGroups" :title="t('menus.groups.title')" />
       <span v-if="fieldErrors.optionGroups" class="bo-field__hint" style="color: var(--bo-red-text)" data-test="groups-error">{{ fieldErrors.optionGroups }}</span>

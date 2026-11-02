@@ -18,18 +18,35 @@ describe('PrinterChips', () => {
   })
 
   /**
-   * Ruling 17: an item with no printers of its own prints NOWHERE. The composer reads `menuItem.printers`, and the
-   * only code honouring getEffectivePrinters() is a GraphQL field no client reads - so the old chip claiming
-   * "Ίδιοι με την κατηγορία · Bar" was a falsehood, and this is the assertion that keeps it from coming back.
+   * Ruling 17 once forbade any claim of inheritance here, because nothing honoured it at print time. The composer
+   * reads effectivePrinters now, so an item chips component given a category says what it inherits - from the
+   * category's OWN default, never from a derived union - and says "nowhere" only when that default is empty too.
    */
-  it('says the item prints nowhere, and claims no inheritance from the category', () => {
+  it('says what an item with no printers inherits, naming the category', () => {
+    const w = mount(PrinterChips, { props: { modelValue: [], printers, hint: '', categoryName: 'Σαλάτες', inheritedIds: [2] } })
+    expect(w.find('[data-test="inherited"]').text()).toBe('Κληρονομεί από την κατηγορία «Σαλάτες»: Μπαρ')
+    expect(w.find('[data-test="prints-nowhere"]').exists()).toBe(false)
+    expect(w.find('[data-test="opt-in"]').exists()).toBe(false)
+  })
+
+  it('says the item prints nowhere only when the category has no default, and links nowhere', () => {
+    const w = mount(PrinterChips, { props: { modelValue: [], printers, hint: '', categoryName: 'Σαλάτες', inheritedIds: [] } })
+    expect(w.find('[data-test="prints-nowhere"]').text()).toBe('Το προϊόν δεν εκτυπώνεται πουθενά: δεν έχει δικούς του εκτυπωτές και η κατηγορία «Σαλάτες» δεν έχει προεπιλογή.')
+    expect(w.find('[data-test="inherited"]').exists()).toBe(false)
+    expect(w.find('a').exists()).toBe(false)
+  })
+
+  it('offers the opt-in line only while the item has printers of its own', () => {
+    const w = mount(PrinterChips, { props: { modelValue: [1], printers, hint: '', categoryName: 'Σαλάτες', inheritedIds: [2] } })
+    expect(w.find('[data-test="opt-in"]').text()).toBe('Αν αδειάσετε τη λίστα, το προϊόν θα εκτυπώνεται όπως η κατηγορία «Σαλάτες»: Μπαρ.')
+    expect(w.find('[data-test="inherited"]').exists()).toBe(false)
+  })
+
+  it('describes no inheritance without a category name', () => {
     const w = mount(PrinterChips, { props: { modelValue: [], printers, hint: '' } })
-    const nowhere = w.find('[data-test="prints-nowhere"]')
-    expect(nowhere.text()).toBe('Το προϊόν δεν εκτυπώνεται πουθενά. Οι εκτυπωτές της κατηγορίας ορίζονται στη σελίδα Εκτυπωτές')
-    expect(nowhere.find('a[href="/admin/printers"]').exists()).toBe(true)
-    expect(w.find('[data-test="same-as"]').exists()).toBe(false)
-    expect(w.text()).not.toContain('Ίδιοι με την κατηγορία')
-    expect(w.html()).not.toContain('categoryPrinterIds')
+    expect(w.find('[data-test="prints-nowhere"]').exists()).toBe(false)
+    expect(w.find('[data-test="inherited"]').exists()).toBe(false)
+    expect(w.find('[data-test="opt-in"]').exists()).toBe(false)
   })
 
   it('shows no "nowhere" line once the item has a printer, and renders the hint', () => {
@@ -40,7 +57,7 @@ describe('PrinterChips', () => {
   })
 
   it('can drop the item-specific "nowhere" line, for the category default', () => {
-    const w = mount(PrinterChips, { props: { modelValue: [], printers, hint: '', showNowhere: false } })
+    const w = mount(PrinterChips, { props: { modelValue: [], printers, hint: '', showNowhere: false, categoryName: 'Σαλάτες', inheritedIds: [] } })
     expect(w.find('[data-test="prints-nowhere"]').exists()).toBe(false)
     expect(w.text()).not.toContain('Το προϊόν δεν εκτυπώνεται πουθενά')
   })

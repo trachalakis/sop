@@ -56,6 +56,16 @@ export function printerNames(ids, printers) {
   return (ids || []).map((id) => (printers.find((p) => p.id === id) || {}).name).filter(Boolean).join(', ')
 }
 
+/**
+ * The category's own default - `ownPrinterIds`, what an item with no printers of its own prints to. NEVER the
+ * section's `printerIds`: that is the union of its items' routes, read-only, and on day one it is full while every
+ * default is empty.
+ */
+export function sectionDefaultIds(sections, sectionId) {
+  const section = (sections || []).find((s) => s.id === sectionId)
+  return section && section.ownPrinterIds ? section.ownPrinterIds : []
+}
+
 /** Rows for the current filters. A search ignores the category; archived rows only with showArchived. */
 export function visibleItems(items, { catId = null, q = '', showArchived = false, sectionNames = {} }) {
   const needle = normalize(q)
@@ -78,7 +88,7 @@ export function optionChips(item) {
   return chips.length > 0 ? chips : [{ tone: 'default', text: t('menus.list.none') }]
 }
 
-/** ctx: { languages, defaultLanguageId, printers, sectionNames, searching }. Parts in the spec's order, joined by " · ". */
+/** ctx: { languages, defaultLanguageId, printers, sections, sectionNames, searching }. Parts in the spec's order, joined by " · ". */
 export function itemSubline(item, ctx) {
   const parts = []
   if (!item.isActive) parts.push(t('menus.list.hidden'))
@@ -87,6 +97,11 @@ export function itemSubline(item, ctx) {
   const missing = ctx.languages.filter((l) => l.id !== ctx.defaultLanguageId && !nameOf(item, l.id)).map((l) => langLabel(l.code, ctx.languages))
   if (missing.length > 0) parts.push(t('menus.list.missingName', { lang: missing.join('/') }))
   if (item.printerIds && item.printerIds.length > 0) parts.push(t('menus.list.prints', { names: printerNames(item.printerIds, ctx.printers) }))
+  else {
+    // No list of its own: it prints to its category's default (empty on day one, and then the line stays silent).
+    const inherited = printerNames(sectionDefaultIds(ctx.sections, item.sectionId), ctx.printers)
+    if (inherited !== '') parts.push(t('menus.list.printsInherited', { names: inherited }))
+  }
   parts.push(descriptionOf(item, ctx.defaultLanguageId) || t('menus.list.noDescription'))
   return parts.filter(Boolean).join(' · ')
 }

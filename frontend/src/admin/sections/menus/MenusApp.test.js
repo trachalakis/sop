@@ -13,7 +13,7 @@ import { useToast } from '../../lib/toast.js'
 import MenusApp from './MenusApp.vue'
 
 const languages = [{ id: 2, code: 'el_GR', name: 'Ελληνικά' }, { id: 1, code: 'en_EN', name: 'English' }]
-const printers = [{ id: 1, name: 'Κουζίνα' }]
+const printers = [{ id: 1, name: 'Κουζίνα' }, { id: 2, name: 'Μπαρ' }]
 const item = (over) => ({
   id: 1, sectionId: 10, position: 1, price: 8.5, priceUnit: 'item', isActive: true, inStock: true, isArchived: false, printerIds: [], optionGroups: [],
   translations: { 2: { name: 'Χωριάτικη', description: null }, 1: { name: 'Greek salad', description: null } }, ...over,
@@ -58,6 +58,17 @@ describe('MenusApp', () => {
     document.body.innerHTML = ''
     window.history.replaceState(null, '', '/admin/menus')
     useToast().message.value = ''
+  })
+
+  it('labels the printers an item inherits from its category in the list, and its own without a label', () => {
+    // Section 10: default (own) [2] Μπαρ, derived union [1] Κουζίνα. Item 4 sits in section 20 (no default) with its own [1].
+    const d = detail()
+    d.sections = [section({ ownPrinterIds: [2], printerIds: [1] }), section({ id: 20, position: 2, ownPrinterIds: [], printerIds: [1], translations: { 2: { name: 'Κυρίως' }, 1: { name: '' } } })]
+    d.items = d.items.map((x) => (x.id === 4 ? { ...x, printerIds: [1] } : x))
+    const w = mountApp(props({ menu: d }))
+    const sub = (name) => rows(w).find((r) => r.find('[data-test="name"]').text() === name).find('[data-test="sub"]').text()
+    expect(sub('Χωριάτικη')).toBe('Εκτυπώνει: Μπαρ (από την κατηγορία) · —')
+    expect(sub('Μπριζόλα')).toBe('Εκτυπώνει: Κουζίνα · —')
   })
 
   it('renders header, tabs, categories and rows from the props', () => {

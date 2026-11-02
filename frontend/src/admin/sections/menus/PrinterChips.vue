@@ -1,17 +1,20 @@
 <script setup>
 import { BoChip } from '../../components/index.js'
+import { computed } from 'vue'
 import { t } from '../../lib/i18n.js'
+import { printerNames } from './menus.js'
 
 /**
- * The printers ONE item prints on, editable.
+ * The printers ONE item prints on, editable - and what it prints on when that list is empty.
  *
- * There is no "same as category" chip any more, and that is deliberate (spec 2026-10-30 1.5, ruling 17).
- * Inheritance from the category is not real at print time: the composer reads `menuItem.printers`, and the only
- * code that honours MenuItem::getEffectivePrinters() is a GraphQL field no client reads. So an item with no
- * printers of its own prints NOWHERE, and a chip that said "Ίδιοι με την κατηγορία · Bar" was stating a falsehood
- * - invisible only while the mirror it read was empty and it rendered as "—". The copy says what is true instead,
- * and points at the page where the category's routing is set. If inheritance is ever made real at print time, the
- * chip comes back together with the composer change that makes it true.
+ * An item's own list replaces its category's default, and an empty list inherits it (spec 2026-11-01 1.2, 1.4). This
+ * is the "same as category" display ruling 17 removed while nothing honoured inheritance at print time; it is back
+ * because the composer now reads effectivePrinters. `categoryName` is what makes this an ITEM's chips: without it
+ * (the category drawer reuses them for the default itself) there is no inheritance to describe.
+ *
+ * `inheritedIds` is the category's `ownPrinterIds` - never its derived `printerIds` union, which is full on day one
+ * while every default is empty. The caller passes the DRAFT category's, because the drawer can change the category
+ * and the printers in one save.
  */
 const props = defineProps({
   modelValue: { type: Array, required: true },
@@ -19,12 +22,18 @@ const props = defineProps({
   hint: { type: String, default: '' },
   // The "prints nowhere" line is about an ITEM; the category drawer reuses these chips for the category's default.
   showNowhere: { type: Boolean, default: true },
+  categoryName: { type: String, default: null },
+  inheritedIds: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['update:modelValue'])
 
 function toggle(id) {
   emit('update:modelValue', props.modelValue.includes(id) ? props.modelValue.filter((x) => x !== id) : [...props.modelValue, id])
 }
+
+const own = computed(() => props.modelValue.length > 0)
+const inheritedNames = computed(() => printerNames(props.inheritedIds, props.printers))
+const forItem = computed(() => props.categoryName !== null)
 </script>
 
 <template>
@@ -32,7 +41,11 @@ function toggle(id) {
     <div class="bo-row">
       <BoChip v-for="p in printers" :key="p.id" filter :tone="modelValue.includes(p.id) ? 'on' : 'default'" class="bo-chip--toggle" :data-test="`printer-${p.id}`" @click="toggle(p.id)">{{ p.name }}</BoChip>
     </div>
-    <span v-if="showNowhere && modelValue.length === 0" class="bo-field__hint" data-test="prints-nowhere">{{ t('menus.printers.itemNowhere') }} <a href="/admin/printers">{{ t('menus.printers.catLink') }}</a></span>
+    <template v-if="forItem">
+      <span v-if="!own && inheritedNames !== ''" class="bo-field__hint" data-test="inherited">{{ t('menus.printers.itemInherited', { cat: categoryName, names: inheritedNames }) }}</span>
+      <span v-else-if="!own && showNowhere" class="bo-field__hint" data-test="prints-nowhere">{{ t('menus.printers.itemNowhere', { cat: categoryName }) }}</span>
+      <span v-else-if="own" class="bo-field__hint" data-test="opt-in">{{ inheritedNames !== '' ? t('menus.printers.itemOptIn', { cat: categoryName, names: inheritedNames }) : t('menus.printers.itemOptInNone', { cat: categoryName }) }}</span>
+    </template>
     <span v-if="hint" class="bo-field__hint">{{ hint }}</span>
   </div>
 </template>
