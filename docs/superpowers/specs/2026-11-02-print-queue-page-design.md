@@ -190,8 +190,9 @@ matrix grants it, and the script says so. It also removes any rows for the retir
    `Sdp`'s diff for this sub-project is empty.
 5. Prune deletes only `completed`/`cancelled` older than 7 days, never `pending`/`failed`, and never runs in
    `Sdp`/`PrinterStatus`.
-6. The badge counts pending+failed only, and the 37 backlog rows count in it until cancelled. (The owner will
-   see **37** on day one — the honest number; bulk-cancel is how it goes to 0.)
+6. The badge counts pending+failed only, and the 37 backlog rows count in it until cancelled. *(Amended at the
+   final review: the owner sees **38** on day one — 37 failed + 1 pending — and the page has no bulk cancel; the
+   backlog clears through the Printers cards' Discard, which cancels.)*
 7. `POST /print-jobs/create` without `title` (stale client) still creates the job — title is never required —
    and the GraphQL `createPrintJob` mutation without its new optional argument behaves identically (the iOS
    app's calls are exactly that).

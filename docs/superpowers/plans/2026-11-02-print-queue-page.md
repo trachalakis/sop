@@ -24,7 +24,7 @@
 ## Review Focus
 
 1. **Malformed or image-less `xml`** → the drawer says "no preview" with the byte size, never a crash. Test in Task 7.
-2. **The 37 NULL-`failed_at` backlog rows** render (no date to format), count in the badge, and bulk-cancel cleanly. Tests in Tasks 4, 5 and 6.
+2. **The 37 NULL-`failed_at` backlog rows** render (no date to format), count in the badge, and cancel cleanly (one by one, or via the Printers cards' Discard — the page has no bulk cancel). Tests in Tasks 4, 5 and 6.
 3. **An action on a stale row** (Cancel after the device completed it between polls) → 409 naming the current state, and the UI refetches. Test in Task 4.
 4. **A job whose printer row no longer exists** (`printer` is a name, no FK) → the list shows the name with no health, Move away still works. Tests in Tasks 3 and 4.
 5. **Relative times from `serverNow`**, never the client clock (`Europe/Athens` discipline, the Reports precedent). Test in Task 6.
