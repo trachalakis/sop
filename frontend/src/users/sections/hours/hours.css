@@ -85,3 +85,29 @@ button:disabled { cursor: not-allowed; }
 .hr-year { display: flex; justify-content: space-between; gap: 10px; padding: 0 2px; font-size: 13px; color: var(--hr-ink-3); }
 .hr-year strong { color: var(--hr-ink); }
 .hr-foot { font-size: 11px; color: var(--hr-muted); text-align: center; }
+
+/* The month view (Hours.dc.html, the isMonth half). */
+.hr-monthview { flex: 1; display: flex; flex-direction: column; }
+.hr-monthview .hr-top h1 { font-size: 24px; letter-spacing: 0; }
+.hr-monthview .hr-top__text { gap: 1px; }
+.hr-monthview .hr-top__line { font-size: 12px; }
+.hr-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hr-big { background: var(--hr-surface); border: 1px solid var(--hr-border); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hr-big span { font-size: 12px; color: var(--hr-ink-3); }
+.hr-big strong { font-family: var(--hr-font-title); font-size: 26px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.hr-big--money strong { color: var(--hr-accent-dark); }
+.hr-days { background: var(--hr-surface); border: 1px solid var(--hr-border); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; }
+.hr-days__head, .hr-day { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 8px; padding: 10px 14px; }
+.hr-days__head { grid-template-columns: 62px minmax(0, 1fr) 64px 76px; background: var(--hr-bg); font-size: 11px; font-weight: 700; color: var(--hr-ink-3); text-transform: uppercase; letter-spacing: 0.4px; }
+.hr-days__head span:nth-child(n+3) { text-align: right; }
+.hr-day { border-top: 1px solid var(--hr-divider); font-size: 13px; align-items: start; }
+.hr-day__name { font-weight: 700; padding-top: 1px; }
+.hr-day__spans { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.hr-span { display: grid; grid-template-columns: minmax(0, 1fr) 64px 76px; gap: 8px; align-items: start; }
+.hr-span__text { display: flex; flex-direction: column; gap: 1px; min-width: 0; color: var(--hr-ink-2); font-variant-numeric: tabular-nums; }
+.hr-span__flag { font-size: 11px; color: var(--hr-red-text); font-weight: 700; }
+.hr-span__hours, .hr-span__money { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hr-span__money { color: var(--hr-accent-dark); }
+.hr-empty { padding: 20px 16px; border-radius: 16px; border: 1px dashed var(--hr-input-border); background: var(--hr-surface); font-size: 13px; color: var(--hr-ink-3); text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.hr-retry { min-height: 44px; padding: 0 18px; border-radius: 22px; border: 1px solid var(--hr-input-border); background: var(--hr-bg); color: var(--hr-ink); font-weight: 700; }
+.hr-toast--floating { margin: 0 20px 16px; }

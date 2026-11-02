@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { monthName, duration, clock, euros, eurosWhole, timeOf, dayOf, longDayOf, monthKeyOf, yearOf } from './format.js'
+import { monthName, duration, clock, euros, eurosWhole, timeOf, dayOf, dayOfDate, longDayOf, monthKeyOf, yearOf } from './format.js'
 
 const plain = (s) => s.replace(/ /g, ' ')
 
@@ -15,6 +15,11 @@ describe('format', () => {
     expect(timeOf('2026-11-02T22:30:00Z')).toBe('00:30')
     expect(dayOf('2026-11-02T22:30:00Z')).toBe('Τρί 3')
     expect(longDayOf('2026-11-03T20:40:05+02:00')).toBe('Τρίτη 3 Νοεμβρίου')
+  })
+
+  it('names a calendar date by its own key, in Greek, in any zone', () => {
+    expect(dayOfDate('2026-10-31')).toBe('Σάβ 31')
+    expect(dayOfDate('2026-11-01')).toBe('Κυρ 1')
   })
 
   it('writes hours, durations and money the Greek way', () => {

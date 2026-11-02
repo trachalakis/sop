@@ -1,4 +1,4 @@
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { api } from '../../lib/api.js'
 import { t } from '../../lib/i18n.js'
 import { useUrlState } from '../../lib/urlState.js'
@@ -37,6 +37,14 @@ export function useHours(props, { now = () => performance.now() } = {}) {
   }
   settleMonth()
 
+  /**
+   * The current month's detail, kept apart from `detail`: `detail` follows `?month=` (a month view replaces it), but
+   * the home card's «Τελευταία βάρδια» must survive opening a month and coming back without a flash of «no shifts».
+   */
+  const homeDetail = ref(detail.value && detail.value.month === monthKeyOf(props.serverNow) ? detail.value : null)
+  /** True after a failed read while a month view is open: the month view says so and offers a retry, not a forever-spinner. */
+  const failed = ref(false)
+
   /** The toast: `{text, tone}` or null. One at a time, the last wins. */
   const toast = ref(null)
   let toastTimer = null
@@ -67,6 +75,8 @@ export function useHours(props, { now = () => performance.now() } = {}) {
     stop()
     interval = setInterval(() => { perf.value = now() }, 1000)
     document.addEventListener('visibilitychange', onVisible)
+    // A month the page opened on carries its own detail, but it is re-read like every month view is.
+    if (month.value !== null) reload()
   }
   function stop() {
     clearInterval(interval)
@@ -102,7 +112,7 @@ export function useHours(props, { now = () => performance.now() } = {}) {
 
   /** The newest finished span of the current month, from the detail the page opened on. Null when none is known. */
   const lastShift = computed(() => {
-    const d = detail.value
+    const d = homeDetail.value
     if (!d || d.month !== currentMonthKey.value) return null
     for (const day of d.days || []) {
       for (const span of [...day.spans].reverse()) {
@@ -128,15 +138,20 @@ export function useHours(props, { now = () => performance.now() } = {}) {
   /** The newest read or applied answer; an older answer arriving late is dropped. */
   let token = 0
 
-  function apply(payload) {
+  /**
+   * Take a payload as the truth. `settle: false` is for an answer that is known not to carry the open month's detail
+   * (the toggle's: it always answers the CURRENT month), which must not bounce a month view home — the caller re-reads.
+   */
+  function apply(payload, { settle = true } = {}) {
     token++
     me.value = payload.me
     openShift.value = payload.openShift
     months.value = payload.months
     detail.value = payload.detail
+    if (payload.detail && payload.detail.month === monthKeyOf(payload.serverNow)) homeDetail.value = payload.detail
     serverNow.value = payload.serverNow
     anchor(payload.serverNow)
-    settleMonth()
+    if (settle) settleMonth()
   }
 
   async function reload() {
@@ -146,8 +161,10 @@ export function useHours(props, { now = () => performance.now() } = {}) {
       const payload = await api.get(url)
       if (mine !== token) return
       apply(payload)
+      failed.value = false
     } catch {
       // a failed refresh leaves what is on screen; the next tick of the card is still anchored on the last good payload
+      if (mine === token) failed.value = true
     }
   }
 
@@ -162,8 +179,12 @@ export function useHours(props, { now = () => performance.now() } = {}) {
     try {
       const answer = await api.post(`${HOURS_URL}/toggle`, {})
       const { result, shift, ...payload } = answer
-      apply(payload)
+      // The answer is the CURRENT month's detail: with a month view open it must not close it, and the month view's
+      // own figures are re-read (the shift just recorded is in them).
+      const monthOpen = month.value !== null
+      apply(payload, { settle: !monthOpen })
       showToast(toastFor(result, shift, payload.serverNow), 'ok')
+      if (monthOpen) reload()
     } catch (e) {
       showToast(e.message || t('common.error.generic'), 'error')
       if (e.status === 409 || e.code === 'network') await reload()
@@ -182,13 +203,20 @@ export function useHours(props, { now = () => performance.now() } = {}) {
     return t('hours.toast.started', { time: timeOf(shift ? shift.in : at) })
   }
 
+  // A month the user opens is read the moment it opens: `detail` is still the current month's until the answer lands.
+  watch(month, (key) => { if (key !== null) { failed.value = false; reload() } })
+
   function openMonth(key) { month.value = key }
-  function closeMonth() { month.value = null }
+  function closeMonth() {
+    month.value = null
+    // A page that opened straight onto a month never held the current month's detail: the home card needs it.
+    if (!homeDetail.value || homeDetail.value.month !== currentMonthKey.value) reload()
+  }
 
   return {
     me, openShift, months, detail, serverNow, month, toast,
     nowMs, elapsedSeconds, elapsedText, earned, cardState, stale,
     currentMonth, currentMonthKey, lastShift, yearLine,
-    busy, toggle, reload, openMonth, closeMonth, start, stop,
+    busy, failed, toggle, reload, openMonth, closeMonth, start, stop,
   }
 }

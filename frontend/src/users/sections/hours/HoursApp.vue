@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import ShiftCard from './ShiftCard.vue'
+import MonthView from './MonthView.vue'
 import { useHours } from './useHours.js'
 import { t, plural } from '../../lib/i18n.js'
 import { duration, euros, eurosWhole, longDayOf, monthName } from '../../lib/format.js'
@@ -97,12 +98,9 @@ const rows = computed(() =>
       </div>
     </template>
 
-    <!-- The month view is Task 6's: this is the container it fills. -->
-    <section v-else class="hr-monthview" data-testid="month-view" :data-month="h.month.value">
-      <header class="hr-top">
-        <button type="button" class="hr-top__back" :aria-label="t('hours.monthView.back')" data-testid="back" @click="h.closeMonth()">‹</button>
-        <h1>{{ monthName(h.month.value) }}</h1>
-      </header>
-    </section>
+    <template v-else>
+      <MonthView :month="h.month.value" :detail="h.detail.value" :months="h.months.value" :me="h.me.value" :failed="h.failed.value" @back="h.closeMonth()" @retry="h.reload()" />
+      <div v-if="h.toast.value" class="hr-toast hr-toast--floating" :class="`hr-toast--${h.toast.value.tone}`" role="status" data-testid="toast">{{ h.toast.value.text }}</div>
+    </template>
   </div>
 </template>

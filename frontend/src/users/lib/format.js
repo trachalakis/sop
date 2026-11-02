@@ -11,6 +11,7 @@ const monthParts = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numer
 const clockFmt = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: ZONE })
 const dayFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', timeZone: ZONE })
 const dayMonthFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', month: 'short', timeZone: ZONE })
+const dateKeyFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', timeZone: 'UTC' })
 const longDayFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long', timeZone: ZONE })
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -34,6 +35,11 @@ const at = (value) => (value instanceof Date ? value : new Date(value))
 
 export const timeOf = (value) => clockFmt.format(at(value))
 export const dayOf = (value) => dayFmt.format(at(value))
+/** «Σάβ 31» for a calendar date 'YYYY-MM-DD' (the payload's own day key): formatted in UTC at noon so no zone can move it. */
+export function dayOfDate(key) {
+  const [y, m, d] = key.split('-').map(Number)
+  return dateKeyFmt.format(new Date(Date.UTC(y, m - 1, d, 12)))
+}
 export const dayMonthOf = (value) => dayMonthFmt.format(at(value))
 export const longDayOf = (value) => longDayFmt.format(at(value))
 
