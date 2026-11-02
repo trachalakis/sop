@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { initials, avatarTone, statusOf, lastActiveText, filterPeople, sortPeople, generatePin, summaryText, rateText, groupPermissions } from './staff.js'
+import { personBody } from './useStaff.js'
 import el from '../../messages/el.js'
 
 const person = (over = {}) => ({
@@ -278,5 +279,25 @@ describe('groupPermissions', () => {
   it('returns nothing for nothing', () => {
     expect(groupPermissions([])).toEqual([])
     expect(groupPermissions(undefined)).toEqual([])
+  })
+})
+
+describe('personBody — the HTTP payload the save actually sends', () => {
+  const base = { id: 7, name: 'Α', email: 'a@x.gr', phone: '', notes: '', isActive: true, roleIds: [1] }
+
+  it('includes a typed password (the seam that silently dropped it)', () => {
+    expect(personBody({ ...base, password: 'μυστικό123' }).password).toBe('μυστικό123')
+  })
+
+  it('drops a blank or absent password and a blank or absent pin, so empty means unchanged', () => {
+    expect('password' in personBody({ ...base, password: '' })).toBe(false)
+    expect('password' in personBody(base)).toBe(false)
+    expect('pin' in personBody({ ...base, pin: '' })).toBe(false)
+  })
+
+  it('sends a typed pin and password together', () => {
+    const body = personBody({ ...base, pin: '4321', password: 'μυστικό123' })
+    expect(body.pin).toBe('4321')
+    expect(body.password).toBe('μυστικό123')
   })
 })

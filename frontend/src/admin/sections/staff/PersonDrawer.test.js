@@ -150,6 +150,11 @@ describe('PersonDrawer: an existing person', () => {
     expect(w.text()).toContain('προαιρετικ')
   })
 
+  it('shows the password as plain text so the admin can read what they set', () => {
+    const w = mountDrawer({ person: maria() })
+    expect(w.find('[data-test="password"]').attributes('type')).toBe('text')
+  })
+
   it('typing a PIN satisfies the new-person checklist without generating', async () => {
     const w = mountDrawer({ person: null })
     await w.find('[data-test="name"]').setValue('Νέος')

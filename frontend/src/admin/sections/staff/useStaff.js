@@ -10,7 +10,7 @@ const BASE = '/admin/api'
 const WEBMASTER = 'webmaster'
 // Refusals the drawer or panel renders itself. Anything else (network, 5xx) is unexpected and gets a toast.
 const EXPECTED = new Set([401, 403, 404, 409, 422])
-const PERSON_FIELDS = ['name', 'email', 'phone', 'notes', 'isActive', 'roleIds', 'pin']
+const PERSON_FIELDS = ['name', 'email', 'phone', 'notes', 'isActive', 'roleIds', 'pin', 'password']
 
 function toId(value) {
   const n = Number(value)
@@ -23,11 +23,12 @@ const blank = (value) => value === null || value === undefined || value === ''
 const numeric = (value) => (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value)) ? Number(value) : value)
 
 /** Only the form's own fields: never the id, the blockers or the activity. A rate is never null (the server refuses it); a blank one is left out. */
-function personBody(form) {
+export function personBody(form) {
   const body = {}
   for (const key of PERSON_FIELDS) {
     if (form[key] === undefined) continue
-    if (key === 'pin' && blank(form.pin)) continue
+    // pin and password are empty-means-unchanged: a blank one is dropped so the server leaves the stored secret alone.
+    if ((key === 'pin' || key === 'password') && blank(form[key])) continue
     body[key] = form[key]
   }
   if (!blank(form.hourlyRate)) body.hourlyRate = numeric(form.hourlyRate)

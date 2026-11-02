@@ -209,7 +209,8 @@ function save() {
       </BoField>
 
       <BoField :label="`${t('staff.drawer.password')} ${isNew ? t('staff.drawer.optional') : ''}`" :hint="plain(isNew ? t('staff.drawer.passwordHint') : t('staff.drawer.passwordHintEdit'))" :error="errorOf('password')" for="staff-password">
-        <input id="staff-password" v-model="typedPassword" type="password" autocomplete="new-password" class="bo-input" :aria-invalid="invalid('password')" :aria-describedby="describedBy('password', 'staff-password', true)" data-test="password" @input="touch('password')" />
+        <!-- Plain text on purpose: there is no confirm field, so the admin sees exactly what they are setting (as the PIN box shows its value too). -->
+        <input id="staff-password" v-model="typedPassword" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" class="bo-input" :aria-invalid="invalid('password')" :aria-describedby="describedBy('password', 'staff-password', true)" data-test="password" @input="touch('password')" />
       </BoField>
 
       <BoField :label="t('staff.drawer.email')" :hint="t('staff.drawer.emailHint')" :error="errorOf('email')" for="staff-email">
