@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Application\Actions\Admin\Api\Printers;
 
 use Application\Http\JsonResponse;
+use Doctrine\DBAL\LockMode;
+use Doctrine\ORM\EntityNotFoundException;
 use Domain\Entities\MenuItem;
 use Domain\Entities\MenuSection;
 use Domain\Entities\Printer;
@@ -51,33 +53,43 @@ final class DeletePrinter
             return JsonResponse::error($response, 404, 'not_found', 'Ο εκτυπωτής δεν βρέθηκε');
         }
 
-        $queued = $this->support->jobs()->countFor($printer->getName());
-        if ($queued['pending'] > 0 || $queued['failed'] > 0) {
-            return JsonResponse::error(
-                $response,
-                409,
-                'conflict',
-                sprintf(
-                    // Only the one remedy that works. The sentence used to offer "or deactivate the printer", which
-                    // does not lift this guard -- it is on the `pending`/`failed` counts, which deactivating does
-                    // not change -- so an owner who followed the second half got the identical 409. Deactivating is
-                    // an alternative to DELETING, not a way to get through it, and this is not the line to say so.
-                    'Ο εκτυπωτής έχει %d εκκρεμείς και %d αποτυχημένες εκτυπώσεις — δείτε τις στις Εκτυπώσεις και καθαρίστε την ουρά πρώτα',
-                    $queued['pending'],
-                    $queued['failed']
-                ),
-                // The two numbers as well as the sentence: the drawer offers "open the queue" beside the message
-                // and needs them separately. `fields` is the only slot the error body has for them.
-                ['pending' => (string) $queued['pending'], 'failed' => (string) $queued['failed']]
-            );
-        }
-
-        // Counted BEFORE the delete: afterwards no row says which categories were routed here.
-        $orphaned = $this->orphanedCategories($printer);
-
+        // One transaction from the lock to the delete. The printer row is locked FOR UPDATE BEFORE the guard counts: the
+        // queue page's Move and Print again read their printer FOR SHARE and then commit a pending job addressed to it, so
+        // a guard that counted first would see zero, wait on that share lock, and delete the printer under the job that
+        // has just committed - pending for ever, on a name no device polls. With the lock taken first, whichever came
+        // first wins cleanly: the Move commits and the guard counts it (409), or the delete commits and the Move's read
+        // finds no printer (404).
         $connection = $this->support->em()->getConnection();
         $connection->beginTransaction();
         try {
+            $this->support->em()->refresh($printer, LockMode::PESSIMISTIC_WRITE);
+
+            $queued = $this->support->jobs()->countFor($printer->getName());
+            if ($queued['pending'] > 0 || $queued['failed'] > 0) {
+                $connection->rollBack();
+
+                return JsonResponse::error(
+                    $response,
+                    409,
+                    'conflict',
+                    sprintf(
+                        // Only the one remedy that works. The sentence used to offer "or deactivate the printer", which
+                        // does not lift this guard -- it is on the `pending`/`failed` counts, which deactivating does
+                        // not change -- so an owner who followed the second half got the identical 409. Deactivating is
+                        // an alternative to DELETING, not a way to get through it, and this is not the line to say so.
+                        'Ο εκτυπωτής έχει %d εκκρεμείς και %d αποτυχημένες εκτυπώσεις — δείτε τις στις Εκτυπώσεις και καθαρίστε την ουρά πρώτα',
+                        $queued['pending'],
+                        $queued['failed']
+                    ),
+                    // The two numbers as well as the sentence: the drawer offers "open the queue" beside the message
+                    // and needs them separately. `fields` is the only slot the error body has for them.
+                    ['pending' => (string) $queued['pending'], 'failed' => (string) $queued['failed']]
+                );
+            }
+
+            // Counted BEFORE the delete: afterwards no row says which categories were routed here.
+            $orphaned = $this->orphanedCategories($printer);
+
             $cleared = (int) $connection->executeStatement(
                 'DELETE FROM menu_items_printers WHERE station_id = ?',
                 [$printer->getId()]
@@ -85,6 +97,13 @@ final class DeletePrinter
             $this->support->em()->remove($printer);
             $this->support->em()->flush();
             $connection->commit();
+        } catch (EntityNotFoundException) {
+            // Deleted by someone else between the lookup and the lock: nothing left to delete.
+            if ($connection->isTransactionActive()) {
+                $connection->rollBack();
+            }
+
+            return JsonResponse::error($response, 404, 'not_found', 'Ο εκτυπωτής δεν βρέθηκε');
         } catch (Throwable $e) {
             if ($connection->isTransactionActive()) {
                 $connection->rollBack();

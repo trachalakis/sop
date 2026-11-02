@@ -1083,6 +1083,70 @@ final class PrintQueueWriteApiTest extends ApiTestCase
         $this->assertCount(3, $shared, "a rename or a delete waits for the move:\n" . $log->dump());
     }
 
+    public function test_a_row_exactly_at_before_is_deleted(): void
+    {
+        $printer = $this->healthyPrinter();
+        $at = $this->now('-1 hour');
+        $at = $at->setTime((int) $at->format('H'), (int) $at->format('i'), (int) $at->format('s'));
+        $onTheLine = $this->job($printer->getName(), PrintJobStatus::completed, '-3 hours', '-2 hours', 1);
+        $justAfter = $this->job($printer->getName(), PrintJobStatus::completed, '-3 hours', '-2 hours', 1);
+        $this->em->getConnection()->executeStatement('UPDATE print_jobs SET last_attempted_at = ? WHERE id = ?', [$at->format('Y-m-d H:i:sP'), $onTheLine->getId()]);
+        $this->em->getConnection()->executeStatement('UPDATE print_jobs SET last_attempted_at = ? WHERE id = ?', [$at->modify('+1 second')->format('Y-m-d H:i:sP'), $justAfter->getId()]);
+
+        $this->clear($at->format(DATE_ATOM));
+
+        $this->assertFalse($this->row($onTheLine->getId()), 'a row whose clock IS `before` was in the count the owner confirmed, so it dies');
+        $this->assertNotFalse($this->row($justAfter->getId()), 'and one second later does not');
+    }
+
+    public function test_deleting_a_printer_waits_for_what_is_being_aimed_at_it(): void
+    {
+        $from = $this->silentPrinter();
+        $target = $this->printer();
+        $job = $this->job($from->getName(), PrintJobStatus::failed, '-2 hours', '-2 hours', 5, 'x');
+        $this->assertSame(200, $this->move($job, $target)[0]);
+        $id = $target->getId();
+
+        // The sequential shape of the race: the moved job is already committed onto the printer, so the guard counts it.
+        $response = $this->own->get(DeletePrinter::class)(
+            (new ServerRequestFactory())->createServerRequest('DELETE', '/x'),
+            new Response(),
+            ['id' => (string) $id]
+        );
+
+        $this->assertSame(409, $response->getStatusCode());
+        $this->assertSame('1', $this->json($response)['error']['fields']['pending']);
+        $this->assertNotNull($this->em->getRepository(Printer::class)->find($id));
+    }
+
+    public function test_deleting_a_printer_locks_its_row_before_it_counts(): void
+    {
+        $printer = $this->printer();
+        $log = new QueryLog($this->em);
+
+        $response = $this->loggingContainer($log)->get(DeletePrinter::class)(
+            (new ServerRequestFactory())->createServerRequest('DELETE', '/x'),
+            new Response(),
+            ['id' => (string) $printer->getId()]
+        );
+
+        $this->assertSame(200, $response->getStatusCode(), 'and it still deletes');
+        $sql = $log->sql;
+        $lock = null;
+        $count = null;
+        foreach ($sql as $i => $statement) {
+            if ($lock === null && str_contains($statement, 'FOR UPDATE') && str_contains($statement, 'printers')) {
+                $lock = $i;
+            }
+            if ($count === null && str_contains($statement, 'print_jobs') && str_contains($statement, 'SUM(')) {
+                $count = $i;
+            }
+        }
+        $this->assertNotNull($lock, "the printer row is read FOR UPDATE:\n" . $log->dump());
+        $this->assertNotNull($count, 'the guard counted');
+        $this->assertLessThan($count, $lock, 'and the lock comes BEFORE the guard counts');
+    }
+
     public function test_print_again_refuses_a_printer_that_is_parked_or_gone(): void
     {
         $parked = $this->printer(false);
@@ -1099,14 +1163,15 @@ final class PrintQueueWriteApiTest extends ApiTestCase
 
         foreach ([$onParked, $onGone, $onStale] as $i => $job) {
             [$status, $body] = $this->again($job);
-            $this->assertSame(422, $status, "case $i");
-            $this->assertSame('validation', $body['error']['code']);
-            $this->assertArrayHasKey('printer', $body['error']['fields']);
-            $this->assertStringContainsString('«', $body['error']['fields']['printer'], 'it names the printer');
+            $this->assertSame(409, $status, "case $i");
+            // A state conflict like every other refusal here: the sentence IS the message a toast shows.
+            $this->assertSame('conflict', $body['error']['code']);
+            $this->assertStringContainsString('«', $body['error']['message'], 'it names the printer');
+            $this->assertSame($body['error']['message'], $body['error']['fields']['printer']);
             $this->assertSame($total, $this->tally(), 'a refusal creates nothing');
         }
-        $this->assertStringContainsString('ανενεργός', $this->again($onParked)[1]['error']['fields']['printer']);
-        $this->assertStringContainsString('δεν υπάρχει', $this->again($onGone)[1]['error']['fields']['printer']);
+        $this->assertStringContainsString('ανενεργός', $this->again($onParked)[1]['error']['message']);
+        $this->assertStringContainsString('δεν υπάρχει', $this->again($onGone)[1]['error']['message']);
 
         $this->assertSame(201, $this->again($onLive)[0], 'an active printer still reprints');
         $this->assertSame($total + 1, $this->tally());

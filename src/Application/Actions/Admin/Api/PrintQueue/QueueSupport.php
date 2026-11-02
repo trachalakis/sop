@@ -161,7 +161,9 @@ final class QueueSupport
      *
      * Read `FOR SHARE` because a rename or a delete writes the `printers` row, so it waits for our commit instead of
      * landing between this read and the write: a job addressed to a name that was renamed away or deleted in that gap is
-     * polled by no device and, never being polled, never stranded - pending for ever.
+     * polled by no device and, never being polled, never stranded - pending for ever. The delete side needed
+     * `DeletePrinter`'s own `FOR UPDATE` on the row BEFORE its pending/failed guard counts: without it the guard counts
+     * zero jobs, then waits on this lock, then deletes the printer under the job this write has just committed onto it.
      */
     public function freshPrinter(int $id): ?Printer
     {

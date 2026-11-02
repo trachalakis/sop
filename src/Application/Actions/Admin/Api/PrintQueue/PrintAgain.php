@@ -23,7 +23,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * the one way a job is created, which stamps the creator, cleans the title and prunes in its own transaction - so this
  * action neither hand-rolls a second creation nor prunes twice. The original is not touched: history is not rewritten.
  *
- * **The original's printer must exist and be active (422 otherwise).** `Sdp` never reads `is_active`, so a parked printer
+ * **The original's printer must exist and be active (409 `conflict` otherwise).** `Sdp` never reads `is_active`, so a parked printer
  * that still polls WOULD print the reprint - the reason a Move to one is refused (1.6) applies to a reprint just as well -
  * and a printer that is gone leaves a pending row no device ever claims or strands. The printer is read by name through
  * the same `FOR SHARE` read Move's target uses, inside the transaction that creates the job, so a delete or park cannot
@@ -51,16 +51,16 @@ final class PrintAgain
             }
             $printer = $this->support->freshPrinterNamed($original->getPrinter());
             if ($printer === null) {
-                return QueueRefusal::invalid(['printer' => sprintf(
+                return $this->printerRefusal(sprintf(
                     'Ο εκτυπωτής «%s» δεν υπάρχει πια — δημιουργήστε τον ξανά στους Εκτυπωτές για να τυπώσετε ξανά',
                     $original->getPrinter()
-                )]);
+                ));
             }
             if (!$printer->getIsActive()) {
-                return QueueRefusal::invalid(['printer' => sprintf(
+                return $this->printerRefusal(sprintf(
                     'Ο εκτυπωτής «%s» είναι ανενεργός — ενεργοποιήστε τον στους Εκτυπωτές για να τυπώσετε ξανά',
                     $original->getPrinter()
-                )]);
+                ));
             }
 
             return $this->creator->create($original->getPrinter(), $original->getXml(), $original->getTitle(), $now);
@@ -73,5 +73,14 @@ final class PrintAgain
             'job' => PrintJobSerializer::toArray($job, $this->support->now()),
             'fromJobId' => $original->getId(),
         ]), 201);
+    }
+
+    /**
+     * A 409, like every other state refusal in this API: the owner sent no data, the printer's state is what stops it, so
+     * the sentence is the error's message (what a toast shows) and `fields.printer` repeats it for the drawer.
+     */
+    private function printerRefusal(string $sentence): QueueRefusal
+    {
+        return QueueRefusal::conflict($sentence, ['printer' => $sentence]);
     }
 }
