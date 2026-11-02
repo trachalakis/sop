@@ -342,7 +342,9 @@ class PrintJobsRepository extends EntityRepository
 	 *  - pending   every `pending` row, any age (an old pending row is the jam);
 	 *  - failed    every `failed` row still in the table, `failed_at` NULL or not -- the 37 the migration failed have
 	 *              none, and they are exactly the rows the owner has to be able to see and cancel;
-	 *  - printed   `completed` and created within PRINTED_WINDOW_SECONDS (there is no completed-at column);
+	 *  - printed   `completed` and last handed out within PRINTED_WINDOW_SECONDS, on the clock `PrintJobRetention` ages completed rows by,
+	 *              COALESCE(last_attempted_at, created_at): there is no completed-at column, `Sdp` completes a job on the device's
+	 *              confirmation of its LAST hand-out, and a job created yesterday and retried now must appear here;
 	 *  - cancelled every `cancelled` row still in the table (retention bounds it);
 	 *  - all       the union of the four windows (a completed row past the printed window is on no chip).
 	 *
@@ -362,7 +364,7 @@ class PrintJobsRepository extends EntityRepository
 				$query->where('p.status = :status')->setParameter('status', PrintJobStatus::failed);
 				break;
 			case 'printed':
-				$query->where('p.status = :status AND p.createdAt >= :printedSince')
+				$query->where('p.status = :status AND COALESCE(p.lastAttemptedAt, p.createdAt) >= :printedSince')
 					->setParameter('status', PrintJobStatus::completed)
 					->setParameter('printedSince', $this->printedCutoff($now), Types::DATETIMETZ_IMMUTABLE);
 				break;
@@ -372,7 +374,7 @@ class PrintJobsRepository extends EntityRepository
 			case 'all':
 				// The four windows, spelled out rather than "everything": a completed row older than the printed
 				// window is in the table (retention keeps it a week) and is on no chip.
-				$query->where('p.status IN (:open) OR (p.status = :completed AND p.createdAt >= :printedSince)')
+				$query->where('p.status IN (:open) OR (p.status = :completed AND COALESCE(p.lastAttemptedAt, p.createdAt) >= :printedSince)')
 					->setParameter('open', [PrintJobStatus::pending, PrintJobStatus::failed, PrintJobStatus::cancelled])
 					->setParameter('completed', PrintJobStatus::completed)
 					->setParameter('printedSince', $this->printedCutoff($now), Types::DATETIMETZ_IMMUTABLE);
@@ -396,7 +398,7 @@ class PrintJobsRepository extends EntityRepository
 			->select(
 				'SUM(CASE WHEN p.status = :pending THEN 1 ELSE 0 END) AS pending',
 				'SUM(CASE WHEN p.status = :failed THEN 1 ELSE 0 END) AS failed',
-				'SUM(CASE WHEN p.status = :completed AND p.createdAt >= :printedSince THEN 1 ELSE 0 END) AS printed',
+				'SUM(CASE WHEN p.status = :completed AND COALESCE(p.lastAttemptedAt, p.createdAt) >= :printedSince THEN 1 ELSE 0 END) AS printed',
 				'SUM(CASE WHEN p.status = :cancelled THEN 1 ELSE 0 END) AS cancelled',
 			)
 			// The enum's VALUE: the CASEs sit in the SELECT, where Doctrine infers no type from a mapped field.

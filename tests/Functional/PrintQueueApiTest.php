@@ -140,11 +140,16 @@ final class PrintQueueApiTest extends ApiTestCase
         $pending = $this->job($name, PrintJobStatus::pending, '-10 days');
         $failedBacklog = $this->job($name, PrintJobStatus::failed, '-100 days', failedAt: 'never');
         $failedRecent = $this->job($name, PrintJobStatus::failed, '-2 hours');
+        // The clock is COALESCE(last_attempted_at, created_at). The two NULL rows are the fallback arm (an hour either
+        // side of 24 h); the rest are attempted, and their created_at is far outside the window or the wrong side of it.
         $printedIn = $this->job($name, PrintJobStatus::completed, '-23 hours');
         $printedOut = $this->job($name, PrintJobStatus::completed, '-25 hours');
         $printedOld = $this->job($name, PrintJobStatus::completed, '-5 days');
+        $retriedYesterday = $this->job($name, PrintJobStatus::completed, '-30 hours', $this->now('-1 hour'), attempts: 1);
+        $attemptedIn = $this->job($name, PrintJobStatus::completed, '-3 days', $this->now('-23 hours'), attempts: 1);
+        $attemptedOut = $this->job($name, PrintJobStatus::completed, '-3 days', $this->now('-25 hours'), attempts: 1);
         $cancelled = $this->job($name, PrintJobStatus::cancelled, '-6 days');
-        $mine = [$pending, $failedBacklog, $failedRecent, $printedIn, $printedOut, $printedOld, $cancelled];
+        $mine = [$pending, $failedBacklog, $failedRecent, $printedIn, $printedOut, $printedOld, $retriedYesterday, $attemptedIn, $attemptedOut, $cancelled];
 
         $this->assertSame($this->ids($pending), $this->listed('pending', $mine), 'pending: every pending row, any age');
         $this->assertSame(
@@ -152,10 +157,15 @@ final class PrintQueueApiTest extends ApiTestCase
             $this->sorted($this->listed('failed', $mine)),
             'failed: the NULL-failed_at backlog row is in it, whatever its age'
         );
-        $this->assertSame($this->ids($printedIn), $this->listed('printed', $mine), 'printed: completed within 24 h, an hour inside and not an hour outside');
+        $this->assertSame(
+            $this->sorted($this->ids($printedIn, $retriedYesterday, $attemptedIn)),
+            $this->sorted($this->listed('printed', $mine)),
+            'printed: COALESCE(last_attempted_at, created_at) within 24 h, an hour inside and not an hour outside, on both arms; '
+            . 'a job created 30 h ago and printed an hour ago is on it'
+        );
         $this->assertSame($this->ids($cancelled), $this->listed('cancelled', $mine));
         $this->assertSame(
-            $this->sorted($this->ids($pending, $failedBacklog, $failedRecent, $printedIn, $cancelled)),
+            $this->sorted($this->ids($pending, $failedBacklog, $failedRecent, $printedIn, $retriedYesterday, $attemptedIn, $cancelled)),
             $this->sorted($this->listed('all', $mine)),
             'all: the union of the four, and not a completed row past the printed window'
         );
@@ -164,9 +174,9 @@ final class PrintQueueApiTest extends ApiTestCase
         $expected = [
             'pending' => $before['pending'] + 1,
             'failed' => $before['failed'] + 2,
-            'printed' => $before['printed'] + 1,
+            'printed' => $before['printed'] + 3,
             'cancelled' => $before['cancelled'] + 1,
-            'all' => $before['all'] + 5,
+            'all' => $before['all'] + 7,
         ];
         foreach (['pending', 'failed', 'printed', 'cancelled', 'all'] as $chip) {
             $this->assertSame($expected, $this->payload('chip=' . $chip)['counts'], 'counts under ?chip=' . $chip);
