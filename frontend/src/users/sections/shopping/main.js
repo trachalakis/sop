@@ -1,4 +1,5 @@
-// Placeholder until the Shopping Lists app lands (plan Task 3). Parsing the props keeps a malformed payload loud;
-// nothing is mounted yet.
+import { createApp } from 'vue'
+import ShoppingApp from './ShoppingApp.vue'
+
 const el = document.getElementById('users-app')
-JSON.parse(el.dataset.props)
+createApp(ShoppingApp, JSON.parse(el.dataset.props)).mount(el)
