@@ -189,6 +189,67 @@ describe('useShopping: the debounced whole-list save', () => {
   })
 })
 
+describe('useShopping: saveNow (what printing waits for)', () => {
+  it('is true at once when nothing is unsaved, without a request', async () => {
+    const s = open()
+    expect(await s.saveNow()).toBe(true)
+    expect(api.post).not.toHaveBeenCalled()
+  })
+
+  it('saves a pending edit without waiting out the debounce, and is true once it is stored', async () => {
+    api.post.mockResolvedValue(payloadFixture())
+    const s = open()
+    s.setQuantity(1, 7)
+    expect(api.post).not.toHaveBeenCalled()
+    expect(await s.saveNow()).toBe(true)
+    expect(api.post).toHaveBeenCalledTimes(1)
+    expect(s.saveState.value).toBe('saved')
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS * 2)
+    expect(api.post).toHaveBeenCalledTimes(1) // the debounce timer was spent by the save, not left to fire again
+  })
+
+  it('waits for a save that is already in flight, and for the edit typed during it', async () => {
+    let release
+    api.post.mockImplementationOnce(() => new Promise((resolve) => { release = () => resolve(payloadFixture()) }))
+    api.post.mockResolvedValueOnce(payloadFixture())
+    const s = open()
+    s.setQuantity(1, 7)
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
+    s.setQuantity(1, 9)
+    let done = false
+    const pending = s.saveNow().then((ok) => { done = ok })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(done).toBe(false)
+    release()
+    await pending
+    expect(done).toBe(true)
+    expect(api.post).toHaveBeenCalledTimes(2)
+    expect(bodyOf(1).entries).toContainEqual({ supplyId: 1, quantity: 9 })
+  })
+
+  it('is false when the save fails, and tries again on the next call', async () => {
+    api.post.mockRejectedValueOnce(new ApiError(0, 'network', 'Δεν υπάρχει σύνδεση. Δοκιμάστε ξανά.'))
+    api.post.mockResolvedValueOnce(payloadFixture())
+    const s = open()
+    s.setQuantity(1, 7)
+    expect(await s.saveNow()).toBe(false)
+    expect(s.saveState.value).toBe('error')
+    expect(await s.saveNow()).toBe(true)
+    expect(api.post).toHaveBeenCalledTimes(2)
+    expect(bodyOf(1).entries).toContainEqual({ supplyId: 1, quantity: 7 })
+  })
+
+  it('is false when the save rolled the list onto another day: the person has not seen that list', async () => {
+    api.post.mockRejectedValue(new ApiError(409, 'conflict', 'Η λίστα άλλαξε ημερομηνία.', { activeDate: '2026-11-06' }))
+    api.get.mockResolvedValue(tomorrowPayload())
+    const s = open()
+    s.setQuantity(1, 7)
+    expect(await s.saveNow()).toBe(false)
+    expect(s.activeDate.value).toBe('2026-11-06')
+    expect(s.toast.value.tone).toBe('warn')
+  })
+})
+
 describe('useShopping: the 409 rollover', () => {
   const stale = () => new ApiError(409, 'conflict', 'Η λίστα άλλαξε ημερομηνία. Φορτώθηκε η νέα λίστα.', { activeDate: '2026-11-06' })
 

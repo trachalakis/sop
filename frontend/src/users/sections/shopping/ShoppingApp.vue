@@ -2,6 +2,9 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ListTab from './ListTab.vue'
 import PickPanel from './PickPanel.vue'
+import SuppliesTab from './SuppliesTab.vue'
+import SuppliersTab from './SuppliersTab.vue'
+import PrintDialog from './PrintDialog.vue'
 import { useShopping } from './useShopping.js'
 import { useBreakpoint } from './useBreakpoint.js'
 import { t } from '../../lib/i18n.js'
@@ -30,6 +33,9 @@ const TAB_KEYS = ['list', 'supplies', 'suppliers']
 /** The phone shows the list or the pick panel, never both; the wide layout shows both and ignores this. */
 const view = ref('list')
 watch(shop.tab, () => { view.value = 'list' })
+/** The print dialog, over whichever layout is showing; it only opens from the list. */
+const printing = ref(false)
+const onPrintToast = ({ text, tone }) => shop.showToast(text, tone)
 const picking = computed(() => !wide.value && shop.tab.value === 'list' && view.value === 'pick')
 
 const saveText = computed(() => {
@@ -93,13 +99,24 @@ const saveText = computed(() => {
         @pick="view = 'pick'"
       >
         <template #actions>
-          <!-- Task 4 replaces this stub with the print dialog's trigger. -->
-          <button type="button" class="sh-primary sh-primary--print" data-testid="print" disabled :title="t('shopping.soon')">{{ t('shopping.print') }}</button>
+          <button type="button" class="sh-primary sh-primary--print" data-testid="print" :disabled="shop.itemCount.value === 0" @click="printing = true">{{ t('shopping.print') }}</button>
         </template>
       </ListTab>
     </div>
-    <!-- Task 4 replaces these two placeholders with the Supplies and Suppliers tabs. -->
-    <section v-else-if="shop.tab.value === 'supplies'" class="sh-placeholder" data-testid="tab-supplies">{{ t('shopping.soon') }}</section>
-    <section v-else class="sh-placeholder" data-testid="tab-suppliers">{{ t('shopping.soon') }}</section>
+    <SuppliesTab v-else-if="shop.tab.value === 'supplies'" :catalogue="shop.catalogue.value" />
+    <SuppliersTab v-else :suppliers="shop.suppliers.value" />
+
+    <PrintDialog
+      v-if="printing"
+      :printers="shop.printers.value"
+      :date-label="shop.dateLabel.value"
+      :note="shop.note.value"
+      :groups="shop.groups.value"
+      :suppliers="shop.suppliers.value"
+      :layout="wide ? 'wide' : 'phone'"
+      :save-now="shop.saveNow"
+      @toast="onPrintToast"
+      @close="printing = false"
+    />
   </div>
 </template>

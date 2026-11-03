@@ -186,10 +186,20 @@ export function useShopping(props) {
     if (!keepDraft) adopt(next.list)
   }
 
-  async function save() {
+  /** The save in progress (and any chained one), so a caller that must have the list stored can wait for it. */
+  let running = null
+  /** Bumped by every 409 rollover: a save that rolled the list onto another day did not store THIS draft. */
+  let rollovers = 0
+
+  function save() {
     clearTimeout(timer)
     timer = null
-    if (saving) { again = true; return }
+    if (saving) { again = true; return running }
+    running = run()
+    return running
+  }
+
+  async function run() {
     saving = true
     saveState.value = 'saving'
     const sent = version
@@ -213,7 +223,7 @@ export function useShopping(props) {
       saving = false
       if (again) {
         again = false
-        if (saveState.value !== 'idle') save()
+        if (saveState.value !== 'idle') await save()
       }
     }
   }
@@ -225,11 +235,25 @@ export function useShopping(props) {
   }
 
   /**
+   * Have the list STORED before something that reads it (printing): no waiting out the debounce, joining a save that
+   * is already out, and chasing an edit typed during it. Resolves true only when the server holds exactly what is on
+   * screen: false when the save failed (a failed draft is retried by the next call), or when it rolled the list onto
+   * another day (the person has not seen that list, so it must not be printed on their say-so).
+   */
+  async function saveNow() {
+    const before = rollovers
+    if (timer !== null || again || saveState.value === 'error') await save()
+    else if (saving) await running
+    return rollovers === before && !dirty() && saveState.value !== 'error'
+  }
+
+  /**
    * A 409 means the list rolled onto another day while this screen was open. The stale draft is discarded (it was
    * written for a day that is over; sending it again would be refused again), the data is re-read — which now
    * answers the NEW active day — and the person is told.
    */
   async function rollover() {
+    rollovers++
     clearTimeout(timer)
     timer = null
     again = false
@@ -288,7 +312,7 @@ export function useShopping(props) {
     payload, activeDate, dateLabel, relative, serverNow, catalogue, suppliers, printers,
     entries, note, quantities, groups, itemCount, supplierCount, estimateTotal,
     setQuantity, removeSupply, setNote,
-    saveState, toast, flush, refresh, start, stop,
+    saveState, toast, showToast, flush, saveNow, refresh, start, stop,
     tab,
   }
 }

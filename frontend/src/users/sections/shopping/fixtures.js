@@ -18,7 +18,7 @@ export const catalogueFixture = () => [
     groupName: 'Ψάρια',
     supplies: [
       supply(1, 'Λαβράκι', 'kg', 14.5, 10, 'Ιχθυαγορά Χανίων', { note: '400–600 γρ. το ένα' }),
-      supply(2, 'Καλαμάρι', 'kg', 11, 10, 'Ιχθυαγορά Χανίων'),
+      supply(2, 'Καλαμάρι', 'kg', 11, 10, 'Ιχθυαγορά Χανίων', { alternates: ['Ψαράδικο Αλέκος', 'Κελάρια Κρήτης'] }),
     ],
   },
   {
@@ -34,6 +34,13 @@ export const catalogueFixture = () => [
     groupName: 'Ποτά',
     supplies: [supply(5, 'Μπίρα', 'crate', 28, 12, 'Κελάρια Κρήτης', { note: '24 × 330 ml' })],
   },
+]
+
+/** `suppliers` of the payload: contact details may be empty strings or null, delivery days are ISO weekdays (Monday = 1). */
+export const suppliersFixture = () => [
+  { id: 10, name: 'Ιχθυαγορά Χανίων', contact: 'Νίκος Παπαδάκης', phone: '28210 11111', email: 'psaria@example.gr', deliveryDays: [1, 3], note: 'Παραγγελία πριν τις 10:00', preferredCount: 2 },
+  { id: 11, name: 'Λαχαναγορά Χανίων', contact: '', phone: '28210 22222', email: null, deliveryDays: [], note: null, preferredCount: 1 },
+  { id: 12, name: 'Κελάρια Κρήτης', contact: 'Μαρία Φραγκιαδάκη', phone: null, email: 'info@kelaria.example', deliveryDays: [2, 4, 5], note: '', preferredCount: 0 },
 ]
 
 const item = (supplyId, name, quantity, lastPrice, over = {}) => ({
@@ -55,7 +62,7 @@ export const payloadFixture = (over = {}) => ({
   groups: groupsFixture(),
   estimateTotal: 103.2,
   catalogue: catalogueFixture(),
-  suppliers: [],
+  suppliers: suppliersFixture(),
   printers: [{ id: 7, name: 'Γραφείο' }],
   ...over,
 })
