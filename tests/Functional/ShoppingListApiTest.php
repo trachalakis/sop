@@ -472,6 +472,11 @@ final class ShoppingListApiTest extends DatabaseTestCase
             ['supplyId' => $dead->getId(), 'quantity' => 1],
             ['supplyId' => $unknownId, 'quantity' => 1],
             ['supplyId' => 'abc', 'quantity' => 1],
+            ['supplyId' => '3000000000', 'quantity' => 1],
+            ['supplyId' => 2147483648, 'quantity' => 1],
+            ['supplyId' => '1e30', 'quantity' => 1],
+            ['supplyId' => 0, 'quantity' => 1],
+            ['supplyId' => -5, 'quantity' => 1],
             ['supplyId' => $live->getId()],
             'junk',
         ]]);

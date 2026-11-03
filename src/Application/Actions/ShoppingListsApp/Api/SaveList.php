@@ -37,6 +37,9 @@ use Throwable;
 final class SaveList
 {
     public const MESSAGE_ROLLED_OVER = 'Η λίστα άλλαξε ημερομηνία. Φορτώθηκε η νέα λίστα.';
+    /** The largest value a PostgreSQL integer key can hold. */
+    private const MAX_SUPPLY_ID = 2147483647;
+
     public const MESSAGE_TOO_BIG = 'Η ποσότητα είναι υπερβολικά μεγάλη';
 
     /** @param Closure(): DateTimeImmutable|null $clock replaces the wall clock; tests only */
@@ -136,12 +139,21 @@ final class SaveList
             if ($quantity > ShoppingListSupport::MAX_QUANTITY) {
                 return null;
             }
+
+            // supplies.id is a 32-bit integer: anything outside 1..2147483647 cannot name a supply,
+            // and handing it to find() would make Postgres throw 22003 and 500 the whole save.
+            $rawId = (float) $row['supplyId'];
+            if ($rawId < 1 || $rawId > self::MAX_SUPPLY_ID) {
+                continue;
+            }
+            $supplyId = (int) $rawId;
+
             if ($quantity <= 0) {
-                unset($out[(int) $row['supplyId']]);
+                unset($out[$supplyId]);
                 continue;
             }
 
-            $out[(int) $row['supplyId']] = $quantity;
+            $out[$supplyId] = $quantity;
         }
 
         return $out;
