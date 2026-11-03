@@ -146,6 +146,27 @@ final class AuthenticationMiddlewareTest extends TestCase
         $this->assertTrue($handler->called);
     }
 
+    public function test_shopping_lists_api_write_demands_the_xhr_header_and_anonymous_gets_401_json(): void
+    {
+        $_SESSION['user'] = new \stdClass();
+        $handler = new RecordingHandler();
+        $response = (new Authentication())->process((new ServerRequestFactory())->createServerRequest('POST', '/shopping-lists-app/api/list'), $handler);
+        $this->assertFalse($handler->called);
+        $this->assertSame(403, $response->getStatusCode());
+
+        $handler = new RecordingHandler();
+        $request = (new ServerRequestFactory())->createServerRequest('POST', '/shopping-lists-app/api/list')->withHeader('X-Requested-With', 'XMLHttpRequest');
+        (new Authentication())->process($request, $handler);
+        $this->assertTrue($handler->called);
+
+        unset($_SESSION['user']);
+        $handler = new RecordingHandler();
+        $response = (new Authentication())->process((new ServerRequestFactory())->createServerRequest('GET', '/shopping-lists-app/api/data'), $handler);
+        $this->assertFalse($handler->called);
+        $this->assertSame(401, $response->getStatusCode());
+        $this->assertSame('', $response->getHeaderLine('Location'));
+    }
+
     public function test_percent_encoded_api_paths_are_api_paths_too(): void
     {
         // Slim routes on the decoded path; the guards must agree or an encoded spelling skips them.

@@ -49,4 +49,15 @@ class PrintersRepository extends EntityRepository
 		// it, and a test holds that contract. One SELECT per poll per device is the price.
 		$this->getEntityManager()->refresh($printer);
 	}
+
+	/**
+	 * Active utility printers by name: the only printers a shopping ticket may be offered (never the till or the
+	 * kitchen). A printer that is both utility and receipt is still a utility printer; that is the owner's flag.
+	 *
+	 * @return Printer[]
+	 */
+	public function findActiveUtility(): array
+	{
+		return $this->findBy(['isActive' => true, 'isUtilityPrinter' => true], ['name' => 'asc', 'id' => 'asc']);
+	}
 }

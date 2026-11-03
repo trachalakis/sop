@@ -92,4 +92,17 @@ class SuppliesRepository extends EntityRepository
 			['id' => $supplyId]
 		);
 	}
+
+	/**
+	 * Every active supply with its group, preferred supplier and alternates fetch-joined, for the Shopping Lists
+	 * catalogue (one query instead of three lazy loads per supply). Order is the caller's business.
+	 *
+	 * @return Supply[]
+	 */
+	public function findActiveForShopping(): array
+	{
+		return $this->getEntityManager()
+			->createQuery('SELECT s, g, p, b FROM ' . Supply::class . ' s JOIN s.supplyGroup g LEFT JOIN s.supplier p LEFT JOIN s.backupSuppliers b WHERE s.isActive = true')
+			->getResult();
+	}
 }

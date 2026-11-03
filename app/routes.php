@@ -121,6 +121,8 @@ use Application\Actions\Admin\Recipes;
 use Application\Actions\Admin\Staff;
 use Application\Actions\Admin\Timesheets;
 use Application\Actions\Admin\TimesheetsRedirect;
+use Application\Actions\ShoppingListsApp\Api\ListData as ShoppingListsApiListData;
+use Application\Actions\ShoppingListsApp\Api\SaveList as ShoppingListsApiSaveList;
 use Application\Actions\ShoppingListsApp\SaveShoppingList as ShoppingListsAppSaveShoppingList;
 use Application\Actions\Admin\Suppliers;
 use Application\Actions\Admin\Supplies;
@@ -425,6 +427,8 @@ return function (App $app, $container) {
     $app->group('/shopping-lists-app', function (RouteCollectorProxy $group) {
         $group->get('/update', ShoppingListsAppUpdateShoppingList::class);
         $group->post('/save', ShoppingListsAppSaveShoppingList::class);
+        $group->get('/api/data', ShoppingListsApiListData::class);
+        $group->post('/api/list', ShoppingListsApiSaveList::class);
     })
     ->add(new Authorization($container->get(UserPermissionsRepository::class)))
     ->add(new Authentication());
