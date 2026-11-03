@@ -35,6 +35,9 @@ use Application\Actions\Admin\Api\Printers\TestPrinter as ApiTestPrinter;
 use Application\Actions\Admin\Api\Printers\UpdatePrinter as ApiUpdatePrinter;
 use Application\Actions\Admin\Api\Reports\ExportReport as ApiExportReport;
 use Application\Actions\Admin\Api\Reports\ListReport as ApiListReport;
+use Application\Actions\Admin\Api\Timesheets\AddEntry as ApiAddTimesheetEntry;
+use Application\Actions\Admin\Api\Timesheets\DeleteEntry as ApiDeleteTimesheetEntry;
+use Application\Actions\Admin\Api\Timesheets\EditEntry as ApiEditTimesheetEntry;
 use Application\Actions\Admin\Api\Timesheets\ListTimesheet as ApiListTimesheet;
 use Application\Actions\Admin\Api\Strings\ListStrings as ApiListStrings;
 use Application\Actions\Admin\Api\Strings\SetTranslation as ApiSetTranslation;
@@ -249,6 +252,11 @@ return function (App $app, $container) {
         // JSON API — Timesheets (the page at /admin/timesheets). Matched by the stored path `admin/api/timesheets`
         // (an unanchored regex), so the write routes that join this block need no permission row of their own.
         $group->get('/api/timesheets', ApiListTimesheet::class);
+        // The writes of a person's recorded shifts. All three take the person's advisory lock (HoursSupport::write),
+        // the one the employee's clock toggle takes, so a manager's save and a tap serialise.
+        $group->post('/api/timesheets/{personId:[0-9]+}/entries', ApiAddTimesheetEntry::class);
+        $group->put('/api/timesheets/entries/{scanId:[0-9]+}', ApiEditTimesheetEntry::class);
+        $group->delete('/api/timesheets/entries/{scanId:[0-9]+}', ApiDeleteTimesheetEntry::class);
 
         // JSON API — Printers. The write paths are matched by the same stored permission path as the read one
         // (`admin/api/printers` is an unanchored regex), so they need no permission row of their own.

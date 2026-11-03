@@ -257,6 +257,45 @@ class ScansRepository extends EntityRepository
     }
 
     /**
+     * The id of the user a scan belongs to, or null when there is no such scan. A bare column read through DBAL, so
+     * it hydrates nothing: the Timesheets writes need the person BEFORE they take that person's advisory lock, and
+     * an entity loaded before the lock would sit in the identity map as a stale copy of what the lock then protects.
+     * A scan's owner never changes, so reading it unlocked is safe.
+     */
+    public function ownerIdOf(int $scanId): ?int
+    {
+        $owner = $this->getEntityManager()->getConnection()->fetchOne('SELECT user_id FROM scans WHERE id = ?', [$scanId]);
+
+        return $owner === false || $owner === null ? null : (int) $owner;
+    }
+
+    /**
+     * The user's scans that MAY overlap [$in, $out) as instants: checked in before $out and not ended by $in (an
+     * open one has no end yet, so it is always returned). A coarse superset on purpose - the caller (the Timesheets
+     * writer) decides which of them count, because "closed", "other than the one being edited" and "has a real
+     * span" are rules, and a rule lives in one place. Both bounds go out as offset-carrying instants, so no
+     * session zone moves the window.
+     *
+     * @return Scan[] oldest check-in first
+     */
+    public function overlapCandidates(User $user, DateTimeInterface $in, DateTimeInterface $out): array
+    {
+        return $this->getEntityManager()->createQueryBuilder()
+            ->select('s')
+            ->from(Scan::class, 's')
+            ->andWhere('s.user = :user')
+            ->andWhere('s.checkIn < :out')
+            ->andWhere('s.checkOut IS NULL OR s.checkOut > :in')
+            ->setParameter('user', $user)
+            ->setParameter('in', \DateTime::createFromInterface($in), Types::DATETIMETZ_MUTABLE)
+            ->setParameter('out', \DateTime::createFromInterface($out), Types::DATETIMETZ_MUTABLE)
+            ->orderBy('s.checkIn', 'ASC')
+            ->addOrderBy('s.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
      * [first instant of the month, first instant of the next], as Athens midnights.
      *
      * @return array{0: \DateTime, 1: \DateTime}
