@@ -123,12 +123,11 @@ use Application\Actions\Admin\Timesheets;
 use Application\Actions\Admin\TimesheetsRedirect;
 use Application\Actions\ShoppingListsApp\Api\ListData as ShoppingListsApiListData;
 use Application\Actions\ShoppingListsApp\Api\SaveList as ShoppingListsApiSaveList;
-use Application\Actions\ShoppingListsApp\SaveShoppingList as ShoppingListsAppSaveShoppingList;
+use Application\Actions\ShoppingListsApp\ShoppingApp as ShoppingListsAppShoppingApp;
 use Application\Actions\Admin\Suppliers;
 use Application\Actions\Admin\Supplies;
 use Application\Actions\Admin\Tables;
 use Application\Actions\Admin\UpdateScan;
-use Application\Actions\ShoppingListsApp\UpdateShoppingList as ShoppingListsAppUpdateShoppingList;
 use Application\Actions\Admin\UpdateUser;
 use Application\Actions\Admin\Users;
 use Application\Actions\Admin\UserOrders;
@@ -425,8 +424,9 @@ return function (App $app, $container) {
     ->add(new Authentication());
 
     $app->group('/shopping-lists-app', function (RouteCollectorProxy $group) {
-        $group->get('/update', ShoppingListsAppUpdateShoppingList::class);
-        $group->post('/save', ShoppingListsAppSaveShoppingList::class);
+        $group->get('', ShoppingListsAppShoppingApp::class);
+        // The legacy page's address lives on in bookmarks, PWA shortcuts and the homepage/orders links.
+        $group->get('/update', fn($request, $response) => $response->withHeader('Location', '/shopping-lists-app')->withStatus(302));
         $group->get('/api/data', ShoppingListsApiListData::class);
         $group->post('/api/list', ShoppingListsApiSaveList::class);
     })
