@@ -76,3 +76,105 @@ export function worstOf(shifts) {
 
 /** The i18n key suffix of a server flag: 'no_checkout' -> 'noCheckout'. */
 export const flagKey = (flag) => flag.replace(/_(\w)/g, (_, c) => c.toUpperCase())
+
+// ---- the edit dialog's arithmetic ----
+//
+// Everything below works in WALL CLOCK: a date ('YYYY-MM-DD') and minutes since midnight, as a manager types them. The
+// browser's zone is never consulted, because these are payroll timestamps and the server reads an offset-less datetime as
+// Europe/Athens. The only instants touched are the payload's own (`athensTime`/`athensDate` read them on the Athens clock).
+
+/** The longest span the server accepts (`TimesheetWriter::MAX_SPAN_SECONDS`), in minutes. */
+export const MAX_SPAN_MINUTES = 16 * 60
+export const LONG_MINUTES = 12 * 60
+export const SHORT_MINUTES = 60
+const NUDGE_MINUTES = 15
+const DAY_MINUTES = 24 * 60
+
+/** «17:05», «1705», «17.05», «905», «9» -> minutes since midnight; null for blank or anything else. */
+export function parseClock(str) {
+  const text = String(str ?? '').trim()
+  if (!text) return null
+  let h = null
+  let m = null
+  if (text.indexOf(':') > 0 || text.indexOf('.') > 0) {
+    const parts = text.split(/[:.]/)
+    h = parseInt(parts[0], 10)
+    m = parseInt(parts[1], 10)
+  } else {
+    const digits = text.replace(/[^0-9]/g, '')
+    if (digits.length === 4) { h = parseInt(digits.slice(0, 2), 10); m = parseInt(digits.slice(2), 10) } else if (digits.length === 3) { h = parseInt(digits.slice(0, 1), 10); m = parseInt(digits.slice(1), 10) } else if (digits.length > 0) { h = parseInt(digits, 10); m = 0 }
+  }
+  if (h === null || Number.isNaN(h) || Number.isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) return null
+  return h * 60 + m
+}
+
+/** Minutes since midnight -> «17:05», wrapping round midnight. */
+export const formatClock = (minutes) => `${pad(Math.floor(minutes / 60) % 24)}:${pad(((minutes % 60) + 60) % 60)}`
+
+/** The field's text moved by 15 minutes, wrapping round midnight. An empty or unreadable field starts from the usual 17:00 (in) or 23:00 (out). */
+export function nudgeClock(str, which, direction) {
+  const current = parseClock(str)
+  const start = current === null ? (which === 'in' ? 17 * 60 : 23 * 60) : current
+  return formatClock((start + direction * NUDGE_MINUTES + DAY_MINUTES) % DAY_MINUTES)
+}
+
+/** True for a real calendar date written 'YYYY-MM-DD'. */
+export function isDateKey(str) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(str ?? ''))
+  if (!m) return false
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]))
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3]
+}
+
+/**
+ * What an entry would count for, from the typed times. A GUIDE: the server is the authority. Out at or before the in is the
+ * next day; a blank out is «no check-out» (counts nothing) unless the date is today ON THE SERVER'S CLOCK, when it is a
+ * shift still running (measured to `serverNow`'s Athens wall time, never to the browser's).
+ *
+ * `rate` is what the server would price the entry at: the person's rate now for an add, the entry's own rate on an edit.
+ */
+export function previewEntry({ date, inStr, outStr, rate, serverNow }) {
+  const inMin = parseClock(inStr)
+  const blank = String(outStr ?? '').trim() === ''
+  const outMin = blank ? null : parseClock(outStr)
+  const inBad = inMin === null
+  const outBad = !blank && outMin === null
+  const bad = inBad || outBad
+  const nextDay = !bad && !blank && outMin <= inMin
+  const minutes = !bad && !blank ? (nextDay ? outMin + DAY_MINUTES : outMin) - inMin : null
+  const today = !!serverNow && date === athensDate(serverNow)
+  const onShift = !bad && blank && today
+  const sofar = onShift ? Math.max(0, parseClock(athensTime(serverNow)) - inMin) : null
+  const counted = minutes !== null ? minutes : sofar
+  return {
+    inBad,
+    outBad,
+    bad,
+    blank,
+    nextDay,
+    minutes,
+    onShift,
+    noCheckout: !bad && blank && !today,
+    tooLong: minutes !== null && minutes > MAX_SPAN_MINUTES,
+    long: minutes !== null && minutes > LONG_MINUTES && minutes <= MAX_SPAN_MINUTES,
+    short: minutes !== null && minutes < SHORT_MINUTES,
+    counted,
+    pay: counted === null ? null : (counted / 60) * (rate || 0),
+  }
+}
+
+/**
+ * The rate the SERVER will price an edited entry at: it keeps the one snapshotted on the row, so it is read back from the
+ * entry's own figures (pay over hours, to the cent) and falls back to the rate now when there are none to read (an open
+ * entry, or one that counts for nothing).
+ */
+export function entryRate(shift, rateNow) {
+  if (shift && shift.minutes > 0 && shift.pay !== null && shift.pay !== undefined) return Math.round(((shift.pay * 60) / shift.minutes) * 100) / 100
+  return rateNow || 0
+}
+
+/** The body of an add or an edit: the typed WALL time, 'YYYY-MM-DDTHH:MM:SS' with no offset (the server reads it in Athens). The out keeps the in's date, and the server rolls a past-midnight one. */
+export function entryBody(date, inStr, outStr) {
+  const at = (str) => `${date}T${formatClock(parseClock(str))}:00`
+  return { checkIn: at(inStr), checkOut: String(outStr ?? '').trim() === '' ? null : at(outStr) }
+}

@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { BoChip, BoEmpty, BoHeader, BoIcon, BoToast } from '../../components/index.js'
 import { plural, t } from '../../lib/i18n.js'
 import DayBar from './DayBar.vue'
+import EditDialog from './EditDialog.vue'
 import RosterList from './RosterList.vue'
 import {
   BAD_FLAGS, athensDate, athensTime, dayLabel, duration, flagKey, initials, money, monthShort, monthYearName, runningMinutes,
@@ -20,7 +21,7 @@ import { useTimesheets } from './useTimesheets.js'
  *    clock, and every time of day is read on the Athens clock. A running shift is not in the totals (the server counts an
  *    open shift as nothing), so its row shows the hours but no pay and the total says so.
  *  - The AFFORDANCES that change an entry (a day off's «+», a row's pencil, an issue's «Διόρθωση») only open the dialog
- *    (`dialog`); the dialog itself, and the writes it calls, are the edit task's.
+ *    (`dialog`); `EditDialog` is drawn from it, keyed by what it opened on, and calls the composable's writes.
  */
 const props = defineProps({
   person: { type: Object, default: null },
@@ -33,7 +34,7 @@ const props = defineProps({
 })
 
 const {
-  data: sheet, onlyFlagged, dialog, loading, failed, canPrev, canNext, prevMonth, nextMonth, pick, goToMonth, reload, openEdit, openAdd,
+  data: sheet, onlyFlagged, dialog, loading, failed, canPrev, canNext, prevMonth, nextMonth, pick, goToMonth, reload, openEdit, openAdd, closeDialog, addEntry, editEntry, deleteEntry,
 } = useTimesheets(props)
 
 const person = computed(() => sheet.value.person)
@@ -267,6 +268,18 @@ const totalNote = computed(() => {
       </template>
     </div>
   </div>
+
+  <EditDialog
+    v-if="dialog && person"
+    :key="dialog.mode === 'edit' ? `edit-${dialog.scanId}` : `add-${dialog.date}`"
+    :dialog="dialog"
+    :person="person"
+    :days="days"
+    :server-now="sheet.serverNow"
+    :submit="(body) => (dialog.mode === 'edit' ? editEntry(dialog.scanId, body) : addEntry(body))"
+    :remove="deleteEntry"
+    @close="closeDialog"
+  />
 
   <BoToast />
 </template>

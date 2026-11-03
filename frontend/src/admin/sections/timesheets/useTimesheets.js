@@ -1,6 +1,6 @@
 import { ref, computed, watch } from 'vue'
 import { api } from '../../lib/api.js'
-import { errorMessage } from '../../lib/errors.js'
+import { errorMessage, refusalMessage } from '../../lib/errors.js'
 import { t } from '../../lib/i18n.js'
 import { useToast } from '../../lib/toast.js'
 import { useUrlState } from '../../lib/urlState.js'
@@ -145,7 +145,7 @@ export function useTimesheets(props) {
     if (!EXPECTED.has(status)) show(errorMessage(e))
     // The entry (or the person) is gone: what is on screen is out of date, so read it again.
     if (status === 404) load()
-    return { ok: false, status: status || 0, fields: e && e.fields && typeof e.fields === 'object' ? e.fields : {}, message: errorMessage(e) }
+    return { ok: false, status: status || 0, fields: e && e.fields && typeof e.fields === 'object' ? e.fields : {}, message: refusalMessage(e) }
   }
 
   /** One door for the three writes: the answer is the whole refreshed month, applied wholesale. */

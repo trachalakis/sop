@@ -177,12 +177,13 @@ describe('useTimesheets', () => {
 
     it('hands a 409 or a 422 back to the caller and changes nothing, toasting neither', async () => {
       const m = useTimesheets(payload())
-      api.post.mockRejectedValueOnce(new ApiError(409, 'conflict', 'Η βάρδια επικαλύπτεται με 17:00 → 23:00', { checkIn: 'Η βάρδια επικαλύπτεται' }))
+      api.post.mockRejectedValueOnce(new ApiError(409, 'conflict', 'Η βάρδια συμπίπτει με άλλη καταχωρημένη βάρδια (02/11 17:00-23:00)', { overlap: '11' }))
       const refused = await m.addEntry(body)
       expect(refused.ok).toBe(false)
       expect(refused.status).toBe(409)
-      expect(refused.message).toBe('Η βάρδια επικαλύπτεται')
-      expect(refused.fields).toEqual({ checkIn: 'Η βάρδια επικαλύπτεται' })
+      // the 409 carries the clashing entry's id in `fields` (data, not text): the message is the server's sentence, never «11»
+      expect(refused.message).toBe('Η βάρδια συμπίπτει με άλλη καταχωρημένη βάρδια (02/11 17:00-23:00)')
+      expect(refused.fields).toEqual({ overlap: '11' })
       api.put.mockRejectedValueOnce(new ApiError(422, 'validation', 'Άκυρο', { checkOut: 'Πάνω από 16 ώρες' }))
       expect((await m.editEntry(14, body)).fields).toEqual({ checkOut: 'Πάνω από 16 ώρες' })
       expect(m.data.value.kpis.daysWorked).toBe(3)

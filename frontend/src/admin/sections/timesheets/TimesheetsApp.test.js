@@ -13,6 +13,7 @@ import { useToast } from '../../lib/toast.js'
 import TimesheetsApp from './TimesheetsApp.vue'
 import RosterList from './RosterList.vue'
 import DayBar from './DayBar.vue'
+import EditDialog from './EditDialog.vue'
 import { leaverOctober, payload } from './fixtures.js'
 
 const mountApp = (props = payload()) => mount(TimesheetsApp, { props })
@@ -279,5 +280,76 @@ describe('TimesheetsApp', () => {
     const w = mountApp(payload({ person: null, roster: [], days: [], issues: [], kpis: { daysWorked: 0, minutes: 0, pay: 0, needsLook: 0 } }))
     expect(w.find('[data-test="nobody"]').text()).toBe('Κανείς δεν έχει καταγραφές αυτόν τον μήνα.')
     expect(w.find('[data-test="kpi"]').exists()).toBe(false)
+  })
+  describe('the edit dialog', () => {
+    const mountOpen = () => mount(TimesheetsApp, { props: payload(), attachTo: document.body })
+    const field = (w, k) => w.findComponent(EditDialog).find(`[data-test="${k}"]`)
+
+    it('is not drawn until something opens it', () => {
+      expect(mountOpen().findComponent(EditDialog).exists()).toBe(false)
+    })
+
+    it('opens on a day off with that day, and an add posts it and applies the refreshed month', async () => {
+      const w = mountOpen()
+      await rowAt(w, 0).find('[data-test="add"]').trigger('click')
+      const dialog = w.findComponent(EditDialog)
+      expect(dialog.exists()).toBe(true)
+      expect(field(w, 'date').element.value).toBe('2026-11-01')
+      const fresh = payload({ kpis: { daysWorked: 4, minutes: 2110, pay: 228.58, needsLook: 2 } })
+      api.post.mockResolvedValue({ ...fresh, result: 'created', entryId: 99 })
+      await field(w, 'in').setValue('17:00')
+      await field(w, 'in').trigger('change')
+      await field(w, 'out').setValue('23:00')
+      await field(w, 'out').trigger('change')
+      await field(w, 'save').trigger('click')
+      await flushPromises()
+      expect(api.post).toHaveBeenCalledWith('/admin/api/timesheets/7/entries', { checkIn: '2026-11-01T17:00:00', checkOut: '2026-11-01T23:00:00' })
+      expect(w.findComponent(EditDialog).exists()).toBe(false)
+      expect(w.findAll('[data-test="kpi"]')[0].find('[data-test="value"]').text()).toBe('4')
+    })
+
+    it('opens from a row\'s pencil on that entry, and an edit puts to its id', async () => {
+      const w = mountOpen()
+      await rowAt(w, 5).find('[data-test="edit"]').trigger('click')
+      expect(field(w, 'in').element.value).toBe('10:00')
+      api.put.mockResolvedValue({ ...payload(), result: 'saved', entryId: 14 })
+      await field(w, 'out-down').trigger('click')
+      await field(w, 'save').trigger('click')
+      await flushPromises()
+      expect(api.put).toHaveBeenCalledWith('/admin/api/timesheets/entries/14', { checkIn: '2026-11-04T10:00:00', checkOut: '2026-11-04T23:15:00' })
+      expect(w.findComponent(EditDialog).exists()).toBe(false)
+    })
+
+    it('shows a 409 under the times without toasting it, and writes nothing locally', async () => {
+      const w = mountOpen()
+      await rowAt(w, 5).find('[data-test="edit"]').trigger('click')
+      api.put.mockRejectedValue(new ApiError(409, 'conflict', 'Η βάρδια συμπίπτει με άλλη καταχωρημένη βάρδια', { overlap: '11' }))
+      await field(w, 'save').trigger('click')
+      await flushPromises()
+      expect(field(w, 'error-general').text()).toContain('συμπίπτει')
+      expect(w.findComponent(EditDialog).exists()).toBe(true)
+      expect(useToast().message.value).toBe('')
+      expect(w.findAll('[data-test="kpi"]')[0].find('[data-test="value"]').text()).toBe('3')
+    })
+
+    it('deletes after the confirm and closes', async () => {
+      const w = mountOpen()
+      await rowAt(w, 5).find('[data-test="edit"]').trigger('click')
+      api.delete.mockResolvedValue({ ...payload(), result: 'deleted' })
+      await field(w, 'delete').trigger('click')
+      await w.find('.bo-confirm .bo-btn--danger').trigger('click')
+      await flushPromises()
+      expect(api.delete).toHaveBeenCalledWith('/admin/api/timesheets/entries/14')
+      expect(w.findComponent(EditDialog).exists()).toBe(false)
+    })
+
+    it('is dropped when another person or month is picked', async () => {
+      const w = mountOpen()
+      await rowAt(w, 5).find('[data-test="edit"]').trigger('click')
+      api.get.mockResolvedValue(leaverOctober())
+      await w.find('[data-test="prev"]').trigger('click')
+      await flushPromises()
+      expect(w.findComponent(EditDialog).exists()).toBe(false)
+    })
   })
 })

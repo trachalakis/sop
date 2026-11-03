@@ -1023,6 +1023,27 @@
 .bo-ts-total__hours { font-size: 15px; font-weight: 700; }
 .bo-ts-total__pay { font-family: var(--bo-font-title); font-size: 19px; font-weight: 700; }
 .bo-ts-total .bo-ts-grid__note { font-size: 12px; color: var(--bo-ink-3); }
+/* The edit dialog (a drawer): two clocks with nudges, the live sum, and what the server said. */
+.bo-ts-edit__times { display: flex; gap: 12px; flex-wrap: wrap; }
+.bo-ts-edit__time { flex: 1; min-width: 150px; display: flex; flex-direction: column; gap: 5px; }
+.bo-ts-edit__row { display: flex; gap: 6px; }
+.bo-ts-edit__input { flex: 1; min-width: 0; height: 48px; font-family: var(--bo-font-mono); font-size: 17px; font-weight: 500; }
+.bo-ts-edit__input.is-bad { border-color: var(--bo-red); }
+.bo-ts-edit__nudge { width: 40px; min-height: 48px; padding: 0; border-radius: var(--bo-radius-sm); font-size: 17px; font-weight: 700; }
+.bo-ts-edit__error { font-size: 12px; color: var(--bo-red-ink); }
+.bo-ts-edit__sum { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px; border-radius: 14px; background: var(--bo-selected-bg); }
+.bo-ts-edit__sum.is-bad { background: var(--bo-red-bg); }
+.bo-ts-edit__sum.is-warn { background: var(--bo-amber-bg); }
+.bo-ts-edit__sum.is-bad .bo-ts-edit__sumfig { color: var(--bo-red-text); }
+.bo-ts-edit__sum.is-run .bo-ts-edit__sumfig { color: var(--bo-accent-dark); }
+.bo-ts-edit__sumtext { flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 2px; }
+.bo-ts-edit__sumfig { font-family: var(--bo-font-title); font-size: 22px; font-weight: 700; }
+.bo-ts-edit__sumnote { font-size: 13px; color: var(--bo-ink-3); }
+.bo-ts-edit__messages { display: flex; flex-direction: column; gap: 5px; padding: 12px 14px; border-radius: var(--bo-radius-btn); font-size: 13px; font-weight: 500; background: var(--bo-amber-bg); color: var(--bo-amber-text); }
+.bo-ts-edit__messages.is-bad { background: var(--bo-red-bg); color: var(--bo-red-text); }
+.bo-ts-edit__delete { padding-top: 4px; }
+.bo-ts-edit__del { border: 1.5px solid var(--bo-red); color: var(--bo-red-ink); }
+.bo-drawer__footer-hint.is-bad { color: var(--bo-red-ink); }
 .bo-ts-foot { margin: 0; font-size: 13px; line-height: 1.4; color: var(--bo-ink-3); }
 
 @media (max-width: 899.98px) {
