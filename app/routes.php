@@ -35,6 +35,7 @@ use Application\Actions\Admin\Api\Printers\TestPrinter as ApiTestPrinter;
 use Application\Actions\Admin\Api\Printers\UpdatePrinter as ApiUpdatePrinter;
 use Application\Actions\Admin\Api\Reports\ExportReport as ApiExportReport;
 use Application\Actions\Admin\Api\Reports\ListReport as ApiListReport;
+use Application\Actions\Admin\Api\Attendance\ListAttendance as ApiListAttendance;
 use Application\Actions\Admin\Api\Timesheets\AddEntry as ApiAddTimesheetEntry;
 use Application\Actions\Admin\Api\Timesheets\DeleteEntry as ApiDeleteTimesheetEntry;
 use Application\Actions\Admin\Api\Timesheets\EditEntry as ApiEditTimesheetEntry;
@@ -258,6 +259,10 @@ return function (App $app, $container) {
         $group->post('/api/timesheets/{personId:[0-9]+}/entries', ApiAddTimesheetEntry::class);
         $group->put('/api/timesheets/entries/{scanId:[0-9]+}', ApiEditTimesheetEntry::class);
         $group->delete('/api/timesheets/entries/{scanId:[0-9]+}', ApiDeleteTimesheetEntry::class);
+
+        // JSON API — Attendance (the page at /admin/attendance; read only, so no X-Requested-With). Matched by the
+        // stored path `admin/api/attendance` (an unanchored regex).
+        $group->get('/api/attendance', ApiListAttendance::class);
 
         // JSON API — Printers. The write paths are matched by the same stored permission path as the read one
         // (`admin/api/printers` is an unanchored regex), so they need no permission row of their own.

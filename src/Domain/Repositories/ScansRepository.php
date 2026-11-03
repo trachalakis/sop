@@ -257,6 +257,50 @@ class ScansRepository extends EntityRepository
     }
 
     /**
+     * Every scan whose check-in falls on one calendar day IN ATHENS - the day the given instant is on - with the
+     * person and their roles fetch-joined, oldest check-in first (ties by id). A shift belongs to its check-in day,
+     * so one that ends after midnight stays on the day it began and the next day's query does not return it. The
+     * window is [Athens midnight, the next Athens midnight), built here and bound as offset-carrying instants like
+     * scansForUserInMonth(), so no session zone moves it; `+1 day` is a wall-clock step, so a 23- or 25-hour
+     * clock-change day is still one calendar day. Open and closed scans alike: classifying them is the serializer's.
+     *
+     * @return Scan[]
+     */
+    public function scansCheckedInOnDay(DateTimeInterface $dayStartAthens): array
+    {
+        $zone = new \DateTimeZone('Europe/Athens');
+        $start = \DateTime::createFromInterface($dayStartAthens)->setTimezone($zone)->setTime(0, 0);
+        $end = (clone $start)->modify('+1 day');
+
+        return $this->getEntityManager()->createQueryBuilder()
+            ->select('s', 'u', 'r')
+            ->from(Scan::class, 's')
+            ->join('s.user', 'u')
+            ->leftJoin('u.roles', 'r')
+            ->andWhere('s.checkIn >= :start')
+            ->andWhere('s.checkIn < :end')
+            ->setParameter('start', $start, Types::DATETIMETZ_MUTABLE)
+            ->setParameter('end', $end, Types::DATETIMETZ_MUTABLE)
+            ->orderBy('s.checkIn', 'ASC')
+            ->addOrderBy('s.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * The Athens calendar day (`YYYY-MM-DD`) of the oldest check-in on record, or null when there is no scan: the
+     * floor of the Attendance page's day range. earliestScanMonth() is only month-granular. A bare MIN.
+     */
+    public function earliestScanDay(): ?string
+    {
+        $earliest = $this->getEntityManager()->getConnection()->fetchOne(
+            'SELECT to_char(MIN(check_in) AT TIME ZONE \'Europe/Athens\', \'YYYY-MM-DD\') FROM scans WHERE check_in IS NOT NULL'
+        );
+
+        return is_string($earliest) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $earliest) === 1 ? $earliest : null;
+    }
+
+    /**
      * The id of the user a scan belongs to, or null when there is no such scan. A bare column read through DBAL, so
      * it hydrates nothing: the Timesheets writes need the person BEFORE they take that person's advisory lock, and
      * an entity loaded before the lock would sit in the identity map as a stale copy of what the lock then protects.
