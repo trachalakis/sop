@@ -84,9 +84,10 @@ Timestamps ISO-8601 with offset.
   context only. The running total excludes open shifts.
 - A shift's **minutes/pay** come from `getMinutes($now)`. **Flags**, per entry: *no check-out* (open & not
   today — counts as 0 hours/0 pay); *on shift now* (open & the check-in is today — hours tick, not yet
-  "needs a look"); *over 12h* (> 720 min); *under 1h* (< 60 min). An **inverted or future** entry is already €0
-  via `isUnaccountable()` and shows a "wrong recording" flag. *(No "changed / added" chips: the owner dropped
-  auditing, so the page does not mark or trace who edited an entry — §1.4.)* "Needs a look" counts no-check-out + over-12h + under-1h (the design's rule).
+  "needs a look"); *over 12h* (> 720 min); *under 1h* (< 60 min); *no rate* (a closed shift with minutes but `hourly_rate`
+  0/null — €0, "set it in Staff", decided after *wrong*). An **inverted or future** entry is already €0 via
+  `isUnaccountable()` and shows a "wrong recording" flag. *(No "changed / added" chips: the owner dropped
+  auditing, so the page does not mark or trace who edited an entry — §1.4.)* "Needs a look" is **one number** = every flagged entry that wants attention — no-check-out + over-12h + under-1h + *wrong* (inverted/future, €0) + *no rate* (closed, minutes>0, rate 0/null, so €0) — i.e. `issues.length`; on-shift-now and clean rows are excluded. *(Amended at Task 1: the design's three-flag rule predated the `wrong`/`no_rate` concepts; folding them into the one count keeps the KPI, the roster flag count and the banner in agreement and matches the intent — surface what a manager must fix. The `no_rate` flag is new, from the live 2021–22 zero-rate rows.)*
 - Which day a shift is on: its **check-in** date; a cross-midnight check-out stays there and shows "+1".
 
 ### 1.4 The edit model — no auditing, no schema change (owner's instruction)
