@@ -140,6 +140,7 @@ final class AdminRoutesTest extends TestCase
             'GET /admin/users/orders',
             'GET /admin/scans/user',
             'GET /admin/timesheets',
+            'GET /admin/attendance',
             'GET /admin/api/staff',
             'POST /admin/api/staff',
             'PUT /admin/api/staff/{id:[0-9]+}',

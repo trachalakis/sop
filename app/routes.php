@@ -112,6 +112,7 @@ use Application\Actions\Admin\PrinterRequests;
 use Application\Actions\Admin\PrinterRequestsData;
 use Application\Actions\Admin\PrintQueue;
 use Application\Actions\Admin\PrintMenu;
+use Application\Actions\Admin\Attendance;
 use Application\Actions\Admin\Report;
 use Application\Actions\Admin\Reports;
 use Application\Actions\Admin\Scans;
@@ -351,6 +352,8 @@ return function (App $app, $container) {
         // The per-employee month table moved to the Timesheets page; the old address redirects there.
         $group->get('/scans/user', TimesheetsRedirect::class);
         $group->get('/timesheets', Timesheets::class);
+        // The Who's working screen (read-only, brand new: no legacy page behind it, so nothing redirects here).
+        $group->get('/attendance', Attendance::class);
 
         $group->get('/supplies', Supplies::class);
 
