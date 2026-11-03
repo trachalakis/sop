@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Back office — Timesheets</title>
+<script src="./vendor/react.js"></script>
+<script src="./vendor/react-dom.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&amp;family=DM+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E6B4E}a:hover{color:#14503A}
+button{font-family:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed}
+input,select{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 820px; position: relative; display: flex; flex-wrap: wrap; background: #F5F4F0; color: #17191C; font-family: 'DM Sans', system-ui, sans-serif">
+
+<nav aria-label="Back office" style="flex: 1 1 200px; max-width: 100%; box-sizing: border-box; padding: 24px 14px; background: #17191C; color: #F2F1EC; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 10px">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 19px; font-weight: 700">[RESTAURANT NAME]</span>
+<span style="font-size: 12px; color: #A3A6AB; text-transform: uppercase; letter-spacing: 0.6px">Back office</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<a href="BOMenu.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6"></path></svg>Menus</a>
+<a href="BORecipes.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 0 1 16 0v1H4z"></path><path d="M3 12h18v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 3v2M8 20h8"></path></svg>Recipes</a>
+<a href="BOSupplies.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4M12 11v10"></path></svg>Supplies</a>
+<a href="BOTables.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>Floor &amp; tables</a>
+<a href="BOStaff.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Staff</a>
+<a href="BOAttendance.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg>Who's working</a>
+<a href="#" aria-current="page" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; background: #2C2F33; color: #FFFFFF; font-weight: 700; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>Timesheets</a>
+<a href="BOPrinters.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5"></path><rect x="3" y="8" width="18" height="9" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg>Printers</a>
+<a href="BOPrintQueue.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"></path><path d="M3 13l9 5 9-5"></path></svg>Print queue</a>
+<a href="BOReports.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"></path></svg>Reports</a>
+<a href="BOLanguages.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"></path></svg>Languages</a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: #C9CBCE; font-weight: 500; font-size: 14px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg>Settings</a>
+</div>
+<div style="margin-top: auto; padding: 0 10px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 700">[OWNER NAME]</span><span style="font-size: 12px; color: #A3A6AB">Owner · signed in</span></div>
+</nav>
+
+<main style="flex: 999 1 720px; min-width: 0; display: flex; flex-direction: column">
+<div style="padding: 22px 28px 18px; background: #FFFFFF; border-bottom: 1px solid #E3E1DA; display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 28px; font-weight: 700">Timesheets</h1>
+<span style="font-size: 13px; color: #5B5E63">{{summary}}</span>
+<sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}"><span role="status" style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #14503A"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>{{toast}}</span></sc-if>
+<div role="group" aria-label="Pick a month" style="margin-left: auto; display: flex; align-items: center; gap: 4px">
+<button onClick="{{ prevMonth }}" disabled="{{ noPrev }}" aria-label="Previous month" style="width: 40px; height: 40px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: {{prevFg}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<span style="min-width: 180px; text-align: center; font-size: 16px; font-weight: 700">{{monthLabel}}</span>
+<button onClick="{{ nextMonth }}" disabled="{{ noNext }}" aria-label="Next month" style="width: 40px; height: 40px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; color: {{nextFg}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button>
+</div>
+</div>
+
+<div style="flex: 1; min-height: 0; display: flex; flex-wrap: wrap; align-items: stretch">
+
+<div role="tablist" aria-label="Employees" style="flex: 1 1 260px; max-width: 320px; min-width: 240px; box-sizing: border-box; border-right: 1px solid #E3E1DA; background: #FFFFFF; overflow-y: auto; display: flex; flex-direction: column">
+<sc-for list="{{ people }}" as="p" hint-placeholder-count="7">
+<button role="tab" aria-selected="{{p.sel}}" onClick="{{ p.pick }}" style="display: flex; align-items: center; gap: 11px; padding: 12px 16px; min-height: 64px; border: none; border-bottom: 1px solid #ECEAE4; border-left: 3px solid {{p.mark}}; background: {{p.bg}}; text-align: left">
+<span style="width: 36px; height: 36px; border-radius: 18px; background: {{p.avBg}}; color: {{p.avFg}}; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex: none">{{p.initials}}</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+<span style="font-size: 15px; font-weight: 700">{{p.name}}</span>
+<span style="font-size: 12px; color: #5B5E63">{{p.role}} · {{p.hours}}</span>
+</span>
+<span style="display: flex; flex-direction: column; align-items: flex-end; gap: 1px; flex: none">
+<span style="font-size: 14px; font-weight: 700">{{p.pay}}</span>
+<sc-if value="{{ p.flag }}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 700; color: #6E4206">{{p.flagText}}</span></sc-if>
+</span>
+</button>
+</sc-for>
+<div style="margin-top: auto; padding: 14px 16px; border-top: 2px solid #E3E1DA; background: #FAF9F6; display: flex; align-items: center; gap: 10px">
+<span style="flex: 1; font-size: 13px; font-weight: 700">Everyone, {{monthShort}}</span>
+<span style="display: flex; flex-direction: column; align-items: flex-end"><span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 18px; font-weight: 700">{{allPay}}</span><span style="font-size: 12px; color: #5B5E63">{{allHours}}</span></span>
+</div>
+</div>
+
+<div style="flex: 999 1 560px; min-width: 0; overflow-y: auto; padding: 20px 28px 28px; display: flex; flex-direction: column; gap: 16px">
+
+<div style="display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap">
+<span style="width: 52px; height: 52px; border-radius: 26px; background: #E8F0EC; color: #14503A; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; flex: none">{{who.initials}}</span>
+<div style="flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; font-weight: 700">{{who.name}}</span>
+<span style="font-size: 13px; color: #5B5E63">{{who.sub}}</span>
+</div>
+<a href="BOStaff.dc.html" style="min-height: 40px; padding: 0 13px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 13px; font-weight: 700; text-decoration: none; display: flex; align-items: center">Open in Staff</a>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px">
+<sc-for list="{{ kpis }}" as="k" hint-placeholder-count="4">
+<div style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 12px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.4px">{{k.label}}</span>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 25px; font-weight: 700; color: {{k.fg}}">{{k.value}}</span>
+<span style="font-size: 12px; color: #5B5E63">{{k.sub}}</span>
+</div>
+</sc-for>
+</div>
+
+<sc-if value="{{ anyFlag }}" hint-placeholder-val="{{ true }}">
+<section aria-label="Entries that need a look" style="background: #FFFFFF; border: 1px solid {{issueBd}}; border-radius: 16px; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: {{issueBg}}; color: {{issueFg}}">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16.5v.01"></path></svg>
+<span style="flex: 1; min-width: 200px; font-size: 14px; font-weight: 700">{{issueTitle}}</span>
+<span style="font-size: 13px">{{issueRule}}</span>
+</div>
+<sc-for list="{{ issues }}" as="i" hint-placeholder-count="3">
+<button onClick="{{ i.open }}" style="width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 10px 16px; min-height: 52px; border: none; border-top: 1px solid #ECEAE4; background: #FFFFFF; text-align: left">
+<span style="width: 8px; height: 8px; border-radius: 4px; background: {{i.dot}}; flex: none"></span>
+<span style="min-width: 110px; font-size: 14px; font-weight: 700">{{i.day}}</span>
+<span style="min-width: 110px; font-family: 'DM Mono', monospace; font-size: 13px; color: #5B5E63">{{i.times}}</span>
+<span style="flex: 1; min-width: 160px; font-size: 14px; color: {{i.fg}}">{{i.why}}</span>
+<span style="font-size: 13px; font-weight: 700; color: #1E6B4E; flex: none">Fix</span>
+</button>
+</sc-for>
+</section>
+</sc-if>
+
+<section aria-label="Hours per day" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; padding: 16px 18px 12px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap">
+<span style="font-size: 15px; font-weight: 700">Hours per day</span>
+<span style="font-size: 13px; color: #5B5E63">{{barNote}}</span>
+</div>
+<div style="display: flex; align-items: flex-end; gap: 3px; height: 130px; border-bottom: 1px solid #E3E1DA; padding-bottom: 0">
+<sc-for list="{{ bars }}" as="b" hint-placeholder-count="31">
+<button onMouseEnter="{{ b.hover }}" onClick="{{ b.hover }}" aria-label="{{b.label}}" style="flex: 1; min-width: 0; height: 100%; border: none; background: transparent; padding: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 3px">
+<span style="height: {{b.h}}; border-radius: 4px 4px 0 0; background: {{b.fill}}; display: block"></span>
+</button>
+</sc-for>
+</div>
+<div style="display: flex; gap: 3px">
+<sc-for list="{{ bars }}" as="b" hint-placeholder-count="31">
+<span style="flex: 1; min-width: 0; text-align: center; font-size: 9px; color: {{b.dayFg}}; font-weight: {{b.dayWeight}}">{{b.d}}</span>
+</sc-for>
+</div>
+</section>
+
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<span style="flex: 1; min-width: 200px; font-size: 15px; font-weight: 700">{{tableTitle}}</span>
+<label style="display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid {{filterBd}}; background: {{filterBg}}; cursor: pointer; font-size: 13px; font-weight: 700"><input type="checkbox" checked="{{onlyFlagged}}" onChange="{{ toggleOnly }}" style="width: 18px; height: 18px; margin: 0; accent-color: {{accent}}">Only entries that need a look</label>
+</div>
+<section aria-label="The month, day by day" style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 16px; overflow: hidden">
+<div style="display: grid; grid-template-columns: minmax(120px, 1fr) 88px 88px 82px 100px minmax(150px, 1fr) 40px; gap: 10px; align-items: center; padding: 11px 18px; background: #F5F4F0; font-size: 12px; font-weight: 700; color: #5B5E63; text-transform: uppercase; letter-spacing: 0.4px">
+<span>Day</span>
+<span>Checked in</span>
+<span>Checked out</span>
+<span>Hours</span>
+<span>Pay</span>
+<span style="text-align: right">{{daysNote}}</span>
+<span></span>
+</div>
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="14">
+<div style="display: grid; grid-template-columns: minmax(120px, 1fr) 88px 88px 82px 100px minmax(150px, 1fr) 40px; gap: 10px; align-items: center; padding: 7px 18px; border-top: 1px solid #ECEAE4; background: {{r.bg}}; min-height: 48px">
+<span style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: {{r.dayWeight}}; color: {{r.dayFg}}">{{r.day}}</span><sc-if value="{{ r.hasSub }}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; color: #8A8C8F">{{r.sub}}</span></sc-if></span>
+<span style="font-family: 'DM Mono', monospace; font-size: 14px; color: {{r.inFg}}">{{r.inAt}}</span>
+<span style="font-family: 'DM Mono', monospace; font-size: 14px; color: {{r.outFg}}">{{r.outAt}}</span>
+<span style="font-size: 14px; font-weight: 700; color: {{r.hoursFg}}">{{r.hours}}</span>
+<span style="font-size: 14px; font-weight: 700; color: {{r.payFg}}">{{r.pay}}</span>
+<span style="display: flex; justify-content: flex-end; gap: 5px; flex-wrap: wrap">
+<sc-for list="{{ r.chips }}" as="c" hint-placeholder-count="1">
+<span style="height: 24px; padding: 0 9px; border-radius: 12px; background: {{c.bg}}; color: {{c.fg}}; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px"><span style="width: 6px; height: 6px; border-radius: 3px; background: {{c.fg}}"></span>{{c.name}}</span>
+</sc-for>
+</span>
+<button onClick="{{ r.edit }}" aria-label="{{r.editLabel}}" title="{{r.editLabel}}" style="width: 34px; height: 34px; border-radius: 10px; border: 1px solid #E3E1DA; background: #FFFFFF; color: #5B5E63; display: flex; align-items: center; justify-content: center; justify-self: end">
+<sc-if value="{{ r.isOff }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></sc-if>
+<sc-if value="{{ r.notOff }}" hint-placeholder-val="{{ true }}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L20 8l-4-4L4 16z"></path></svg></sc-if>
+</button>
+</div>
+</sc-for>
+<div style="display: grid; grid-template-columns: minmax(120px, 1fr) 88px 88px 82px 100px minmax(150px, 1fr) 40px; gap: 10px; align-items: center; padding: 13px 18px; border-top: 2px solid #E3E1DA; background: #FAF9F6">
+<span style="font-size: 14px; font-weight: 700">{{totalLabel}}</span>
+<span></span>
+<span></span>
+<span style="font-size: 15px; font-weight: 700">{{totalHours}}</span>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 19px; font-weight: 700">{{totalPay}}</span>
+<span style="text-align: right; font-size: 12px; color: #5B5E63">{{totalNote}}</span>
+<span></span>
+</div>
+</section>
+
+<span style="font-size: 13px; color: #5B5E63">{{footNote}}</span>
+</div>
+</div>
+</main>
+
+<sc-if value="{{ editing }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 20; display: flex; justify-content: flex-end">
+<div aria-hidden="true" onClick="{{ e.close }}" style="position: absolute; inset: 0; background: rgba(23, 25, 28, 0.4)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="ts-title" style="position: relative; width: 460px; max-width: 100%; height: 100%; background: #FFFFFF; box-shadow: -8px 0 24px rgba(23,25,28,0.12); display: flex; flex-direction: column">
+<div style="padding: 20px 24px 14px; border-bottom: 1px solid #E3E1DA; display: flex; align-items: flex-start; gap: 12px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: #5B5E63">{{e.kicker}}</span><h2 id="ts-title" style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700">{{e.title}}</h2></div>
+<button onClick="{{ e.close }}" aria-label="Close without saving" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: #F0EEE8; color: #17191C; display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 18px 24px; display: flex; flex-direction: column; gap: 18px">
+
+<div style="display: flex; gap: 12px; flex-wrap: wrap">
+<div style="flex: 1; min-width: 150px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; font-weight: 700">Checked in</span>
+<div style="display: flex; gap: 6px">
+<input value="{{e.inStr}}" onChange="{{ e.setIn }}" aria-label="Check-in time" placeholder="17:05" style="flex: 1; min-width: 0; height: 48px; border-radius: 12px; border: 1px solid {{e.inBd}}; padding: 0 12px; font-family: 'DM Mono', monospace; font-size: 17px; font-weight: 500">
+<button onClick="{{ e.inDown }}" aria-label="Fifteen minutes earlier" style="width: 40px; height: 48px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; font-size: 17px; font-weight: 700">−</button>
+<button onClick="{{ e.inUp }}" aria-label="Fifteen minutes later" style="width: 40px; height: 48px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; font-size: 17px; font-weight: 700">+</button>
+</div>
+</div>
+<div style="flex: 1; min-width: 150px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; font-weight: 700">Checked out</span>
+<div style="display: flex; gap: 6px">
+<input value="{{e.outStr}}" onChange="{{ e.setOut }}" aria-label="Check-out time" placeholder="23:30" style="flex: 1; min-width: 0; height: 48px; border-radius: 12px; border: 1px solid {{e.outBd}}; padding: 0 12px; font-family: 'DM Mono', monospace; font-size: 17px; font-weight: 500">
+<button onClick="{{ e.outDown }}" aria-label="Fifteen minutes earlier" style="width: 40px; height: 48px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; font-size: 17px; font-weight: 700">−</button>
+<button onClick="{{ e.outUp }}" aria-label="Fifteen minutes later" style="width: 40px; height: 48px; border-radius: 10px; border: 1px solid #D9D7D0; background: #FFFFFF; font-size: 17px; font-weight: 700">+</button>
+</div>
+</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px; border-radius: 14px; background: {{e.sumBg}}">
+<span style="flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 2px">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; font-weight: 700; color: {{e.sumFg}}">{{e.sumHours}}</span>
+<span style="font-size: 13px; color: #5B5E63">{{e.sumNote}}</span>
+</span>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; font-weight: 700; color: {{e.sumFg}}">{{e.sumPay}}</span>
+</div>
+
+<sc-if value="{{ e.hasMsg }}" hint-placeholder-val="{{ true }}">
+<div style="padding: 12px 14px; border-radius: 12px; background: {{e.msgBg}}; color: {{e.msgFg}}; font-size: 13px; font-weight: 500; display: flex; flex-direction: column; gap: 5px">
+<sc-for list="{{ e.msgs }}" as="t" hint-placeholder-count="1"><span>{{t.text}}</span></sc-for>
+</div>
+</sc-if>
+
+<div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #5B5E63; padding-top: 2px; border-top: 1px solid #ECEAE4">
+<sc-for list="{{ e.trail }}" as="t" hint-placeholder-count="2"><span style="padding-top: 7px">{{t.text}}</span></sc-for>
+</div>
+
+<sc-if value="{{ e.canDelete }}" hint-placeholder-val="{{ false }}">
+<div style="padding-top: 4px">
+<sc-if value="{{ e.notConfirming }}" hint-placeholder-val="{{ true }}"><button onClick="{{ e.askDelete }}" style="min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1.5px solid #B4412C; background: #FFFFFF; color: #8A2E1E; font-size: 14px; font-weight: 700">Delete this entry</button></sc-if>
+<sc-if value="{{ e.confirming }}" hint-placeholder-val="{{ false }}">
+<div role="alertdialog" aria-label="Confirm delete" style="padding: 14px; border-radius: 14px; background: #F6E3DF; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 14px; font-weight: 700; color: #7E2A1B">Delete this entry?</span>
+<span style="font-size: 13px; color: #7E2A1B">{{e.deleteNote}}</span>
+<div style="display: flex; gap: 8px"><button onClick="{{ e.doDelete }}" style="min-height: 44px; padding: 0 14px; border-radius: 12px; border: none; background: #B4412C; color: #FFFFFF; font-size: 14px; font-weight: 700">Yes, delete</button><button onClick="{{ e.cancelDelete }}" style="min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 14px; font-weight: 700">Keep it</button></div>
+</div>
+</sc-if>
+</div>
+</sc-if>
+</div>
+<div style="padding: 12px 24px 20px; border-top: 1px solid #E3E1DA; display: flex; gap: 10px; align-items: center">
+<span style="flex: 1; font-size: 12px; color: {{e.hintFg}}">{{e.hint}}</span>
+<button onClick="{{ e.close }}" style="min-height: 48px; padding: 0 16px; border-radius: 12px; border: 1px solid #D9D7D0; background: #FFFFFF; color: #17191C; font-size: 14px; font-weight: 700">Cancel</button>
+<button onClick="{{ e.save }}" disabled="{{ e.cantSave }}" style="min-height: 48px; padding: 0 18px; border-radius: 12px; border: none; background: {{e.saveBg}}; color: {{e.saveFg}}; font-size: 14px; font-weight: 700">{{e.saveLabel}}</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1E6B4E","options":["#1E6B4E","#1F4E8C","#9C3D24","#17191C"]},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    this.people = [
+      { id: 'maria', seed: 4, name: 'Maria Papadaki', role: 'Waiter', rate: 6.5, off: 1, kind: 'dinner', since: 'May 2024' },
+      { id: 'kostas', seed: 9, name: 'Kostas Antoniou', role: 'Waiter', rate: 6.5, off: 3, kind: 'lunch', since: 'March 2026' },
+      { id: 'nikos', seed: 2, name: 'Nikos Tzanakis', role: 'Bar', rate: 7, off: 4, kind: 'dinner', since: 'June 2023' },
+      { id: 'elena', seed: 15, name: 'Elena Marinaki', role: 'Kitchen', rate: 8.5, off: 1, off2: 4, kind: 'long', since: 'April 2021' },
+      { id: 'yorgos', seed: 6, name: 'Yorgos Stefanidis', role: 'Kitchen', rate: 8, off: 5, kind: 'dinner', since: 'February 2025' },
+      { id: 'sofia', seed: 11, name: 'Sofia Kalogeraki', role: 'Manager', rate: 10, off: 1, off2: 3, kind: 'long', since: 'September 2020' },
+      { id: 'dimitris', seed: 20, name: 'Dimitris Vlahos', role: 'Kitchen help', rate: 5.8, off: 5, kind: 'lunch', since: 'June 2026' }
+    ];
+    // Nov 2026 starts on a Sunday; Oct 2026 on a Thursday; Sep 2026 on a Tuesday.
+    this.months = [
+      { label: 'November 2026', short: 'Nov', days: 30, firstW: 0, upTo: 3, current: true },
+      { label: 'October 2026', short: 'Oct', days: 31, firstW: 4, upTo: 31, current: false },
+      { label: 'September 2026', short: 'Sep', days: 30, firstW: 2, upTo: 30, current: false }
+    ];
+    this.now = 21 * 60 + 40;
+    this.LONG = 12 * 60;
+    this.SHORT = 60;
+    this.bases = { lunch: [11 * 60 + 25, 16 * 60 + 5], dinner: [17 * 60, 23 * 60 + 55], long: [11 * 60, 15 * 60 + 55] };
+    this.state = { who: 'maria', month: 1, hover: 0, onlyFlagged: false, edits: {}, extra: {}, gone: {}, edit: null, confirm: false, toast: '' };
+  }
+  hm(min) { const h = Math.floor(min / 60) % 24, m = ((min % 60) + 60) % 60; return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m; }
+  dur(mins) { const h = Math.floor(mins / 60), m = mins % 60; return (h ? h + 'h ' : '') + (m < 10 ? '0' : '') + m + 'm'; }
+  eur(n) { return '€' + n.toFixed(2); }
+  initials(name) { const p = name.split(' '); return (p[0] || ' ').charAt(0) + (p[1] || ' ').charAt(0); }
+  parse(str) {
+    const t = (str || '').trim();
+    if (!t) { return null; }
+    let h = null, mi = null;
+    if (t.indexOf(':') > 0 || t.indexOf('.') > 0) {
+      const parts = t.split(/[:.]/);
+      h = parseInt(parts[0], 10); mi = parseInt(parts[1], 10);
+    } else {
+      const g = t.replace(/[^0-9]/g, '');
+      if (g.length === 4) { h = parseInt(g.slice(0, 2), 10); mi = parseInt(g.slice(2), 10); }
+      else if (g.length === 3) { h = parseInt(g.slice(0, 1), 10); mi = parseInt(g.slice(1), 10); }
+      else if (g.length > 0) { h = parseInt(g, 10); mi = 0; }
+    }
+    if (h === null || isNaN(h) || isNaN(mi) || h < 0 || h > 23 || mi < 0 || mi > 59) { return null; }
+    return h * 60 + mi;
+  }
+  key(pid, mi, d, ix) { return pid + '|' + mi + '|' + d + '|' + ix; }
+  // The roster as the clock recorded it: 0, 1 or 2 shifts, built the same way every time.
+  dayOf(p, m, d) {
+    const w = (m.firstW + d - 1) % 7;
+    const running = !!m.current && d === m.upTo;
+    const out = { d: d, w: w, wd: this.wd[w], weekend: w === 0 || w === 6, shifts: [], note: '' };
+    if (w === p.off || w === p.off2) { return out; }
+    const jit = (a, b) => ((d * a + b) % 11) - 5;
+    const sd = p.seed || 1;
+    const lost = (d * 3 + sd) % 29 === 0, mended = (d * 5 + sd) % 19 === 0;
+    const marathon = (d * 9 + sd) % 31 === 0, blip = (d * 13 + sd) % 27 === 0;
+    const b = { lunch: [11 * 60 + 25, 16 * 60 + 5], dinner: [17 * 60, 23 * 60 + 55], long: [11 * 60, 23 * 60 + 45] }[p.kind];
+    let inAt = b[0] + jit(7, 3), outAt = b[1] + jit(13, 5);
+    if (out.weekend && p.kind !== 'long') { outAt = outAt + 40; }
+    const split = p.kind === 'long' || (p.kind === 'dinner' && d % 7 === 4);
+    if (split) {
+      const back = p.kind === 'long' ? 18 * 60 + 25 : 18 * 60 + 35;
+      if (running) {
+        out.shifts.push({ in: 11 * 60 + 20 + jit(5, 1), out: 16 * 60 + jit(9, 2), nth: 1 });
+        out.shifts.push({ in: back + jit(3, 4), out: null, running: true, nth: 2 });
+        out.note = 'On shift now';
+        return out;
+      }
+      out.shifts.push({ in: 11 * 60 + 20 + jit(5, 1), out: (p.kind === 'long' ? 15 * 60 + 55 : 16 * 60) + jit(9, 2), nth: 1 });
+      if (lost) { out.shifts.push({ in: back + jit(3, 4), out: null, nth: 2 }); out.note = 'Never checked out'; return out; }
+      out.shifts.push({ in: back + jit(3, 4), out: outAt, nth: 2 });
+      out.note = 'Split shift';
+      return out;
+    }
+    if (running) { out.shifts.push({ in: inAt, out: null, running: true }); out.note = 'On shift now'; return out; }
+    if (blip) { out.shifts.push({ in: inAt - 76, out: inAt - 58 }); }
+    if (lost) { out.shifts.push({ in: inAt, out: null }); out.note = 'Never checked out'; return out; }
+    if (marathon) { out.shifts.push({ in: 10 * 60 + 35 + jit(7, 2), out: 24 * 60 + 5 + jit(11, 3) }); out.note = 'Opened and closed the same day'; return out; }
+    if (mended) { out.shifts.push({ in: inAt, out: outAt, fixed: true }); out.note = 'Check-out corrected by Sofia'; return out; }
+    out.shifts.push({ in: inAt, out: outAt });
+    return out;
+  }
+  // The same day with this session's corrections, additions and deletions applied.
+  dayFull(p, m, mi, d) {
+    const s = this.state;
+    const day = this.dayOf(p, m, d);
+    let list = day.shifts.map((sh, i) => Object.assign({}, sh, { ix: '' + i }));
+    list = list.filter((sh) => !s.gone[this.key(p.id, mi, d, sh.ix)]);
+    (s.extra[p.id + '|' + mi + '|' + d] || []).forEach((x, j) => list.push({ in: x.in, out: x.out, ix: 'n' + j, isNew: true, edited: { by: x.by, why: x.why, was: '', added: true } }));
+    list = list.map((sh) => {
+      const e = s.edits[this.key(p.id, mi, d, sh.ix)];
+      if (!e) { return sh; }
+      return Object.assign({}, sh, { in: e.in, out: e.out, running: e.out === null && !!m.current && d === m.upTo, fixed: false, edited: e });
+    });
+    list.sort((a, b) => a.in - b.in);
+    list.forEach((sh) => {
+      const open = sh.out === null;
+      sh.open = open;
+      sh.mins = sh.running ? Math.max(0, this.now - sh.in) : (open ? 0 : sh.out - sh.in);
+      sh.flag = (open && !sh.running) ? 'open' : (open ? '' : (sh.mins > this.LONG ? 'long' : (sh.mins < this.SHORT ? 'short' : '')));
+    });
+    day.shifts = list;
+    return day;
+  }
+  monthOf(p, m, mi) {
+    const days = [];
+    const issues = [];
+    let mins = 0, pay = 0, worked = 0, open = 0, changed = 0, onNow = 0, longs = 0, shorts = 0;
+    for (let d = 1; d <= m.upTo; d = d + 1) {
+      const day = this.dayFull(p, m, mi, d);
+      let dayMins = 0, worst = '';
+      day.shifts.forEach((sh) => {
+        dayMins = dayMins + sh.mins;
+        if (sh.running) { onNow = onNow + 1; }
+        if (sh.edited || sh.fixed) { changed = changed + 1; }
+        if (sh.flag === 'open') { open = open + 1; }
+        if (sh.flag === 'long') { longs = longs + 1; }
+        if (sh.flag === 'short') { shorts = shorts + 1; }
+        if (sh.flag) {
+          if (sh.flag === 'long' || worst !== 'long') { worst = sh.flag; }
+          issues.push({ d: d, wd: day.wd, sh: sh, kind: sh.flag });
+        }
+      });
+      day.mins = dayMins;
+      day.pay = dayMins / 60 * p.rate;
+      day.worst = worst;
+      if (day.shifts.length) { worked = worked + 1; }
+      mins = mins + dayMins; pay = pay + day.pay;
+      days.push(day);
+    }
+    return { days: days, issues: issues, mins: mins, pay: pay, worked: worked, open: open, changed: changed, onNow: onNow, longs: longs, shorts: shorts };
+  }
+  renderVals() {
+    const s = this.state;
+    const accent = this.props.accent ?? '#1E6B4E';
+    const mi = s.month;
+    const m = this.months[mi];
+    const p = this.people.filter((x) => x.id === s.who)[0];
+    const mine = this.monthOf(p, m, mi);
+    const everyone = this.people.map((x) => ({ p: x, m: this.monthOf(x, m, mi) }));
+    const allMins = everyone.reduce((n, e) => n + e.m.mins, 0);
+    const allPay = everyone.reduce((n, e) => n + e.m.pay, 0);
+    const maxMins = mine.days.reduce((n, d) => Math.max(n, d.mins), 0) || 1;
+    const peak = mine.days.filter((d) => d.mins === maxMins)[0];
+    const hv = mine.days.filter((d) => d.d === s.hover)[0];
+    const avg = mine.worked ? Math.round(mine.mins / mine.worked) : 0;
+    const nIssues = mine.issues.length;
+    const dayName = (d) => d.wd + ' ' + d.d + ' ' + m.short;
+    const times = (sh) => this.hm(sh.in) + ' → ' + (sh.out === null ? (sh.running ? 'still on shift' : 'no check-out') : this.hm(sh.out)) + (sh.out !== null && sh.out >= 1440 ? ' +1' : '');
+    const openEdit = (day, sh) => this.setState({ edit: { d: day.d, ix: sh.ix, isNew: !!sh.isNew, inStr: this.hm(sh.in), outStr: sh.out === null ? '' : this.hm(sh.out), why: sh.edited ? (sh.edited.why || '') : '', recorded: times(sh), already: sh.edited || null }, confirm: false, toast: '' });
+    const addEntry = (day) => { const b = this.bases[p.kind]; this.setState({ edit: { d: day.d, ix: null, isNew: true, inStr: this.hm(b[0]), outStr: this.hm(b[1]), why: '', recorded: '', already: null }, confirm: false, toast: '' }); };
+    const chipOf = (name, bg, fg) => ({ name: name, bg: bg, fg: fg });
+    const rows = [];
+    mine.days.forEach((day) => {
+      if (!day.shifts.length) {
+        if (s.onlyFlagged) { return; }
+        rows.push({ day: dayName(day), dayWeight: '400', dayFg: '#8A8C8F', hasSub: false, sub: '', inAt: '—', outAt: '—', inFg: '#C9C7C0', outFg: '#C9C7C0',
+          hours: '', hoursFg: '#8A8C8F', pay: '', payFg: '#8A8C8F', bg: '#FCFBF9', chips: [chipOf('Day off', '#F5F4F0', '#8A8C8F')],
+          isOff: true, notOff: false, editLabel: 'Add a shift on ' + dayName(day), edit: () => addEntry(day) });
+        return;
+      }
+      day.shifts.forEach((sh, i) => {
+        if (s.onlyFlagged && !sh.flag) { return; }
+        const run = !!sh.running, open = sh.open;
+        const chips = [];
+        if (run) { chips.push(chipOf('On shift', '#E8F0EC', '#14503A')); }
+        if (sh.flag === 'open') { chips.push(chipOf('No check-out', '#FCEFD9', '#6E4206')); }
+        if (sh.flag === 'long') { chips.push(chipOf('Over 12h', '#F6E3DF', '#B4412C')); }
+        if (sh.flag === 'short') { chips.push(chipOf('Under 1h', '#F6E3DF', '#B4412C')); }
+        if (sh.edited) { chips.push(chipOf(sh.edited.added ? 'Added' : 'Changed', '#E5ECF6', '#1F3E66')); }
+        else if (sh.fixed) { chips.push(chipOf('Corrected', '#E5ECF6', '#1F3E66')); }
+        if (!chips.length && day.shifts.length > 1) { chips.push(chipOf(sh.in < 16 * 60 ? 'Lunch' : 'Dinner', '#F0EEE8', '#5B5E63')); }
+        let sub = '';
+        if (sh.edited) { sub = (sh.edited.added ? 'Added by ' : 'Changed by ') + sh.edited.by + (sh.edited.why ? ' · ' + sh.edited.why : '') + (sh.edited.was ? ' · was ' + sh.edited.was : ''); }
+        else if (i === 0 && day.note) { sub = day.note; }
+        rows.push({ day: i === 0 ? dayName(day) : '', dayWeight: day.weekend ? '700' : '500', dayFg: '#17191C',
+          hasSub: !!sub, sub: sub,
+          inAt: this.hm(sh.in), outAt: open ? '—' : this.hm(sh.out) + (sh.out >= 1440 ? ' +1' : ''),
+          inFg: '#17191C', outFg: open ? '#A3A6AB' : '#17191C',
+          hours: (open && !run) ? '—' : this.dur(sh.mins), hoursFg: sh.flag === 'long' || sh.flag === 'short' ? '#B4412C' : (run ? '#14503A' : (open ? '#8A8C8F' : '#17191C')),
+          pay: (open && !run) ? '—' : this.eur(sh.mins / 60 * p.rate), payFg: run ? '#14503A' : (open ? '#8A8C8F' : '#17191C'),
+          bg: sh.flag === 'long' || sh.flag === 'short' ? '#FDF6F4' : (run ? '#F7FBF9' : (sh.flag === 'open' ? '#FFFDF7' : '#FFFFFF')),
+          chips: chips, isOff: false, notOff: true, editLabel: 'Edit ' + dayName(day) + ' ' + this.hm(sh.in), edit: () => openEdit(day, sh) });
+      });
+    });
+    const whyOf = (it) => it.kind === 'open' ? 'No check-out — counts as no hours and no pay' : (it.kind === 'long' ? this.dur(it.sh.mins) + ' — longer than 12 hours' : this.dur(it.sh.mins) + ' — shorter than an hour, usually a double check-in');
+    const ed = s.edit;
+    let ev = { editing: false, e: { msgs: [], trail: [] } };
+    if (ed) {
+      const day = this.dayFull(p, m, mi, ed.d);
+      const isToday = !!m.current && ed.d === m.upTo;
+      const sofar = Math.max(0, this.now - (this.parse(ed.inStr) === null ? this.now : this.parse(ed.inStr)));
+      const inM = this.parse(ed.inStr), outM = this.parse(ed.outStr);
+      const blank = (ed.outStr || '').trim() === '';
+      const outAdj = (inM !== null && outM !== null) ? (outM <= inM ? outM + 1440 : outM) : null;
+      const mins = (inM !== null && outAdj !== null) ? outAdj - inM : 0;
+      const others = day.shifts.filter((sh) => ed.isNew ? true : sh.ix !== ed.ix);
+      const clash = others.filter((sh) => sh.out !== null && inM !== null && inM < sh.out && (outAdj === null || outAdj > sh.in))[0];
+      const msgs = [];
+      let bad = false;
+      if (inM === null) { msgs.push('Check-in: use a time like 17:05.'); bad = true; }
+      if (!blank && outM === null) { msgs.push('Check-out: use a time like 23:30, or leave it empty.'); bad = true; }
+      if (!bad && clash) { msgs.push('This overlaps the entry ' + this.hm(clash.in) + ' → ' + this.hm(clash.out) + ' on the same day.'); bad = true; }
+      if (!bad && !blank && mins > 16 * 60) { msgs.push('That is ' + this.dur(mins) + ' — longer than 16 hours. Check the times.'); bad = true; }
+      if (!bad && !blank && outAdj > 1440) { msgs.push('Ends after midnight, so it counts on ' + dayName(day) + '.'); }
+      if (!bad && !blank && mins > this.LONG) { msgs.push('Longer than 12 hours — it stays flagged until someone changes it.'); }
+      if (!bad && !blank && mins < this.SHORT) { msgs.push('Shorter than an hour — it stays flagged until someone changes it.'); }
+      if (!bad && blank && isToday) { msgs.push('Still on shift — the hours keep counting until the check-out.'); }
+      if (!bad && blank && !isToday) { msgs.push('With no check-out this entry counts as no hours and no pay.'); }
+      const warn = msgs.length > 0 && !bad;
+      const trail = [];
+      if (ed.recorded) { trail.push({ text: 'As the clock recorded it: ' + ed.recorded }); }
+      if (ed.already) { trail.push({ text: (ed.already.added ? 'Added by ' : 'Last changed by ') + ed.already.by + ' on 3 Nov' + (ed.already.why ? ' — ' + ed.already.why : '') }); }
+      if (!ed.already && !ed.isNew) { trail.push({ text: 'Not changed by anyone yet' }); }
+      if (ed.isNew && !ed.already) { trail.push({ text: 'A new entry is marked as added by hand, with your name on it' }); }
+      const setStr = (which, v) => { const n = Object.assign({}, ed); n[which] = v; this.setState({ edit: n, confirm: false }); };
+      const nudge = (which, cur, by) => () => { const base = cur === null ? (which === 'inStr' ? 17 * 60 : 23 * 60) : cur; setStr(which, this.hm((base + by + 1440) % 1440)); };
+      ev = { editing: true, e: {
+        kicker: p.name + ' · ' + p.role, title: dayName(day),
+        inStr: ed.inStr, outStr: ed.outStr,
+        inBd: inM === null ? '#B4412C' : '#C9C7C0', outBd: (!blank && outM === null) ? '#B4412C' : '#C9C7C0',
+        setIn: (e) => setStr('inStr', e.target.value), setOut: (e) => setStr('outStr', e.target.value),
+        inUp: nudge('inStr', inM, 15), inDown: nudge('inStr', inM, -15), outUp: nudge('outStr', outM, 15), outDown: nudge('outStr', outM, -15),
+        sumHours: bad ? '—' : (blank ? (isToday ? this.dur(sofar) : 'No check-out') : this.dur(mins)),
+        sumPay: bad ? '—' : (blank ? (isToday ? this.eur(sofar / 60 * p.rate) : '—') : this.eur(mins / 60 * p.rate)),
+        sumNote: bad ? 'Fix the times to see the hours' : (blank ? (isToday ? 'so far, still on shift' : 'nothing counted for this entry') : 'at ' + this.eur(p.rate) + '/h'),
+        sumBg: bad ? '#F6E3DF' : ((blank && !isToday) || warn ? '#FCEFD9' : '#F3F8F5'), sumFg: bad ? '#7E2A1B' : (blank && isToday ? '#14503A' : '#17191C'),
+        hasMsg: msgs.length > 0, msgs: msgs.map((t) => ({ text: t })),
+        msgBg: bad ? '#F6E3DF' : '#FCEFD9', msgFg: bad ? '#7E2A1B' : '#6E4206',
+        trail: trail,
+        canDelete: !ed.isNew || !!ed.already, notConfirming: !s.confirm, confirming: s.confirm,
+        askDelete: () => this.setState({ confirm: true }), cancelDelete: () => this.setState({ confirm: false }),
+        deleteNote: 'Its hours and pay come off the month. The person keeps the other entries for that day.',
+        doDelete: () => {
+          if (('' + ed.ix).charAt(0) === 'n') {
+            const k = p.id + '|' + mi + '|' + ed.d;
+            const list = (s.extra[k] || []).slice();
+            list.splice(parseInt(('' + ed.ix).slice(1), 10), 1);
+            const extra = Object.assign({}, s.extra); extra[k] = list;
+            this.setState({ extra: extra, edit: null, confirm: false, toast: 'Entry deleted · ' + dayName(day) });
+            return;
+          }
+          const gone = Object.assign({}, s.gone); gone[this.key(p.id, mi, ed.d, ed.ix)] = true;
+          const edits = Object.assign({}, s.edits); delete edits[this.key(p.id, mi, ed.d, ed.ix)];
+          this.setState({ gone: gone, edits: edits, edit: null, confirm: false, toast: 'Entry deleted · ' + dayName(day) });
+        },
+        cantSave: bad, saveBg: bad ? '#E3E1DA' : accent, saveFg: bad ? '#5B5E63' : '#FFFFFF',
+        saveLabel: ed.ix === null ? 'Add entry' : 'Save changes',
+        hint: bad ? msgs[0] : (ed.ix === null ? 'It will show as added by hand.' : 'The old times stay on the entry as history.'),
+        hintFg: bad ? '#8A2E1E' : '#5B5E63',
+        close: () => this.setState({ edit: null, confirm: false }),
+        save: () => {
+          if (bad) { return; }
+          const rec = { in: inM, out: blank ? null : outAdj, by: '[OWNER NAME]', why: (ed.why || '').trim() };
+          if (ed.ix === null) {
+            const k = p.id + '|' + mi + '|' + ed.d;
+            const extra = Object.assign({}, s.extra);
+            extra[k] = (s.extra[k] || []).concat([rec]);
+            this.setState({ extra: extra, edit: null, confirm: false, toast: 'Entry added · ' + dayName(day) + ' ' + this.hm(inM) + (blank ? '' : ' → ' + this.hm(outAdj)) });
+            return;
+          }
+          const edits = Object.assign({}, s.edits);
+          const prev = edits[this.key(p.id, mi, ed.d, ed.ix)];
+          edits[this.key(p.id, mi, ed.d, ed.ix)] = Object.assign({}, rec, { was: (prev && prev.was) ? prev.was : ed.recorded, added: ('' + ed.ix).charAt(0) === 'n' });
+          this.setState({ edits: edits, edit: null, confirm: false, toast: 'Saved · ' + dayName(day) + ' ' + this.hm(inM) + (blank ? ' → no check-out' : ' → ' + this.hm(outAdj)) });
+        }
+      } };
+    }
+    return Object.assign({
+      accent: accent,
+      summary: p.name.split(' ')[0] + ' · ' + m.label + (m.current ? ' · ' + m.upTo + ' days so far' : ''),
+      hasToast: !!s.toast, toast: s.toast,
+      monthLabel: m.label + (m.current ? ' (so far)' : ''), monthShort: m.short,
+      noPrev: s.month >= this.months.length - 1, noNext: s.month <= 0,
+      prevFg: s.month >= this.months.length - 1 ? '#C9C7C0' : '#17191C', nextFg: s.month <= 0 ? '#C9C7C0' : '#17191C',
+      prevMonth: () => this.setState({ month: Math.min(this.months.length - 1, s.month + 1), hover: 0, edit: null, toast: '' }),
+      nextMonth: () => this.setState({ month: Math.max(0, s.month - 1), hover: 0, edit: null, toast: '' }),
+      people: everyone.map((e) => {
+        const on = e.p.id === s.who;
+        const n = e.m.issues.length;
+        return { name: e.p.name, initials: this.initials(e.p.name), role: e.p.role, hours: this.dur(e.m.mins), pay: this.eur(e.m.pay),
+          sel: on ? 'true' : 'false', bg: on ? '#F3F8F5' : '#FFFFFF', mark: on ? accent : 'transparent',
+          avBg: on ? '#E8F0EC' : '#F0EEE8', avFg: on ? '#14503A' : '#5B5E63',
+          flag: n > 0, flagText: n + (n === 1 ? ' to check' : ' to check'),
+          pick: () => this.setState({ who: e.p.id, hover: 0, edit: null, toast: '', onlyFlagged: false }) };
+      }),
+      allPay: this.eur(allPay), allHours: this.dur(allMins) + ' · ' + this.people.length + ' people',
+      who: { name: p.name, initials: this.initials(p.name), sub: p.role + ' · ' + this.eur(p.rate) + '/h · with us since ' + p.since + ' · off on ' + this.wd[p.off] + 's' + (p.off2 ? ' and ' + this.wd[p.off2] + 's' : '') },
+      kpis: [
+        { label: 'Days worked', value: '' + mine.worked, sub: 'of ' + m.upTo + ' days in ' + m.short, fg: '#17191C' },
+        { label: 'Hours', value: this.dur(mine.mins), sub: avg ? this.dur(avg) + ' on an average day' : 'nothing recorded', fg: '#17191C' },
+        { label: 'Pay', value: this.eur(mine.pay), sub: 'at ' + this.eur(p.rate) + '/h, gross', fg: '#14503A' },
+        { label: 'Needs a look', value: '' + nIssues, sub: nIssues ? [mine.open ? mine.open + ' with no check-out' : '', mine.longs ? mine.longs + ' over 12h' : '', mine.shorts ? mine.shorts + ' under 1h' : ''].filter((x) => x).join(' · ') : (mine.changed ? mine.changed + ' changed by hand' : 'nothing odd this month'), fg: nIssues ? '#B4412C' : '#17191C' }
+      ],
+      anyFlag: nIssues > 0,
+      issueTitle: nIssues + (nIssues === 1 ? ' entry needs a look' : ' entries need a look'),
+      issueRule: 'flagged: no check-out · over 12h · under 1h',
+      issueBg: mine.longs + mine.shorts ? '#F6E3DF' : '#FCEFD9', issueFg: mine.longs + mine.shorts ? '#7E2A1B' : '#6E4206',
+      issueBd: mine.longs + mine.shorts ? '#E3BBB2' : '#F2C46B',
+      issues: mine.issues.map((it) => {
+        const day = mine.days.filter((x) => x.d === it.d)[0];
+        return { day: it.wd + ' ' + it.d + ' ' + m.short, times: times(it.sh), why: whyOf(it),
+          dot: it.kind === 'open' ? '#F2C46B' : '#B4412C', fg: it.kind === 'open' ? '#6E4206' : '#7E2A1B',
+          open: () => openEdit(day, it.sh) };
+      }),
+      barNote: hv ? hv.wd + ' ' + hv.d + ' ' + m.short + ' · ' + (hv.shifts.length ? this.dur(hv.mins) + ' · ' + this.eur(hv.pay) : 'day off') : 'Longest day ' + peak.wd + ' ' + peak.d + ' ' + m.short + ' · ' + this.dur(peak.mins) + ' · hover a bar for a day',
+      bars: mine.days.map((d) => ({ d: '' + d.d, h: Math.max(2, Math.round(d.mins / maxMins * 112)) + 'px',
+        fill: d.mins === 0 && !d.shifts.length ? '#ECEAE4' : (d.d === s.hover ? '#14503A' : (d.worst === 'long' || d.worst === 'short' ? '#B4412C' : (d.worst === 'open' ? '#F2C46B' : accent))),
+        dayFg: d.d === s.hover ? '#17191C' : (d.weekend ? '#5B5E63' : '#A3A6AB'), dayWeight: d.weekend ? '700' : '400',
+        label: d.wd + ' ' + d.d + ' ' + m.short + ' · ' + (d.shifts.length ? this.dur(d.mins) : 'day off'),
+        hover: () => this.setState({ hover: d.d }) })),
+      tableTitle: s.onlyFlagged ? 'The entries that need a look' : 'The month, day by day',
+      onlyFlagged: s.onlyFlagged, toggleOnly: () => this.setState({ onlyFlagged: !s.onlyFlagged }),
+      filterBd: s.onlyFlagged ? accent : '#D9D7D0', filterBg: s.onlyFlagged ? '#F3F8F5' : '#FFFFFF',
+      rows: rows, daysNote: mine.worked + ' of ' + m.upTo + ' days',
+      totalLabel: mine.worked + (mine.worked === 1 ? ' day worked' : ' days worked'),
+      totalHours: this.dur(mine.mins), totalPay: this.eur(mine.pay),
+      totalNote: mine.open ? mine.open + (mine.open === 1 ? ' shift not counted' : ' shifts not counted') : (mine.onNow ? 'today still counting' : 'all shifts closed'),
+      footNote: 'Times come from the My hours app; anyone can correct an entry here and the change is kept with it. An entry is flagged when it has no check-out, runs over 12 hours or lasts under an hour. Pay is hours at the rate set in Staff — gross, before extras, Sunday or night rates and contributions.'
+    }, ev);
+  }
+}
+</script>
+</body>
+</html>
