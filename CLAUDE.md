@@ -331,6 +331,49 @@ totals-only note keys on `days: []` with nonzero totals, **never on the month's 
 `future` / `no_rate`) render Greek from `el.js`; the page never says "payslip"; day labels format at UTC noon so
 the payload's day key cannot shift with the phone's zone.
 
+## Shopping Lists app (redesign, 2026-11-04)
+
+`/shopping-lists-app` is the role-gated buying app (role `shopping_lists_manager`; `webmaster` bypasses),
+redesigned to a phone+tablet Vue section `frontend/src/users/sections/shopping/` on `users_app/app_skeleton.twig`.
+`ShoppingListsApp\ShoppingApp` renders it; `Api\ShoppingListsApp\ListData::payload(?now)` is the **one builder**
+(`GET /shopping-lists-app/api/data`, props + refetch); `Api\ShoppingListsApp\SaveList` (`POST
+/shopping-lists-app/api/list`) is the whole-list write; `ShoppingListSerializer` owns grouping/delivery/estimate/
+catalogue. It **reuses the existing `ShoppingList`/`ShoppingListEntry` entities — no schema change.**
+
+**One list per day, the active one only.** `ShoppingListSupport::activeDate()` (Athens): before 12:00 → today,
+from 12:00 → tomorrow; nothing uses the client clock for the day (a structural test bans `new Date()`/`Date.now(`
+in the section; dates format `el-GR`). The app opens on the active list (get-or-create on first write); **only it
+is editable** — `SaveList` re-derives the active date and **409s** (`fields.activeDate`, writes nothing) a body
+whose `date` differs, so a page open across noon rolls over: `useShopping` sends `date: activeDate`, and on a 409
+discards the draft, re-reads and shows a rollover notice. `SaveList` re-snapshots each entry's `unit_cost` from the
+supply's current price, ignores unknown/inactive/out-of-int4-range supply ids (not a 500), and caps quantity at
+9999. A save behind `pg_advisory_xact_lock(20261104, 0)` (the unique `shopping_lists.date` can race).
+
+**Read-only over supplies.** The Supplies/Suppliers tabs browse the existing data (`/admin/supplies` owns it,
+untouched); the catalogue is **active** supplies by `SupplyGroup.position`; the list view groups chosen items by
+**preferred** supplier (a null-preferred supply → a "No supplier" group placed last), each group with a delivery
+hint (`Supplier.deliveryDays` vs the active weekday: null/`[]` → collect, in → delivers, out → closed naming the
+days) and a last-price estimate (round-per-line, group = Σ rounded lines, total = Σ groups).
+
+**Print = one ticket, grouped by supplier, via the queue.** `ticket.js` composes in the browser at **576 px**
+(`COMPOSER_SCRIPTS` loads `/assets/js/epos-2.24.0.js` + `receipt-builder.js` on demand → `ReceiptBuilder.
+canvasToEposXml`) and POSTs **`/admin/print-jobs/create`** `{printer, xml, title: 'Λίστα αγορών · <date>'}` — the
+same `PrintJobCreator` door, already granted to `shopping_lists_manager`. The picker offers **utility printers
+only** (`PrintersRepository::findActiveUtility`, never the till/kitchen); `useShopping.saveNow()` gates print
+(compose/POST only when the server holds what's on screen — false on error/409); it reports **queued**, never
+printed; the ticket carries **no prices**. There is no paper-size/copies/per-supplier choice (the mockup's are
+dropped) and no sent/received status. (This JS caller is outside `PrintJobTitleSweepTest`, which scans
+`src/templates` only; it still sends a `title`.)
+
+**Permissions/retirement.** `migrations/add_api_permissions_for_shopping_lists_app.php` adds one **unanchored**
+`shopping-lists-app` permission row → `shopping_lists_manager` (covers the page + `/api/data` + `/api/list`; the
+legacy `shopping-lists-app/update|save` rows don't match the bare page or `/api/`, so without it the page is
+webmaster-only). `/shopping-lists-app/api/` is in `JsonResponse::API_PREFIXES`. `GET /shopping-lists-app/update`
+**302s** to `/shopping-lists-app` (old bookmarks); `POST /save` and the legacy `UpdateShoppingList`/
+`SaveShoppingList` actions + `update_shopping_list.twig` are removed (stale comments in `PrinterSerializer`/
+`PrinterInput`/`Printer` still name the deleted class as the utility-flag reader — the flag is now read by
+`ListData`/`SaveList`).
+
 ## Architecture
 
 **Request lifecycle**: `public/index.php` → Slim Router → Middleware → Action `__invoke()` → Repository/Service → Doctrine ORM → PostgreSQL.
@@ -343,12 +386,13 @@ the payload's day key cannot shift with the phone's zone.
 - `src/Middleware/` — PSR-15 middleware: `Authentication`, `Authorization`, `Globals`, `Menus`
 - `src/templates/` — Twig templates, organized by app section
 
-**The five sub-applications** and their route prefixes:
+**The six sub-applications** and their route prefixes:
 - `/admin/*` — Back-office management (menus, orders, users, supplies, reports)
 - `/orders-app/*` — Waiter interface for table orders
 - `/take-out/*` — Take-away order management
 - `/reservations-app/*` — Reservations and table assignment
 - `/users-app/*` — Employee self-service (timekeeping, card scanning)
+- `/shopping-lists-app/*` — Shopping lists (buying), gated to the `shopping_lists_manager` role (see its section above)
 
 ## Adding a New Route
 
