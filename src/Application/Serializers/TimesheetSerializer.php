@@ -22,6 +22,7 @@ final class TimesheetSerializer
     public const FLAG_OVER_12H = 'over12';
     public const FLAG_UNDER_1H = 'under1';
     public const FLAG_WRONG = 'wrong';
+    public const FLAG_NO_RATE = 'no_rate';
 
     /** A shift longer than this many minutes (strictly) is flagged `over12`. */
     public const OVER_MINUTES = 720;
@@ -40,8 +41,11 @@ final class TimesheetSerializer
     }
 
     /**
-     * Null for a clean row and for a shift that is on now. `wrong` (inverted or ending in the future, so it counts
-     * zero) is decided first: its minutes are 0, which would otherwise read as "under an hour".
+     * Null for a clean row and for a shift that is on now. The order is the rule: `wrong` (inverted or ending in the
+     * future, so it counts zero) first - its minutes are 0, which would otherwise read as "under an hour" - then
+     * `no_rate` (a real span, minutes > 0, whose snapshotted rate is NULL or 0, so its money is not knowable from the
+     * row; a no-rate row is not also "under1"/"over12"), then the time thresholds. Consistent with the Hours app's
+     * `no_rate` reason.
      */
     public static function flagOf(Scan $scan, DateTimeInterface $now): ?string
     {
@@ -53,6 +57,9 @@ final class TimesheetSerializer
         }
 
         $minutes = $scan->getMinutes($now) ?? 0;
+        if ($minutes > 0 && HoursSerializer::hasNoRate($scan)) {
+            return self::FLAG_NO_RATE;
+        }
         if ($minutes > self::OVER_MINUTES) {
             return self::FLAG_OVER_12H;
         }
@@ -60,10 +67,14 @@ final class TimesheetSerializer
         return $minutes < self::UNDER_MINUTES ? self::FLAG_UNDER_1H : null;
     }
 
-    /** What the KPI, the banner count and the roster badge count: everything flagged except `wrong`. */
+    /**
+     * Whether an entry is something a manager should fix: every flag there is. A clean row and a shift that is on
+     * now carry no flag. This one predicate is the KPI, the roster badge AND the issues list, so the three cannot
+     * differ: `kpis.needsLook === count(issues)`.
+     */
     public static function needsLook(?string $flag): bool
     {
-        return $flag === self::FLAG_NO_CHECKOUT || $flag === self::FLAG_OVER_12H || $flag === self::FLAG_UNDER_1H;
+        return $flag !== null;
     }
 
     /** Whole-minute worked time of a closed row, 0 for an open one: what a total adds. */
@@ -123,6 +134,7 @@ final class TimesheetSerializer
             self::FLAG_OVER_12H => 'Βάρδια πάνω από 12 ώρες',
             self::FLAG_UNDER_1H => 'Βάρδια κάτω από 1 ώρα',
             self::FLAG_WRONG => 'Λάθος καταγραφή: η αποχώρηση είναι πριν την προσέλευση ή στο μέλλον',
+            self::FLAG_NO_RATE => 'Χωρίς ωρομίσθιο — ορίστε το στο προσωπικό',
             default => '',
         };
     }

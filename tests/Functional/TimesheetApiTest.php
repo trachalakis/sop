@@ -148,6 +148,10 @@ final class TimesheetApiTest extends DatabaseTestCase
 
         $this->assertSame(360, $payload['kpis']['minutes'], 'the hours are real');
         $this->assertSame(16.0, $payload['kpis']['pay'], 'the money of the NULL-rate row is not knowable, so 0');
+        $this->assertSame('no_rate', $this->shiftsByIn($payload)['2026-11-03T09:00']['flag'], 'and it says so');
+        $this->assertSame(0.0, $this->shiftsByIn($payload)['2026-11-03T09:00']['pay']);
+        $this->assertNull($this->shiftsByIn($payload)['2026-11-04T09:00']['flag']);
+        $this->assertSame(1, $payload['kpis']['needsLook']);
     }
 
     // ---------------------------------------------------------------- claim 2: open entries
@@ -246,19 +250,74 @@ final class TimesheetApiTest extends DatabaseTestCase
         }
         $this->assertSame(120, $payload['kpis']['minutes']);
         $this->assertSame(20.0, $payload['kpis']['pay']);
-        $this->assertSame(0, $payload['kpis']['needsLook'], '"wrong" is not part of the needs-a-look count');
-        $this->assertSame(0, $this->rosterRow($payload, $a)['flagCount']);
+        $this->assertSame(2, $payload['kpis']['needsLook'], 'a wrong recording is something to fix: it counts');
+        $this->assertSame(2, $this->rosterRow($payload, $a)['flagCount']);
         $this->assertSame(
             [[$inverted->getId(), 'wrong'], [$future->getId(), 'wrong']],
             array_map(static fn(array $i): array => [$i['scanId'], $i['flag']], $payload['issues']),
-            'but the banner can still list them'
+            'and the banner lists exactly what the KPI counts'
         );
+        $this->assertSame($payload['kpis']['needsLook'], count($payload['issues']));
         $this->assertNotSame('', $payload['issues'][0]['why']);
 
         // The verdict is the clock's: one hour later the same row is a believable 8 h shift.
         $later = $this->payload($a, null, '2026-11-15 19:00:00');
         $this->assertNull($this->shiftsByIn($later)['2026-11-15T10:00']['flag']);
         $this->assertSame(480, $this->shiftsByIn($later)['2026-11-15T10:00']['minutes']);
+    }
+
+    // ---------------------------------------------------------------- no_rate, and one number for "needs a look"
+
+    public function test_a_no_rate_entry_is_flagged_after_wrong_and_instead_of_a_threshold_and_needs_look_equals_the_issues(): void
+    {
+        $a = $this->user('Alpha Mixed', 10.0);
+        // One flag per row, each on its own day, so every count is unambiguous.
+        $noRateShort = $this->scan($a, '2026-11-02 09:00', '2026-11-02 09:30', 0.0);    // 30 min at rate 0: no_rate, NOT under1
+        $wrong = $this->scan($a, '2026-11-03 18:00', '2026-11-03 09:00', 0.0);          // inverted at rate 0: wrong, NOT no_rate
+        $under = $this->scan($a, '2026-11-04 09:00', '2026-11-04 09:20', 12.0);         // under1, has a rate
+        $zero = $this->scan($a, '2026-11-05 09:00', '2026-11-05 09:00', 0.0);           // 0 min at rate 0: under1, NOT no_rate
+        $noRateFull = $this->scan($a, '2026-11-06 08:00', '2026-11-06 16:00', 0.0);     // 480 min at rate 0: no_rate, hours count
+        $this->scan($a, '2026-11-07 10:00', '2026-11-07 12:00', 10.0);                   // clean: 120 min, 20.00
+        $open = $this->scan($a, '2026-11-08 18:00', null, 10.0);                         // no_checkout
+        $over = $this->scan($a, '2026-11-09 08:00', '2026-11-09 21:00', 10.0);           // 780 min, 130.00: over12
+        $this->scan($a, '2026-11-15 09:00', null, 10.0);                                 // on shift: no flag, not counted
+        // A second person with a different count, so the roster badge is per person.
+        $b = $this->user('Bravo Mixed', 12.0);
+        $this->scan($b, '2026-11-03 09:00', '2026-11-03 17:00', 0.0);                    // one no_rate
+
+        $payload = $this->payload($a);
+        $shifts = $this->shiftsByIn($payload);
+
+        $this->assertSame('no_rate', $shifts['2026-11-02T09:00']['flag']);
+        $this->assertSame('wrong', $shifts['2026-11-03T18:00']['flag']);
+        $this->assertSame('under1', $shifts['2026-11-04T09:00']['flag']);
+        $this->assertSame('under1', $shifts['2026-11-05T09:00']['flag'], 'no minutes means no rate problem to speak of');
+        $this->assertSame('no_rate', $shifts['2026-11-06T08:00']['flag']);
+        $this->assertSame(0.0, $shifts['2026-11-06T08:00']['pay'], 'a no-rate row is worth 0 ...');
+        $this->assertSame(480, $shifts['2026-11-06T08:00']['minutes'], '... for real hours');
+        $this->assertNull($shifts['2026-11-07T10:00']['flag']);
+        $this->assertSame('no_checkout', $shifts['2026-11-08T18:00']['flag']);
+        $this->assertSame('over12', $shifts['2026-11-09T08:00']['flag']);
+        $this->assertNull($shifts['2026-11-15T09:00']['flag']);
+        $this->assertTrue($shifts['2026-11-15T09:00']['onShift']);
+
+        $this->assertSame(
+            [
+                [$noRateShort->getId(), 'no_rate'], [$wrong->getId(), 'wrong'], [$under->getId(), 'under1'],
+                [$zero->getId(), 'under1'], [$noRateFull->getId(), 'no_rate'], [$open->getId(), 'no_checkout'],
+                [$over->getId(), 'over12'],
+            ],
+            array_map(static fn(array $i): array => [$i['scanId'], $i['flag']], $payload['issues'])
+        );
+        $this->assertSame(7, $payload['kpis']['needsLook']);
+        $this->assertSame(count($payload['issues']), $payload['kpis']['needsLook'], 'the KPI and the banner are one number');
+        $this->assertSame($payload['kpis']['needsLook'], $this->rosterRow($payload, $a)['flagCount']);
+        $this->assertSame(1, $this->rosterRow($payload, $b)['flagCount']);
+        $this->assertSame(1, $this->payload($b)['kpis']['needsLook']);
+        $this->assertSame(30 + 0 + 20 + 0 + 480 + 120 + 780, $payload['kpis']['minutes']);
+        $this->assertSame(4.0 + 20.0 + 130.0, $payload['kpis']['pay'], 'only the rows that have a rate pay');
+        $this->assertSame('Χωρίς ωρομίσθιο — ορίστε το στο προσωπικό', $payload['issues'][0]['why']);
+        $this->assertNotSame($payload['issues'][0]['why'], $payload['issues'][1]['why']);
     }
 
     // ---------------------------------------------------------------- claim 8: the roster

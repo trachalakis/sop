@@ -31,8 +31,10 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  *  - A shift belongs to its CHECK-IN day (and month) in Athens; a cross-midnight check-out stays on that day.
  *  - An open shift counts 0 minutes and 0 pay in every total (`minutes`/`pay` are null on its row). Open with a
  *    check-in today is `onShift` and carries no flag; open on an earlier day is `no_checkout`. An inverted or
- *    future-ending entry is `wrong`, worth 0, and is NOT part of `needsLook` (which counts `no_checkout`, `over12`
- *    and `under1`) - but it IS in `issues`, so the banner can list it; `needsLook` is the figure to count with.
+ *    future-ending entry is `wrong`, worth 0. A closed entry with minutes but a NULL/0 snapshotted rate is
+ *    `no_rate`, worth 0 (decided after `wrong`, instead of a time threshold). `issues` lists EVERY flagged entry
+ *    (`no_checkout`, `over12`, `under1`, `wrong`, `no_rate`; never `onShift` or a clean one) and
+ *    `kpis.needsLook`, the roster's `flagCount` and the banner are that one count: `needsLook === count(issues)`.
  *  - Months run from the month of the earliest scan on record to the current one. A `month` that is garbled, or
  *    outside that range, opens the current month; a `person` that is garbled or that no user has opens the first
  *    rostered person. Never a 422 (the Reports precedent).
