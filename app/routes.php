@@ -35,6 +35,7 @@ use Application\Actions\Admin\Api\Printers\TestPrinter as ApiTestPrinter;
 use Application\Actions\Admin\Api\Printers\UpdatePrinter as ApiUpdatePrinter;
 use Application\Actions\Admin\Api\Reports\ExportReport as ApiExportReport;
 use Application\Actions\Admin\Api\Reports\ListReport as ApiListReport;
+use Application\Actions\Admin\Api\Timesheets\ListTimesheet as ApiListTimesheet;
 use Application\Actions\Admin\Api\Strings\ListStrings as ApiListStrings;
 use Application\Actions\Admin\Api\Strings\SetTranslation as ApiSetTranslation;
 use Application\Actions\Admin\Api\Staff\CreatePerson as ApiCreatePerson;
@@ -244,6 +245,10 @@ return function (App $app, $container) {
         // permission row of its own: the stored path `admin/api/reports` is an unanchored regex and matches it.
         $group->get('/api/reports/export', ApiExportReport::class);
         $group->get('/api/reports', ApiListReport::class);
+
+        // JSON API — Timesheets (the page at /admin/timesheets). Matched by the stored path `admin/api/timesheets`
+        // (an unanchored regex), so the write routes that join this block need no permission row of their own.
+        $group->get('/api/timesheets', ApiListTimesheet::class);
 
         // JSON API — Printers. The write paths are matched by the same stored permission path as the read one
         // (`admin/api/printers` is an unanchored regex), so they need no permission row of their own.

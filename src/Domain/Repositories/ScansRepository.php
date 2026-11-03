@@ -149,4 +149,123 @@ class ScansRepository extends EntityRepository
         }
         return $out;
     }
+
+    /**
+     * The scans whose check-in falls in the given calendar month IN ATHENS, oldest first: a shift belongs to its
+     * check-in day, so a check-out after midnight (or after month end) does not move it. The bounds are Athens
+     * midnights built here and bound as offset-carrying instants, the way findUserScans() does, so the session
+     * zone cannot move the window.
+     *
+     * @return Scan[]
+     */
+    public function scansForUserInMonth(User $user, int $year, int $month): array
+    {
+        [$start, $end] = self::monthBounds($year, $month);
+
+        return $this->getEntityManager()->createQueryBuilder()
+            ->select('s')
+            ->from(Scan::class, 's')
+            ->andWhere('s.user = :user')
+            ->andWhere('s.checkIn >= :start')
+            ->andWhere('s.checkIn < :end')
+            ->setParameter('user', $user)
+            ->setParameter('start', $start, Types::DATETIMETZ_MUTABLE)
+            ->setParameter('end', $end, Types::DATETIMETZ_MUTABLE)
+            ->orderBy('s.checkIn', 'ASC')
+            ->addOrderBy('s.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * Everyone the month's roster lists, each with the scans that month holds for them (oldest check-in first):
+     * every user with at least one scan whose check-in is in the month, ACTIVE OR NOT - a leaver's payslip survives
+     * - and, when $withActive is set (the caller says so for the current month), every active user, scanless ones
+     * included, with an empty list. One statement for the scans (users and their roles fetch-joined) plus one for
+     * the active users, whatever the month holds.
+     *
+     * @return list<array{user: User, scans: Scan[]}> ordered by user id
+     */
+    public function rosterForMonth(int $year, int $month, bool $withActive = false): array
+    {
+        [$start, $end] = self::monthBounds($year, $month);
+        $em = $this->getEntityManager();
+
+        $scans = $em->createQueryBuilder()
+            ->select('s', 'u', 'r')
+            ->from(Scan::class, 's')
+            ->join('s.user', 'u')
+            ->leftJoin('u.roles', 'r')
+            ->andWhere('s.checkIn >= :start')
+            ->andWhere('s.checkIn < :end')
+            ->setParameter('start', $start, Types::DATETIMETZ_MUTABLE)
+            ->setParameter('end', $end, Types::DATETIMETZ_MUTABLE)
+            ->orderBy('s.checkIn', 'ASC')
+            ->addOrderBy('s.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        $byUser = [];
+        foreach ($scans as $scan) {
+            $user = $scan->getUser();
+            $byUser[$user->getId()] ??= ['user' => $user, 'scans' => []];
+            $byUser[$user->getId()]['scans'][] = $scan;
+        }
+
+        if ($withActive) {
+            $active = $em->createQueryBuilder()
+                ->select('u', 'r')
+                ->from(User::class, 'u')
+                ->leftJoin('u.roles', 'r')
+                ->andWhere('u.isActive = true')
+                ->getQuery()
+                ->getResult();
+            foreach ($active as $user) {
+                $byUser[$user->getId()] ??= ['user' => $user, 'scans' => []];
+            }
+        }
+
+        ksort($byUser);
+
+        return array_values($byUser);
+    }
+
+    /**
+     * The calendar month (in Athens) of the oldest check-in on record, for one user or - with none given - for
+     * everybody; null when there is no scan. It is the floor of the Timesheets month range and the "since" of a
+     * person (there is no hire date). A bare MIN, so it costs one aggregate however much history there is.
+     *
+     * @return array{year: int, month: int}|null
+     */
+    public function earliestScanMonth(?User $user = null): ?array
+    {
+        $connection = $this->getEntityManager()->getConnection();
+        // AT TIME ZONE on a timestamptz answers wall digits in THAT zone, whatever the session's zone is.
+        $sql = 'SELECT to_char(MIN(check_in) AT TIME ZONE \'Europe/Athens\', \'YYYY-MM\') FROM scans WHERE check_in IS NOT NULL';
+        $params = [];
+        if ($user !== null) {
+            $sql .= ' AND user_id = :user';
+            $params['user'] = $user->getId();
+        }
+
+        $earliest = $connection->fetchOne($sql, $params);
+        if (!is_string($earliest) || preg_match('/\A(\d{4})-(\d{2})\z/', $earliest, $m) !== 1) {
+            return null;
+        }
+
+        return ['year' => (int) $m[1], 'month' => (int) $m[2]];
+    }
+
+    /**
+     * [first instant of the month, first instant of the next], as Athens midnights.
+     *
+     * @return array{0: \DateTime, 1: \DateTime}
+     */
+    private static function monthBounds(int $year, int $month): array
+    {
+        $start = new \DateTime(sprintf('%04d-%02d-01 00:00:00', $year, $month), new \DateTimeZone('Europe/Athens'));
+        $end = (clone $start)->modify('+1 month');
+
+        return [$start, $end];
+    }
 }
