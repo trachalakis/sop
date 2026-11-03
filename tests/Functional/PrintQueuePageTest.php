@@ -11,6 +11,7 @@ use DateTimeZone;
 use Domain\Entities\PrintJob;
 use Domain\Enums\PrintJobStatus;
 use Domain\Repositories\PrintJobsRepository;
+use Domain\Repositories\ScansRepository;
 use Middleware\Globals;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\ResponseInterface;
@@ -82,7 +83,7 @@ final class PrintQueuePageTest extends DatabaseTestCase
     private function globalsAfter(string $path, PrintJobsRepository $jobs): array
     {
         $twig = Twig::create(dirname(__DIR__, 2) . '/src/templates');
-        $middleware = new Globals($this->container->get(Settings::class), $twig, $jobs);
+        $middleware = new Globals($this->container->get(Settings::class), $twig, $jobs, $this->createStub(ScansRepository::class));
         $handler = new class implements RequestHandlerInterface {
             public function handle(ServerRequestInterface $request): ResponseInterface
             {

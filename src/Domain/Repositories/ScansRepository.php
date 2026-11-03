@@ -288,6 +288,29 @@ class ScansRepository extends EntityRepository
     }
 
     /**
+     * How many people are on shift at `$now`: open scans whose check-in falls on `$now`'s Athens calendar day. The same
+     * population as `TimesheetSerializer::isOnShift()` (an open scan from an earlier day was forgotten, not running),
+     * counted rather than hydrated, for the sidebar badge. One COUNT, bound with offsets like `scansCheckedInOnDay()`.
+     */
+    public function countOnShiftNow(DateTimeInterface $now): int
+    {
+        $zone = new \DateTimeZone('Europe/Athens');
+        $start = \DateTime::createFromInterface($now)->setTimezone($zone)->setTime(0, 0);
+        $end = (clone $start)->modify('+1 day');
+
+        return (int) $this->getEntityManager()->createQueryBuilder()
+            ->select('COUNT(s.id)')
+            ->from(Scan::class, 's')
+            ->andWhere('s.checkOut IS NULL')
+            ->andWhere('s.checkIn >= :start')
+            ->andWhere('s.checkIn < :end')
+            ->setParameter('start', $start, Types::DATETIMETZ_MUTABLE)
+            ->setParameter('end', $end, Types::DATETIMETZ_MUTABLE)
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
+    /**
      * The Athens calendar day (`YYYY-MM-DD`) of the oldest check-in on record, or null when there is no scan: the
      * floor of the Attendance page's day range. earliestScanMonth() is only month-granular. A bare MIN.
      */

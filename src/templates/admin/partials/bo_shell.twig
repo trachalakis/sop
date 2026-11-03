@@ -44,7 +44,7 @@
         {{ nav.link(activeNavLink, 'suppliers', '/admin/supplies?tab=suppliers', 'Προμηθευτές'|_, true) }}
         {{ nav.link(activeNavLink, 'tables', '/admin/tables', 'Χώρος & τραπέζια'|_, false, icons.tables) }}
         {{ nav.link(activeNavLink, 'staff', '/admin/staff', 'Προσωπικό'|_, false, icons.staff) }}
-        {{ nav.link(activeNavLink, 'attendance', '/admin/attendance', 'Ποιος δουλεύει'|_, false, icons.attendance) }}
+        {{ nav.link(activeNavLink, 'attendance', '/admin/attendance', 'Ποιος δουλεύει'|_, false, icons.attendance, attendanceBadge is defined ? attendanceBadge : null) }}
         {{ nav.link(activeNavLink, 'timesheets', '/admin/timesheets', 'Ώρες εργασίας'|_, false, icons.timesheets) }}
         {{ nav.link(activeNavLink, 'printers', '/admin/printers', 'Εκτυπωτές'|_, false, icons.printers) }}
         {{ nav.link(activeNavLink, 'printJobs', '/admin/print-jobs', 'Ουρά εκτύπωσης'|_, true, null, printQueueBadge is defined ? printQueueBadge : null) }}

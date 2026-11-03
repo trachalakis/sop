@@ -29,6 +29,8 @@
 /* The print-queue count: dark while jobs are only waiting, red as soon as one has failed. */
 .bo-sidebar__badge { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--bo-ink-2); color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 20px; text-align: center; }
 .bo-sidebar__badge.is-alert { background: var(--bo-red); }
+/* Who's working: people on shift is good news, not a warning, so its count takes the accent (design B10). */
+.bo-sidebar__link[href="/admin/attendance"] .bo-sidebar__badge { background: var(--bo-accent); }
 .bo-sidebar__user { margin-top: auto; padding: 0 10px; display: flex; align-items: center; gap: 10px; }
 .bo-sidebar__user-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .bo-sidebar__user-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
