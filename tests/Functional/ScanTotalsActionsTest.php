@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Functional;
 
 use Application\Actions\Admin\Scans;
-use Application\Actions\Admin\UserScans;
 use Application\Actions\UsersApp\Homepage;
 use DateTime;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -57,39 +56,6 @@ final class ScanTotalsActionsTest extends DatabaseTestCase
         $this->assertStringNotContainsString('25h:18m', $html);
         // 47.8 h + 1.5 h at the user's 10.0 rate = 493.0; the salary column already counted the span.
         $this->assertStringContainsString('<td>493</td>', $html);
-    }
-
-    public function test_the_admin_user_page_total_counts_the_days(): void
-    {
-        $user = StaffEntitiesTest::makeUser($this->em, 'Month Total', $this->email());
-        $this->scan($user, '2015-03-10 08:00:00', '2015-03-12 07:48:00'); // 47 h 48
-        $this->scan($user, '2015-03-15 09:00:00', '2015-03-15 10:30:00'); // 1 h 30
-
-        $html = $this->get(UserScans::class, '/admin/scans/user', ['id' => (string) $user->getId(), 'date' => '2015-03-10']);
-
-        $this->assertStringContainsString('49h:18m:0s', $html);
-        $this->assertStringNotContainsString('25h:18m', $html);
-    }
-
-    public function test_the_admin_user_page_survives_an_open_scan(): void
-    {
-        // An open shift used to 500 here: getInterval() is null and was dereferenced.
-        $user = StaffEntitiesTest::makeUser($this->em, 'Open Shift', $this->email());
-        $this->scan($user, '2015-03-10 08:00:00', '2015-03-10 10:00:00'); // 2 h
-        $this->scan($user, '2015-03-11 08:00:00', null);
-
-        // Reading ->h off the null interval is a PHP warning, which PHPUnit only reports; make it fail the test the
-        // way an error handler turns it into a 500 in production.
-        set_error_handler(static function (int $no, string $message): never {
-            throw new \ErrorException($message, 0, $no);
-        });
-        try {
-            $html = $this->get(UserScans::class, '/admin/scans/user', ['id' => (string) $user->getId(), 'date' => '2015-03-10']);
-        } finally {
-            restore_error_handler();
-        }
-
-        $this->assertStringContainsString('2h:0m:0s', $html);
     }
 
     private function athens(string $when): DateTime

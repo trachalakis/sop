@@ -117,6 +117,8 @@ use Application\Actions\Admin\Scans;
 use Application\Actions\Admin\PrintRecipe;
 use Application\Actions\Admin\Recipes;
 use Application\Actions\Admin\Staff;
+use Application\Actions\Admin\Timesheets;
+use Application\Actions\Admin\TimesheetsRedirect;
 use Application\Actions\ShoppingListsApp\SaveShoppingList as ShoppingListsAppSaveShoppingList;
 use Application\Actions\Admin\Suppliers;
 use Application\Actions\Admin\Supplies;
@@ -125,7 +127,6 @@ use Application\Actions\Admin\UpdateScan;
 use Application\Actions\ShoppingListsApp\UpdateShoppingList as ShoppingListsAppUpdateShoppingList;
 use Application\Actions\Admin\UpdateUser;
 use Application\Actions\Admin\Users;
-use Application\Actions\Admin\UserScans;
 use Application\Actions\Admin\UserOrders;
 use Application\Actions\Admin\ViewOrder;
 use Application\Actions\Admin\ScanInvoice;
@@ -342,7 +343,9 @@ return function (App $app, $container) {
         $group->map(['GET', 'POST'], '/scans/create', CreateScan::class);
         $group->map(['GET', 'POST'], '/scans/update', UpdateScan::class);
         $group->get('/scans/delete', DeleteScan::class);
-        $group->get('/scans/user', UserScans::class);
+        // The per-employee month table moved to the Timesheets page; the old address redirects there.
+        $group->get('/scans/user', TimesheetsRedirect::class);
+        $group->get('/timesheets', Timesheets::class);
 
         $group->get('/supplies', Supplies::class);
 
