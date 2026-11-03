@@ -50,10 +50,18 @@ showing money the rows cannot back (every figure sums `getSalary()`; an unaccoun
 
 `/admin/timesheets?person=&month=` is the Vue section `frontend/src/admin/sections/timesheets/` (action
 `Admin\Timesheets`, props = `Api\Timesheets\ListTimesheet::payload($person, $month)`). Sidebar: a **Timesheets**
-entry under Staff (my call: it reads staff hours; the `activeNavLink` and icon are the builder's). **Retires**
-`Admin\UserScans` + `user_scans.twig` (the owner's WIP — this replaces it); `/admin/scans/user` **302s** to
-`/admin/timesheets`. The other legacy scans endpoints (`/admin/scans`, `…/create|update|delete`) are **left
-untouched** — out of scope, and nothing here depends on them.
+entry under Staff (my call: it reads staff hours; the `activeNavLink` and icon are the builder's).
+
+**Retires the entire legacy scans-write surface** — *a scope call the builder check forced, flagged for the
+owner:* leaving any unaudited, unlocked writer of `scans` beside the new audited, locked one makes the audit a
+lie (a legacy edit changes a time with no stamp, and this page then shows that already-changed value as the
+clock's "original") and re-opens the toggle race. So `Admin\UserScans`, `CreateScan`, `UpdateScan`, `DeleteScan`
+and the `scans.twig` list are deleted; `/admin/scans/user?id=&date=` and `/admin/scans` **302** to
+`/admin/timesheets` (`id`→`person`, `date`→`month`); `user_scans.twig` (the owner's WIP, which this replaces)
+goes with them. After this, the **only** writers of a `scans` check-in/out are the employee toggle and
+`TimesheetWriter`, both under the lock. The all-employees overview the legacy list gave is now the roster (every
+person, with month totals, one click from their month). Cost if wrong: the flat cross-person list is a click
+deeper; a fast follow-up if the owner wants it back.
 
 ### 1.2 The month, a person at a time
 
@@ -61,9 +69,12 @@ The payload for one person + one month: the **roster** (every active person with
 flag count, for the left list), the **selected person** (name, role, current rate, and — my call, since there is
 no hire date — "since" derived from their earliest scan; **"off on Mondays" is dropped**, no days-off data), the
 **days** (each with its shifts), **KPIs** (days worked, hours, pay, needs-a-look count), the **issues** list
-(the flagged entries), and `serverNow`. Months: the trailing **3** (the design's three; matches the Hours app's
-3-month detail retention). A garbled `?month=`/`?person=` opens the current month / the first person, never a
-422 (the Reports precedent). Timestamps ISO-8601 with offset.
+(the flagged entries), and `serverNow`. Months: **every month from the earliest scan to the current one** — *a correction to the draft's "trailing
+3": the Hours app's 3-month limit is an employee convenience; the back office is the payroll system of record and
+must reach all history.* The roster for a month is **everyone who has a scan in it, active or not** (a departed
+employee still has a payslip for the months they worked); the current month defaults to active people. A garbled
+`?month=`/`?person=` opens the current month / the first rostered person, never a 422 (the Reports precedent).
+Timestamps ISO-8601 with offset.
 
 ### 1.3 Hours, pay and flags (from the rows, via the fixed entity)
 
@@ -76,7 +87,7 @@ no hire date — "since" derived from their earliest scan; **"off on Mondays" is
   recording" flag. "Needs a look" counts no-check-out + over-12h + under-1h (the design's rule).
 - Which day a shift is on: its **check-in** date; a cross-midnight check-out stays there and shows "+1".
 
-### 1.4 The edit model — new audit columns, one migration (my call, from the design's trail)
+### 1.4 The edit model — new audit columns, one migration (reconciled after the builder check)
 
 The design shows, per surviving entry, "Changed by Sofia · reason · was 17:00 → 23:55" and "Added by …", and the
 dialog shows "as the clock recorded it". Nothing stores that today, so `scans` gains (migration, **before** the
@@ -89,12 +100,20 @@ code, nullable, the repo's normal order):
 - `added_by` varchar(64) NULL — set when the entry was **created by hand** here (the design's "Added by …"),
   NULL for a clock entry.
 
+- `deleted_at` timestamptz NULL, `deleted_by` varchar(64) NULL, `delete_reason` varchar(255) NULL — **delete
+  is a soft delete.** *This reverses the draft's hard delete, which the builder rightly caught contradicting the
+  anti-goal "no payroll edit without a trace": a hard-deleted row traces nothing.* A soft-deleted scan is
+  excluded from every total and reader but retained, so a removed payslip entry can still be explained (and
+  undone). The inline-audit columns are now trustworthy because §1.1 retired the only other writers.
+
 `Scan` gains `applyEdit(DateTimeInterface $in, ?DateTimeInterface $out, string $by, ?string $reason, DateTimeInterface $at)`
-(captures the originals on first call, sets check_in/out and the edit stamps) and `markAddedByHand(string $by)`;
-the serializer reads the stamps for the trail. **Delete is a hard delete** (my call: it matches the legacy
-`DeleteScan` and the design, which removes the entry from view entirely; the design shows no deleted-entry
-trail, and a branch-wide soft-delete filter on every scans reader is scope this does not need) — the toast says
-it came off the month.
+(captures the originals on first call, sets check_in/out and the edit stamps), `markAddedByHand(string $by)`, and
+`softDelete(string $by, ?string $reason, DateTimeInterface $at)`; the serializer reads the stamps for the trail.
+
+**The `deleted_at IS NULL` filter is added to exactly these readers** (an enumerable set, not "branch-wide"):
+`ScansRepository::{findUserScans, findOpenScans, findCheckInsByDate, deleteOpenScanYoungerThan, activityByUser}`,
+`ScansReportService`, and the Hours app's `ListHours`. A test per reader pins that a soft-deleted scan is unseen;
+one asserts the toggle cannot rediscover a soft-deleted young open scan.
 
 ### 1.5 The one write door, under the employee's lock
 
@@ -103,18 +122,30 @@ it came off the month.
 edit and the employee's live toggle serialise instead of interleaving. Every write prunes nothing (retention is
 the creation paths' job) and answers the refreshed `ListTimesheet::payload()`.
 
-- `POST /admin/api/timesheets/{personId}/entries` (add): body `{date, checkIn, checkOut|null}` → a new scan on
-  that date, `hourly_rate` snapshotted from the person's **current** rate (my call: a hand-added shift has no
-  historical rate to recover; the audit shows it was added by hand), roles snapshotted from the person's current
-  roles, `added_by` = the session user. Validated as below.
-- `PUT /admin/api/timesheets/entries/{scanId}` (edit): body `{checkIn, checkOut|null, reason?}` → `applyEdit(...)`.
-- `DELETE /admin/api/timesheets/entries/{scanId}`: hard delete.
-- **Validation (server is the authority; the client previews with the same rules):** a time must parse to a real
-  `HH:MM`; `checkOut` empty ⇒ open (counts 0, or "on shift" if today); the entry must **not overlap** another of
-  that person's shifts on the same day (409 `conflict`, naming the clash); a span **> 16 h** is a hard **422**
-  ("check the times"); **> 12 h / < 1 h** are allowed but stay flagged; a check-out `≤` check-in means **+1 day**
-  (crosses midnight). `{scanId}` must belong to a real scan (404); the edited person must exist and be loadable.
-- Both times are built in **`Europe/Athens`** and stored on the scan's date (the Hours-app write-zone rule).
+- The bodies carry **full ISO datetimes, not bare `HH:MM`** — *the builder check showed bare times cannot move
+  an entry across days, cannot repair the live multi-day typos (one legacy row spans 26,312 h), and would zero
+  the seconds on a reason-only save.* The client's time fields combine with an editable date into `checkIn` /
+  `checkOut`; a drawer pre-fills from the stored instants (seconds included), so a reason-only save round-trips
+  exactly.
+- `POST /admin/api/timesheets/{personId}/entries` (add): `{checkIn, checkOut|null, reason?}` → a new scan,
+  `hourly_rate` and `roles` snapshotted from the person's **current** rate/roles (a hand-added shift has no
+  historical rate to recover; the audit shows it was added by hand), `added_by` = the session user.
+- `PUT /admin/api/timesheets/entries/{scanId}` (edit): `{checkIn, checkOut|null, reason?}` → `applyEdit(...)`. An
+  entry that is **already** out of bounds (inverted, future, over 16 h — the live typos) is **editable** (that is
+  the point) and deletable; the 16 h stop applies only to the *new* value, so a manager can always correct toward
+  sanity.
+- `DELETE /admin/api/timesheets/entries/{scanId}`: soft delete (§1.4).
+- **Validation (server is the authority; the client previews the same rules):** both times parse to real instants;
+  `checkOut` empty ⇒ open (counts 0, or "on shift" if the check-in is today); **overlap** is the subject entry's
+  `[in, out)` against the person's **other closed** shifts, compared as **real instants** (so a 22:00→02:00 shift
+  clashes with a 01:00 start next day) → 409 `conflict` naming the clash — **open entries never participate**
+  (you cannot know their span; the manager deletes one of a double check-in), and a pre-existing overlap between
+  two *other* entries never blocks an unrelated save (only the entry under edit is checked), so repair is always
+  possible; a resulting span **> 16 h** is a hard **422**; **> 12 h / < 1 h** are allowed but stay flagged; a
+  check-out `≤` check-in means the check-out is the **next day**. `{scanId}` must be a real, not-soft-deleted scan
+  (404); the person must be loadable. Unlike the employee toggle, a manager **may** add or leave a second open
+  entry (they are the one repairing a `two_open` state, not locked out by it).
+- Every instant is built in **`Europe/Athens`** (the Hours-app write-zone rule).
 
 ### 1.6 The screen (replicate the design's values, Greek copy)
 
@@ -136,17 +167,22 @@ confirm. The footer states pay is gross at the Staff rate.
    "wrong recording" flag (both sides of each threshold).
 4. An edit captures the originals the **first** time only, so two successive edits still show the clock's "was";
    `edited_by`/`at`/`reason` hold the latest; `applyEdit` on an already-edited entry does not overwrite the
-   originals.
-5. An add creates a scan on the given date with the **current** rate + roles snapshotted and `added_by` set; a
-   delete removes it and the month total drops by its pay.
+   originals. A reason-only save (times unchanged, to the second) leaves the instants byte-identical.
+5. An add creates a scan with the **current** rate + roles snapshotted and `added_by` set; a **soft** delete
+   drops it from every total and reader yet the row (and its audit) survive, and it can be undeleted.
 6. A manager edit and a concurrent employee toggle on the **same person** serialise on the advisory lock (SQL
    pin); edits on **different** people do not wait on each other.
-7. Overlap → 409 naming the clash; > 16 h → 422; a check-out ≤ check-in stores as +1 day; an unparseable time →
-   422; none of these writes anything (row unchanged).
-8. The payload never shows a person who is not active in the roster, and `?person=`/`?month=` outside the window
-   open the defaults, never 422. (Review-focus: a person with **zero** scans in the month renders cleanly.)
-9. `/admin/scans/user` 302s to `/admin/timesheets`; `UserScans` and `user_scans.twig` are gone (404 for the
-   action's verbs that no longer exist).
+7. Overlap of the edited entry against another **closed** shift → 409 naming the clash; an **open** entry blocks
+   nothing and is not blocked; a pre-existing overlap between two *other* entries does not block editing a third;
+   > 16 h → 422; a check-out ≤ check-in stores as the next day; an unparseable time → 422; an already-out-of-bounds
+   entry is still editable toward a valid value; none of the refusals writes anything.
+8. A past month's roster includes a person with scans who is **no longer active** (a leaver's payslip survives);
+   the current month defaults to active people; `?person=`/`?month=` outside range open the defaults, never 422.
+   (Review-focus: a person with **zero** scans in the viewed month renders cleanly; the month range runs from the
+   earliest scan to now.)
+9. `/admin/scans/user` and `/admin/scans` 302 to `/admin/timesheets` (`id`→`person`, `date`→`month`); `UserScans`,
+   `CreateScan`, `UpdateScan`, `DeleteScan`, `scans.twig` and `user_scans.twig` are gone; `/admin/scans/create|update|delete`
+   are 404 for every verb — so the only scans writers left are the toggle and `TimesheetWriter`.
 10. The permissions migration inserts `/admin/timesheets` and `admin/api/timesheets` with the roles the legacy
     `/admin/scans/user` row allowed (if none, both roleless and the page is webmaster-only until the Staff matrix
     grants it — and the script says so).
@@ -158,6 +194,18 @@ confirm. The footer states pay is gross at the Staff rate.
    maps them); `--dry-run`, idempotent.
 3. `ddev exec php migrations/add_api_permissions_for_timesheets.php`.
 4. `ddev exec php migrations/sync_po_strings.php` (the sidebar's new literal).
+
+## 3.1 Calls the owner should check while reading (opted out of questions, so decided and marked)
+
+1. **The whole legacy scans-write surface is retired** (§1.1), not just the per-employee view the draft scoped —
+   because a second, unaudited, unlocked writer makes the new audit a lie. The flat all-employees list is
+   replaced by the roster. *If you want the flat list back, it is a small follow-up.*
+2. **Delete is a soft delete** (§1.4), reversing the draft's hard delete — a removed payslip entry stays
+   explainable and undoable, honouring the anti-goal the draft contradicted.
+3. **All months and leavers are reachable** (§1.2), not the design mock's trailing three of active staff — a
+   payroll record must reach history and departed people.
+4. Pay sums the **snapshotted** per-scan rate, not the mock's flat rate; the KPI's "/h" is the current rate as
+   context.
 
 ## 4. Left to the builder
 
