@@ -40,7 +40,10 @@ one — each correction stamped with who, when and why, keeping the original val
 employee's own view (the Hours app owns that); approving/locking a month for payroll (no such concept today);
 the all-employees legacy `/admin/scans` list and its raw create/update/delete forms (left as they are, out of
 scope); weekly-days-off rostering, hire dates, Sunday/night/overtime rates (the footer says pay is gross at the
-Staff rate, nothing more). **Anti-goals:** a manager edit racing the employee's live toggle into a corrupt double state (hence the shared
+Staff rate, nothing more) — and nothing built on the **shift planner** (`WorkShift`/`DailyRoleSlot`), which the
+owner is deprecating (2026-11-03); the dropped "off on Mondays" would have come from it, so its absence is now
+deliberate, not just a data gap. The entity stays named `Scan`/`scans` (a rename is a big, benefit-free refactor
+on live payroll — the owner's call, 2026-11-03). **Anti-goals:** a manager edit racing the employee's live toggle into a corrupt double state (hence the shared
 advisory lock); showing money the rows cannot back (every figure sums `getSalary()`; an unaccountable or open
 entry shows €0). *(Editing is deliberately NOT audited — the owner's instruction — so "who changed it" is not
 tracked and deleting removes the row outright.)*
