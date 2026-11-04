@@ -10,7 +10,6 @@ export default {
     title: 'Ψώνια',
     home: 'Αρχική',
     relative: { today: 'Σήμερα', tomorrow: 'Αύριο' },
-    tabs: { label: 'Ενότητες', list: 'Λίστα αγορών', supplies: 'Προϊόντα', suppliers: 'Προμηθευτές' },
     print: 'Εκτύπωση',
     noSupplier: 'Χωρίς προμηθευτή',
     items: { one: '{n} προϊόν', other: '{n} προϊόντα' },

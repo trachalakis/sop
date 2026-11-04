@@ -1,9 +1,7 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import ListTab from './ListTab.vue'
 import PickPanel from './PickPanel.vue'
-import SuppliesTab from './SuppliesTab.vue'
-import SuppliersTab from './SuppliersTab.vue'
 import PrintDialog from './PrintDialog.vue'
 import { useShopping } from './useShopping.js'
 import { useBreakpoint } from './useBreakpoint.js'
@@ -29,14 +27,12 @@ const { wide } = useBreakpoint()
 onMounted(shop.start)
 onBeforeUnmount(shop.stop)
 
-const TAB_KEYS = ['list', 'supplies', 'suppliers']
 /** The phone shows the list or the pick panel, never both; the wide layout shows both and ignores this. */
 const view = ref('list')
-watch(shop.tab, () => { view.value = 'list' })
 /** The print dialog, over whichever layout is showing; it only opens from the list. */
 const printing = ref(false)
 const onPrintToast = ({ text, tone }) => shop.showToast(text, tone)
-const picking = computed(() => !wide.value && shop.tab.value === 'list' && view.value === 'pick')
+const picking = computed(() => !wide.value && view.value === 'pick')
 
 const saveText = computed(() => {
   const state = shop.saveState.value
@@ -57,23 +53,11 @@ const saveText = computed(() => {
         <h1>{{ t('shopping.title') }}</h1>
         <span class="sh-top__save" :class="`sh-top__save--${shop.saveState.value}`" data-testid="save-state" role="status">{{ saveText }}</span>
       </header>
-      <div class="sh-tabs" role="tablist" :aria-label="t('shopping.tabs.label')">
-        <button
-          v-for="key in TAB_KEYS"
-          :key="key"
-          type="button"
-          role="tab"
-          class="sh-tab"
-          :aria-selected="shop.tab.value === key ? 'true' : 'false'"
-          :data-tab="key"
-          @click="shop.tab.value = key"
-        >{{ t(`shopping.tabs.${key}`) }}</button>
-      </div>
     </template>
 
     <div v-if="shop.toast.value" class="sh-toast" :class="`sh-toast--${shop.toast.value.tone}`" role="status" data-testid="toast">{{ shop.toast.value.text }}</div>
 
-    <div v-if="shop.tab.value === 'list'" class="sh-panes">
+    <div class="sh-panes">
       <PickPanel
         v-if="wide || view === 'pick'"
         :catalogue="shop.catalogue.value"
@@ -103,8 +87,6 @@ const saveText = computed(() => {
         </template>
       </ListTab>
     </div>
-    <SuppliesTab v-else-if="shop.tab.value === 'supplies'" :catalogue="shop.catalogue.value" />
-    <SuppliersTab v-else :suppliers="shop.suppliers.value" />
 
     <PrintDialog
       v-if="printing"

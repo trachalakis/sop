@@ -321,19 +321,7 @@ describe('useShopping: re-reading when the tab comes back', () => {
   })
 })
 
-describe('useShopping: tabs and the clock', () => {
-  it('opens on the list, and a garbled ?tab= opens it too', () => {
-    expect(open().tab.value).toBe('list')
-    shop.stop()
-    window.history.replaceState(null, '', '/shopping-lists-app?tab=nope')
-    expect(open().tab.value).toBe('list')
-  })
-
-  it('opens the tab named in the URL', () => {
-    window.history.replaceState(null, '', '/shopping-lists-app?tab=suppliers')
-    expect(open().tab.value).toBe('suppliers')
-  })
-
+describe('useShopping: the clock', () => {
   it('works from an empty list', () => {
     const s = open(emptyPayload())
     expect(s.groups.value).toEqual([])

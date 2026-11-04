@@ -53,30 +53,17 @@ afterEach(() => {
 })
 
 describe('ShoppingApp: the shell', () => {
-  it('has three tabs, the list first and selected, and a Print action that is live while the list has items', () => {
+  it('shows only the list — no Supplies/Suppliers tabs — with a Print action that is live while the list has items', () => {
     const w = open()
-    expect(w.findAll('[role="tab"]').map((t) => t.text())).toEqual(['Λίστα αγορών', 'Προϊόντα', 'Προμηθευτές'])
-    expect(w.find('[role="tab"][aria-selected="true"]').text()).toBe('Λίστα αγορών')
+    expect(w.findAll('[role="tab"]')).toHaveLength(0)
+    expect(w.find('[data-testid="list-tab"]').exists()).toBe(true)
+    expect(w.find('[data-testid="tab-supplies"]').exists()).toBe(false)
+    expect(w.find('[data-testid="tab-suppliers"]').exists()).toBe(false)
     expect(w.find('[data-testid="print"]').attributes('disabled')).toBeUndefined()
   })
 
   it('has nothing to print on an empty list', () => {
     expect(open(emptyPayload()).find('[data-testid="print"]').attributes('disabled')).toBeDefined()
-  })
-
-  it('switches tabs to the read-only Supplies and Suppliers tabs and mirrors the tab into the URL', async () => {
-    const w = open()
-    await w.findAll('[role="tab"]')[1].trigger('click')
-    expect(w.find('[data-testid="tab-supplies"]').exists()).toBe(true)
-    expect(w.findAll('[data-testid="supply-name"]').map((n) => n.text())).toEqual(['Λαβράκι', 'Καλαμάρι'])
-    expect(w.find('[data-testid="list-tab"]').exists()).toBe(false)
-    expect(window.location.search).toBe('?tab=supplies')
-    await w.findAll('[role="tab"]')[2].trigger('click')
-    expect(w.find('[data-testid="tab-suppliers"]').exists()).toBe(true)
-    expect(w.findAll('[data-testid="supplier-name"]')).toHaveLength(3)
-    await w.findAll('[role="tab"]')[0].trigger('click')
-    expect(w.find('[data-testid="list-tab"]').exists()).toBe(true)
-    expect(window.location.search).toBe('')
   })
 
   it('titles the list with the payload\'s Greek date and "Σήμερα", never the browser\'s', () => {

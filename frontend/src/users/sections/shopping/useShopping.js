@@ -1,10 +1,8 @@
 import { ref, computed } from 'vue'
 import { api } from '../../lib/api.js'
 import { t } from '../../lib/i18n.js'
-import { useUrlState } from '../../lib/urlState.js'
 
 const BASE = '/shopping-lists-app/api'
-export const TABS = ['list', 'supplies', 'suppliers']
 /** The pause after the last edit before the whole list is saved. */
 export const SAVE_DELAY_MS = 600
 
@@ -300,19 +298,10 @@ export function useShopping(props) {
     timer = null
   }
 
-  // ── the tab ──────────────────────────────────────────────────────────────────────────────────────────────────
-  const { tab: tabParam } = useUrlState(['tab'])
-  /** A garbled `?tab=` opens the list. */
-  const tab = computed({
-    get: () => (TABS.includes(tabParam.value) ? tabParam.value : 'list'),
-    set: (value) => { tabParam.value = value === 'list' ? null : value },
-  })
-
   return {
     payload, activeDate, dateLabel, relative, serverNow, catalogue, suppliers, printers,
     entries, note, quantities, groups, itemCount, supplierCount, estimateTotal,
     setQuantity, removeSupply, setNote,
     saveState, toast, showToast, flush, saveNow, refresh, start, stop,
-    tab,
   }
 }
