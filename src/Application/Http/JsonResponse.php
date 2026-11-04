@@ -14,9 +14,9 @@ final class JsonResponse
      * The path prefixes that are JSON APIs, not pages. `Middleware\Authentication` and `Middleware\Authorization`
      * answer these with JSON 401/403 instead of a redirect, and `Authentication` demands `X-Requested-With` on
      * their writes. A new API namespace joins here and is then covered by every middleware at once; the Hours app's
-     * toggle (a POST that writes payroll) was the first outside /admin; the Shopping Lists save was the second.
+     * toggle (a POST that writes payroll) was the first outside /admin; the Shopping Lists save was the second; the Reservations app's reads (and Task 3's writes) are the third.
      */
-    public const API_PREFIXES = ['/admin/api/', '/users-app/api/', '/shopping-lists-app/api/'];
+    public const API_PREFIXES = ['/admin/api/', '/users-app/api/', '/shopping-lists-app/api/', '/reservations-app/api/'];
 
     public static function ok(Response $response, ?array $data, int $status = 200): Response
     {

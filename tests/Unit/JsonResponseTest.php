@@ -79,4 +79,13 @@ final class JsonResponseTest extends TestCase
         $this->assertFalse(JsonResponse::isApiRequest($factory->createServerRequest('POST', '/shopping-lists-app/save')));
         $this->assertFalse(JsonResponse::isApiRequest($factory->createServerRequest('GET', '/shopping-lists-app/apiary')));
     }
+
+    public function test_is_api_request_covers_the_reservations_api_and_only_it(): void
+    {
+        $factory = new ServerRequestFactory();
+        $this->assertTrue(JsonResponse::isApiRequest($factory->createServerRequest('GET', '/reservations-app/api/data')));
+        $this->assertTrue(JsonResponse::isApiRequest($factory->createServerRequest('POST', '/reservations-app/api/reservation')));
+        $this->assertFalse(JsonResponse::isApiRequest($factory->createServerRequest('GET', '/reservations-app/data')));
+        $this->assertFalse(JsonResponse::isApiRequest($factory->createServerRequest('GET', '/reservations-app/apiary')));
+    }
 }

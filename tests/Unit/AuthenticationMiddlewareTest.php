@@ -167,6 +167,16 @@ final class AuthenticationMiddlewareTest extends TestCase
         $this->assertSame('', $response->getHeaderLine('Location'));
     }
 
+    public function test_reservations_api_anonymous_read_gets_401_json_not_a_redirect(): void
+    {
+        unset($_SESSION['user']);
+        $handler = new RecordingHandler();
+        $response = (new Authentication())->process((new ServerRequestFactory())->createServerRequest('GET', '/reservations-app/api/data'), $handler);
+        $this->assertFalse($handler->called);
+        $this->assertSame(401, $response->getStatusCode());
+        $this->assertSame('', $response->getHeaderLine('Location'));
+    }
+
     public function test_percent_encoded_api_paths_are_api_paths_too(): void
     {
         // Slim routes on the decoded path; the guards must agree or an encoded spelling skips them.
