@@ -349,8 +349,10 @@ discards the draft, re-reads and shows a rollover notice. `SaveList` re-snapshot
 supply's current price, ignores unknown/inactive/out-of-int4-range supply ids (not a 500), and caps quantity at
 9999. A save behind `pg_advisory_xact_lock(20261104, 0)` (the unique `shopping_lists.date` can race).
 
-**Read-only over supplies.** The Supplies/Suppliers tabs browse the existing data (`/admin/supplies` owns it,
-untouched); the catalogue is **active** supplies by `SupplyGroup.position`; the list view groups chosen items by
+**Read-only over supplies.** `/admin/supplies` owns supplies/suppliers (untouched); the read-only Supplies/
+Suppliers **browse tabs were dropped 2026-11-04** (owner: not needed), so the app is just the active list — no tab
+strip, no `?tab=` state (`SuppliesTab`/`SuppliersTab` removed). The catalogue (the Pick panel's source) is
+**active** supplies by `SupplyGroup.position`; the list view groups chosen items by
 **preferred** supplier (a null-preferred supply → a "No supplier" group placed last), each group with a delivery
 hint (`Supplier.deliveryDays` vs the active weekday: null/`[]` → collect, in → delivers, out → closed naming the
 days) and a last-price estimate (round-per-line, group = Σ rounded lines, total = Σ groups).
