@@ -11,7 +11,6 @@ use Application\Serializers\RoleRefSerializer;
 use Application\Services\PermissionCatalog;
 use Closure;
 use Doctrine\ORM\EntityManager;
-use Domain\Entities\DailyRoleSlot;
 use Domain\Entities\Role;
 use Domain\Entities\User;
 use Domain\Entities\UserPermission;
@@ -24,7 +23,7 @@ use Domain\Repositories\UsersRepository;
 final class StaffApiSupport
 {
     /** The blocker counts of a person nothing points at: the one shape, shared by every caller that needs it. */
-    public const NO_BLOCKERS = ['scans' => 0, 'shifts' => 0, 'orders' => 0, 'tokens' => 0];
+    public const NO_BLOCKERS = ['scans' => 0, 'orders' => 0, 'tokens' => 0];
 
     /** @var Closure(): ?int */
     private Closure $sessionUserId;
@@ -131,21 +130,16 @@ final class StaffApiSupport
     }
 
     /**
-     * What still points at this role, for the delete guard: the people holding it (active or not), the daily
-     * schedule slots using it, and the permission rows naming it. The database cascades the first two, so a
-     * delete without this check would silently strip the role from people and wipe it from the schedule.
+     * What still points at this role, for the delete guard: the people holding it (active or not) and the
+     * permission rows naming it. `user_roles` cascades, so a delete without this check would silently strip
+     * the role from people.
      *
-     * @return array{people: int, slots: int, permissions: int}
+     * @return array{people: int, permissions: int}
      */
     public function roleBlockers(Role $role): array
     {
-        $slots = $this->em
-            ->createQuery('SELECT COUNT(s.id) FROM ' . DailyRoleSlot::class . ' s WHERE s.role = :role')
-            ->setParameter('role', $role)
-            ->getSingleScalarResult();
         return [
             'people' => $this->peopleCounts()[$role->getId()] ?? 0,
-            'slots' => (int) $slots,
             'permissions' => $this->permissionsNaming($role->getName()),
         ];
     }
@@ -228,7 +222,7 @@ final class StaffApiSupport
      * `orders` counts each order once, whichever of its two user columns (waiter `user_id`, employee
      * `employee_id`) names the user.
      *
-     * @return array{scans: int, shifts: int, orders: int, tokens: int}
+     * @return array{scans: int, orders: int, tokens: int}
      */
     public function blockers(User $user): array
     {
@@ -238,7 +232,7 @@ final class StaffApiSupport
     /**
      * The same counts for everyone in one query; people with nothing pointing at them are absent.
      *
-     * @return array<int, array{scans: int, shifts: int, orders: int, tokens: int}> keyed by user id
+     * @return array<int, array{scans: int, orders: int, tokens: int}> keyed by user id
      */
     public function blockersByUser(): array
     {
@@ -315,7 +309,7 @@ final class StaffApiSupport
         return (int) $count > 0;
     }
 
-    /** @return array<int, array{scans: int, shifts: int, orders: int, tokens: int}> */
+    /** @return array<int, array{scans: int, orders: int, tokens: int}> */
     private function blockerRows(?int $userId): array
     {
         $only = $userId === null ? '' : ' AND uid = :id';
@@ -323,7 +317,6 @@ final class StaffApiSupport
         $rows = $this->em->getConnection()->fetchAllAssociative(
             "SELECT uid, kind, n FROM (
                 SELECT user_id AS uid, 'scans' AS kind, COUNT(*) AS n FROM scans GROUP BY user_id
-                UNION ALL SELECT user_id, 'shifts', COUNT(*) FROM work_shifts GROUP BY user_id
                 UNION ALL SELECT user_id, 'tokens', COUNT(*) FROM api_tokens GROUP BY user_id
                 UNION ALL SELECT uid, 'orders', COUNT(*) FROM (
                     SELECT id, user_id AS uid FROM orders WHERE user_id IS NOT NULL

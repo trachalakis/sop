@@ -5,9 +5,7 @@ declare(strict_types=1);
 use Domain\Entities\Language;
 use Domain\Entities\PoString;
 use Domain\Entities\Menu;
-use Domain\Entities\DailyRoleSlot;
 use Domain\Entities\Role;
-use Domain\Entities\WorkShift;
 use Domain\Entities\MenuSection;
 use Domain\Entities\MenuItem;
 use Domain\Entities\Order;
@@ -35,11 +33,9 @@ use Domain\Entities\EcrJob;
 use Domain\Entities\TakeOutRequest;
 use Domain\Repositories\EcrJobsRepository;
 use Domain\Repositories\TakeOutRequestsRepository;
-use Domain\Repositories\DailyRoleSlotsRepository;
 use Domain\Repositories\LanguagesRepository;
 use Domain\Repositories\PoStringsRepository;
 use Domain\Repositories\RolesRepository;
-use Domain\Repositories\WorkShiftsRepository;
 use Domain\Repositories\MenuItemsRepository;
 use Domain\Repositories\MenusRepository;
 use Domain\Repositories\MenuSectionsRepository;
@@ -256,16 +252,6 @@ return function (ContainerBuilder $containerBuilder) {
             $em = $c->get(EntityManager::class);
 
             return $em->getRepository(Role::class);
-        },
-        WorkShiftsRepository::class => function (ContainerInterface $c) {
-            $em = $c->get(EntityManager::class);
-
-            return $em->getRepository(WorkShift::class);
-        },
-        DailyRoleSlotsRepository::class => function (ContainerInterface $c) {
-            $em = $c->get(EntityManager::class);
-
-            return $em->getRepository(DailyRoleSlot::class);
         },
         ScansRepository::class => function (ContainerInterface $c) {
             $em = $c->get(EntityManager::class);

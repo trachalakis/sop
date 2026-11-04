@@ -8,8 +8,6 @@ use Application\Actions\Admin\Api\Roles\CreateRole;
 use Application\Actions\Admin\Api\Roles\DeleteRole;
 use Application\Actions\Admin\Api\Roles\UpdateRole;
 use Application\Actions\Admin\Api\Staff\ListStaff;
-use DateTime;
-use Domain\Entities\DailyRoleSlot;
 use Domain\Entities\Role;
 use Domain\Entities\UserPermission;
 use Psr\Http\Message\ResponseInterface;
@@ -57,7 +55,6 @@ final class RolesApiTest extends ApiTestCase
         return [
             'roles' => $conn->fetchAllAssociative('SELECT * FROM roles ORDER BY id'),
             'permissions' => $conn->fetchAllAssociative('SELECT * FROM user_permissions ORDER BY id'),
-            'slots' => $conn->fetchAllAssociative('SELECT * FROM daily_role_slots ORDER BY id'),
             'userRoles' => $conn->fetchAllAssociative('SELECT * FROM user_roles ORDER BY user_id, role_id'),
         ];
     }
@@ -266,13 +263,12 @@ final class RolesApiTest extends ApiTestCase
             $id = $this->realRole($name)->getId();
             // Clear every blocker inside the test's transaction, so the reserved name is the only reason left.
             $conn->executeStatement('DELETE FROM user_roles WHERE role_id = ?', [$id]);
-            $conn->executeStatement('DELETE FROM daily_role_slots WHERE role_id = ?', [$id]);
             $conn->executeStatement(
                 "UPDATE user_permissions SET allowed_roles = array_to_string(array_remove(string_to_array(allowed_roles, ','), ?), ',')",
                 [$name]
             );
             $this->em->clear();
-            $this->assertSame(['people' => 0, 'slots' => 0, 'permissions' => 0], $this->container
+            $this->assertSame(['people' => 0, 'permissions' => 0], $this->container
                 ->get(\Application\Actions\Admin\Api\Staff\StaffApiSupport::class)->roleBlockers($this->realRole($name)), $name);
             $before = $this->snapshot();
 
@@ -294,13 +290,12 @@ final class RolesApiTest extends ApiTestCase
         $role = $this->realRole('shopping_lists_manager');
         $id = $role->getId();
         $conn->executeStatement('DELETE FROM user_roles WHERE role_id = ?', [$id]);
-        $conn->executeStatement('DELETE FROM daily_role_slots WHERE role_id = ?', [$id]);
         $conn->executeStatement(
             "UPDATE user_permissions SET allowed_roles = array_to_string(array_remove(string_to_array(allowed_roles, ','), ?), ',')",
             ['shopping_lists_manager']
         );
         $this->em->clear();
-        $this->assertSame(['people' => 0, 'slots' => 0, 'permissions' => 0], $this->container
+        $this->assertSame(['people' => 0, 'permissions' => 0], $this->container
             ->get(\Application\Actions\Admin\Api\Staff\StaffApiSupport::class)->roleBlockers($this->realRole('shopping_lists_manager')));
         $before = $this->snapshot();
 
@@ -367,22 +362,6 @@ final class RolesApiTest extends ApiTestCase
         $this->assertSame($before, $this->snapshot());
     }
 
-    public function test_a_role_with_a_daily_slot_cannot_be_deleted(): void
-    {
-        $role = StaffEntitiesTest::makeRole($this->em, $this->slug(), 'Scheduled');
-        $this->em->persist(new DailyRoleSlot(new DateTime('2030-03-01'), $role));
-        $this->em->persist(new DailyRoleSlot(new DateTime('2030-03-02'), $role));
-        $this->em->flush();
-        $before = $this->snapshot();
-
-        $response = $this->delete($role->getId());
-
-        $this->assertSame(409, $response->getStatusCode());
-        $this->assertStringContainsString('2 ημερήσιες θέσεις', $this->json($response)['error']['message']);
-        $this->assertSame($before, $this->snapshot());
-        $this->assertCount(2, $this->em->getRepository(DailyRoleSlot::class)->findBy(['role' => $role]));
-    }
-
     public function test_a_role_named_in_a_permission_cannot_be_deleted(): void
     {
         $role = StaffEntitiesTest::makeRole($this->em, $this->slug(), 'Permitted');
@@ -400,15 +379,12 @@ final class RolesApiTest extends ApiTestCase
     {
         $role = StaffEntitiesTest::makeRole($this->em, $this->slug(), 'Everything');
         StaffEntitiesTest::makeUser($this->em, 'Holder', $this->email(), [$role]);
-        $this->em->persist(new DailyRoleSlot(new DateTime('2030-04-01'), $role));
-        $this->em->flush();
         $this->permissionNaming($role->getName());
         $this->permissionNaming($role->getName());
 
         $message = $this->json($this->delete($role->getId()))['error']['message'];
 
         $this->assertStringContainsString('1 άτομο', $message);
-        $this->assertStringContainsString('1 ημερήσια θέση', $message);
         $this->assertStringContainsString('2 δικαιώματα πρόσβασης', $message);
     }
 

@@ -17,7 +17,7 @@ final class PersonSerializer
     /**
      * @param array{at: DateTimeImmutable, onShift: bool}|null $activity from ScansRepository::activityByUser();
      *        null for a person with no scan at all
-     * @param array{scans: int, shifts: int, orders: int, tokens: int} $blockers from StaffApiSupport
+     * @param array{scans: int, orders: int, tokens: int} $blockers from StaffApiSupport
      */
     public static function toArray(User $user, ?array $activity, array $blockers): array
     {

@@ -6,7 +6,7 @@ declare(strict_types=1);
 /*
  * Repairs the roles rows whose name/label are serialized PHP arrays: each user attached to one gets the roles it
  * names (creating a role that is reserved or named by a permission, dropping tokens nothing uses), then the
- * corrupt row is deleted. Refuses to run (exit 1) when a daily_role_slots row points at a corrupt role, or when a corrupt row would leave its users with no role.
+ * corrupt row is deleted. Refuses to run (exit 1) when a corrupt row would leave its users with no role.
  * Idempotent. --dry-run runs the whole repair, prints the report and rolls back.
  */
 
@@ -30,11 +30,8 @@ try {
             count($row['userIds']), $row['pairsCreated'], $skipped
         );
     }
-    if ($report['blockedBySlots'] !== [] || $report['blockedByRoleLoss'] !== []) {
+    if ($report['blockedByRoleLoss'] !== []) {
         $pdo->rollBack();
-        if ($report['blockedBySlots'] !== []) {
-            fwrite(STDERR, "Blocked: daily_role_slots reference corrupt role id(s) [" . implode(',', $report['blockedBySlots']) . "]. Nothing written.\n");
-        }
         foreach ($report['rows'] as $row) {
             if (in_array($row['roleId'], $report['blockedByRoleLoss'], true)) {
                 fwrite(STDERR, sprintf(

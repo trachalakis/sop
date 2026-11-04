@@ -87,11 +87,6 @@ use Application\Actions\Login;
 use Application\Actions\Logout;
 use Application\Actions\Sdp;
 use Application\Actions\PrinterStatus;
-use Application\Actions\Admin\AddDailyRoleSlot;
-use Application\Actions\Admin\AssignWorkShift;
-use Application\Actions\Admin\RemoveDailyRoleSlot;
-use Application\Actions\Admin\UnassignWorkShift;
-use Application\Actions\Admin\WorkSchedule;
 use Application\Actions\Admin\Permissions;
 use Application\Actions\Admin\Roles;
 use Application\Actions\Admin\CreatePrintJob;
@@ -330,11 +325,6 @@ return function (App $app, $container) {
         $group->get('/recipes/print', PrintRecipe::class);
         $group->get('/menu-items/statistics', MenuItemStatistics::class);
         
-        $group->get('/work-schedule', WorkSchedule::class);
-        $group->post('/work-shifts/assign', AssignWorkShift::class);
-        $group->post('/work-shifts/unassign', UnassignWorkShift::class);
-        $group->post('/daily-role-slots/add', AddDailyRoleSlot::class);
-        $group->post('/daily-role-slots/remove', RemoveDailyRoleSlot::class);
 
         $group->get('/roles', Roles::class);
         $group->get('/permissions', Permissions::class);

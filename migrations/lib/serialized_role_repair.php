@@ -19,15 +19,14 @@ const SERIALIZED_ROLE_REPAIR_RESERVED_NAMES = ['webmaster', 'employee', 'termina
  * @return array{
  *     rows: list<array{roleId: int, tokens: list<string>, droppedTokens: list<string>, userIds: list<int>, pairsCreated: int}>,
  *     rolesCreated: list<string>,
- *     blockedBySlots: list<int>,
  *     blockedByRoleLoss: list<int>
  * }
  *
  * A token with no role of that name becomes a role only when it is reserved or some user_permissions.allowed_roles
  * value names it; any other token is dropped. Writes only when $apply is true, and writes nothing at all when
- * blockedBySlots or blockedByRoleLoss is non-empty. Deleting a role cascades to its daily_role_slots (scheduling
- * history), and a corrupt row whose every token is dropped but which has users would leave those users with no role
- * at all, so both are blocks for a human to resolve, never warnings.
+ * blockedByRoleLoss is non-empty. A corrupt row whose every token is dropped but which has users would leave those
+ * users with no role at all, so that is a block for a human to resolve, never a warning. (It once also blocked on
+ * daily_role_slots, which a role delete cascaded to; the work-schedule feature and its tables were dropped 2026-11-04.)
  * Must be called inside a transaction owned by the caller.
  */
 function repair_serialized_roles(PDO $pdo, bool $apply): array
@@ -36,7 +35,7 @@ function repair_serialized_roles(PDO $pdo, bool $apply): array
         throw new RuntimeException('repair_serialized_roles() must run inside a transaction opened by the caller.');
     }
 
-    $report = ['rows' => [], 'rolesCreated' => [], 'blockedBySlots' => [], 'blockedByRoleLoss' => []];
+    $report = ['rows' => [], 'rolesCreated' => [], 'blockedByRoleLoss' => []];
 
     $corrupt = $pdo->query("SELECT id, name FROM roles WHERE name ~ '^a:\\d+:\\{' ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
     if ($corrupt === []) {
@@ -45,10 +44,6 @@ function repair_serialized_roles(PDO $pdo, bool $apply): array
 
     $corruptIds = array_map(fn(array $r) => (int) $r['id'], $corrupt);
     $in = implode(',', $corruptIds);
-
-    $report['blockedBySlots'] = array_map('intval', $pdo->query(
-        "SELECT DISTINCT role_id FROM daily_role_slots WHERE role_id IN ({$in}) ORDER BY role_id"
-    )->fetchAll(PDO::FETCH_COLUMN));
 
     // role name -> id, for every healthy role
     $roleIds = [];
@@ -132,7 +127,7 @@ function repair_serialized_roles(PDO $pdo, bool $apply): array
         }
     }
 
-    if (!$apply || $report['blockedBySlots'] !== [] || $report['blockedByRoleLoss'] !== []) {
+    if (!$apply || $report['blockedByRoleLoss'] !== []) {
         return $report;
     }
 

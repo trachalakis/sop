@@ -69,11 +69,10 @@ final class RoleGuards
      * The Greek refusal when this role cannot be deleted, or null when nothing stands in the way.
      *
      * A reserved role first, then everything that still uses the role. The count is a check beforehand because
-     * `user_roles` and `daily_role_slots` both cascade: a delete would strip the role from people and wipe it
-     * from the schedule without a word. People count whether active or not: a former employee's record keeps
+     * `user_roles` cascades: a delete would strip the role from people without a word. People count whether active or not: a former employee's record keeps
      * the role, and the owner can take it off them on the Staff page.
      *
-     * @param array{people: int, slots: int, permissions: int} $blockers from `StaffApiSupport::roleBlockers()`
+     * @param array{people: int, permissions: int} $blockers from `StaffApiSupport::roleBlockers()`
      */
     public static function refuseOnDelete(Role $role, array $blockers): ?string
     {
@@ -85,11 +84,6 @@ final class RoleGuards
             $clauses[] = $blockers['people'] === 1
                 ? 'τον έχει 1 άτομο, ενεργό ή ανενεργό'
                 : 'τον έχουν ' . $blockers['people'] . ' άτομα, ενεργά ή ανενεργά';
-        }
-        if ($blockers['slots'] > 0) {
-            $clauses[] = 'είναι ορισμένος σε ' . ($blockers['slots'] === 1
-                ? '1 ημερήσια θέση'
-                : $blockers['slots'] . ' ημερήσιες θέσεις') . ' του προγράμματος εργασίας';
         }
         if ($blockers['permissions'] > 0) {
             $clauses[] = 'αναφέρεται σε ' . self::permissions($blockers['permissions']);

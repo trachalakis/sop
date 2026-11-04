@@ -9,15 +9,12 @@ use Application\Actions\Admin\Api\Staff\DeletePerson;
 use Application\Actions\Admin\Api\Staff\ListStaff;
 use Application\Actions\Admin\Api\Staff\StaffApiSupport;
 use Application\Actions\Admin\Api\Staff\UpdatePerson;
-use DateTime;
 use DateTimeImmutable;
-use Domain\Entities\DailyRoleSlot;
 use Domain\Entities\Order;
 use Domain\Entities\Role;
 use Domain\Entities\Scan;
 use Domain\Entities\User;
 use Domain\Entities\UserPermission;
-use Domain\Entities\WorkShift;
 use Psr\Http\Message\ResponseInterface;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Response;
@@ -114,7 +111,7 @@ final class StaffApiTest extends ApiTestCase
             (new DateTimeImmutable($person['lastActive']['at']))->getTimestamp(),
             'the same instant, whatever zone the string is spelled in'
         );
-        $this->assertSame(['scans' => 1, 'shifts' => 0, 'orders' => 0, 'tokens' => 0], $person['blockers']);
+        $this->assertSame(['scans' => 1, 'orders' => 0, 'tokens' => 0], $person['blockers']);
 
         $gone = $this->byId($payload['people'], $inactive->getId());
         $this->assertFalse($gone['isActive']);
@@ -122,7 +119,7 @@ final class StaffApiTest extends ApiTestCase
         $this->assertSame('6940000002', $gone['phone']);
         $this->assertSame('left in May', $gone['notes']);
         $this->assertSame(['at' => null, 'onShift' => false], $gone['lastActive']);
-        $this->assertSame(['scans' => 0, 'shifts' => 0, 'orders' => 0, 'tokens' => 0], $gone['blockers']);
+        $this->assertSame(['scans' => 0, 'orders' => 0, 'tokens' => 0], $gone['blockers']);
 
         $none = $this->byId($payload['people'], $roleless->getId());
         $this->assertSame([], $none['roleIds']);
@@ -270,16 +267,12 @@ final class StaffApiTest extends ApiTestCase
         return $permission;
     }
 
-    public function test_blockers_count_scans_shifts_tokens_and_orders_through_both_columns(): void
+    public function test_blockers_count_scans_tokens_and_orders_through_both_columns(): void
     {
-        $role = StaffEntitiesTest::makeRole($this->em, $this->unique('shift'), 'Shift role');
         $user = StaffEntitiesTest::makeUser($this->em, 'Busy Person', $this->email());
         $other = StaffEntitiesTest::makeUser($this->em, 'Other Person', $this->email());
         StaffEntitiesTest::makeScan($this->em, $user, '2026-10-01 09:00:00', '2026-10-01 17:00:00');
         StaffEntitiesTest::makeScan($this->em, $user, '2026-10-02 09:00:00', null);
-        $slot = new DailyRoleSlot(new DateTime('2026-10-03'), $role);
-        $this->em->persist($slot);
-        $this->em->persist(new WorkShift($user, $slot, new DateTime('2026-10-03 09:00'), new DateTime('2026-10-03 17:00')));
         $this->em->flush();
         $conn = $this->em->getConnection();
         foreach (['a', 'b', 'c'] as $suffix) {
@@ -294,11 +287,11 @@ final class StaffApiTest extends ApiTestCase
         $this->makeOrder($other, null);         // someone else's
 
         $support = $this->support();
-        $this->assertSame(['scans' => 2, 'shifts' => 1, 'orders' => 3, 'tokens' => 3], $support->blockers($user));
-        $this->assertSame(['scans' => 0, 'shifts' => 0, 'orders' => 1, 'tokens' => 0], $support->blockers($other));
+        $this->assertSame(['scans' => 2, 'orders' => 3, 'tokens' => 3], $support->blockers($user));
+        $this->assertSame(['scans' => 0, 'orders' => 1, 'tokens' => 0], $support->blockers($other));
 
         $person = $this->byId($this->listPayload()['people'], $user->getId());
-        $this->assertSame(['scans' => 2, 'shifts' => 1, 'orders' => 3, 'tokens' => 3], $person['blockers']);
+        $this->assertSame(['scans' => 2, 'orders' => 3, 'tokens' => 3], $person['blockers']);
     }
 
     public function test_support_lookups(): void
@@ -534,7 +527,7 @@ final class StaffApiTest extends ApiTestCase
             $person['name'], $person['email'], $person['phone'], $person['hourlyRate'], $person['notes'], $person['isActive'],
         ]);
         $this->assertSame([$cook->getId(), $host->getId()], $person['roleIds']);
-        $this->assertSame(['scans' => 0, 'shifts' => 0, 'orders' => 0, 'tokens' => 0], $person['blockers']);
+        $this->assertSame(['scans' => 0, 'orders' => 0, 'tokens' => 0], $person['blockers']);
         $this->assertSame(['at' => null, 'onShift' => false], $person['lastActive']);
         $this->assertSame($before['active'] + 1, $body['summary']['active']);
         $this->assertSame($before['inactive'], $body['summary']['inactive']);
@@ -944,15 +937,6 @@ final class StaffApiTest extends ApiTestCase
         );
     }
 
-    private function makeShift(User $user): void
-    {
-        $role = StaffEntitiesTest::makeRole($this->em, $this->unique('shift'), 'Shift role');
-        $slot = new DailyRoleSlot(new DateTime('2026-10-03'), $role);
-        $this->em->persist($slot);
-        $this->em->persist(new WorkShift($user, $slot, new DateTime('2026-10-03 09:00'), new DateTime('2026-10-03 17:00')));
-        $this->em->flush();
-    }
-
     /** Asserts a refused delete: 409 conflict, and the person is still there. */
     private function assertRefused(ResponseInterface $response, User $user): string
     {
@@ -1017,18 +1001,6 @@ final class StaffApiTest extends ApiTestCase
         $this->assertSame(2, $this->rowCount('scans', $user->getId()));
     }
 
-    public function test_a_person_with_a_work_shift_cannot_be_deleted(): void
-    {
-        // work_shifts.user_id cascades in the schema, so only this check stands between the delete and the shift.
-        $user = StaffEntitiesTest::makeUser($this->em, 'Rostered Person', $this->email());
-        $this->makeShift($user);
-
-        $message = $this->assertRefused($this->delete($user->getId(), $user->getId() + self::NOT_THE_TARGET), $user);
-
-        $this->assertSame('Έχει 1 βάρδια — απενεργοποιήστε τον/την αντί να διαγραφεί', $message);
-        $this->assertSame(1, $this->rowCount('work_shifts', $user->getId()), 'the shift was not cascaded away');
-    }
-
     public function test_a_person_who_waited_an_order_cannot_be_deleted(): void
     {
         // orders.user_id has no foreign key, so a delete would leave the order pointing at nobody.
@@ -1066,33 +1038,28 @@ final class StaffApiTest extends ApiTestCase
     public function test_the_refusal_names_every_non_zero_count_with_greek_plurals(): void
     {
         $session = 5_000_000;
-        $role = StaffEntitiesTest::makeRole($this->em, $this->unique('shift'), 'Shift role');
-        $slot = new DailyRoleSlot(new DateTime('2026-10-03'), $role);
-        $this->em->persist($slot);
 
         // Two kinds: "A and B".
         $two = StaffEntitiesTest::makeUser($this->em, 'Two Kinds', $this->email());
         for ($i = 0; $i < 12; $i++) {
-            $this->em->persist(new WorkShift($two, $slot, new DateTime(sprintf('2026-10-03 %02d:00', $i)), new DateTime('2026-10-04 00:00')));
+            $this->makeToken($two);
         }
-        $this->em->flush();
         for ($i = 0; $i < 3; $i++) {
             $this->makeOrder($two, null);
         }
         $this->assertSame(
-            'Έχει 12 βάρδιες και 3 παραγγελίες — απενεργοποιήστε τον/την αντί να διαγραφεί',
+            'Έχει 3 παραγγελίες και 12 συνδεδεμένες συσκευές — απενεργοποιήστε τον/την αντί να διαγραφεί',
             $this->assertRefused($this->delete($two->getId(), $session), $two)
         );
 
-        // All four kinds: "A, B, C and D", singular and plural nouns in one sentence.
-        $four = StaffEntitiesTest::makeUser($this->em, 'Four Kinds', $this->email());
+        // All three kinds: "A, B and C", singular and plural nouns in one sentence.
+        $four = StaffEntitiesTest::makeUser($this->em, 'Three Kinds Mixed', $this->email());
         StaffEntitiesTest::makeScan($this->em, $four, '2026-10-01 09:00:00', '2026-10-01 17:00:00');
-        $this->makeShift($four);
         $this->makeOrder($four, $four);   // both columns, one order
         $this->makeToken($four);
         $this->makeToken($four);
         $this->assertSame(
-            'Έχει 1 καταγεγραμμένο ωράριο, 1 βάρδια, 1 παραγγελία και 2 συνδεδεμένες συσκευές — απενεργοποιήστε τον/την αντί να διαγραφεί',
+            'Έχει 1 καταγεγραμμένο ωράριο, 1 παραγγελία και 2 συνδεδεμένες συσκευές — απενεργοποιήστε τον/την αντί να διαγραφεί',
             $this->assertRefused($this->delete($four->getId(), $session), $four)
         );
 
@@ -1137,15 +1104,15 @@ final class StaffApiTest extends ApiTestCase
     {
         $webmaster = $this->retireWebmasters();
 
-        // Self AND history: the person is told about the self rule, not about their shift.
-        $me = StaffEntitiesTest::makeUser($this->em, 'Me With Shift', $this->email());
-        $this->makeShift($me);
+        // Self AND history: the person is told about the self rule, not about their history.
+        $me = StaffEntitiesTest::makeUser($this->em, 'Me With History', $this->email());
+        $this->makeToken($me);
         $message = $this->assertRefused($this->delete($me->getId(), $me->getId()), $me);
         $this->assertSame('Δεν μπορείτε να διαγράψετε τον δικό σας λογαριασμό', $message);
 
         // Last webmaster AND history (someone else is logged in): the webmaster rule wins over the history one.
-        $last = StaffEntitiesTest::makeUser($this->em, 'Owner With Shift', $this->email(), [$webmaster]);
-        $this->makeShift($last);
+        $last = StaffEntitiesTest::makeUser($this->em, 'Owner With History', $this->email(), [$webmaster]);
+        $this->makeToken($last);
         $message = $this->assertRefused($this->delete($last->getId(), $last->getId() + self::NOT_THE_TARGET), $last);
         $this->assertSame('Το άτομο είναι ο τελευταίος ενεργός webmaster — δεν μπορεί να διαγραφεί', $message);
 

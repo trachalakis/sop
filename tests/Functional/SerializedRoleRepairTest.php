@@ -85,7 +85,6 @@ final class SerializedRoleRepairTest extends DatabaseTestCase
         $this->assertSame(['employee', 'waiter'], $this->roleNamesOf($b->getId()));
         $this->assertFalse($this->roleExists(serialize(['employee', 'waiter', 'boh'])));
         $this->assertFalse($this->roleExists('boh'));
-        $this->assertSame([], $report['blockedBySlots']);
         $this->assertSame([], $report['rolesCreated']);
         $this->assertCount(1, $report['rows']);
         $row = $report['rows'][0];
@@ -167,30 +166,13 @@ final class SerializedRoleRepairTest extends DatabaseTestCase
         $this->assertNotSame($before, $this->snapshot());
     }
 
-    public function test_a_daily_slot_blocks_the_whole_repair(): void
-    {
-        $this->role('employee');
-        $blocked = $this->corruptRole(['employee', 'blocked']);
-        $other = $this->corruptRole(['employee', 'other']);
-        $this->user('Repair Blocked', [$blocked]);
-        $this->user('Repair Other', [$other]);
-        $this->pdo->prepare('INSERT INTO daily_role_slots (date, role_id) VALUES (?, ?)')->execute(['2026-10-01', $blocked->getId()]);
-        $before = $this->snapshot();
-
-        $report = repair_serialized_roles($this->pdo, true);
-
-        $this->assertSame([$blocked->getId()], $report['blockedBySlots']);
-        $this->assertSame($before, $this->snapshot(), 'a block writes nothing, not even for the unblocked corrupt row');
-        $this->assertTrue($this->roleExists($other->getName()));
-    }
-
     public function test_a_clean_table_is_a_no_op(): void
     {
         $before = $this->snapshot();
 
         $report = repair_serialized_roles($this->pdo, true);
 
-        $this->assertSame(['rows' => [], 'rolesCreated' => [], 'blockedBySlots' => [], 'blockedByRoleLoss' => []], $report);
+        $this->assertSame(['rows' => [], 'rolesCreated' => [], 'blockedByRoleLoss' => []], $report);
         $this->assertSame($before, $this->snapshot());
     }
 
@@ -233,7 +215,6 @@ final class SerializedRoleRepairTest extends DatabaseTestCase
         $report = repair_serialized_roles($this->pdo, true);
 
         $this->assertSame([$lossy->getId()], $report['blockedByRoleLoss']);
-        $this->assertSame([], $report['blockedBySlots']);
         $this->assertSame($before, $this->snapshot(), 'a block writes nothing, not even for the healthy row');
         $this->assertTrue($this->roleExists($lossy->getName()));
         $this->assertTrue($this->roleExists($healthy->getName()));

@@ -100,10 +100,10 @@ final class StaffGuards
      *
      * Three rules, in this order: nobody deletes themselves; the last ACTIVE webmaster stays (same count as
      * `refuseOnSave`, an inactive webmaster cannot sign in); and nobody with history is deleted. The history
-     * rule is a count, not a catch: `work_shifts` cascades and `orders` has no foreign key at all, so only a
-     * check beforehand stops a delete erasing shifts or orphaning orders.
+     * rule is a count, not a catch: `orders` has no foreign key at all, so only a check beforehand stops a
+     * delete orphaning orders.
      *
-     * @param array{scans: int, shifts: int, orders: int, tokens: int} $blockers from `StaffApiSupport::blockers()`
+     * @param array{scans: int, orders: int, tokens: int} $blockers from `StaffApiSupport::blockers()`
      */
     public static function refuseOnDelete(User $user, array $blockers, StaffApiSupport $support): ?string
     {
@@ -120,10 +120,9 @@ final class StaffGuards
     public static function blockedBy(array $blockers): ?string
     {
         // [singular, plural] per kind. "Ωράρια" is what the back office calls the scans tab; "καταγεγραμμένα" keeps
-        // it apart from the scheduled shifts («βάρδιες»). Tokens are one signed-in device each.
+        // it apart from the day's roster. Tokens are one signed-in device each.
         $nouns = [
             'scans' => ['καταγεγραμμένο ωράριο', 'καταγεγραμμένα ωράρια'],
-            'shifts' => ['βάρδια', 'βάρδιες'],
             'orders' => ['παραγγελία', 'παραγγελίες'],
             'tokens' => ['συνδεδεμένη συσκευή', 'συνδεδεμένες συσκευές'],
         ];
