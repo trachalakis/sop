@@ -95,9 +95,7 @@ use Application\Actions\Admin\WorkSchedule;
 use Application\Actions\Admin\Permissions;
 use Application\Actions\Admin\Roles;
 use Application\Actions\Admin\CreatePrintJob;
-use Application\Actions\Admin\CreateScan;
 use Application\Actions\Admin\DeleteOrder;
-use Application\Actions\Admin\DeleteScan;
 use Application\Actions\Admin\GraphQl;
 use Application\Actions\Admin\Homepage as AdminHomepage;
 use Application\Actions\Admin\Orders as AdminOrders;
@@ -115,7 +113,6 @@ use Application\Actions\Admin\PrintMenu;
 use Application\Actions\Admin\Attendance;
 use Application\Actions\Admin\Report;
 use Application\Actions\Admin\Reports;
-use Application\Actions\Admin\Scans;
 use Application\Actions\Admin\PrintRecipe;
 use Application\Actions\Admin\Recipes;
 use Application\Actions\Admin\Staff;
@@ -127,7 +124,6 @@ use Application\Actions\ShoppingListsApp\ShoppingApp as ShoppingListsAppShopping
 use Application\Actions\Admin\Suppliers;
 use Application\Actions\Admin\Supplies;
 use Application\Actions\Admin\Tables;
-use Application\Actions\Admin\UpdateScan;
 use Application\Actions\Admin\UpdateUser;
 use Application\Actions\Admin\Users;
 use Application\Actions\Admin\UserOrders;
@@ -346,11 +342,8 @@ return function (App $app, $container) {
         $group->get('/users/update', UpdateUser::class);
         $group->get('/users/orders', UserOrders::class);
 
-        $group->get('/scans', Scans::class);
-        $group->map(['GET', 'POST'], '/scans/create', CreateScan::class);
-        $group->map(['GET', 'POST'], '/scans/update', UpdateScan::class);
-        $group->get('/scans/delete', DeleteScan::class);
         // The per-employee month table moved to the Timesheets page; the old address redirects there.
+        // The raw scans list and its create/update/delete were dropped 2026-11-04 — editing is on Timesheets now.
         $group->get('/scans/user', TimesheetsRedirect::class);
         $group->get('/timesheets', Timesheets::class);
         // The Who's working screen (read-only, brand new: no legacy page behind it, so nothing redirects here).

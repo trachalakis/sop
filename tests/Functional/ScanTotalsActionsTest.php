@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
-use Application\Actions\Admin\Scans;
 use Application\Actions\UsersApp\Homepage;
 use DateTime;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -31,31 +30,6 @@ final class ScanTotalsActionsTest extends DatabaseTestCase
     private function email(): string
     {
         return 'scan-totals-' . bin2hex(random_bytes(4)) . '@example.test';
-    }
-
-    private function get(string $class, string $path, array $query = []): string
-    {
-        $request  = (new ServerRequestFactory())->createServerRequest('GET', $path)->withQueryParams($query);
-        $response = $this->container->get($class)($request, new Response());
-        $this->assertSame(200, $response->getStatusCode());
-
-        return (string) $response->getBody();
-    }
-
-    public function test_the_admin_day_page_total_counts_the_days(): void
-    {
-        // A date before the earliest live check-in (2021) and in the past, so the page holds exactly these scans and a check-out is never "in the future".
-        $user = StaffEntitiesTest::makeUser($this->em, 'Day Total', $this->email());
-        $this->scan($user, '2015-03-10 08:00:00', '2015-03-12 07:48:00'); // 47 h 48
-        $this->scan($user, '2015-03-10 09:00:00', '2015-03-10 10:30:00'); // 1 h 30
-
-        $html = $this->get(Scans::class, '/admin/scans', ['date' => '2015-03-10']);
-
-        // 2868 + 90 = 2958 min = 49 h 18 min; the old h/i arithmetic printed 25h:18m.
-        $this->assertStringContainsString('49h:18m:0s', $html);
-        $this->assertStringNotContainsString('25h:18m', $html);
-        // 47.8 h + 1.5 h at the user's 10.0 rate = 493.0; the salary column already counted the span.
-        $this->assertStringContainsString('<td>493</td>', $html);
     }
 
     private function athens(string $when): DateTime

@@ -138,17 +138,24 @@ final class TimesheetPageTest extends DatabaseTestCase
         $this->assertFalse(class_exists('Application\\Actions\\Admin\\UserScans'), 'the legacy action is deleted');
     }
 
-    public function test_the_raw_scans_list_and_its_writes_are_left_alone(): void
+    public function test_the_raw_scans_list_and_its_writes_are_dropped(): void
     {
         $resolver = $this->app()->getRouteResolver();
 
+        // The raw scans list and its create/update/delete were dropped 2026-11-04 (editing is on Timesheets now).
         foreach ([['/admin/scans', 'GET'], ['/admin/scans/create', 'GET'], ['/admin/scans/create', 'POST'],
                   ['/admin/scans/update', 'GET'], ['/admin/scans/update', 'POST'], ['/admin/scans/delete', 'GET']] as [$path, $method]) {
-            $this->assertSame(
+            $this->assertNotSame(
                 RoutingResults::FOUND,
                 $resolver->computeRoutingResults($path, $method)->getRouteStatus(),
-                "$method $path still resolves"
+                "$method $path should no longer resolve"
             );
         }
+
+        // ...but the per-employee redirect to the Timesheets page stays (bookmarks).
+        $this->assertSame(
+            RoutingResults::FOUND,
+            $resolver->computeRoutingResults('/admin/scans/user', 'GET')->getRouteStatus()
+        );
     }
 }
