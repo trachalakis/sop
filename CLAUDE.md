@@ -105,8 +105,12 @@ Output goes to `public/assets/admin/dist/` (gitignored). Twig reads the manifest
   **add at `rateNow`**, an **edit at the entry's own rate** (`pay`/`minutes`, else `rateNow`). `/admin/scans/user?id=&date=`
   now **302s** to the page via `Admin\TimesheetsRedirect` (`?id=7&date=2026-10-01` → `?person=7&month=2026-10`,
   only vouched-for digits carried); `Admin\UserScans` is deleted but its template `admin/user_scans.twig` is left
-  **orphaned on disk** (the owner had uncommitted WIP in it). The raw `/admin/scans` list and its CRUD are
-  untouched. Sidebar link is «Ώρες εργασίας» under Staff. **Permissions**:
+  **orphaned on disk** (the owner had uncommitted WIP in it). The raw `/admin/scans` list and its create/update/
+  delete were **dropped 2026-11-04** (editing scans is on Timesheets now) — routes, the `Scans`/`CreateScan`/
+  `UpdateScan`/`DeleteScan` actions, the three templates and the sidebar link are gone; the `/admin/scans/user`
+  redirect, `ScanInvoice`/`ScanInvoiceQr` and `ScansRepository` stay (no `user_permissions` rows existed for the
+  dropped paths, and `report.twig` keeps a now-dead "Scans" link, in the owner's WIP). Sidebar link is «Ώρες
+  εργασίας» under Staff. **Permissions**:
   `migrations/add_api_permissions_for_timesheets.php` inserts `/admin/timesheets` and `admin/api/timesheets`,
   roleless on this install, so the page is **webmaster-only until the Staff matrix grants both**.
 - Who's working (Attendance) page: `/admin/attendance?day=YYYY-MM-DD` is the Vue section
