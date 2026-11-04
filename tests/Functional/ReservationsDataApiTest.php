@@ -169,7 +169,7 @@ final class ReservationsDataApiTest extends DatabaseTestCase
             $found[] = implode(',', $route->getMethods()) . ' ' . $route->getPattern();
         }
         $this->assertContains('GET /reservations-app/api/data', $found);
-        $this->assertContains('GET /reservations-app/data', $found, 'the legacy endpoint stays until Task 4');
+        $this->assertNotContains('GET /reservations-app/data', $found, 'the legacy endpoint went with Task 4');
     }
 
     // ---------------------------------------------------------------- the row

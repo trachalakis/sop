@@ -151,17 +151,13 @@ use Application\Actions\CustomerSite\Menu as CustomerSiteMenu;
 use Application\Actions\CustomerSite\SubmitRequest as CustomerSiteSubmitRequest;
 use Application\Actions\CustomerSite\Status as CustomerSiteStatus;
 use Application\Actions\CustomerSite\StatusPoll as CustomerSiteStatusPoll;
-use Application\Actions\ReservationsApp\Homepage as ReservationsAppHomepage;
+use Application\Actions\ReservationsApp\ReservationsApp;
 use Application\Actions\ReservationsApp\Api\ListData as ReservationsApiListData;
 use Application\Actions\ReservationsApp\Api\CreateReservation as ReservationsApiCreate;
 use Application\Actions\ReservationsApp\Api\UpdateReservation as ReservationsApiUpdate;
 use Application\Actions\ReservationsApp\Api\SetStatus as ReservationsApiSetStatus;
 use Application\Actions\ReservationsApp\Api\AssignTables as ReservationsApiAssignTables;
 use Application\Actions\ReservationsApp\Api\SetDuration as ReservationsApiSetDuration;
-use Application\Actions\ReservationsApp\ReservationsData;
-use Application\Actions\ReservationsApp\CreateReservation;
-use Application\Actions\ReservationsApp\UpdateReservation;
-use Application\Actions\ReservationsApp\AssignReservationTables;
 use Application\Actions\UsersApp\Homepage as UsersAppHomepage;
 use Application\Actions\UsersApp\Hours as UsersAppHours;
 use Application\Actions\UsersApp\ScansRedirect as UsersAppScansRedirect;
@@ -403,17 +399,13 @@ return function (App $app, $container) {
     ->add(new Authentication());
 
     $app->group('/reservations-app', function (RouteCollectorProxy $group) {
-        $group->get('/', ReservationsAppHomepage::class);
-        $group->get('/data', ReservationsData::class);
+        $group->get('/', ReservationsApp::class);
         $group->get('/api/data', ReservationsApiListData::class);
         $group->post('/api/reservations', ReservationsApiCreate::class);
         $group->put('/api/reservations/{id:[0-9]+}', ReservationsApiUpdate::class);
         $group->put('/api/reservations/{id:[0-9]+}/status', ReservationsApiSetStatus::class);
         $group->put('/api/reservations/{id:[0-9]+}/tables', ReservationsApiAssignTables::class);
         $group->put('/api/reservations/{id:[0-9]+}/duration', ReservationsApiSetDuration::class);
-        $group->map(['GET', 'POST'], '/create', CreateReservation::class);
-        $group->map(['GET', 'POST'], '/update', UpdateReservation::class);
-        $group->post('/assign-tables', AssignReservationTables::class);
     })
     ->add(new Authorization($container->get(UserPermissionsRepository::class)))
     ->add(new Authentication());
