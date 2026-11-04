@@ -6,6 +6,7 @@ namespace Domain\Entities;
 
 use Datetime;
 use Doctrine\ORM\Mapping as ORM;
+use Domain\Enums\ReservationStatus;
 use Domain\Repositories\ReservationsRepository;
 
 #[ORM\Entity(repositoryClass: ReservationsRepository::class)]
@@ -49,6 +50,12 @@ class Reservation
 
     #[ORM\Column(type: 'string', name: 'telephone_number')]
     private string $telephoneNumber;
+
+    #[ORM\Column(type: 'integer', name: 'duration_minutes', options: ['default' => 120])]
+    private int $durationMinutes = 120;
+
+    #[ORM\Column(type: 'string', length: 255, name: 'customer_requests', nullable: true)]
+    private ?string $customerRequests = null;
 
     public function getId(): int
     {
@@ -100,9 +107,61 @@ class Reservation
     	return $this->status;
     }
 
+    public function getStatusEnum(): ReservationStatus
+    {
+        return ReservationStatus::fromLegacy($this->status ?? null);
+    }
+
+    public function setStatusEnum(ReservationStatus $status): void
+    {
+        $this->status = $status->value;
+    }
+
+    public function getDurationMinutes(): int
+    {
+        return $this->durationMinutes;
+    }
+
+    public function setDurationMinutes(int $durationMinutes): void
+    {
+        $this->durationMinutes = $durationMinutes;
+    }
+
+    public function getCustomerRequests(): ?string
+    {
+        return $this->customerRequests;
+    }
+
+    public function setCustomerRequests(?string $customerRequests): void
+    {
+        $this->customerRequests = $customerRequests;
+    }
+
+    /**
+     * The booked table names, as a clean list.
+     *
+     * The column is a `simple_array` (comma-separated names), but about 2,200 historic rows hold a PHP-serialized
+     * string instead (`a:1:{i:0;s:2:"41";}`, `N;`), which `simple_array` reads as one nonsense "name". Such a row
+     * has no recoverable table list, so any value carrying a character a table name never holds (`{ } ; "`) yields
+     * `[]` as a whole -- never a half-decoded list. NULL, empty and blank entries yield nothing either.
+     *
+     * @return string[]
+     */
     public function getTables(): array
     {
-        return $this->tables;
+        $names = [];
+        foreach ($this->tables ?? [] as $entry) {
+            $name = trim((string) $entry);
+            if ($name === '') {
+                continue;
+            }
+            if (preg_match('/[{};"]/', $name) === 1) {
+                return [];
+            }
+            $names[] = $name;
+        }
+
+        return $names;
     }
 
     public function getTelephonenumber(): string
