@@ -436,6 +436,55 @@ lower-case value (no live consumer). **Deploy**: run `migrations/add_reservation
 the code (the entity maps both columns) then `normalise_reservation_status.php`; the `/reservations-app/*`
 permission row already admits `employee`/`terminal` (no new grant).
 
+## Employee home (0b, 2026-11-05)
+
+`/users-app/` is the phone home an employee lands on after sign-in, redesigned to **two jobs only** — start/end the
+shift and open the apps their role can use (the design's KPIs / sales chart / "needs attention" / reservations list
+are deliberately **out of scope**, owner's call). Vue section `frontend/src/users/sections/home/` on
+`users_app/app_skeleton.twig` (`section:'home'`); action `UsersApp\Home` re-reads `$_SESSION['user']` (302 `/logout`
+if gone) and renders props = the read payload.
+
+**Read** `GET /users-app/api/home` → `Api\UsersApp\HomeData::payload(User, ?now)` — the one builder the page props
+**and** every refresh answer: `{serverNow, user:{name}, shift: HoursSerializer::openShift|null, minutesToday:int,
+apps:[{key,label,href}]}`, the **session user only** (no user parameter, mirroring `ListHours`). `minutesToday` =
+Σ `getMinutes($now)` of the user's **closed** scans whose check-in is today (Athens, the Hours `findUserScans`/
+`ListHours` **check-in-day** rule, so it can't disagree with the month view — NOT the legacy 05:00 cutoff) **plus**
+the running shift's `elapsedMinutes` (added unless the shift is stale; a cross-midnight open shift counts in full —
+the one accepted divergence from the month view). Figures come from `serverNow`, never a client clock.
+
+**The app launcher** = seven fixed entry points (`HomeData::APPS`: orders `/orders-app/`, takeaway `/take-out/`,
+reservations `/reservations-app/`, hours `/users-app/hours`, staff→"Οι παραγγελίες μου" `/users-app/orders`,
+shopping `/shopping-lists-app`, office `/admin/`), each shown **iff the user may open it**, via one
+`PermissionRule::openable()` (one `findAll`). **`Application\Services\PermissionRule`** was extracted from
+`Middleware\Authorization` — **behaviour-preserving**: the middleware now calls `userMayOpen()`, and
+`tests/Unit/AuthorizationParityTest.php` pins it with a 456-cell oracle (`inlineRule()` = the byte-for-byte
+pre-extraction loop). Tiles are **hidden, not dimmed**, and **no permission rows are added**: on this install an
+**employee** sees Orders / Reservations / My hours / My orders; **Take-out and Office are webmaster-only** (no row →
+hidden); Shopping needs `shopping_lists_manager`; `/users-app/hours` and `/users-app/orders` always pass (inside
+`/users-app/*`); a single `webmaster` sees every tile. `AppLauncher.vue` renders **exactly** `payload.apps` as
+links (an unknown key still renders, with a fallback icon).
+
+**The shift toggle reuses the ONE guarded writer** — `POST /users-app/api/hours/toggle` (advisory-locked
+`ToggleShift`); **no second writer**. `useHome` applies the answer's `openShift`/`serverNow`, then **re-reads**
+`GET /users-app/api/home` (the toggle answer carries no `minutesToday`), a request token dropping a stale read; a
+409 `stale`/`two_open` or a network error shows an **error toast, applies nothing, and re-reads**; the page also
+re-reads on `visibilitychange`. The toast **sentences are shared with Hours** via the exported `shiftToast` in
+`sections/hours/useHours.js` (a pure move of its former private `toastFor`, Hours behaviour unchanged).
+**`HomeShiftCard.vue`** is a thin sibling of Hours' `ShiftCard.vue` — not a direct reuse, because the Hours card's
+big figure ticks on a monotonic clock while the home shows the **day total**, which only a payload moves — reusing
+the `hours.*` copy and the toggle/toast code. **Sign-out** is a plain `/logout` link in the header (the skeleton has
+none); the greeting is morning/evening from the Athens `serverNow` hour. **No client clock**: a structural
+`noClientClock.test.js` globs every non-test source in the section (bans `Date.now(`/`new Date()`/`performance.now(`,
+and `payslip`/`μισθοδοσ`).
+
+**Retirement / wiring**: the legacy `UsersApp\Homepage` + `users_app/homepage.twig` are **deleted** (`GET
+/users-app/` now renders `Home`); `ScanTotalsActionsTest` was ported into `tests/Functional/EmployeeHomeApiTest.php`
+(no real assertion dropped). **No permission migration** (the `/users-app/*` wildcard row covers `/api/home`) and
+**no `sync_po_strings`** (the Vue section uses `messages/el.js`, not `|_`); front end builds the `users/home` entry.
+Deleting `homepage.twig` removed the last `hasRole('shopping_lists_manager')` template literal, so that role's
+`Role::RESERVED_NAMES` rationale now cites `UserRole::shoppingListsManager` and the Shopping Lists app's role gate
+instead (comment-only).
+
 ## Architecture
 
 **Request lifecycle**: `public/index.php` → Slim Router → Middleware → Action `__invoke()` → Repository/Service → Doctrine ORM → PostgreSQL.
