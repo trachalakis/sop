@@ -3,9 +3,12 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Timeline from './Timeline.vue'
 import ListView from './ListView.vue'
 import BookingDrawer from './BookingDrawer.vue'
+import DayList from './DayList.vue'
+import ActionSheet from './ActionSheet.vue'
 import { useReservations } from './useReservations.js'
 import { useBreakpoint } from './useBreakpoint.js'
 import { t, plural } from '../../lib/i18n.js'
+import { statusName } from './labels.js'
 import { longDayOf } from '../../lib/format.js'
 import { RANGES, isoAt, minutesOf, tradingDateOf } from './time.js'
 import './reservations.css'
@@ -45,7 +48,35 @@ watch([drawer, res.reservations], () => {
 const openBooking = (id) => { errors.value = {}; drawer.value = { id } }
 const closeDrawer = () => { drawer.value = null; errors.value = {} }
 function onKey(event) {
-  if (event.key === 'Escape' && drawer.value) closeDrawer()
+  if (event.key !== 'Escape') return
+  if (drawer.value) closeDrawer()
+  else if (sheetId.value != null) sheetId.value = null
+}
+
+/** Phone only: the booking whose action sheet is open (R2). */
+const sheetId = ref(null)
+const sheetFor = computed(() => (sheetId.value != null ? res.reservations.value.find((r) => r.id === sheetId.value) || null : null))
+// a booking that has left the payload takes its sheet with it
+watch([sheetId, res.reservations], () => {
+  if (sheetId.value != null && !sheetFor.value) sheetId.value = null
+})
+const sheetStatus = async (status) => {
+  const id = sheetId.value
+  const out = await res.setStatus(id, status)
+  if (out.ok) {
+    const r = res.reservations.value.find((x) => x.id === id)
+    if (r) res.showToast(t('reservations.sheet.changed', { name: r.name, status: statusName(r.status) }))
+  }
+  return out
+}
+const sheetTables = (names) => res.setTables(sheetId.value, names)
+/**
+ * The hand-off to the booking form. Until the R3 phone form exists (Task 7) this opens the same BookingDrawer the
+ * tablet uses, which is full-width on a phone; Task 7 swaps this one function (and the `new` button below) for R3.
+ */
+function openForm(id) {
+  sheetId.value = null
+  openBooking(id)
 }
 
 const isToday = computed(() => tradingDateOf(res.serverNow.value) === res.date.value)
@@ -109,6 +140,9 @@ const summary = computed(() => {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
         </a>
       </div>
+      <a v-else class="rv-home rv-home--phone" href="/users-app/" :aria-label="t('reservations.home')" data-testid="home">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      </a>
     </header>
 
     <template v-if="wide">
@@ -150,24 +184,40 @@ const summary = computed(() => {
         <ListView v-else :reservations="res.reservations.value" @open="openBooking" />
         <p v-if="view === 'timeline'" class="rv-hint">{{ t('reservations.hint') }}</p>
       </div>
-
-      <template v-if="drawer">
-        <div class="rv-scrim" data-testid="scrim" @click="closeDrawer" />
-        <BookingDrawer
-          :key="drawer.id != null ? `r${drawer.id}` : `new:${drawer.init.dateTime}:${drawer.init.tables.join(',')}`"
-          :reservation="current"
-          :init="drawer.init"
-          :tables="res.tables.value"
-          :errors="errors"
-          :on-save="save"
-          :on-status="setStatus"
-          :on-tables="setTables"
-          @close="closeDrawer"
-        />
-      </template>
+    </template>
+    <template v-else>
+      <main class="rv-main rv-main--phone">
+        <DayList :date="res.date.value" :server-now="res.serverNow.value" :reservations="res.reservations.value" @open="sheetId = $event" />
+      </main>
+      <div class="rv-bar">
+        <button type="button" class="rv-bar__new" data-testid="new-reservation" @click="newDefault">{{ t('reservations.newReservation') }}</button>
+      </div>
+      <ActionSheet
+        v-if="sheetFor"
+        :key="sheetFor.id"
+        :reservation="sheetFor"
+        :tables="res.tables.value"
+        :on-status="sheetStatus"
+        :on-tables="sheetTables"
+        @close="sheetId = null"
+        @edit="openForm"
+      />
     </template>
 
-    <p v-else class="rv-phone" data-testid="phone-placeholder">{{ t('reservations.phonePlaceholder') }}</p>
+    <template v-if="drawer">
+      <div class="rv-scrim" data-testid="scrim" @click="closeDrawer" />
+      <BookingDrawer
+        :key="drawer.id != null ? `r${drawer.id}` : `new:${drawer.init.dateTime}:${drawer.init.tables.join(',')}`"
+        :reservation="current"
+        :init="drawer.init"
+        :tables="res.tables.value"
+        :errors="errors"
+        :on-save="save"
+        :on-status="setStatus"
+        :on-tables="setTables"
+        @close="closeDrawer"
+      />
+    </template>
 
     <div v-if="res.toast.value" class="rv-toast" :class="`rv-toast--${res.toast.value.tone}`" role="status" data-testid="toast">{{ res.toast.value.text }}</div>
   </div>

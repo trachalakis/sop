@@ -65,20 +65,22 @@ describe('ReservationsApp: the shell', () => {
     const w = open()
     expect(WIDE_QUERY).toBe('(min-width: 900px)')
     expect(tid(w, 'timeline').exists()).toBe(true)
-    expect(tid(w, 'phone-placeholder').exists()).toBe(false)
+    expect(tid(w, 'day-list').exists()).toBe(false)
     expect(plain(tid(w, 'date-label').text())).toBe('Πέμπτη 5 Νοεμβρίου · σήμερα')
     // 9 live bookings (one is cancelled): guests 2+6+6+8+2+2+2+2+2 = 32... counted from the payload
     expect(plain(tid(w, 'summary').text())).toBe('9 κρατήσεις · 32 άτομα · 1 χωρίς τραπέζι')
   })
 
-  it('falls back to the phone placeholder below 900px (Task 6 fills it) and follows a resize', async () => {
+  it('draws the day as a list (R2) below 900px, not the timeline, and follows a resize', async () => {
     width = 390
     const w = open()
-    expect(tid(w, 'phone-placeholder').exists()).toBe(true)
+    expect(tid(w, 'day-list').exists()).toBe(true)
     expect(tid(w, 'timeline').exists()).toBe(false)
+    expect(w.findAll('[data-testid="row"]')).toHaveLength(10)
     viewport(1280)
     await w.vm.$nextTick()
     expect(tid(w, 'timeline').exists()).toBe(true)
+    expect(tid(w, 'day-list').exists()).toBe(false)
   })
 
   it('switches Lunch / Dinner / All-day, and the All-day axis runs to 02:00', async () => {
@@ -233,5 +235,87 @@ describe('ReservationsApp: the day', () => {
     await flushPromises()
     expect(plain(tid(w, 'now-label').text())).toBe('19:40')
     expect(block(w, 11).exists()).toBe(true)
+  })
+})
+
+describe('ReservationsApp: the phone (R2)', () => {
+  const phoneRow = (w, id) => w.find(`[data-testid="row"][data-id="${id}"]`)
+
+  it('keeps the day navigation and Σήμερα working on the phone', async () => {
+    width = 390
+    api.get.mockResolvedValueOnce(payloadFor('2026-11-06', [reservationRow(1, 'Νόβακ', ['2026-11-06', 19, 30], 120, [], 'pending')]))
+    const w = open()
+    await tid(w, 'next-day').trigger('click')
+    await flushPromises()
+    expect(api.get).toHaveBeenCalledWith('/reservations-app/api/data?date=2026-11-06')
+    expect(w.findAll('[data-testid="row"]')).toHaveLength(1)
+    expect(plain(tid(w, 'date-label').text())).toBe('Παρασκευή 6 Νοεμβρίου')
+    api.get.mockResolvedValueOnce(payloadFixture())
+    await tid(w, 'today').trigger('click')
+    await flushPromises()
+    expect(api.get).toHaveBeenLastCalledWith('/reservations-app/api/data')
+    expect(w.findAll('[data-testid="row"]')).toHaveLength(10)
+  })
+
+  it('opens the action sheet on a tap, sets the status through the API and redraws from the answer', async () => {
+    width = 390
+    const w = open()
+    await phoneRow(w, 2).trigger('click')
+    expect(tid(w, 'sheet-title').text()).toBe('Ανδρέου · 20:00')
+    const answer = payloadFixture({ reservations: payloadFixture().reservations.map((r) => (r.id === 2 ? { ...r, status: 'arrived' } : r)) })
+    api.put.mockResolvedValue({ ...answer, result: 'status', reservationId: 2 })
+    await tid(w, 'act-arrived').trigger('click')
+    await flushPromises()
+    expect(api.put).toHaveBeenCalledWith('/reservations-app/api/reservations/2/status', { status: 'arrived' })
+    expect(tid(w, 'sheet').exists()).toBe(false)
+    expect(tid(phoneRow(w, 2), 'row-status').text()).toBe('Έφτασε')
+    expect(plain(tid(w, 'toast').text())).toBe('Ανδρέου · Έφτασε')
+  })
+
+  it('assigns a table through the API from the sheet', async () => {
+    width = 390
+    const w = open()
+    await phoneRow(w, 4).trigger('click')
+    await tid(w, 'act-tables').trigger('click')
+    const answer = payloadFixture({ reservations: payloadFixture().reservations.map((r) => (r.id === 4 ? { ...r, tables: ['2'] } : r)) })
+    api.put.mockResolvedValue({ ...answer, result: 'tables', reservationId: 4 })
+    await tid(w, 'sheet-chip-2').trigger('click')
+    await flushPromises()
+    expect(api.put).toHaveBeenCalledWith('/reservations-app/api/reservations/4/tables', { tables: ['2'] })
+    expect(tid(phoneRow(w, 4), 'row-table').text()).toBe('2')
+    expect(tid(w, 'sheet-chip-2').attributes('aria-pressed')).toBe('true')
+  })
+
+  it('opens the booking form from Edit (the hand-off Task 7 replaces) and closes the sheet', async () => {
+    width = 390
+    const w = open()
+    await phoneRow(w, 2).trigger('click')
+    await tid(w, 'act-edit').trigger('click')
+    expect(tid(w, 'sheet').exists()).toBe(false)
+    expect(tid(w, 'drawer').exists()).toBe(true)
+    expect(tid(w, 'f-name').element.value).toBe('Ανδρέου')
+  })
+
+  it('opens a new-booking form from the + button, and closes the sheet on Escape', async () => {
+    width = 390
+    const w = open()
+    await tid(w, 'new-reservation').trigger('click')
+    expect(tid(w, 'drawer').exists()).toBe(true)
+    await tid(w, 'dismiss').trigger('click')
+    await phoneRow(w, 2).trigger('click')
+    expect(tid(w, 'sheet').exists()).toBe(true)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await w.vm.$nextTick()
+    expect(tid(w, 'sheet').exists()).toBe(false)
+  })
+
+  it('drops the sheet when its booking leaves the payload', async () => {
+    width = 390
+    const w = open()
+    await phoneRow(w, 2).trigger('click')
+    api.get.mockResolvedValue(payloadFixture({ reservations: payloadFixture().reservations.filter((r) => r.id !== 2) }))
+    await vi.advanceTimersByTimeAsync(30000)
+    await flushPromises()
+    expect(tid(w, 'sheet').exists()).toBe(false)
   })
 })
