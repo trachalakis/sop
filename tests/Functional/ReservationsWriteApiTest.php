@@ -326,6 +326,24 @@ final class ReservationsWriteApiTest extends DatabaseTestCase
         }
     }
 
+    public function test_cancelling_or_no_showing_clears_the_tables_so_the_booking_leaves_the_grid(): void
+    {
+        foreach (['no_show', 'cancelled'] as $closing) {
+            $id = $this->book('Close ' . $closing, '2037-05-05 20:00', ['31'], 'arrived');
+            [$status, $answer] = $this->send('PUT', "/reservations-app/api/reservations/$id/status", ['status' => $closing]);
+            $this->assertSame(200, $status, $closing);
+            $this->assertSame([], $this->find($answer, $id)['tables'], "$closing clears the tables in the payload");
+            $this->assertEmpty($this->row($id)['tables'], "$closing clears the tables in the DB");
+        }
+
+        foreach (['arrived', 'pending'] as $live) {
+            $id = $this->book('Keep ' . $live, '2037-05-05 20:00', ['31'], 'pending');
+            [$status, $answer] = $this->send('PUT', "/reservations-app/api/reservations/$id/status", ['status' => $live]);
+            $this->assertSame(200, $status, $live);
+            $this->assertSame(['31'], $this->find($answer, $id)['tables'], "$live keeps the table");
+        }
+    }
+
     public function test_an_invalid_status_is_422_and_changes_nothing(): void
     {
         $id = $this->book('Status', '2037-05-05 20:00', [], 'arrived');

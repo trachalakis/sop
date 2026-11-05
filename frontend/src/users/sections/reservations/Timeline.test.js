@@ -41,11 +41,23 @@ describe('Timeline: geometry', () => {
     expect(pct(b, 'width')).toBeCloseTo((120 / 360) * 100 - 0.4, 3)
   })
 
-  it('puts each booking on its own table\'s row and leaves cancelled ones off the grid', () => {
+  it('puts each booking on its own table\'s row and leaves closed (cancelled/no-show) ones off the grid', () => {
     const w = open()
-    expect(track(w, '3').find('[data-id="1"]').exists()).toBe(true)
-    expect(track(w, '6').find('[data-id="5"]').exists()).toBe(true)
-    expect(block(w, 6).exists()).toBe(false)
+    expect(track(w, '3').find('[data-id="1"]').exists()).toBe(true)   // 1 arrived, table 3, 19:00
+    expect(track(w, '2').find('[data-id="8"]').exists()).toBe(true)   // 8 pending, table 2, 23:30
+    expect(block(w, 6).exists()).toBe(false)                          // 6 cancelled
+    expect(block(w, 5).exists()).toBe(false)                          // 5 no-show
+  })
+
+  it('keeps a no-show (and a cancelled) booking off the grid entirely, incl. the no-table row', () => {
+    const base = payloadFixture().reservations[0]
+    const w = open({ reservations: [
+      { ...base, id: 91, status: 'no_show', tables: [], name: 'NoShow' },
+      { ...base, id: 92, status: 'cancelled', tables: [], name: 'Cancelled' },
+    ] })
+    expect(w.find('[data-id="91"]').exists()).toBe(false)
+    expect(w.find('[data-id="92"]').exists()).toBe(false)
+    expect(w.find('[data-testid="unassigned-row"]').exists()).toBe(false)
   })
 
   it('draws a joined booking on every table it holds', () => {

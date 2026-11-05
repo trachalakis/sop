@@ -143,6 +143,11 @@ final class ReservationWriter
 
         return $this->write(function () use ($reservation, $status): array {
             $reservation->setStatusEnum($status);
+            // A cancelled or no-show booking frees its table(s): it leaves the timeline grid and the slot reopens.
+            // `occupies()` is true only for pending/arrived, so this clears exactly the two closing statuses.
+            if (!$status->occupies()) {
+                $reservation->setTables([]);
+            }
 
             return ['status', $reservation];
         });

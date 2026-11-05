@@ -96,7 +96,9 @@ const items = computed(() =>
 const flags = computed(() => (drag.value ? overlapFlags(items.value.map((i) => ({ ...i.r, durationMinutes: i.dur }))) : null))
 const overlapOf = (r) => (flags.value ? flags.value[r.id] : r.overlap)
 
-const live = computed(() => items.value.filter((i) => i.r.status !== 'cancelled').sort((a, b) => a.start - b.start))
+// Only the occupying statuses sit on the grid: a cancelled or no-show booking leaves it entirely (its table is
+// cleared server-side too), so neither a table row nor the "no table yet" row shows it.
+const live = computed(() => items.value.filter((i) => i.r.status === 'pending' || i.r.status === 'arrived').sort((a, b) => a.start - b.start))
 const inRange = (i) => i.start < win.value.to && i.start + i.dur > win.value.from
 const tableNames = computed(() => new Set(props.tables.map((tb) => tb.name)))
 /** The booking's tables that this screen has a row for; a booking holding none of them (a deactivated table) counts as unassigned. */
