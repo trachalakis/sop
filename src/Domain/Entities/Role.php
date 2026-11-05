@@ -13,10 +13,11 @@ class Role
 {
     /**
      * Role names the code itself depends on: Login, the Authorization middleware, User::isEmployee() /
-     * isWaiter(), RoleAuthorizer::ORDERS_ROLES and the users_app/homepage.twig "Ψώνια" link (hasRole(
-     * 'shopping_lists_manager')) compare against them as literals, so these rows can be neither renamed nor
-     * deleted. A template literal belongs here, not in a second list: both refusals are wanted for it, and this
-     * one list already reaches the API's `reserved` flag and the page's `reservedRoles` prop. The in-use guard is
+     * isWaiter(), RoleAuthorizer::ORDERS_ROLES and the Shopping Lists app's role gate
+     * (UserRole::shoppingListsManager = 'shopping_lists_manager') compare against them as literals, so these rows
+     * can be neither renamed nor deleted. A code literal belongs here, not in a second list: both refusals are
+     * wanted for it, and this one list already reaches the API's `reserved` flag and the page's `reservedRoles`
+     * prop. The in-use guard is
      * no protection, since clearing a role's permission rows in the matrix releases it. (The Staff page enforces
      * this; the run-once repair migration keeps its own file-local copy.)
      */

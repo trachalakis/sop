@@ -282,10 +282,10 @@ final class RolesApiTest extends ApiTestCase
         }
     }
 
-    public function test_shopping_lists_manager_is_protected_because_a_template_names_it(): void
+    public function test_shopping_lists_manager_is_protected_because_the_code_names_it(): void
     {
-        // users_app/homepage.twig shows its "Ψώνια" link with hasRole('shopping_lists_manager'). The in-use guard is
-        // no protection: clearing the role's permission rows from the matrix (see PermissionsApiTest) releases it.
+        // The Shopping Lists app gates on UserRole::shoppingListsManager ('shopping_lists_manager'). The in-use guard
+        // is no protection: clearing the role's permission rows from the matrix (see PermissionsApiTest) releases it.
         $conn = $this->em->getConnection();
         $role = $this->realRole('shopping_lists_manager');
         $id = $role->getId();
