@@ -165,6 +165,7 @@ use Application\Actions\UsersApp\Orders as UsersAppOrders;
 use Application\Actions\UsersApp\CreateOrder as UsersAppCreateOrder;
 use Application\Actions\UsersApp\ViewOrder as UsersAppViewOrder;
 use Application\Actions\UsersApp\UpdatePin as UsersAppUpdatePin;
+use Application\Actions\UsersApp\Api\HomeData as ApiHomeData;
 use Application\Actions\UsersApp\Api\ListHours as ApiListHours;
 use Application\Actions\UsersApp\Api\ToggleShift as ApiToggleShift;
 use Application\Actions\Api\EcrJobs;
@@ -428,6 +429,7 @@ return function (App $app, $container) {
         $group->get('/view-order', UsersAppViewOrder::class);
         $group->map(['GET', 'POST'], '/create-order', UsersAppCreateOrder::class);
         $group->map(['GET', 'POST'], '/update-pin', UsersAppUpdatePin::class);
+        $group->get('/api/home', ApiHomeData::class);
         $group->get('/api/hours', ApiListHours::class);
         $group->post('/api/hours/toggle', ApiToggleShift::class);
     })

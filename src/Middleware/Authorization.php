@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Middleware;
 
+use Application\Services\PermissionRule;
 use Domain\Repositories\UserPermissionsRepository;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Server\RequestHandlerInterface as RequestHandler;
@@ -13,11 +14,12 @@ use Psr\Http\Server\MiddlewareInterface;
 
 final class Authorization implements MiddlewareInterface
 {
-    private UserPermissionsRepository $userPermissionsRepository;
+    private PermissionRule $rule;
 
     public function __construct(UserPermissionsRepository $userPermissionsRepository)
     {
-    	$this->userPermissionsRepository = $userPermissionsRepository;
+        // The allow/deny rule itself is PermissionRule's; this class only turns a refusal into a response.
+        $this->rule = new PermissionRule($userPermissionsRepository);
     }
 
     public function process(Request $request, RequestHandler $handler): Response
@@ -28,21 +30,8 @@ final class Authorization implements MiddlewareInterface
             return Authentication::deny($request);
         }
 
-        $userRoleNames = array_map(fn($r) => $r->getName(), $user->getRoles());
-
-        if (in_array('webmaster', $userRoleNames)) {
+        if ($this->rule->userMayOpen($user, $request->getUri()->getPath())) {
             return $handler->handle($request);
-        }
-
-        $permissions = $this->userPermissionsRepository->findAll();
-        foreach ($permissions as $permission) {
-            $path = str_replace('/', '\/', $permission->getPath());
-            $path = sprintf("/%s/", $path);
-            if (preg_match($path, $request->getUri()->getPath())) {
-                if (count(array_intersect($permission->getAllowedRoles(), $userRoleNames)) > 0) {
-                    return $handler->handle($request);
-                }
-            }
         }
 
         if (JsonResponse::isApiRequest($request)) {
