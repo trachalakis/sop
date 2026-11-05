@@ -380,6 +380,59 @@ webmaster-only). `/shopping-lists-app/api/` is in `JsonResponse::API_PREFIXES`. 
 `PrinterInput`/`Printer` still name the deleted class as the utility-flag reader — the flag is now read by
 `ListData`/`SaveList`).
 
+## Reservations app (redesign, 2026-11-05)
+
+`/reservations-app/` is the floor's reservations app (roles `employee`/`terminal`), redesigned to **R1 tablet
+timeline** (main view) + **R2/R3 phone** over the existing `Reservation`/`Table` data — two columns added, status
+normalised, no new role/route. Vue section `frontend/src/users/sections/reservations/` on
+`users_app/app_skeleton.twig` (action `ReservationsApp\ReservationsApp`, props =
+`Api\ReservationsApp\ListData::payload(null)`).
+
+**Day = the trading day 05:00→02:00 Athens**, but the payload **partition is the full `[05:00, next 05:00)`** (24 h,
+no gap — a 02:00–05:00 booking isn't lost; a 01:00 booking belongs to the previous date), via
+`ReservationsRepository::reservationsForTradingDay` (DATETIMETZ bounds), reusing `ReportPeriod`'s 05:00 rule.
+`ListData::payload(?date, ?now)` is the one builder (page props **and** every write answer); a bad/missing/garbled
+date opens today, never 422 (`parseDay` rejects a NUL byte / invalid calendar date). Payload:
+`{date, serverNow, window{start, end=next 05:00}, tables[{id,name,position}], reservations[{…, overlap:bool}]}`.
+
+**Statuses**: `Domain\Enums\ReservationStatus` `pending|arrived|cancelled|no_show` (`occupies()` = pending/arrived;
+`fromLegacy()`). A new booking is always `pending`; **cancel-only, no hard delete**.
+`migrations/normalise_reservation_status.php` mapped the live `CONFIRMED`(4692)/`PENDING`/`CANCELLED` → the lower-
+case four. `tables` is a list of table **names**, decoded **defensively** — `Reservation::getTables()` returns `[]`
+for a historic serialized / `N;` / NULL value (an entry containing `{ } ; "` voids the whole list; ~3,000 such rows).
+
+**Overlap** = `Domain\Services\ReservationOverlap` (the ONE server predicate) mirrored by the client `overlap.js`
+(live drag/form preview): shared table **name**, both `occupies()`, half-open on `duration_minutes`, a **joined**
+booking (two names) clashes on **either** name, flags **both** sides; **warning only, never blocks a save**. The two
+predicates are test-pinned to agree.
+
+**Resize / duration**: `reservations.duration_minutes` (added, NOT NULL default 120) is the length; R1 drag →
+`PUT …/{id}/duration` → **`ReservationWriter::clampDuration`** (the authority): snap to 15 min (half rounds up),
+**≥ 30**, end ≤ `ReservationWriter::SERVICE_ENDS_AT = '02:00'` of the booking's own Athens trading date, the 30-floor
+applied last (beats the cap). `time.js clampDuration` mirrors it for the drag preview (test-pinned to agree). R1's
+**All-day axis extends to 02:00 (minute 26:00)** so after-midnight bookings show.
+
+**Write API** — `Api\ReservationsApp\ReservationWriter` (one door; each write **flushes** then answers
+`ListData::payload()` for the booking's trading day + the overlap flags): `POST /reservations-app/api/reservations`
+(create — pending, 120, name required, telephone optional → `''`, text trimmed never uppercased, no past-date
+block), `PUT …/{id}` (edit text/number/date), `…/{id}/status`, `…/{id}/tables` (active names only; `[]` clears; two
+= joined; unknown → 422), `…/{id}/duration`. `customer_requests` added alongside `comments`.
+
+**Front end**: `useReservations` holds the payload, `?date=` state, a ~30 s poll (+ `visibilitychange` re-read, a
+request-token guard) refreshing the **now line** and arrivals, and the writes (each applies the refreshed answer).
+**No client clock** — now/today/"due"/default times all from `serverNow`; a structural `noClientClock.test.js`
+**globs** every non-test source in the section. Wide = R1 timeline (`Timeline`/`BookingBlock`/`BookingDrawer`/
+`ListView`); phone = R2 `DayList` (filters Pending / Arrived / No table + All; "No table" excludes cancelled/
+no_show) + `ActionSheet`, and R3 `BookingForm` (create **and** edit) at the phone's create/edit sites — the tablet
+keeps `BookingDrawer`. `el-GR`; the users `api.js` gained `put`.
+
+**Retired**: the legacy `/reservations-app/` twig UI and the `/data`/`/create`/`/update`/`/assign-tables` routes +
+actions (and the unrouted `ToggleTableLock`); `is_table_locked` stays as a column but the lock is dropped from the
+UI. `/reservations-app/api/` is in `JsonResponse::API_PREFIXES`. The GraphQL `ReservationType.status` now emits the
+lower-case value (no live consumer). **Deploy**: run `migrations/add_reservation_duration_and_requests.php` BEFORE
+the code (the entity maps both columns) then `normalise_reservation_status.php`; the `/reservations-app/*`
+permission row already admits `employee`/`terminal` (no new grant).
+
 ## Architecture
 
 **Request lifecycle**: `public/index.php` → Slim Router → Middleware → Action `__invoke()` → Repository/Service → Doctrine ORM → PostgreSQL.
