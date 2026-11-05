@@ -286,27 +286,95 @@ describe('ReservationsApp: the phone (R2)', () => {
     expect(tid(w, 'sheet-chip-2').attributes('aria-pressed')).toBe('true')
   })
 
-  it('opens the booking form from Edit (the hand-off Task 7 replaces) and closes the sheet', async () => {
+  it('opens the R3 booking form from Edit, prefilled, and closes the sheet (no drawer on the phone)', async () => {
     width = 390
     const w = open()
     await phoneRow(w, 2).trigger('click')
     await tid(w, 'act-edit').trigger('click')
     expect(tid(w, 'sheet').exists()).toBe(false)
-    expect(tid(w, 'drawer').exists()).toBe(true)
+    expect(tid(w, 'booking-form').exists()).toBe(true)
+    expect(tid(w, 'drawer').exists()).toBe(false)
     expect(tid(w, 'f-name').element.value).toBe('Ανδρέου')
+    expect(tid(w, 'status-pending').attributes('aria-checked')).toBe('true')
   })
 
-  it('opens a new-booking form from the + button, and closes the sheet on Escape', async () => {
+  it('opens the form on a new booking from the + button (next half hour after the server now), and closes on Escape', async () => {
     width = 390
     const w = open()
     await tid(w, 'new-reservation').trigger('click')
-    expect(tid(w, 'drawer').exists()).toBe(true)
-    await tid(w, 'dismiss').trigger('click')
-    await phoneRow(w, 2).trigger('click')
-    expect(tid(w, 'sheet').exists()).toBe(true)
+    expect(tid(w, 'booking-form').exists()).toBe(true)
+    expect(tid(w, 'drawer').exists()).toBe(false)
+    expect(tid(w, 'new-pending').exists()).toBe(true)
+    expect(tid(w, 'f-date').element.value).toBe('2026-11-05')
+    expect(tid(w, 'f-time').element.value).toBe('20:00') // serverNow is 19:05: 30 minutes on is 19:35, rounded up to the half hour
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await w.vm.$nextTick()
-    expect(tid(w, 'sheet').exists()).toBe(false)
+    expect(tid(w, 'booking-form').exists()).toBe(false)
+    await tid(w, 'new-reservation').trigger('click')
+    await tid(w, 'dismiss').trigger('click')
+    expect(tid(w, 'booking-form').exists()).toBe(false)
+  })
+
+  it('creates a booking from the form through the API: pending, with the typed fields, then shows the saved screen and the new row', async () => {
+    width = 390
+    const w = open()
+    await tid(w, 'new-reservation').trigger('click')
+    await tid(w, 'f-name').setValue('Νόβακ')
+    await tid(w, 'adults-up').trigger('click')
+    await tid(w, 'chip-2').trigger('click')
+    const created = reservationRow(11, 'Νόβακ', ['2026-11-05', 20, 0], 120, ['2'], 'pending', { adults: 3, telephone: '' })
+    api.post.mockResolvedValue({ ...payloadFixture({ reservations: [...payloadFixture().reservations, created] }), result: 'created', reservationId: 11 })
+    await tid(w, 'save').trigger('click')
+    await flushPromises()
+    expect(api.post).toHaveBeenCalledWith('/reservations-app/api/reservations', {
+      name: 'Νόβακ', telephone: '', adults: 3, minors: 0, dateTime: '2026-11-05T20:00',
+      customerRequests: '', comments: '', tables: ['2'],
+    })
+    expect(tid(w, 'saved-title').text()).toBe('Η κράτηση αποθηκεύτηκε')
+    expect(w.findAll('[data-testid="row"]')).toHaveLength(11)
+    await tid(w, 'back-to-day').trigger('click')
+    expect(tid(w, 'booking-form').exists()).toBe(false)
+  })
+
+  it('edits a booking from the form: one PUT for the fields, then the tables, then closes with a toast', async () => {
+    width = 390
+    const w = open()
+    await phoneRow(w, 4).trigger('click')
+    await tid(w, 'act-edit').trigger('click')
+    await tid(w, 'f-name').setValue('Νικολάου Κ.')
+    await tid(w, 'chip-2').trigger('click')
+    const rows = (patch) => payloadFixture().reservations.map((r) => (r.id === 4 ? { ...r, ...patch } : r))
+    api.put
+      .mockResolvedValueOnce({ ...payloadFixture({ reservations: rows({ name: 'Νικολάου Κ.' }) }), result: 'updated', reservationId: 4 })
+      .mockResolvedValueOnce({ ...payloadFixture({ reservations: rows({ name: 'Νικολάου Κ.', tables: ['2'] }) }), result: 'tables', reservationId: 4 })
+    await tid(w, 'save').trigger('click')
+    await flushPromises()
+    expect(api.put).toHaveBeenNthCalledWith(1, '/reservations-app/api/reservations/4', {
+      name: 'Νικολάου Κ.', telephone: '694 000 0000', adults: 8, minors: 0, dateTime: '2026-11-05T21:00',
+      customerRequests: 'Τούρτα στο τέλος', comments: '',
+    })
+    expect(api.put).toHaveBeenNthCalledWith(2, '/reservations-app/api/reservations/4/tables', { tables: ['2'] })
+    expect(tid(w, 'booking-form').exists()).toBe(false)
+    expect(tid(phoneRow(w, 4), 'row-table').text()).toBe('2')
+    expect(plain(tid(w, 'toast').text())).toBe('Η κράτηση αποθηκεύτηκε')
+  })
+
+  it('keeps the tablet on the drawer for + New (the form is the phone editor)', async () => {
+    const w = open()
+    await tid(w, 'new-reservation').trigger('click')
+    expect(tid(w, 'drawer').exists()).toBe(true)
+    expect(tid(w, 'booking-form').exists()).toBe(false)
+  })
+
+  it('drops the form when its booking leaves the payload', async () => {
+    width = 390
+    const w = open()
+    await phoneRow(w, 2).trigger('click')
+    await tid(w, 'act-edit').trigger('click')
+    api.get.mockResolvedValue(payloadFixture({ reservations: payloadFixture().reservations.filter((r) => r.id !== 2) }))
+    await vi.advanceTimersByTimeAsync(30000)
+    await flushPromises()
+    expect(tid(w, 'booking-form').exists()).toBe(false)
   })
 
   it('drops the sheet when its booking leaves the payload', async () => {

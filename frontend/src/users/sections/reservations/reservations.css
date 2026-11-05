@@ -212,3 +212,45 @@ input, select, textarea { font-size: 14px; color: var(--rv-ink); }
 .rv-app[data-layout='phone'] .rv-scrim { position: fixed; z-index: 6; }
 .rv-app[data-layout='phone'] .rv-drawer { position: fixed; width: 100%; z-index: 7; }
 .rv-app[data-layout='phone'] .rv-toast { position: fixed; bottom: 92px; z-index: 8; }
+
+/* ── R3: the phone booking form (full screen over the list) ─────────────────────────────────────────────────── */
+.rv-form { position: fixed; inset: 0; z-index: 7; background: var(--rv-bg); display: flex; flex-direction: column; }
+.rv-form__page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.rv-form__head { padding: 16px 16px 12px; display: flex; align-items: center; gap: 10px; background: var(--rv-surface); border-bottom: 1px solid var(--rv-border); flex: none; }
+.rv-form__back { width: 40px; height: 40px; border-radius: 20px; border: 1px solid var(--rv-input-border); background: var(--rv-bg); color: var(--rv-ink); font-size: 18px; flex: none; }
+.rv-form__titles { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.rv-form__titles h1 { margin: 0; font-family: var(--rv-font-title); font-size: 24px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rv-form__sub { font-size: 12px; color: var(--rv-ink-3); }
+.rv-form__body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+.rv-form .rv-seg { border-radius: 12px; }
+.rv-form .rv-seg__btn { flex: 1; min-height: 40px; border-radius: 9px; }
+.rv-newnote--form { background: var(--rv-surface); border: 1px solid var(--rv-border); }
+.rv-input--form { height: 48px; padding: 0 14px; border-radius: 12px; font-size: 15px; }
+.rv-input--bad { border-color: var(--rv-red); }
+.rv-stepper--form { height: 48px; border-radius: 12px; }
+.rv-stepper--form button { width: 44px; height: 48px; font-size: 20px; }
+.rv-stepper--form span { font-size: 17px; }
+.rv-chip--form { min-height: 40px; padding: 0 14px; border-radius: 20px; font-size: 14px; }
+.rv-warn { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--rv-amber-bg); border: 1px solid var(--rv-amber-line); color: var(--rv-amber-text); font-size: 13px; font-weight: 400; }
+.rv-warn strong { font-weight: 700; }
+.rv-warn ul { margin: 0; padding-left: 18px; }
+.rv-form__foot { padding: 12px 16px 20px; background: var(--rv-surface); border-top: 1px solid var(--rv-border); display: flex; flex-direction: column; gap: 8px; flex: none; }
+.rv-form__summary { font-size: 12px; color: var(--rv-ink-3); text-align: center; }
+.rv-form__summary--bad { color: var(--rv-red-text); }
+.rv-form__save { height: 52px; border-radius: 14px; border: none; background: var(--rv-accent); color: #fff; font-size: 16px; font-weight: 700; }
+.rv-form__save:disabled { opacity: 0.5; }
+.rv-form__dismiss { height: 48px; border-radius: 14px; border: 1px solid var(--rv-input-border); background: var(--rv-surface); color: var(--rv-ink); font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.rv-saved { flex: 1; overflow-y: auto; display: flex; flex-direction: column; padding: 48px 20px 24px; gap: 20px; }
+.rv-saved__top { display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center; }
+.rv-saved__tick { width: 60px; height: 60px; border-radius: 30px; background: var(--rv-accent-bg); color: var(--rv-accent); display: flex; align-items: center; justify-content: center; }
+.rv-saved__title { font-family: var(--rv-font-title); font-size: 24px; font-weight: 700; }
+.rv-saved__line { font-size: 14px; color: var(--rv-ink-3); }
+.rv-saved__card { background: var(--rv-surface); border: 1px solid var(--rv-border); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; }
+.rv-saved__row { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; padding: 9px 0; border-top: 1px solid var(--rv-divider); font-size: 14px; align-items: start; }
+.rv-saved__label { font-size: 12px; color: var(--rv-ink-3); padding-top: 2px; }
+.rv-saved__value { font-weight: 500; overflow-wrap: anywhere; }
+.rv-saved__value--strong { font-weight: 700; }
+.rv-saved__value--dim { color: var(--rv-muted); }
+.rv-saved__value--warn { color: var(--rv-amber-text); }
+.rv-saved__hint { font-size: 13px; color: var(--rv-ink-3); text-align: center; }
+.rv-saved__actions { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Timeline from './Timeline.vue'
 import ListView from './ListView.vue'
 import BookingDrawer from './BookingDrawer.vue'
+import BookingForm from './BookingForm.vue'
 import DayList from './DayList.vue'
 import ActionSheet from './ActionSheet.vue'
 import { useReservations } from './useReservations.js'
@@ -49,7 +50,8 @@ const openBooking = (id) => { errors.value = {}; drawer.value = { id } }
 const closeDrawer = () => { drawer.value = null; errors.value = {} }
 function onKey(event) {
   if (event.key !== 'Escape') return
-  if (drawer.value) closeDrawer()
+  if (form.value) form.value = null
+  else if (drawer.value) closeDrawer()
   else if (sheetId.value != null) sheetId.value = null
 }
 
@@ -70,14 +72,27 @@ const sheetStatus = async (status) => {
   return out
 }
 const sheetTables = (names) => res.setTables(sheetId.value, names)
+
 /**
- * The hand-off to the booking form. Until the R3 phone form exists (Task 7) this opens the same BookingDrawer the
- * tablet uses, which is full-width on a phone; Task 7 swaps this one function (and the `new` button below) for R3.
+ * Phone only (R3): the booking form, full screen over the list. `{id}` edits a booking, `{init}` starts a new one. The
+ * wide layout keeps the tablet's BookingDrawer; these two paths are the only ones that open the form.
  */
+const form = ref(null)
+const formFor = computed(() => (form.value && form.value.id != null ? res.reservations.value.find((r) => r.id === form.value.id) || null : null))
+// a booking that has left the payload (removed since, a poll) takes its form with it
+watch([form, res.reservations], () => {
+  if (form.value && form.value.id != null && !formFor.value) form.value = null
+})
 function openForm(id) {
   sheetId.value = null
-  openBooking(id)
+  form.value = { id }
 }
+const closeForm = () => { form.value = null }
+/** Create and edit share one form; each save answers the refreshed payload, which the composable has applied. */
+const formSave = (fields) => (form.value && form.value.id != null ? res.update(form.value.id, fields) : res.create(fields))
+const formStatus = (status) => res.setStatus(form.value.id, status)
+const formTables = (names) => res.setTables(form.value.id, names)
+const formSaved = () => res.showToast(t('reservations.form.saved'))
 
 const isToday = computed(() => tradingDateOf(res.serverNow.value) === res.date.value)
 const nowMinute = computed(() => minutesOf(res.serverNow.value, res.date.value))
@@ -92,7 +107,9 @@ const newAt = ({ minutes, table }) => openNew({ dateTime: isoAt(res.date.value, 
 function newDefault() {
   const from = RANGES[range.value].from
   const minute = isToday.value ? Math.max(from, Math.ceil((nowMinute.value + 30) / 30) * 30) : from
-  openNew({ dateTime: isoAt(res.date.value, minute), tables: [] })
+  const init = { dateTime: isoAt(res.date.value, minute), tables: [] }
+  if (wide.value) openNew(init)
+  else form.value = { init }
 }
 
 async function save(fields) {
@@ -218,6 +235,20 @@ const summary = computed(() => {
         @close="closeDrawer"
       />
     </template>
+
+    <BookingForm
+      v-if="form"
+      :key="form.id != null ? `r${form.id}` : `new:${form.init.dateTime}`"
+      :reservation="formFor"
+      :init="form.init"
+      :tables="res.tables.value"
+      :reservations="res.reservations.value"
+      :on-save="formSave"
+      :on-status="formStatus"
+      :on-tables="formTables"
+      @saved="formSaved"
+      @close="closeForm"
+    />
 
     <div v-if="res.toast.value" class="rv-toast" :class="`rv-toast--${res.toast.value.tone}`" role="status" data-testid="toast">{{ res.toast.value.text }}</div>
   </div>
