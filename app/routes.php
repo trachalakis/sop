@@ -158,7 +158,7 @@ use Application\Actions\ReservationsApp\Api\UpdateReservation as ReservationsApi
 use Application\Actions\ReservationsApp\Api\SetStatus as ReservationsApiSetStatus;
 use Application\Actions\ReservationsApp\Api\AssignTables as ReservationsApiAssignTables;
 use Application\Actions\ReservationsApp\Api\SetDuration as ReservationsApiSetDuration;
-use Application\Actions\UsersApp\Homepage as UsersAppHomepage;
+use Application\Actions\UsersApp\Home as UsersAppHome;
 use Application\Actions\UsersApp\Hours as UsersAppHours;
 use Application\Actions\UsersApp\ScansRedirect as UsersAppScansRedirect;
 use Application\Actions\UsersApp\Orders as UsersAppOrders;
@@ -422,7 +422,7 @@ return function (App $app, $container) {
     ->add(new Authentication());
 
     $app->group('/users-app', function (RouteCollectorProxy $group) {
-        $group->get('/', UsersAppHomepage::class);
+        $group->get('/', UsersAppHome::class);
         $group->get('/hours', UsersAppHours::class);
         $group->get('/scans', UsersAppScansRedirect::class);
         $group->get('/orders', UsersAppOrders::class);

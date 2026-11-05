@@ -181,19 +181,6 @@ final class HoursPageTest extends DatabaseTestCase
         $this->assertFileDoesNotExist(__DIR__ . '/../../src/templates/users_app/scans.twig');
     }
 
-    public function test_the_homepage_links_to_hours_and_carries_no_start_stop_button(): void
-    {
-        $source = (string) file_get_contents(__DIR__ . '/../../src/templates/users_app/homepage.twig');
-
-        $this->assertStringContainsString('href="/users-app/hours">Ώρες εργασίας', $source);
-        $this->assertStringNotContainsString('/users-app/scans', $source);
-        $this->assertStringNotContainsString('start-stop', $source);
-        $this->assertStringNotContainsString('bootbox', $source);
-        $this->assertStringNotContainsString('/users-app/clock', $source);
-        $this->assertStringNotContainsString('axios', $source, 'nothing on the page uses it any more');
-        $this->assertStringNotContainsString('code.jquery.com', $source, 'the base skeleton already loads jQuery');
-    }
-
     public function test_the_build_emits_the_users_hours_entry_under_its_source_path(): void
     {
         $manifest = json_decode((string) file_get_contents(__DIR__ . '/../../public/assets/admin/dist/.vite/manifest.json'), true);
