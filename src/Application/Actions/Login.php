@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Application\Actions;
 
+use Application\Settings\Settings;
 use Domain\Repositories\UsersRepository;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -13,21 +14,26 @@ final class Login
 {
 	public function __construct(
         private Twig $twig,
-        private UsersRepository $usersRepository
+        private UsersRepository $usersRepository,
+        private Settings $settings
     ) { }
 
 	public function __invoke(Request $request, Response $response)
 	{
+		$loginError = false;
+		$email = '';
+
 		if ($request->getMethod() == 'POST') {
         	$requestParams = $request->getParsedBody();
+        	$email = (string) ($requestParams['emailAddress'] ?? '');
 
         	$user = $this->usersRepository->findOneBy([
-                'emailAddress' => $requestParams['emailAddress'],
+                'emailAddress' => $email,
                 'isActive' => true
             ]);
 
             if ($user != null) {
-                if (password_verify($requestParams['password'], $user->getPasswordHash())) {
+                if (password_verify((string) ($requestParams['password'] ?? ''), $user->getPasswordHash())) {
                 	$_SESSION['user'] = $user;
 
                     $roleNames = array_map(fn($r) => $r->getName(), $user->getRoles());
@@ -42,8 +48,16 @@ final class Login
                     }
                 }
             }
+
+            // Reached only when the POST did not authenticate into a known role.
+            $loginError = true;
         }
 
-		return $this->twig->render($response, 'login.twig');
+		return $this->twig->render($response, 'login.twig', [
+            'loginError' => $loginError,
+            'email' => $email,
+            // The Globals middleware (which sets siteName) does not run on the unauthenticated /login route.
+            'siteName' => $this->settings->get('siteName'),
+        ]);
 	}
 }
