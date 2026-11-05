@@ -7,6 +7,17 @@ import { clock, duration, euros, timeOf, monthKeyOf, yearOf } from '../../lib/fo
 const HOURS_URL = '/users-app/api/hours'
 const MONTH_KEY = /^\d{4}-\d{2}$/
 
+/** The sentence a toggle answer is toasted with. Shared with the employee Home, which toggles the same shift. */
+export function shiftToast(result, shift, at) {
+  if (result === 'discarded') return t('hours.toast.discarded')
+  if (result === 'ended') {
+    return shift && shift.reason === 'no_rate'
+      ? t('hours.toast.endedNoRate', { duration: duration(shift.minutes) })
+      : t('hours.toast.ended', { duration: duration(shift.minutes), amount: euros(shift.money) })
+  }
+  return t('hours.toast.started', { time: timeOf(shift ? shift.in : at) })
+}
+
 /**
  * State, the toggle, and the display tick for the employee Hours home view. `props` is `GET /users-app/api/hours`'s own
  * payload (`Hours::__invoke` embeds it), so first paint and the first read cannot disagree.
@@ -195,7 +206,7 @@ export function useHours(props, { now = () => performance.now() } = {}) {
       // own figures are re-read (the shift just recorded is in them).
       const monthOpen = month.value !== null
       apply(payload, { settle: !monthOpen })
-      showToast(toastFor(result, shift, payload.serverNow), 'ok')
+      showToast(shiftToast(result, shift, payload.serverNow), 'ok')
       if (monthOpen) reload()
     } catch (e) {
       showToast(e.message || t('common.error.generic'), 'error')
@@ -203,16 +214,6 @@ export function useHours(props, { now = () => performance.now() } = {}) {
     } finally {
       writes.value--
     }
-  }
-
-  function toastFor(result, shift, at) {
-    if (result === 'discarded') return t('hours.toast.discarded')
-    if (result === 'ended') {
-      return shift && shift.reason === 'no_rate'
-        ? t('hours.toast.endedNoRate', { duration: duration(shift.minutes) })
-        : t('hours.toast.ended', { duration: duration(shift.minutes), amount: euros(shift.money) })
-    }
-    return t('hours.toast.started', { time: timeOf(shift ? shift.in : at) })
   }
 
   // A month the user opens is read the moment it opens: `detail` is still the current month's until the answer lands.

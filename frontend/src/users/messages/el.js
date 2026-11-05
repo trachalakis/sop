@@ -70,6 +70,21 @@ export default {
       failed: 'Η λίστα δεν μπήκε στην ουρά εκτύπωσης. Δοκιμάστε ξανά.',
     },
   },
+  home: {
+    title: 'Αρχική',
+    greeting: {
+      morning: 'Καλημέρα, {name}',
+      evening: 'Καλησπέρα, {name}',
+    },
+    signOut: 'Αποσύνδεση',
+    shift: {
+      label: 'Η βάρδιά μου',
+      today: 'σήμερα',
+      todaySoFar: 'σήμερα μέχρι τώρα',
+      nothingToday: 'τίποτα καταγεγραμμένο σήμερα',
+    },
+    apps: 'Εφαρμογές',
+  },
   hours: {
     title: 'Οι ώρες μου',
     home: 'Αρχική',
