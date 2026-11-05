@@ -396,7 +396,10 @@ date opens today, never 422 (`parseDay` rejects a NUL byte / invalid calendar da
 `{date, serverNow, window{start, end=next 05:00}, tables[{id,name,position}], reservations[{…, overlap:bool}]}`.
 
 **Statuses**: `Domain\Enums\ReservationStatus` `pending|arrived|cancelled|no_show` (`occupies()` = pending/arrived;
-`fromLegacy()`). A new booking is always `pending`; **cancel-only, no hard delete**.
+`fromLegacy()`). A new booking is always `pending`; **cancel-only, no hard delete**. Setting a booking to
+`cancelled` or `no_show` **clears its tables** (`ReservationWriter`, keyed on `!occupies()`) — the table is freed —
+and the **R1 grid shows only the occupying statuses** (`pending`/`arrived`), so a closed booking leaves the
+timeline (both the table rows and the "No table yet" row); R2's list still shows it.
 `migrations/normalise_reservation_status.php` mapped the live `CONFIRMED`(4692)/`PENDING`/`CANCELLED` → the lower-
 case four. `tables` is a list of table **names**, decoded **defensively** — `Reservation::getTables()` returns `[]`
 for a historic serialized / `N;` / NULL value (an entry containing `{ } ; "` voids the whole list; ~3,000 such rows).
