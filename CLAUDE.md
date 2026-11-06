@@ -485,6 +485,74 @@ Deleting `homepage.twig` removed the last `hasRole('shopping_lists_manager')` te
 `Role::RESERVED_NAMES` rationale now cites `UserRole::shoppingListsManager` and the Shopping Lists app's role gate
 instead (comment-only).
 
+## Take-away (take-out) app (redesign, 2026-11-06)
+
+`/take-out/` is the counter staff's take-away app, redesigned to T1 phone + T2 tablet as one responsive Vue section
+`frontend/src/users/sections/take-out/` on `users_app/app_skeleton.twig` (action `TakeOutApp\Homepage`, repurposed
+to render the skeleton; props = `Api\TakeOutApp\ListData::payload()`). **The old naming is kept** — `/take-out/` +
+`TakeOutApp` in code, "Take-away" in the UI. **Access is `terminal` only** (a counter-till app, not every employee):
+`migrations/add_api_permissions_for_take_out.php` adds one unanchored `/take-out/*` → `terminal` row (none existed, so
+the app was webmaster-only until it runs); the employee-home "Take away" tile therefore shows only for terminal.
+
+**Reuse, not rebuild.** A take-out order is the shared `Order` with `table === null`; the per-day number is
+`Order::ticketNumber` (05:00 business-day, via `OrdersRepository::getNextTicketNumber()`). The redesign is **UI + a
+take-out JSON API**; it reuses `TakeOutOrderFactory` (creation, `EcrJob` fiscal queue, stock), `ticketNumber`,
+`POST /take-out/payment` (mark-paid), `POST /take-out/update?id=` (edit), the request accept/reject endpoints, and the
+**client-side ePOS receipt printing** (`drawReceiptOnCanvas` → `POST /admin/print-jobs/create`). The legacy
+`homepage/create_order/update_order` twigs are **deleted** and `/take-out/{create,update}` are **POST-only** (the Vue app
+owns those UIs); `GET /take-out/` renders the new section.
+
+**Read API.** `GET /take-out/api/data` → `Api\TakeOutApp\ListData::payload(?now)` — the one builder the page props and
+every poll/write answer. `{ serverNow:ISO+offset, dayLabel (el-GR trading day), summary{owedTotal (cents),owedCount},
+orders:[{id,number,itemsText,total,createdAt:ISO+offset,note,fromRequest,customerName}], requests:[...] }`. The **"To pay"
+list = OPEN unpaid take-out orders** (`findActiveTakeOutOrders()`, status `OPEN` + `table IS NULL`) — walk-in
+pay-at-pickup **and** accepted online orders both sit here (accepted orders are born `OPEN`). `/take-out/api/` is in
+`JsonResponse::API_PREFIXES`; `requests` reuse the `PendingRequests` JSON via `TakeOutRequestSerializer::row()` (the legacy
+endpoint keeps its `Y-m-d H:i:s` `createdAt`). The **menu** for new-order/edit is read via GraphQL
+`menuSections(menu:"Take Out")` (with `optionGroups` + `effectivePrinters`), **not** JSON.
+
+**Whole-order cancel** (`POST /take-out/api/orders/{id}/cancel` → `CancelOrder`) is the one genuinely new backend
+capability, built "properly" because it cannot be UI-only: `Order::cancel()` is the **sole writer** of
+`orders.cancelled_at` (added by `migrations/add_order_cancelled_at.php`, additive nullable, **before the code**) + status
+`'CANCELLED'`, and **nothing clears `cancelled_at`** — so a cancelled order's money is excluded **forever** regardless of
+any later status flip. Exclusion is on `cancelled_at IS NULL` in **all** order-selecting paths: `ReportService`'s
+`inWindow()`/`inComparison()` predicates (every sales/hourly/waiter query routes through them; the lone `status='OPEN'`
+open-tables panel excludes a cancelled order anyway), legacy `OrdersReportService::buildReport`, `Admin\Report`'s criteria,
+and `OrdersRepository::findByDate` (Predict). The pending `EcrJob` is **voided** (`pending`/`failed` → `cancelled`, so
+`EcrJobsRepository::findPending()` won't hand it out); an already-**`sent`** job is left and the response flags
+`fiscalAlreadyIssued: true` — **cancel always proceeds and warns** (owner's call), never blocked. Stock is **restored** for
+`trackAvailableQuantity` items; an accepted `TakeOutRequest` stays `ACCEPTED`. One guarded transaction (`FOR UPDATE`;
+refusal is a returned value, not an exception, per ORM 3). Known **display** edge (not corruption): `findActiveTakeOutOrders`
+filters on status alone, so an admin `OpenOrder` on a cancelled order would flip it back to `OPEN` and it reappears on the
+list — but stays out of all reports and its fiscal job stays voided; an optional one-line `cancelledAt IS NULL` guard on
+`findActiveTakeOutOrders` is the follow-up.
+
+**Online requests fold into the screen** with a visible waiting count: accept (`AcceptDialog` ETA presets 15/25/40/60,
+default 25, range 5–180) → `POST …/accept` → prints the returned entries via `printEntries` → re-reads; reject → re-reads; a
+**new-request beep** (`requestAlert.js`: id-diff on each payload apply, not count; one lazily-created `AudioContext`
+`resume()`d on the first user gesture; all in try/catch so a blocked context never breaks the poll; silent on first paint
+and on a shrink). **Structured options**: `menu.js` `optionGroupsOf` renders the item's real `optionGroups`
+(required/optional/`max`), falling back to **one optional group built from `allExtras`** when there are none; it resolves a
+selection to the existing flat `OrderEntryExtra` (name+price) storage — **no schema change**. **Printing**:
+`useTakeoutPrint.printEntries` is shared by new-order + accept; `reprint(orderId, which)` fetches `order(id:)` and prints
+customer=receipt printers / kitchen=non-receipt printers (label `REPRINT` as a notes prefix, since `receipt-canvas.js` has
+no REPRINT header — `public/assets` was out of scope; reprint keeps lines with `quantity > 0`, so a partially-cancelled line
+prints its remaining units). **Edit** (`EditOrder.vue`) is qty / discount(+reason) / cancel-line only (one
+`OrderEntryCancellation` row per cancelled unit, legacy parity) — **no adding new lines**. **No client clock** everywhere
+(structural `noClientClock.test.js` globs the section); Greek via `messages/el.js`.
+
+**GraphQL floor-query sweep moved, not lost.** Deleting the two twigs moved their aliased `printers: effectivePrinters`
+per-item reads into `frontend/src/users/sections/take-out/menu.js` (`FloorQueries::TAKE_OUT_MENU`) and `useTakeoutPrint.js`
+(`FloorQueries::TAKE_OUT_ORDER`); both stay in `FloorQueries::LIVE` and are pinned by two dedicated tests, so the
+**template** sweep in `GraphQlQueryValidationTest` is now **7** in-template aliased reads **plus the two JS sites** (the
+Menus section's "9 aliased reads" note predates this move). `PrintJobTitleSweepTest` dropped the three deleted twigs; the
+take-out Vue code still sends a `title` through `printEntries`.
+
+**Deferred (not blocking), worth knowing**: barcode-scan entry was **dropped** from the new-order page (the legacy used
+`Date.now()`, which the no-client-clock rule bans; the spec left barcode optional) — reinstate deliberately if scanners are
+used on the tablet. `markPaid` swallows a failed re-read, so a just-paid order can linger ~15 s and be re-tapped
+(`Payment`/`UpdateOrder` have no already-paid/status guard — pre-existing; re-pay is idempotent).
+
 ## Architecture
 
 **Request lifecycle**: `public/index.php` → Slim Router → Middleware → Action `__invoke()` → Repository/Service → Doctrine ORM → PostgreSQL.
