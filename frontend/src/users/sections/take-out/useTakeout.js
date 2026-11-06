@@ -2,6 +2,7 @@ import { ref, computed } from 'vue'
 import { api } from '../../lib/api.js'
 import { t } from '../../lib/i18n.js'
 import { euros } from '../../lib/format.js'
+import { createRequestAlert } from './requestAlert.js'
 
 const BASE = '/take-out/api'
 /** How often the list is re-read, so a new order or a colleague's payment shows without a reload. */
@@ -19,6 +20,7 @@ export const POLL_MS = 15000
  */
 export function useTakeout(props) {
   const payload = ref(pick(props))
+  const alert = createRequestAlert()
 
   const serverNow = computed(() => payload.value.serverNow)
   const dayLabel = computed(() => payload.value.dayLabel)
@@ -49,10 +51,21 @@ export function useTakeout(props) {
     }
   }
 
+  /**
+   * Put a fresh payload on screen, beeping if it carries a request ID the previous list did not have. IDs, not counts:
+   * "one accepted elsewhere, one new" still beeps, and a list that only shrank or was merely re-read stays quiet. The
+   * first paint (the page's own props) never goes through here.
+   */
+  function show(next) {
+    const known = new Set(payload.value.requests.map((r) => r.id))
+    payload.value = next
+    if (next.requests.some((r) => !known.has(r.id))) alert.beep()
+  }
+
   /** Take an answer as the truth (a write's answer bumps the token too, so an older in-flight read cannot undo it). */
   function apply(answer) {
     token++
-    payload.value = pick(answer)
+    show(pick(answer))
   }
 
   async function reload() {
@@ -60,7 +73,7 @@ export function useTakeout(props) {
     try {
       const answer = await api.get(`${BASE}/data`)
       if (mine !== token) return
-      payload.value = pick(answer)
+      show(pick(answer))
     } catch {
       // a failed refresh leaves what is on screen; the next poll tries again
     }
@@ -73,6 +86,7 @@ export function useTakeout(props) {
   }
   function start() {
     stop()
+    alert.arm()
     interval = setInterval(reload, POLL_MS)
     document.addEventListener('visibilitychange', onVisible)
   }
@@ -80,6 +94,7 @@ export function useTakeout(props) {
     clearInterval(interval)
     interval = null
     document.removeEventListener('visibilitychange', onVisible)
+    alert.disarm()
     clearTimeout(toastTimer)
   }
 
