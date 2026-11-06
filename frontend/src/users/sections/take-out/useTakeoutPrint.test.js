@@ -42,7 +42,7 @@ beforeEach(() => {
   gqlBodies.length = 0
   order = {
     id: 12, ticketNumber: 7,
-    orderEntryGroups: [{ id: 1, createdAt: 'x', notes: 'χωρίς κρεμμύδι', orderEntries: [item(), item({ id: 5, orderEntryCancellations: [{ id: 1 }] })] }],
+    orderEntryGroups: [{ id: 1, createdAt: 'x', notes: 'χωρίς κρεμμύδι', orderEntries: [item(), item({ id: 5, quantity: 0, orderEntryCancellations: [{ id: 1 }, { id: 2 }] })] }],
   }
   global.fetch = vi.fn(async (url, init) => {
     gqlBodies.push({ url, body: init.body })
@@ -102,7 +102,7 @@ describe('useTakeoutPrint.printEntries', () => {
 })
 
 describe('useTakeoutPrint.reprint', () => {
-  it('customer: receipt printers only, one copy, marked REPRINT, notes carried, cancelled lines dropped', async () => {
+  it('customer: receipt printers only, one copy, marked REPRINT, notes carried, lines with nothing left dropped', async () => {
     const out = await useTakeoutPrint().reprint(12, 'customer')
     const orderQuery = gqlBodies.find((g) => g.body.includes('order(id: 12)'))
     expect(orderQuery.url).toBe('/admin/graph-ql')
@@ -112,6 +112,13 @@ describe('useTakeoutPrint.reprint', () => {
     expect(entries).toHaveLength(1)
     expect(header).toEqual({ label: 'TAKE AWAY', ticketNumber: 7, notes: 'REPRINT\nχωρίς κρεμμύδι' })
     expect(out.queued).toBe(1)
+  })
+
+  it('a line with only some units cancelled still prints, at what is left', async () => {
+    order.orderEntryGroups[0].orderEntries[0] = item({ id: 4, quantity: 1, orderEntryCancellations: [{ id: 9 }] })
+    await useTakeoutPrint().reprint(12, 'customer')
+    const [, , entries] = draw.mock.calls[0]
+    expect(entries.map((e) => e.quantity)).toEqual([1])
   })
 
   it('kitchen: the non-receipt printers that serve a line, one copy each', async () => {
@@ -128,6 +135,18 @@ describe('useTakeoutPrint.reprint', () => {
   it('rejects when GraphQL answers errors', async () => {
     global.fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ errors: [{ message: 'x' }] }) }))
     await expect(useTakeoutPrint().reprint(12, 'customer')).rejects.toThrow()
+  })
+})
+
+describe('useTakeoutPrint.loadOrder', () => {
+  it('reads the order with each line\'s stored cancellations, and rejects a bad id or a missing order', async () => {
+    const loaded = await useTakeoutPrint().loadOrder(12)
+    expect(loaded.id).toBe(12)
+    const body = gqlBodies.find((g) => g.body.includes('order(id: 12)')).body
+    expect(body).toContain('orderEntryCancellations { id, createdAt, cancellationReason }')
+    await expect(useTakeoutPrint().loadOrder('x')).rejects.toThrow('Invalid order id')
+    order = null
+    await expect(useTakeoutPrint().loadOrder(12)).rejects.toThrow('Order not found')
   })
 })
 

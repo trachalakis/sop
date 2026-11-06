@@ -5,6 +5,7 @@ import ConfirmPayDialog from './ConfirmPayDialog.vue'
 import OrderActionsSheet from './OrderActionsSheet.vue'
 import RequestsPanel from './RequestsPanel.vue'
 import NewOrder from './NewOrder.vue'
+import EditOrder from './EditOrder.vue'
 import { useTakeout } from './useTakeout.js'
 import { useTakeoutPrint } from './useTakeoutPrint.js'
 import { useBreakpoint } from './useBreakpoint.js'
@@ -33,7 +34,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKey)
 })
 
-/** `list` is the To-pay screen, `new` the new-order flow; `edit` is a seam the next task fills (a placeholder shows until then). */
+/** `list` is the To-pay screen, `new` the new-order flow, `edit` the editor of one placed order (quantities, discounts, cancellations, reprint). */
 const view = ref('list')
 /** Phone only: which segment of the To-pay screen is showing. The tablet shows the requests panel above the grid. */
 const segment = ref('orders')
@@ -84,6 +85,12 @@ function edit(order) {
   view.value = 'edit'
 }
 const backToList = () => { view.value = 'list'; editId.value = null }
+/** The edit is stored: re-read the list (its figures changed) and go back to it. */
+function saved({ number } = {}) {
+  backToList()
+  take.reload()
+  take.showToast(t('takeout.edit.saved', { number: number != null ? number : '—' }))
+}
 
 // ── online requests ─────────────────────────────────────────────────────────────────────────────────────────────
 const requestCount = computed(() => take.requests.value.length)
@@ -193,11 +200,7 @@ const countText = computed(() => plural('takeout.summary.count', take.summary.va
 
       <NewOrder v-else-if="view === 'new'" :wide="wide" @cancel="backToList" @placed="take.reload()" @done="backToList" />
 
-      <div v-else class="to-stub" data-testid="view-edit">
-        <h1>{{ t('takeout.sheet.edit') }}</h1>
-        <p>{{ t('takeout.placeholder.edit') }}</p>
-        <button type="button" class="to-stub__back" data-testid="back" @click="backToList">{{ t('takeout.placeholder.back') }}</button>
-      </div>
+      <EditOrder v-else-if="editId != null" :key="editId" :order-id="editId" :wide="wide" @back="backToList" @saved="saved" />
     </main>
 
     <ConfirmPayDialog v-if="payingOrder" :key="payingOrder.id" :order="payingOrder" :busy="take.busy.value" @confirm="confirmPay" @cancel="payId = null" />

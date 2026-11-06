@@ -77,6 +77,15 @@ final class TakeOutPageTest extends DatabaseTestCase
         }
     }
 
+    public function test_the_editor_is_vue_so_update_is_post_only_and_its_template_is_gone(): void
+    {
+        $routes = $this->routes();
+
+        $this->assertContains('POST /take-out/update', $routes);
+        $this->assertNotContains('GET /take-out/update', $routes, 'the editor page is the Vue section; only its write remains');
+        $this->assertFileDoesNotExist(self::ROOT . 'src/templates/take_out_app/update_order.twig');
+    }
+
     public function test_the_old_template_is_gone_and_the_build_emits_the_entry_under_its_source_path(): void
     {
         $this->assertFileDoesNotExist(self::ROOT . 'src/templates/take_out_app/homepage.twig');

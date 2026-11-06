@@ -35,7 +35,6 @@ final class PrintJobTitleSweepTest extends TestCase
         'orders_app/create_order.twig' => 1,
         'orders_app/print_order_receipt.twig' => 1,
         'orders_app/update_order.twig' => 2,
-        'take_out_app/update_order.twig' => 1,
         'users_app/create_order.twig' => 1,
     ];
 

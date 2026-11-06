@@ -87,6 +87,9 @@ function translationOf(menuItem, language) {
 
 const PRINTERS_QUERY = '{ printers { id, name, printerAddress, isReceiptPrinter } }'
 
+// One read of an order serves two screens: the reprint below, and the editor (`loadOrder`), which needs each line's
+// stored cancellations to show them. It is a FloorQueries site (tests/Support/FloorQueries.php), so the per-item
+// routing alias `printers: effectivePrinters` must stay.
 const orderQuery = (id) => `{
   order(id: ${id}) {
     id, ticketNumber,
@@ -99,7 +102,7 @@ const orderQuery = (id) => `{
           printers: effectivePrinters { id, name, printerAddress }
         },
         orderEntryExtras { name, price },
-        orderEntryCancellations { id }
+        orderEntryCancellations { id, createdAt, cancellationReason }
       }
     }
   }
@@ -182,21 +185,28 @@ export function useTakeoutPrint() {
     return { queued }
   }
 
-  /**
-   * Print an existing order again: read its lines and per-line routing with GraphQL `order(id:)`, drop lines cancelled
-   * on it, and send them through `printEntries` as a REPRINT. `which` 'customer' goes to the receipt printers only,
-   * 'kitchen' to the others. Resolves `{queued}`.
-   */
-  async function reprint(orderId, which) {
+  /** An order and its lines as the editor and the reprint read them (GraphQL `order(id:)`); rejects if it is gone. */
+  async function loadOrder(orderId) {
     const id = Number(orderId)
     if (!Number.isInteger(id) || id <= 0) throw new Error('Invalid order id')
     const { order } = await graphql(orderQuery(id))
     if (!order) throw new Error('Order not found')
+    return order
+  }
+
+  /**
+   * Print an existing order again: read its lines and per-line routing with GraphQL `order(id:)`, drop lines with nothing left
+   * on them, and send them through `printEntries` as a REPRINT. `which` 'customer' goes to the receipt printers only,
+   * 'kitchen' to the others. Resolves `{queued}`.
+   */
+  async function reprint(orderId, which) {
+    const order = await loadOrder(orderId)
     const groups = order.orderEntryGroups || []
-    const entries = groups.flatMap((g) => g.orderEntries || []).filter((e) => !(e.orderEntryCancellations || []).length)
+    // a line with nothing left on it prints nothing; a line with some units cancelled still prints, at its new quantity
+    const entries = groups.flatMap((g) => g.orderEntries || []).filter((e) => e.quantity > 0)
     const notes = [...new Set(groups.map((g) => (g.notes || '').trim()).filter(Boolean))].join('\n')
     return printEntries(entries, { ticketNumber: order.ticketNumber, notes, label: 'REPRINT', only: which === 'kitchen' ? 'kitchen' : 'customer' })
   }
 
-  return { printEntries, reprint }
+  return { printEntries, reprint, loadOrder }
 }

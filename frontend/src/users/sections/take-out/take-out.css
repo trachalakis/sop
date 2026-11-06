@@ -93,10 +93,6 @@ button:disabled { cursor: not-allowed; }
 .to-bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 20px 24px; background: var(--to-surface); border-top: 1px solid var(--to-border); z-index: 3; }
 .to-bar__new { width: 100%; height: 52px; border-radius: 14px; border: none; background: var(--to-accent); color: #fff; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; }
 
-/* ── placeholder views (the new-order and edit screens arrive in later tasks) ─────────────────────────────── */
-.to-stub { padding: 24px 20px; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
-.to-stub__back { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--to-input-border); background: var(--to-surface); color: var(--to-ink); font-size: 14px; font-weight: 700; }
-
 /* ── dialogs: the ⋯ sheet and the pay confirmation ────────────────────────────────────────────────────────── */
 .to-scrim { position: fixed; inset: 0; background: rgba(23, 25, 28, 0.4); z-index: 6; }
 .to-sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 92vh; overflow-y: auto; z-index: 7; background: var(--to-surface); border-radius: 20px 20px 0 0; padding: 14px 20px 24px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 -10px 30px rgba(23, 25, 28, 0.18); }
@@ -325,3 +321,29 @@ button:disabled { cursor: not-allowed; }
   .to-options__head { padding-top: 18px; }
   .to-placed { padding-top: 56px; }
 }
+
+/* edit order */
+.to-edit__reprints { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.to-edit__reprint { min-height: 40px; padding: 0 12px; font-size: 13px; }
+.to-edit__reprint:disabled { opacity: 0.5; }
+.to-edit__body { display: flex; flex-direction: column; gap: 14px; }
+.to-edit__note { margin: 0; font-size: 13px; font-weight: 700; color: var(--to-accent-dark); background: var(--to-accent-bg); border-radius: 10px; padding: 9px 11px; }
+.to-egroup { background: var(--to-surface); border: 1px solid var(--to-border); border-radius: 16px; overflow: hidden; }
+.to-egroup__head { display: flex; gap: 10px; align-items: baseline; padding: 10px 14px; background: var(--to-bg); border-bottom: 1px solid var(--to-divider); font-size: 13px; }
+.to-egroup__head span { color: var(--to-ink-3); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.to-eline { padding: 10px 14px; border-top: 1px solid var(--to-divider); display: flex; flex-direction: column; gap: 6px; }
+.to-egroup__head + .to-eline { border-top: none; }
+.to-eline__main { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
+.to-eline__what { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.to-eline__name { font-size: 15px; font-weight: 700; }
+.to-eline--gone .to-eline__name, .to-eline--gone .to-line__price { text-decoration: line-through; color: var(--to-ink-3); }
+.to-eline--changed { background: var(--to-accent-bg); }
+.to-eline__notes { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.to-eline__cancelled, .to-eline__discount { color: var(--to-red-text); }
+.to-eline__actions { display: flex; gap: 8px; }
+.to-eline__btn { min-height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--to-input-border); background: var(--to-surface); color: var(--to-ink); font-size: 13px; font-weight: 700; }
+.to-eline__btn--danger { color: var(--to-red-text); border-color: var(--to-red-line); }
+.to-eline__btn:disabled { opacity: 0.45; }
+.to-edit__foot { flex: none; padding: 12px 20px 24px; background: var(--to-surface); border-top: 1px solid var(--to-border); display: flex; flex-direction: column; gap: 10px; }
+.to-edit__foot--wide { padding: 14px 32px 20px; }
+.to-chips { display: flex; gap: 6px; flex-wrap: wrap; }

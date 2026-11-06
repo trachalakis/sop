@@ -152,11 +152,11 @@ final class GraphQlQueryValidationTest extends TestCase
     /**
      * The tenth-query guard. Nothing else fails when someone adds a NEW per-item `printers { ... }` read that skips the
      * alias: inheriting items would print nothing on that path while every other test here stays green, because they
-     * all start from the nine sites FloorQueries lists (eight templates, plus menu.js). So this counts in the template FILES, not through the
+     * all start from the nine sites FloorQueries lists (seven templates, plus menu.js and useTakeoutPrint.js). So this counts in the template FILES, not through the
      * extractor, and therefore also sees a query the extractor has never heard of.
      *
-     * Two rules. `printers: effectivePrinters` occurs exactly as often as FloorQueries lists a site, per template file (eight in
-     * all; the ninth site is menu.js). And every other `printers {` is a TOP-LEVEL list of devices, which is named here, per file: a top-level list
+     * Two rules. `printers: effectivePrinters` occurs exactly as often as FloorQueries lists a site, per template file (seven in
+     * all; the other two sites are Vue sources). And every other `printers {` is a TOP-LEVEL list of devices, which is named here, per file: a top-level list
      * has no item to inherit for, and must not be aliased.
      */
     public function test_every_printers_selection_in_a_template_is_aliased_or_a_known_top_level_list(): void
@@ -168,7 +168,6 @@ final class GraphQlQueryValidationTest extends TestCase
             'orders_app/create_order.twig' => 1,
             'orders_app/print_order_receipt.twig' => 1,
             'orders_app/update_order.twig' => 1,
-            'take_out_app/update_order.twig' => 1,
             'users_app/create_order.twig' => 1,
         ];
         $aliased = [];
@@ -205,7 +204,7 @@ final class GraphQlQueryValidationTest extends TestCase
             . 'category\'s printers print nowhere on that screen. If you added a query that routes paper: alias it, and add it to '
             . 'FloorQueries::LIVE so the other tests run it. If it is a top-level list of devices, name it in $topLevel here.';
         $this->assertSame($aliased, $foundAliased, 'the aliased reads in src/templates are not the ones FloorQueries lists.' . $advice);
-        $this->assertSame(8, array_sum($foundAliased), 'eight template sites; the ninth, the take-away menu, is a Vue source');
+        $this->assertSame(7, array_sum($foundAliased), 'seven template sites; the other two, the take-away menu and order reads, are Vue sources');
         $this->assertSame($topLevel, $foundOther, 'a `printers {` selection appeared (or vanished) that is not a known top-level list.' . $advice);
     }
 
@@ -224,6 +223,25 @@ final class GraphQlQueryValidationTest extends TestCase
         $this->assertSame(0, preg_match_all('/(?<![\w:])printers\s*\{/', $document), 'no top-level printers list in the menu read');
         $this->assertSame(1, substr_count($source, 'menuSections(menu: "Take Out")'), 'the anchor is unique in the file');
         $this->assertStringContainsString('optionGroups', $document);
+    }
+
+    /**
+     * The take-away editor and reprint read an order through `orderQuery` in `useTakeoutPrint.js` (it moved there from
+     * `update_order.twig` when the editor became a Vue screen). It is an aliased per-item routing read, so it is in LIVE;
+     * this pins that it is there, aliased exactly once, that it asks for the stored cancellations the editor shows, and
+     * that the file's separate top-level device list is not part of the same document.
+     */
+    public function test_the_take_away_order_query_in_use_takeout_print_is_a_live_aliased_site(): void
+    {
+        $this->assertArrayHasKey(FloorQueries::TAKE_OUT_ORDER, FloorQueries::LIVE);
+        $source = FloorQueries::source('../../frontend/src/users/sections/take-out/useTakeoutPrint.js');
+        $document = FloorQueries::document(FloorQueries::LIVE[FloorQueries::TAKE_OUT_ORDER], 'Default', 12);
+
+        $this->assertSame(1, substr_count($document, 'printers: effectivePrinters'));
+        $this->assertSame(0, preg_match_all('/(?<![\w:])printers\s*\{/', $document), 'no top-level printers list in the order read');
+        $this->assertSame(1, substr_count($source, 'order(id: ${id})'), 'the anchor is unique in the file');
+        $this->assertStringContainsString('order(id: 12)', $document);
+        $this->assertStringContainsString('orderEntryCancellations { id, createdAt, cancellationReason }', $document);
     }
 
     /** Failures of the reader read as "this template broke", not as a GraphQL syntax error from deep inside the parser. */

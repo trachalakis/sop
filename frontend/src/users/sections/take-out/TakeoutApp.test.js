@@ -9,7 +9,8 @@ vi.mock('../../lib/api.js', () => {
 })
 const reprint = vi.fn()
 const printEntries = vi.fn()
-vi.mock('./useTakeoutPrint.js', () => ({ useTakeoutPrint: () => ({ reprint, printEntries }) }))
+const loadOrder = vi.fn()
+vi.mock('./useTakeoutPrint.js', async (importOriginal) => ({ ...(await importOriginal()), useTakeoutPrint: () => ({ reprint, printEntries, loadOrder }) }))
 
 vi.mock('./menu.js', async (importOriginal) => ({ ...(await importOriginal()), fetchMenu: vi.fn() }))
 
@@ -17,7 +18,7 @@ import { api } from '../../lib/api.js'
 import { fetchMenu } from './menu.js'
 import TakeoutApp from './TakeoutApp.vue'
 import { WIDE_QUERY } from './useBreakpoint.js'
-import { payloadFixture, without, requestRow, menuFixture } from './fixtures.js'
+import { payloadFixture, without, requestRow, menuFixture, orderFixture } from './fixtures.js'
 
 let width
 function installMatchMedia() {
@@ -34,7 +35,7 @@ const text = (w) => w.text().replace(/\s/g, ' ')
 
 beforeEach(() => {
   vi.useFakeTimers()
-  api.get.mockReset(); api.post.mockReset(); api.put.mockReset(); reprint.mockReset(); printEntries.mockReset(); fetchMenu.mockReset(); fetchMenu.mockResolvedValue(menuFixture())
+  api.get.mockReset(); api.post.mockReset(); api.put.mockReset(); reprint.mockReset(); printEntries.mockReset(); loadOrder.mockReset(); loadOrder.mockResolvedValue(orderFixture()); fetchMenu.mockReset(); fetchMenu.mockResolvedValue(menuFixture())
   width = 390
   installMatchMedia()
 })
@@ -130,14 +131,47 @@ describe('TakeoutApp: phone', () => {
     expect(tid(w, 'toast').classes()).toContain('to-toast--warn')
   })
 
-  it('⋯ then edit opens the edit seam for that order; back returns to the list', async () => {
+  it('⋯ then edit opens the editor for that order; back returns to the list', async () => {
     const w = open()
     await cards(w)[2].find('[data-testid="order-more"]').trigger('click')
     await tid(w, 'act-edit').trigger('click')
+    await flushPromises()
     expect(tid(w, 'view-edit').exists()).toBe(true)
+    expect(loadOrder).toHaveBeenCalledWith(14)
     expect(cards(w)).toHaveLength(0)
     await tid(w, 'back').trigger('click')
+    expect(tid(w, 'view-edit').exists()).toBe(false)
     expect(cards(w)).toHaveLength(3)
+  })
+
+  it('saving an edit re-reads the list from /take-out/api/data and returns to it', async () => {
+    const w = open()
+    await cards(w)[0].find('[data-testid="order-more"]').trigger('click')
+    await tid(w, 'act-edit').trigger('click')
+    await flushPromises()
+    await w.find('[data-testid="line-less"]').trigger('click')
+    await tid(w, 'reason-input').setValue('λάθος')
+    await tid(w, 'reason-ok').trigger('click')
+    api.post.mockResolvedValue(null)
+    api.get.mockResolvedValue(without(payloadFixture(), 13))
+    await tid(w, 'edit-save').trigger('click')
+    await flushPromises()
+    expect(api.post.mock.calls[0][0]).toBe('/take-out/update?id=12')
+    expect(api.get).toHaveBeenCalledWith('/take-out/api/data')
+    expect(tid(w, 'view-edit').exists()).toBe(false)
+    expect(cards(w)).toHaveLength(2)
+    expect(tid(w, 'toast').text()).toMatch(/ενημερώθηκε/)
+  })
+
+  it('an order that leaves the list while it is being edited takes the editor with it', async () => {
+    const w = open()
+    await cards(w)[1].find('[data-testid="order-more"]').trigger('click')
+    await tid(w, 'act-edit').trigger('click')
+    await flushPromises()
+    api.get.mockResolvedValue(without(payloadFixture(), 13))
+    await vi.advanceTimersByTimeAsync(20000)
+    await flushPromises()
+    expect(tid(w, 'view-edit').exists()).toBe(false)
   })
 
   it('the new-order button opens the new-order flow (its first step), and its back returns to the list', async () => {

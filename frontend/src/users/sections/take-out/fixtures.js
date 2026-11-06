@@ -98,3 +98,27 @@ export function menuFixture() {
     { id: 2, name: 'Ποτά', items: [menuItem(20, 'Cola', 2, { isDrink: true }), menuItem(21, 'Νερό', 0.5, { isDrink: true, trackAvailableQuantity: true, availableQuantity: 0 })] },
   ]
 }
+
+/** An order as GraphQL `order(id:)` answers it for the editor: two groups (Athens wall time 'Y-m-d H:i:s'), three lines. */
+export function orderFixture(extra = {}) {
+  const item = (id, name, price, printers = []) => ({ id, price, translations: [{ name, language: 'el' }], printers })
+  const line = (id, menuItem, quantity, price, more = {}) => ({
+    id, quantity, discount: 0, discountReason: null, notes: '', weight: null, menuItemPrice: price, timing: 1,
+    menuItem, orderEntryExtras: [], orderEntryCancellations: [], ...more,
+  })
+  return {
+    id: 12,
+    ticketNumber: 7,
+    orderEntryGroups: [
+      {
+        id: 1, createdAt: '2026-10-31 20:12:00', notes: 'χωρίς κρεμμύδι',
+        orderEntries: [
+          line(101, item(9, 'Γύρος χοιρινός', 5), 2, 5, { orderEntryExtras: [{ name: 'Πίτα', price: 0.5 }], notes: 'καλοψημένο' }),
+          line(102, item(10, 'Cola', 2), 1, 2),
+        ],
+      },
+      { id: 2, createdAt: '2026-10-31 20:20:00', notes: '', orderEntries: [line(103, item(11, 'Μπιφτέκι', 7.5), 1, 7.5)] },
+    ],
+    ...extra,
+  }
+}
