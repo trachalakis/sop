@@ -8,12 +8,15 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
     <style>
-        :root { --accent: #1E6B4E; --ink: #17191C; --muted: #5B5E63; --label: #3E4146; --border: #D9D7D0; --error: #B4412C; --error-text: #7E2A1B; }
+        :root { --accent: #1E6B4E; --accent-dark: #14503A; --ink: #17191C; --muted: #5B5E63; --label: #3E4146; --border: #D9D7D0; --error: #B4412C; --error-text: #7E2A1B; }
         * { box-sizing: border-box; }
         html, body { height: 100%; }
-        body { margin: 0; background: #F5F4F0; color: var(--ink); font-family: 'DM Sans', system-ui, sans-serif;
-               display: flex; align-items: center; justify-content: center; padding: 32px 16px; }
-        .signin { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 28px; }
+        body { margin: 0; background: #E9E7E0; color: var(--ink); font-family: 'DM Sans', system-ui, sans-serif;
+               display: flex; align-items: center; justify-content: center; padding: 40px 24px; }
+        /* The card: a 520px panel on the darker page, as the updated Sign in design draws it. */
+        .signin { width: 520px; max-width: 100%; min-height: 640px; background: #F5F4F0; border-radius: 24px;
+                  box-shadow: 0 20px 60px rgba(23, 25, 28, 0.18); display: flex; flex-direction: column; overflow: hidden; }
+        .signin__body { flex: 1; display: flex; flex-direction: column; padding: 64px 28px 32px; gap: 28px; overflow-y: auto; }
         .signin__head { display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center; }
         .signin__title { font-family: 'Bricolage Grotesque', 'DM Sans', sans-serif; font-size: 26px; font-weight: 700; }
         .signin__sub { font-size: 14px; color: var(--muted); }
@@ -26,27 +29,29 @@
         .signin__error { min-height: 18px; font-size: 13px; font-weight: 700; color: var(--error-text); }
         .signin__button { height: 52px; border: none; border-radius: 14px; background: var(--accent); color: #FFFFFF;
                           font-size: 16px; font-weight: 700; font-family: inherit; cursor: pointer; }
-        .signin__button:active { background: #14503A; }
+        .signin__button:active { background: var(--accent-dark); }
     </style>
 </head>
 <body>
     <main class="signin{{ loginError ? ' is-error' : '' }}">
-        <div class="signin__head">
-            <span class="signin__title">{{ siteName|default('') }}</span>
-            <span class="signin__sub">Συνδεθείτε στον λογαριασμό σας</span>
+        <div class="signin__body">
+            <div class="signin__head">
+                <span class="signin__title">{{ siteName|default('') }}</span>
+                <span class="signin__sub">Συνδεθείτε στον λογαριασμό σας</span>
+            </div>
+            <form class="signin__form" method="post" action="/login" autocomplete="on">
+                <label class="signin__label">Email
+                    <input class="signin__input" type="email" name="emailAddress" value="{{ email|default('') }}"
+                           placeholder="name@example.com" autocomplete="username" required autofocus>
+                </label>
+                <label class="signin__label">Κωδικός
+                    <input class="signin__input" type="password" name="password"
+                           placeholder="••••••••" autocomplete="current-password" required>
+                </label>
+                <span class="signin__error" role="status">{% if loginError %}Το email ή ο κωδικός δεν αναγνωρίζονται{% endif %}</span>
+                <button class="signin__button" type="submit">Σύνδεση</button>
+            </form>
         </div>
-        <form class="signin__form" method="post" action="/login" autocomplete="on">
-            <label class="signin__label">Email
-                <input class="signin__input" type="email" name="emailAddress" value="{{ email|default('') }}"
-                       placeholder="name@example.com" autocomplete="username" required autofocus>
-            </label>
-            <label class="signin__label">Κωδικός
-                <input class="signin__input" type="password" name="password"
-                       placeholder="••••••••" autocomplete="current-password" required>
-            </label>
-            <span class="signin__error" role="status">{% if loginError %}Το email ή ο κωδικός δεν αναγνωρίζονται{% endif %}</span>
-            <button class="signin__button" type="submit">Σύνδεση</button>
-        </form>
     </main>
 </body>
 </html>
