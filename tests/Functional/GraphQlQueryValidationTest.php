@@ -169,7 +169,6 @@ final class GraphQlQueryValidationTest extends TestCase
             'orders_app/print_order_receipt.twig' => 1,
             'orders_app/update_order.twig' => 1,
             'take_out_app/create_order.twig' => 1,
-            'take_out_app/homepage.twig' => 1,
             'take_out_app/update_order.twig' => 1,
             'users_app/create_order.twig' => 1,
         ];

@@ -140,6 +140,7 @@ use Application\Actions\OrdersApp\PrintOrderReceipt;
 use Application\Actions\OrdersApp\UpdateOrder;
 use Application\Actions\OrdersApp\TransferOrderEntry;
 use Application\Actions\TakeOutApp\Homepage as TakeOutAppHomepage;
+use Application\Actions\TakeOutApp\Api\ListData as TakeOutAppListData;
 use Application\Actions\TakeOutApp\CreateOrder as TakeOutAppCreateOrder;
 use Application\Actions\TakeOutApp\UpdateOrder as TakeOutAppUpdateOrder;
 use Application\Actions\TakeOutApp\Payment as TakeOutAppPayment;
@@ -389,6 +390,7 @@ return function (App $app, $container) {
 
     $app->group('/take-out', function (RouteCollectorProxy $group) {
         $group->get('/', TakeOutAppHomepage::class);
+        $group->get('/api/data', TakeOutAppListData::class);
         $group->map(['GET', 'POST'], '/create', TakeOutAppCreateOrder::class);
         $group->map(['GET', 'POST'], '/update', TakeOutAppUpdateOrder::class);
         $group->post('/payment', TakeOutAppPayment::class);
