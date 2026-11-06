@@ -136,6 +136,47 @@ button:disabled { cursor: not-allowed; }
   .to-confirm__no-btn, .to-confirm__yes { min-height: 54px; font-size: 16px; }
 }
 
+/* ── online requests: the count chip, the phone's segments, the tablet's panel, the request card, the ETA dialog ── */
+.to-count { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; background: var(--to-red); color: #fff; font-size: 13px; font-weight: 700; flex: none; }
+.to-count--zero { background: var(--to-divider); color: var(--to-ink-3); }
+
+.to-rail__requests { margin: -12px 0 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 10px; color: var(--to-ink-2); font-size: 15px; font-weight: 500; }
+.to-rail__requests--some { background: var(--to-amber-bg); color: var(--to-badge-fg); font-weight: 700; }
+
+.to-segments { display: flex; gap: 6px; padding: 10px 20px 0; background: var(--to-surface); border-bottom: 1px solid var(--to-border); flex: none; }
+.to-segment { flex: 1; min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 8px; border: none; border-bottom: 3px solid transparent; background: transparent; color: var(--to-ink-3); font-size: 15px; font-weight: 700; }
+.to-segment[aria-selected='true'] { color: var(--to-accent); border-bottom-color: var(--to-accent); }
+.to-segment--alert:not([aria-selected='true']) { color: var(--to-badge-fg); }
+
+.to-requests-wrap { padding: 14px 20px 96px; }
+.to-app[data-layout='wide'] .to-requests-wrap { padding: 20px 32px 0; }
+.to-requests { display: flex; flex-direction: column; gap: 12px; }
+.to-app[data-layout='wide'] .to-requests { padding: 16px 18px 18px; background: var(--to-amber-bg); border: 1px solid #E8C98E; border-radius: 18px; }
+.to-requests__head { display: flex; align-items: center; gap: 8px; }
+.to-app[data-layout='wide'] .to-requests .to-empty { background: transparent; }
+
+.to-req { gap: 10px; }
+.to-card.to-req { min-height: 0; }
+.to-req__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.to-req__who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.to-req__who strong { font-size: 17px; font-weight: 700; }
+.to-req__phone { font-size: 13px; color: var(--to-accent-dark); text-decoration: none; }
+.to-req__due { margin-top: 0; }
+.to-req__lines { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; font-size: 15px; color: var(--to-ink); }
+.to-req__note { white-space: normal; }
+.to-req__reject { flex: none; min-width: 108px; height: 52px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--to-red-line); background: var(--to-surface); color: var(--to-red-text); font-size: 15px; font-weight: 700; }
+.to-req__reject--sure { background: var(--to-red-bg); border-color: var(--to-red); }
+.to-req__reject:disabled, .to-pay:disabled { opacity: 0.6; }
+.to-app[data-layout='wide'] .to-req__reject { height: 54px; }
+
+.to-accept { gap: 14px; }
+.to-accept__presets { display: flex; gap: 8px; }
+.to-accept__preset { flex: 1; min-height: 52px; border-radius: 14px; border: 1px solid var(--to-input-border); background: var(--to-surface); color: var(--to-ink); font-family: var(--to-font-title); font-size: 22px; font-weight: 700; }
+.to-accept__preset[aria-pressed='true'] { background: var(--to-accent-bg); border-color: var(--to-accent); color: var(--to-accent-dark); }
+.to-accept__field { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--to-ink-2); }
+.to-accept__field input { width: 110px; min-height: 48px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--to-input-border); background: var(--to-surface); color: var(--to-ink); font-size: 18px; font-weight: 700; text-align: center; }
+.to-accept__error { font-size: 12px; color: var(--to-red-text); }
+
 /* ── toast ────────────────────────────────────────────────────────────────────────────────────────────────── */
 .to-toast { position: fixed; left: 20px; right: 20px; bottom: 92px; padding: 12px 14px; border-radius: 14px; background: var(--to-ink); color: #fff; font-size: 13px; font-weight: 500; box-shadow: 0 8px 24px rgba(23, 25, 28, 0.25); z-index: 9; }
 .to-toast--error { background: var(--to-red-bg); color: var(--to-red-text); }

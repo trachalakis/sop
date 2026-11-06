@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import OrderList from './OrderList.vue'
 import ConfirmPayDialog from './ConfirmPayDialog.vue'
 import OrderActionsSheet from './OrderActionsSheet.vue'
+import RequestsPanel from './RequestsPanel.vue'
 import { useTakeout } from './useTakeout.js'
 import { useTakeoutPrint } from './useTakeoutPrint.js'
 import { useBreakpoint } from './useBreakpoint.js'
@@ -33,6 +34,8 @@ onBeforeUnmount(() => {
 
 /** `list` is the To-pay screen; `new` and `edit` are seams the next tasks fill (a placeholder shows until then). */
 const view = ref('list')
+/** Phone only: which segment of the To-pay screen is showing. The tablet shows the requests panel above the grid. */
+const segment = ref('orders')
 const editId = ref(null)
 
 const payId = ref(null)
@@ -81,6 +84,28 @@ function edit(order) {
 }
 const backToList = () => { view.value = 'list'; editId.value = null }
 
+// ── online requests ─────────────────────────────────────────────────────────────────────────────────────────────
+const requestCount = computed(() => take.requests.value.length)
+
+/**
+ * Accept: the server creates the order and answers its ticket; the unpaid ticket is then printed through the same door
+ * every ticket uses (the returned lines already carry their effective printers). The order is taken either way, so a
+ * print that fails says to reprint from the order's ⋯ instead of pretending the accept failed.
+ */
+async function acceptRequest({ id, etaMinutes }) {
+  const out = await take.accept(id, etaMinutes)
+  if (!out.ok) return
+  const { ticketNumber, notes, entries } = out.answer
+  try {
+    const printed = await print.printEntries(entries, { ticketNumber, notes, label: 'TAKE AWAY', markAsPaid: false })
+    if (!printed.queued) take.showToast(t('takeout.toast.requestAcceptedNoPrint', { number: ticketNumber }), 'error', 9000)
+    else take.showToast(t('takeout.toast.requestAccepted', { number: ticketNumber, eta: etaMinutes }))
+  } catch {
+    take.showToast(t('takeout.toast.requestAcceptedNoPrint', { number: ticketNumber }), 'error', 9000)
+  }
+}
+const rejectRequest = (id) => take.reject(id)
+
 // ── the header ──────────────────────────────────────────────────────────────────────────────────────────────────
 const clock = computed(() => `${take.dayLabel.value} · ${timeOf(take.serverNow.value)}`)
 const owedTotal = computed(() => euros(take.summary.value.owedTotal))
@@ -99,6 +124,10 @@ const countText = computed(() => plural('takeout.summary.count', take.summary.va
       <span class="to-rail__nav" aria-current="page">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l-1 12H7z" /><path d="M9 8V6.5a3 3 0 0 1 6 0V8M9 12h6" /></svg>
         {{ t('takeout.rail.toPay') }}
+      </span>
+      <span class="to-rail__requests" :class="{ 'to-rail__requests--some': requestCount > 0 }" data-testid="rail-requests">
+        <span>{{ t('takeout.requests.railLabel') }}</span>
+        <span class="to-count" :class="{ 'to-count--zero': !requestCount }" data-testid="rail-requests-count">{{ requestCount }}</span>
       </span>
       <div class="to-rail__owed">
         <small>{{ t('takeout.rail.waiting') }}</small>
@@ -139,7 +168,20 @@ const countText = computed(() => plural('takeout.summary.count', take.summary.va
             </div>
           </template>
         </header>
-        <OrderList :orders="take.orders.value" :server-now="take.serverNow.value" :busy="take.busy.value" @pay="payId = $event.id" @more="sheetId = $event.id" />
+        <div v-if="!wide" class="to-segments" role="tablist" data-testid="segments">
+          <button type="button" role="tab" class="to-segment" :aria-selected="segment === 'orders' ? 'true' : 'false'" data-testid="segment-orders" @click="segment = 'orders'">{{ t('takeout.requests.segmentOrders') }}</button>
+          <button type="button" role="tab" class="to-segment" :class="{ 'to-segment--alert': requestCount > 0 }" :aria-selected="segment === 'requests' ? 'true' : 'false'" data-testid="segment-requests" @click="segment = 'requests'">
+            {{ t('takeout.requests.segmentRequests') }}
+            <span class="to-count" :class="{ 'to-count--zero': !requestCount }" data-testid="segment-requests-count">{{ requestCount }}</span>
+          </button>
+        </div>
+        <div v-if="wide && requestCount" class="to-requests-wrap" data-testid="requests-wrap">
+          <RequestsPanel :requests="take.requests.value" :server-now="take.serverNow.value" :busy="take.busy.value" @accept="acceptRequest" @reject="rejectRequest" />
+        </div>
+        <div v-if="!wide && segment === 'requests'" class="to-requests-wrap">
+          <RequestsPanel :requests="take.requests.value" :server-now="take.serverNow.value" :busy="take.busy.value" @accept="acceptRequest" @reject="rejectRequest" />
+        </div>
+        <OrderList v-else :orders="take.orders.value" :server-now="take.serverNow.value" :busy="take.busy.value" @pay="payId = $event.id" @more="sheetId = $event.id" />
         <div v-if="!wide" class="to-bar">
           <button type="button" class="to-bar__new" data-testid="new-order" @click="view = 'new'">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>

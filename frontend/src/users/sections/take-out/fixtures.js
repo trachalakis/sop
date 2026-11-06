@@ -37,3 +37,20 @@ export function without(payload, ...ids) {
   const orders = payload.orders.filter((o) => !ids.includes(o.id))
   return { ...payload, orders, summary: { owedTotal: orders.reduce((n, o) => n + o.total, 0), owedCount: orders.length } }
 }
+
+/** One online request as `TakeOutRequestSerializer::row` writes it: asked 6 minutes before `serverNow`. */
+export function requestRow(id, extra = {}) {
+  return {
+    id,
+    createdAt: iso(20, 44),
+    customerName: 'Νίκος Π.',
+    customerPhone: '6900000000',
+    notes: 'χωρίς αλάτι',
+    entries: [
+      { name: 'Γύρος χοιρινός', quantity: 2, extras: ['Πίτα', 'Τζατζίκι'], price: 7 },
+      { name: 'Cola', quantity: 1, extras: [], price: 2 },
+    ],
+    total: 9,
+    ...extra,
+  }
+}

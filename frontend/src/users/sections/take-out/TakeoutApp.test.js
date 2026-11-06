@@ -8,12 +8,13 @@ vi.mock('../../lib/api.js', () => {
   return { ApiError: MockApiError, api: { get: vi.fn(), post: vi.fn(), put: vi.fn() } }
 })
 const reprint = vi.fn()
-vi.mock('./useTakeoutPrint.js', () => ({ useTakeoutPrint: () => ({ reprint, printEntries: vi.fn() }) }))
+const printEntries = vi.fn()
+vi.mock('./useTakeoutPrint.js', () => ({ useTakeoutPrint: () => ({ reprint, printEntries }) }))
 
 import { api } from '../../lib/api.js'
 import TakeoutApp from './TakeoutApp.vue'
 import { WIDE_QUERY } from './useBreakpoint.js'
-import { payloadFixture, without } from './fixtures.js'
+import { payloadFixture, without, requestRow } from './fixtures.js'
 
 let width
 function installMatchMedia() {
@@ -30,7 +31,7 @@ const text = (w) => w.text().replace(/\s/g, ' ')
 
 beforeEach(() => {
   vi.useFakeTimers()
-  api.get.mockReset(); api.post.mockReset(); api.put.mockReset(); reprint.mockReset()
+  api.get.mockReset(); api.post.mockReset(); api.put.mockReset(); reprint.mockReset(); printEntries.mockReset()
   width = 390
   installMatchMedia()
 })
@@ -165,5 +166,108 @@ describe('TakeoutApp: tablet', () => {
     expect(w.find('.to-bar').exists()).toBe(false)
     expect(w.find('.to-top [data-testid="new-order"]').exists()).toBe(true)
     expect(cards(w)).toHaveLength(3)
+  })
+})
+
+describe('TakeoutApp: online requests', () => {
+  const withRequests = () => payloadFixture({ requests: [requestRow(5), requestRow(6, { customerName: 'Μαρία Κ.' })] })
+  const accepted = { ticketNumber: 10, notes: 'χωρίς αλάτι', entries: [{ quantity: 2 }] }
+
+  it('phone: a segment carries the waiting count (also 0); it opens the requests list in place of the orders', async () => {
+    const w = open(withRequests())
+    expect(tid(w, 'segment-requests-count').text()).toBe('2')
+    expect(cards(w)).toHaveLength(3)
+    expect(w.findAll('[data-testid="request-card"]')).toHaveLength(0)
+    await tid(w, 'segment-requests').trigger('click')
+    expect(w.findAll('[data-testid="request-card"]')).toHaveLength(2)
+    expect(cards(w)).toHaveLength(0)
+    await tid(w, 'segment-orders').trigger('click')
+    expect(cards(w)).toHaveLength(3)
+    mounted.unmount()
+    const none = open()
+    expect(tid(none, 'segment-requests-count').text()).toBe('0')
+  })
+
+  it('tablet: the panel with the count sits above the grid, the rail shows the count, and with none there is no panel', () => {
+    width = 1100
+    const w = open(withRequests())
+    expect(tid(w, 'requests-count').text()).toBe('2')
+    expect(w.findAll('[data-testid="request-card"]')).toHaveLength(2)
+    expect(cards(w)).toHaveLength(3)
+    expect(tid(w, 'rail-requests-count').text()).toBe('2')
+    expect(w.find('[data-testid="segment-requests"]').exists()).toBe(false)
+    mounted.unmount()
+    const none = open()
+    expect(none.find('[data-testid="requests-panel"]').exists()).toBe(false)
+    expect(tid(none, 'rail-requests-count').text()).toBe('0')
+  })
+
+  it('accept: POSTs the chosen ETA, prints the returned entries as an UNPAID take-away ticket, re-reads, toasts', async () => {
+    width = 1100
+    const w = open(withRequests())
+    api.post.mockResolvedValue(accepted)
+    printEntries.mockResolvedValue({ queued: 2 })
+    api.get.mockResolvedValue(payloadFixture({ requests: [requestRow(6, { customerName: 'Μαρία Κ.' })] }))
+    await w.findAll('[data-testid="request-accept"]')[0].trigger('click')
+    await w.findAll('[data-testid="eta-preset"]')[2].trigger('click')
+    await tid(w, 'accept-confirm').trigger('click')
+    await flushPromises()
+    expect(api.post).toHaveBeenCalledWith('/take-out/requests/5/accept', { etaMinutes: 40 })
+    expect(printEntries).toHaveBeenCalledWith(accepted.entries, { ticketNumber: 10, notes: 'χωρίς αλάτι', label: 'TAKE AWAY', markAsPaid: false })
+    expect(api.get).toHaveBeenCalledWith('/take-out/api/data')
+    expect(w.findAll('[data-testid="request-card"]')).toHaveLength(1)
+    expect(tid(w, 'toast').text()).toBe('Το αίτημα έγινε δεκτό · #10 · σε 40 λεπτά')
+  })
+
+  it('accept: if nothing could be queued or printing fails, the order is still taken and the toast says to reprint', async () => {
+    width = 1100
+    const w = open(withRequests())
+    api.post.mockResolvedValue(accepted)
+    api.get.mockResolvedValue(payloadFixture())
+    printEntries.mockRejectedValue(new Error('x'))
+    await w.findAll('[data-testid="request-accept"]')[0].trigger('click')
+    await tid(w, 'accept-confirm').trigger('click')
+    await flushPromises()
+    expect(tid(w, 'toast').classes()).toContain('to-toast--error')
+    expect(tid(w, 'toast').text()).toMatch(/#10/)
+    expect(tid(w, 'toast').text()).toMatch(/Εκτυπώστε/)
+  })
+
+  it('a refused accept prints nothing', async () => {
+    width = 1100
+    const w = open(withRequests())
+    const { ApiError } = await import('../../lib/api.js')
+    api.post.mockRejectedValue(new ApiError(409, 'error', 'Δεν εκκρεμεί'))
+    api.get.mockResolvedValue(payloadFixture())
+    await w.findAll('[data-testid="request-accept"]')[0].trigger('click')
+    await tid(w, 'accept-confirm').trigger('click')
+    await flushPromises()
+    expect(printEntries).not.toHaveBeenCalled()
+    expect(tid(w, 'toast').classes()).toContain('to-toast--error')
+  })
+
+  it('reject: POSTs /reject, drops the card, toasts', async () => {
+    width = 1100
+    const w = open(withRequests())
+    api.post.mockResolvedValue(null)
+    api.get.mockResolvedValue(payloadFixture({ requests: [requestRow(6)] }))
+    const reject = w.findAll('[data-testid="request-reject"]')[0]
+    await reject.trigger('click')
+    await reject.trigger('click')
+    await flushPromises()
+    expect(api.post).toHaveBeenCalledWith('/take-out/requests/5/reject')
+    expect(w.findAll('[data-testid="request-card"]')).toHaveLength(1)
+    expect(tid(w, 'toast').text()).toMatch(/απορρίφθηκε/)
+  })
+
+  it('the ~15 s poll brings a new request in and the count follows', async () => {
+    width = 1100
+    const w = open()
+    expect(tid(w, 'rail-requests-count').text()).toBe('0')
+    api.get.mockResolvedValue(payloadFixture({ requests: [requestRow(7)] }))
+    await vi.advanceTimersByTimeAsync(15000)
+    await flushPromises()
+    expect(tid(w, 'rail-requests-count').text()).toBe('1')
+    expect(w.findAll('[data-testid="request-card"]')).toHaveLength(1)
   })
 })

@@ -135,9 +135,44 @@ export function useTakeout(props) {
     }
   }
 
+  /**
+   * Accept an online request with the time the customer is told: the existing `POST /take-out/requests/{id}/accept`,
+   * which creates the order and answers `{ticketNumber, notes, entries}` for the caller to print. The list is re-read
+   * either way (the order now sits in "To pay"; a refusal means the screen was stale). `{ok, answer}`.
+   */
+  async function accept(id, etaMinutes) {
+    writes.value++
+    try {
+      const answer = await api.post(`/take-out/requests/${id}/accept`, { etaMinutes })
+      await reload()
+      return { ok: true, answer }
+    } catch (error) {
+      await fail(error)
+      return { ok: false, error }
+    } finally {
+      writes.value--
+    }
+  }
+
+  /** Turn an online request down: `POST /take-out/requests/{id}/reject`, then a re-read (the card has left). */
+  async function reject(id) {
+    writes.value++
+    try {
+      await api.post(`/take-out/requests/${id}/reject`)
+      await reload()
+      showToast(t('takeout.toast.requestRejected'))
+      return { ok: true }
+    } catch (error) {
+      await fail(error)
+      return { ok: false, error }
+    } finally {
+      writes.value--
+    }
+  }
+
   return {
     serverNow, dayLabel, summary, orders, requests, toast, busy,
-    reload, refetch: reload, apply, showToast, markPaid, cancel,
+    reload, refetch: reload, apply, showToast, markPaid, cancel, accept, reject,
     start, stop,
   }
 }
