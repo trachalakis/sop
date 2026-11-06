@@ -144,6 +144,7 @@ use Application\Actions\TakeOutApp\Api\ListData as TakeOutAppListData;
 use Application\Actions\TakeOutApp\CreateOrder as TakeOutAppCreateOrder;
 use Application\Actions\TakeOutApp\UpdateOrder as TakeOutAppUpdateOrder;
 use Application\Actions\TakeOutApp\Payment as TakeOutAppPayment;
+use Application\Actions\TakeOutApp\CancelOrder as TakeOutAppCancelOrder;
 use Application\Actions\TakeOutApp\PendingRequests as TakeOutAppPendingRequests;
 use Application\Actions\TakeOutApp\AcceptRequest as TakeOutAppAcceptRequest;
 use Application\Actions\TakeOutApp\RejectRequest as TakeOutAppRejectRequest;
@@ -391,6 +392,7 @@ return function (App $app, $container) {
     $app->group('/take-out', function (RouteCollectorProxy $group) {
         $group->get('/', TakeOutAppHomepage::class);
         $group->get('/api/data', TakeOutAppListData::class);
+        $group->post('/api/orders/{id:[0-9]+}/cancel', TakeOutAppCancelOrder::class);
         $group->map(['GET', 'POST'], '/create', TakeOutAppCreateOrder::class);
         $group->map(['GET', 'POST'], '/update', TakeOutAppUpdateOrder::class);
         $group->post('/payment', TakeOutAppPayment::class);

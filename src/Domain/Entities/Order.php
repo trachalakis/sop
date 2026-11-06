@@ -49,6 +49,10 @@ class Order
     #[ORM\Column(type: 'string', name: 'status')]
     private string $status;
 
+    /** Set by {@see cancel()} and by nothing else; the report services exclude every row where it is set. */
+    #[ORM\Column(type: 'datetimetz_immutable', name: 'cancelled_at', nullable: true)]
+    private ?DateTimeImmutable $cancelledAt = null;
+
     #[ORM\OneToOne(targetEntity: Reservation::class)]
     #[ORM\JoinColumn(name: 'reservation_id', referencedColumnName: 'id')]
     private ?Reservation $reservation;
@@ -268,6 +272,18 @@ class Order
    	public function setStatus(string $status): void
     {
     	$this->status = $status;
+    }
+
+    public function getCancelledAt(): ?DateTimeImmutable
+    {
+        return $this->cancelledAt;
+    }
+
+    /** Whole-order cancel: the one place that writes `CANCELLED` and `cancelled_at`, so the two cannot disagree. */
+    public function cancel(DateTimeImmutable $now): void
+    {
+        $this->status = 'CANCELLED';
+        $this->cancelledAt = $now;
     }
 
     public function setReservation(?Reservation $reservation): void
