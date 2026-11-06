@@ -393,7 +393,7 @@ return function (App $app, $container) {
         $group->get('/', TakeOutAppHomepage::class);
         $group->get('/api/data', TakeOutAppListData::class);
         $group->post('/api/orders/{id:[0-9]+}/cancel', TakeOutAppCancelOrder::class);
-        $group->map(['GET', 'POST'], '/create', TakeOutAppCreateOrder::class);
+        $group->post('/create', TakeOutAppCreateOrder::class);
         $group->map(['GET', 'POST'], '/update', TakeOutAppUpdateOrder::class);
         $group->post('/payment', TakeOutAppPayment::class);
         $group->get('/requests/pending', TakeOutAppPendingRequests::class);

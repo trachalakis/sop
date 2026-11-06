@@ -4,6 +4,7 @@ import OrderList from './OrderList.vue'
 import ConfirmPayDialog from './ConfirmPayDialog.vue'
 import OrderActionsSheet from './OrderActionsSheet.vue'
 import RequestsPanel from './RequestsPanel.vue'
+import NewOrder from './NewOrder.vue'
 import { useTakeout } from './useTakeout.js'
 import { useTakeoutPrint } from './useTakeoutPrint.js'
 import { useBreakpoint } from './useBreakpoint.js'
@@ -32,7 +33,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKey)
 })
 
-/** `list` is the To-pay screen; `new` and `edit` are seams the next tasks fill (a placeholder shows until then). */
+/** `list` is the To-pay screen, `new` the new-order flow; `edit` is a seam the next task fills (a placeholder shows until then). */
 const view = ref('list')
 /** Phone only: which segment of the To-pay screen is showing. The tablet shows the requests panel above the grid. */
 const segment = ref('orders')
@@ -190,11 +191,7 @@ const countText = computed(() => plural('takeout.summary.count', take.summary.va
         </div>
       </template>
 
-      <div v-else-if="view === 'new'" class="to-stub" data-testid="view-new">
-        <h1>{{ t('takeout.newOrder') }}</h1>
-        <p>{{ t('takeout.placeholder.new') }}</p>
-        <button type="button" class="to-stub__back" data-testid="back" @click="backToList">{{ t('takeout.placeholder.back') }}</button>
-      </div>
+      <NewOrder v-else-if="view === 'new'" :wide="wide" @cancel="backToList" @placed="take.reload()" @done="backToList" />
 
       <div v-else class="to-stub" data-testid="view-edit">
         <h1>{{ t('takeout.sheet.edit') }}</h1>

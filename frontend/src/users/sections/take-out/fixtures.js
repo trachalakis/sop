@@ -54,3 +54,47 @@ export function requestRow(id, extra = {}) {
     ...extra,
   }
 }
+
+/** An item as `MENU_QUERY` answers it. */
+export function menuItem(id, name, price, extra = {}) {
+  return {
+    id,
+    barcode: null,
+    trackAvailableQuantity: false,
+    availableQuantity: 0,
+    priceUnit: 'piece',
+    isDrink: false,
+    price,
+    translations: [{ language: 'el', name }],
+    menuPosition: id,
+    optionGroups: [],
+    extras: [],
+    printers: [{ id: 1, name: 'Kitchen', printerAddress: '10.0.0.5' }],
+    ...extra,
+  }
+}
+
+/**
+ * The Take Out menu: a plain drink, a gyros with a REQUIRED bread group and an optional sauce group (real option groups),
+ * a souvlaki that only has `allExtras` (today's live data), and fish priced per kilo.
+ */
+export function menuFixture() {
+  return [
+    {
+      id: 1,
+      name: 'Ψητά',
+      items: [
+        menuItem(10, 'Γύρος χοιρινός', 7, {
+          optionGroups: [
+            { id: 100, title: 'Ψωμί', isRequired: true, maxChoices: 1, position: 0, choices: [{ id: 1001, name: 'Πίτα', price: 0 }, { id: 1002, name: 'Ψωμάκι', price: 0.5 }] },
+            { id: 101, title: 'Σάλτσες', isRequired: false, maxChoices: 2, position: 1, choices: [{ id: 1011, name: 'Τζατζίκι', price: 0.3 }, { id: 1012, name: 'Μουστάρδα', price: 0 }, { id: 1013, name: 'Καυτερή', price: 0.2 }] },
+          ],
+          extras: [{ id: 1001, name: 'Πίτα', price: 0 }, { id: 1002, name: 'Ψωμάκι', price: 0.5 }, { id: 1011, name: 'Τζατζίκι', price: 0.3 }, { id: 1012, name: 'Μουστάρδα', price: 0 }, { id: 1013, name: 'Καυτερή', price: 0.2 }],
+        }),
+        menuItem(11, 'Σουβλάκι καλαμάκι', 2.2, { extras: [{ id: 2001, name: 'Έξτρα κρέας', price: 1 }, { id: 2002, name: 'Χωρίς πίτα', price: 0 }] }),
+        menuItem(12, 'Τσιπούρα', 24, { priceUnit: 'kg' }),
+      ],
+    },
+    { id: 2, name: 'Ποτά', items: [menuItem(20, 'Cola', 2, { isDrink: true }), menuItem(21, 'Νερό', 0.5, { isDrink: true, trackAvailableQuantity: true, availableQuantity: 0 })] },
+  ]
+}

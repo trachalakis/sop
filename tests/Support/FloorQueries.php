@@ -20,13 +20,18 @@ namespace Tests\Support;
  */
 final class FloorQueries
 {
+    /** The one live site that is a Vue source and not a template. */
+    public const TAKE_OUT_MENU = 'take_out_app/menu.js';
+
     /** The six per-item queries that route paper. `kind` is what the document is asked about: a menu or an order. */
     public const LIVE = [
         'orders_app/create_order.twig' => ['file' => 'orders_app/create_order.twig', 'anchor' => 'menuSections (menu: "${this.menuName}")', 'kind' => 'menu'],
         'orders_app/update_order.twig#menu' => ['file' => 'orders_app/update_order.twig', 'anchor' => 'menuSections (menu: "Default")', 'kind' => 'menu'],
         'orders_app/update_order.twig#order' => ['file' => 'orders_app/update_order.twig', 'anchor' => 'order (id: ${id})', 'kind' => 'order'],
         'users_app/create_order.twig' => ['file' => 'users_app/create_order.twig', 'anchor' => 'menuSections (menu: "Stuff")', 'kind' => 'menu'],
-        'take_out_app/create_order.twig' => ['file' => 'take_out_app/create_order.twig', 'anchor' => 'menuSections(menu: "Take Out")', 'kind' => 'menu'],
+        // The take-away new-order flow moved off its template into the Vue section; the query text now lives in menu.js
+        // (a path relative to src/templates, like every other site here).
+        self::TAKE_OUT_MENU => ['file' => '../../frontend/src/users/sections/take-out/menu.js', 'anchor' => 'menuSections(menu: "Take Out")', 'kind' => 'menu'],
         'take_out_app/update_order.twig' => ['file' => 'take_out_app/update_order.twig', 'anchor' => 'order(id: ${id})', 'kind' => 'order'],
     ];
 

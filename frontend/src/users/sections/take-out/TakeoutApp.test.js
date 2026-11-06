@@ -11,10 +11,13 @@ const reprint = vi.fn()
 const printEntries = vi.fn()
 vi.mock('./useTakeoutPrint.js', () => ({ useTakeoutPrint: () => ({ reprint, printEntries }) }))
 
+vi.mock('./menu.js', async (importOriginal) => ({ ...(await importOriginal()), fetchMenu: vi.fn() }))
+
 import { api } from '../../lib/api.js'
+import { fetchMenu } from './menu.js'
 import TakeoutApp from './TakeoutApp.vue'
 import { WIDE_QUERY } from './useBreakpoint.js'
-import { payloadFixture, without, requestRow } from './fixtures.js'
+import { payloadFixture, without, requestRow, menuFixture } from './fixtures.js'
 
 let width
 function installMatchMedia() {
@@ -31,7 +34,7 @@ const text = (w) => w.text().replace(/\s/g, ' ')
 
 beforeEach(() => {
   vi.useFakeTimers()
-  api.get.mockReset(); api.post.mockReset(); api.put.mockReset(); reprint.mockReset(); printEntries.mockReset()
+  api.get.mockReset(); api.post.mockReset(); api.put.mockReset(); reprint.mockReset(); printEntries.mockReset(); fetchMenu.mockReset(); fetchMenu.mockResolvedValue(menuFixture())
   width = 390
   installMatchMedia()
 })
@@ -137,10 +140,36 @@ describe('TakeoutApp: phone', () => {
     expect(cards(w)).toHaveLength(3)
   })
 
-  it('the new-order button opens the new-order seam', async () => {
+  it('the new-order button opens the new-order flow (its first step), and its back returns to the list', async () => {
     const w = open()
     await tid(w, 'new-order').trigger('click')
+    await flushPromises()
     expect(tid(w, 'view-new').exists()).toBe(true)
+    expect(tid(w, 'picker').exists()).toBe(true)
+    expect(tid(w, 'cart-bar').exists()).toBe(true)
+    expect(cards(w)).toHaveLength(0)
+    await tid(w, 'back').trigger('click')
+    expect(cards(w)).toHaveLength(3)
+  })
+
+  it('placing a new order re-reads the list, and the placed view goes back to it', async () => {
+    printEntries.mockResolvedValue({ queued: 2 })
+    api.post.mockResolvedValue({ ticketNumber: 10 })
+    const next = payloadFixture()
+    next.orders = [...next.orders, { ...next.orders[0], id: 15, number: 10, itemsText: 'Σουβλάκι καλαμάκι' }]
+    api.get.mockResolvedValue(next)
+    const w = open()
+    await tid(w, 'new-order').trigger('click')
+    await flushPromises()
+    await w.findAll('[data-testid="menu-row"]').find((r) => r.text().includes('Σουβλάκι')).find('[data-testid="row-add"]').trigger('click')
+    await tid(w, 'to-payment').trigger('click')
+    await tid(w, 'place').trigger('click')
+    await flushPromises()
+    expect(api.post).toHaveBeenCalledWith('/take-out/create', expect.objectContaining({ markAsPaid: false }))
+    expect(api.get).toHaveBeenCalledWith('/take-out/api/data')
+    expect(tid(w, 'placed').exists()).toBe(true)
+    await tid(w, 'placed-back').trigger('click')
+    expect(cards(w)).toHaveLength(4)
   })
 
   it('a dialog for an order that leaves the payload (paid elsewhere) closes with it', async () => {
@@ -269,5 +298,16 @@ describe('TakeoutApp: online requests', () => {
     await flushPromises()
     expect(tid(w, 'rail-requests-count').text()).toBe('1')
     expect(w.findAll('[data-testid="request-card"]')).toHaveLength(1)
+  })
+
+  it('the new-order flow shows the menu and the order side by side', async () => {
+    width = 1100
+    const w = open()
+    await w.find('.to-top [data-testid="new-order"]').trigger('click')
+    await flushPromises()
+    expect(tid(w, 'view-new').exists()).toBe(true)
+    expect(tid(w, 'picker').exists()).toBe(true)
+    expect(tid(w, 'cart').exists()).toBe(true)
+    expect(tid(w, 'cart-bar').exists()).toBe(false)
   })
 })
