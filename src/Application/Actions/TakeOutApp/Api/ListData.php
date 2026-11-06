@@ -69,7 +69,7 @@ final class ListData
         return [
             'serverNow' => $now->format('c'),
             'dayLabel' => self::dayLabel($now),
-            'summary' => ['owedTotal' => round($owedTotal, 1), 'owedCount' => count($rows)],
+            'summary' => ['owedTotal' => round($owedTotal, 2), 'owedCount' => count($rows)],
             'orders' => $rows,
             'requests' => array_map(
                 TakeOutRequestSerializer::row(...),

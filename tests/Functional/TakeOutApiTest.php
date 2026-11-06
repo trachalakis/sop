@@ -137,7 +137,7 @@ final class TakeOutApiTest extends DatabaseTestCase
         // The summary is the sum over exactly the rows listed.
         $this->assertSame(count($payload['orders']), $payload['summary']['owedCount']);
         $this->assertGreaterThanOrEqual(2, $payload['summary']['owedCount']);
-        $this->assertEqualsWithDelta(array_sum(array_column($payload['orders'], 'total')), $payload['summary']['owedTotal'], 0.051);
+        $this->assertEqualsWithDelta(array_sum(array_column($payload['orders'], 'total')), $payload['summary']['owedTotal'], 0.005);
 
         $this->assertCount(1, $payload['requests']);
         $request = $payload['requests'][0];
