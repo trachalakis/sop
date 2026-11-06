@@ -22,6 +22,36 @@ class TakeOutRequestsRepository extends EntityRepository
             ->getResult();
     }
 
+    /**
+     * The accepted requests that created these orders, keyed by order id (an order with no online request is absent).
+     *
+     * @param \Domain\Entities\Order[] $orders
+     * @return array<int, TakeOutRequest>
+     */
+    public function findAcceptedByOrders(array $orders): array
+    {
+        if ($orders === []) {
+            return [];
+        }
+
+        $requests = $this->getEntityManager()->createQueryBuilder()
+            ->select('r')
+            ->from('Domain\Entities\TakeOutRequest', 'r')
+            ->where('r.order IN (:orders)')
+            ->andWhere('r.status = :status')
+            ->setParameter('orders', $orders)
+            ->setParameter('status', TakeOutRequestStatus::Accepted)
+            ->getQuery()
+            ->getResult();
+
+        $byOrder = [];
+        foreach ($requests as $request) {
+            $byOrder[$request->getOrder()->getId()] = $request;
+        }
+
+        return $byOrder;
+    }
+
     public function findOneByToken(string $token): ?TakeOutRequest
     {
         return $this->findOneBy(['token' => $token]);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Application\Actions\TakeOutApp;
 
+use Application\Serializers\TakeOutRequestSerializer;
 use Domain\Repositories\TakeOutRequestsRepository;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -18,29 +19,11 @@ final class PendingRequests
     {
         $requests = [];
         foreach ($this->takeOutRequestsRepository->findPending() as $takeOutRequest) {
-            $entries = [];
-            foreach ($takeOutRequest->getEntries() as $entry) {
-                $extras = [];
-                foreach ($entry->getExtras() as $extra) {
-                    $extras[] = $extra->getName();
-                }
-                $entries[] = [
-                    'name' => $entry->getMenuItem()->getTranslation('el')?->getName() ?? '',
-                    'quantity' => $entry->getQuantity(),
-                    'extras' => $extras,
-                    'price' => $entry->getPrice(),
-                ];
-            }
-
-            $requests[] = [
-                'id' => $takeOutRequest->getId(),
-                'createdAt' => $takeOutRequest->getCreatedAt()->format('Y-m-d H:i:s'),
-                'customerName' => $takeOutRequest->getCustomerName(),
-                'customerPhone' => $takeOutRequest->getCustomerPhone(),
-                'notes' => $takeOutRequest->getNotes(),
-                'entries' => $entries,
-                'total' => $takeOutRequest->getTotal(),
-            ];
+            // The legacy page reads the historical wall-clock string, not the new API's ISO 8601.
+            $requests[] = array_replace(
+                TakeOutRequestSerializer::row($takeOutRequest),
+                ['createdAt' => $takeOutRequest->getCreatedAt()->format('Y-m-d H:i:s')]
+            );
         }
 
         $response->getBody()->write(json_encode($requests));
