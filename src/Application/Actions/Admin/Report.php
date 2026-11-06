@@ -56,6 +56,8 @@ final class Report
 	    $criteria = new Criteria;
         $criteria->andWhere(Criteria::expr()->gte('createdAt', $start));
 	    $criteria->andWhere(Criteria::expr()->lte('createdAt', $end));
+        // A whole-order cancel is not a sale (it would otherwise reach the hourly counts and the mean below too).
+        $criteria->andWhere(Criteria::expr()->isNull('cancelledAt'));
         $orders = $ordersRepository->matching($criteria->orderBy(['createdAt' => 'asc']));
 
         if (isset($filter['service']) && $filter['service'] == 'lunch') {

@@ -37,6 +37,8 @@ final class OrdersReportService
     public function buildReport(iterable $orders, DateTimeInterface $end): array
     {
         $ordersArray = is_array($orders) ? $orders : iterator_to_array($orders);
+        // A whole-order cancel (`cancelled_at` set) is not a sale: leave it out of every figure below.
+        $ordersArray = array_values(array_filter($ordersArray, fn ($order) => $order->getCancelledAt() === null));
 
         $recipesByMenuItemId = $this->recipesRepository->findMenuItemRecipes();
 

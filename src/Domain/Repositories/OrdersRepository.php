@@ -18,6 +18,7 @@ class OrdersRepository extends EntityRepository
 		$qb = $this->getEntityManager()->createQueryBuilder();
         $qb->select('o')
             ->from('Domain\Entities\Order', 'o')
+            ->andWhere('o.cancelledAt IS NULL')
             ->andWhere(
                 $qb->expr()->andX(
                     $qb->expr()->gte('o.createdAt', ':start'),

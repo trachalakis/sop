@@ -1339,18 +1339,25 @@ final class ReportService
      * checks it through `ReportSql::alias()` rather than trusting it. The same reasoning as `ReportSql`'s own:
      * an alias is SQL, and the collision case does not fail, it answers quietly wrong numbers.
      */
+    /**
+     * Every order-selecting query here picks its rows through this and {@see inComparison()} (the one other, the open
+     * tables panel, filters `status = 'OPEN'`, which a cancelled order no longer is), so the whole-order cancel
+     * exclusion lives in exactly these two predicates: a cancelled order (`cancelled_at` set) is never in any window,
+     * so its money is never a sale, a table, a cover, an hourly bucket, a waiter's total or a line sold.
+     */
     private function inWindow(string $orderAlias): string
     {
         $o = ReportSql::alias($orderAlias);
 
-        return "({$o}.created_at >= CAST(:start AS timestamptz) AND {$o}.created_at < CAST(:end AS timestamptz))";
+        return "({$o}.cancelled_at IS NULL AND {$o}.created_at >= CAST(:start AS timestamptz)"
+            . " AND {$o}.created_at < CAST(:end AS timestamptz))";
     }
 
     private function inComparison(string $orderAlias): string
     {
         $o = ReportSql::alias($orderAlias);
 
-        return "({$o}.created_at >= CAST(:comparisonStart AS timestamptz)"
+        return "({$o}.cancelled_at IS NULL AND {$o}.created_at >= CAST(:comparisonStart AS timestamptz)"
             . " AND {$o}.created_at < CAST(:comparisonEnd AS timestamptz))";
     }
 
