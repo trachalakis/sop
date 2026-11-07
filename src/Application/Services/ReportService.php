@@ -283,6 +283,93 @@ final class ReportService
     }
 
     /**
+     * What sold, by **menu item**: the Dashboard's ranking, biggest money first.
+     *
+     * The same population and pricing as {@see categories()} -- the period's in-window order entries, each
+     * priced through `ReportSql::lineTotal()` -- regrouped by item instead of by section, so the ranking's
+     * money sums to the categories' sales for the same period and menu chip and the two screens cannot disagree.
+     * The ties break on the item id so the order is stable between polls.
+     *
+     * @return list<array{rank: int, id: int, name: string, category: string, quantity: int, money: float}>
+     */
+    public function topItems(ReportPeriod $period, ?int $menuId = null, int $limit = 5): array
+    {
+        if (!$period->reportable || $limit < 1) {
+            return [];
+        }
+
+        $line = ReportSql::lineTotal('ke');
+        $itemName = $this->translatedName('menu_item_translations', 'menu_item_id', 'totals.id');
+        $sectionName = $this->translatedName('menu_section_translations', 'menu_section_id', 'totals.section_id');
+        $sql = "WITH scoped AS MATERIALIZED (
+                SELECT km.id AS id, km.menu_section_id AS section_id, ke.quantity AS quantity, {$line} AS total
+                FROM order_entries ke
+                JOIN orders ko ON ko.id = ke.order_id
+                JOIN menu_items km ON km.id = ke.menu_item_id
+                JOIN menu_sections ks ON ks.id = km.menu_section_id
+                WHERE {$this->inWindow('ko')} AND {$this->matchesMenu('ko')}
+            ),
+            totals AS (
+                SELECT id, section_id, COALESCE(sum(quantity), 0) AS quantity,
+                       COALESCE(sum(total), 0::double precision) AS money
+                FROM scoped GROUP BY id, section_id
+            )
+            SELECT totals.id, totals.quantity, totals.money, {$itemName} AS name, {$sectionName} AS category
+            FROM totals
+            ORDER BY totals.money DESC, totals.id ASC
+            LIMIT {$limit}";
+
+        $rows = $this->connection->fetchAllAssociative($sql, $this->parameters($sql, $period, $menuId));
+
+        $ranked = [];
+        foreach (array_values($rows) as $i => $row) {
+            $ranked[] = [
+                'rank' => $i + 1,
+                'id' => (int) $row['id'],
+                'name' => (string) $row['name'],
+                'category' => (string) $row['category'],
+                'quantity' => (int) $row['quantity'],
+                'money' => (float) $row['money'],
+            ];
+        }
+
+        return $ranked;
+    }
+
+    /**
+     * How many orders the period holds, and how they split: the count `figures()` computes and drops
+     * (`orders`) beside the at-table count that is `kpis.tables` -- both read through the same `in_window`
+     * and `TABLES` predicates as {@see headlineFigures()} -- and the take-away remainder.
+     *
+     * @return array{orders: int, atTable: int, takeAway: int}
+     */
+    public function orderCounts(ReportPeriod $period, ?int $menuId = null): array
+    {
+        if (!$period->reportable) {
+            return ['orders' => 0, 'atTable' => 0, 'takeAway' => 0];
+        }
+
+        $sql = "WITH scoped AS MATERIALIZED (
+                SELECT o.table_id
+                FROM orders o
+                WHERE {$this->inWindow('o')} AND {$this->matchesMenu('o')}
+            )
+            SELECT
+                count(*) AS orders,
+                count(*) FILTER (WHERE " . self::TABLES . ") AS \"atTable\",
+                count(*) FILTER (WHERE table_id IS NULL) AS \"takeAway\"
+            FROM scoped";
+
+        $row = $this->connection->fetchAssociative($sql, $this->parameters($sql, $period, $menuId)) ?: [];
+
+        return [
+            'orders' => (int) ($row['orders'] ?? 0),
+            'atTable' => (int) ($row['atTable'] ?? 0),
+            'takeAway' => (int) ($row['takeAway'] ?? 0),
+        ];
+    }
+
+    /**
      * The per-waiter view: everybody with their share of the team, and one of them measured against it.
      *
      * The team is the **waiter-attributed** total -- the same rows the overview's waiter panel publishes, summed
