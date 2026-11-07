@@ -80,7 +80,7 @@ final class DashboardApiTest extends DatabaseTestCase
         $this->assertStringContainsString('14:30', $p['dateLine']);
         $this->assertStringContainsString('17', $p['dateLine']);
 
-        // KPIs: 26.0 + 6.0 = 32.00 over 3 guests; two orders, one at a table, one take-away.
+        // KPIs: 24.0 + 6.0 = 30.00 over 3 guests; two orders, one at a table, one take-away.
         $this->assertEqualsWithDelta(30.0, $p['kpis']['sales']['value'], self::EPSILON);
         $this->assertSame(3, $p['kpis']['guests']['value']);
         $this->assertEqualsWithDelta(10.0, $p['kpis']['perGuest']['value'], self::EPSILON);
@@ -209,6 +209,22 @@ final class DashboardApiTest extends DatabaseTestCase
         $this->assertEqualsWithDelta($overview['kpis']['sales']['value'], $p['kpis']['sales']['value'], self::EPSILON);
         $this->assertEqualsWithDelta(20.0, $p['kpis']['sales']['value'], self::EPSILON);
         $this->assertSame($overview['kpis']['guests']['value'], $p['kpis']['guests']['value']);
+    }
+
+    public function test_on_now_and_names_are_one_population_including_a_pre_dawn_check_in(): void
+    {
+        $prep = $this->user('Dash Prep', 10.0);
+        $this->scan($prep, '2026-02-17 04:30', null, 10.0);      // before the 05:00 window, still in at 10:00
+        $mid = $this->user('Dash Mid', 10.0);
+        $this->scan($mid, '2026-02-17 09:00', null, 10.0);
+        $this->scan($mid, '2026-02-17 09:30', null, 10.0);       // a second open scan: still one person
+
+        $staff = $this->payload('2026-02-17 10:00:00')['staff'];
+
+        $this->assertSame($staff['onNow'], count($staff['names']));
+        $this->assertContains('Dash Prep', $staff['names']);
+        $this->assertSame(1, count(array_keys($staff['names'], 'Dash Mid', true)));
+        $this->assertGreaterThanOrEqual(2, $staff['onNow']);
     }
 
     public function test_the_shift_window_is_the_trading_day_not_the_calendar_day(): void

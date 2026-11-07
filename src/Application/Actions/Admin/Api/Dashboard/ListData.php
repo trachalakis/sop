@@ -39,8 +39,8 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  *    (`occupies()` and starting after now; `next` names the earliest), take-away money owed (the open orders with
  *    no table, summed as `Order::getPrice()` like the Take-away app), and printers that are active but not
  *    answering (`PrinterHealth` NEVER_SEEN or NOT_SEEN -- a printer never heard from is not known to be working).
- *  - `staff`: `onNow` is `ScansRepository::countOnShiftNow()`, `names` the open shifts among the trading day's scans
- *    that `TimesheetSerializer::isOnShift()` agrees are running, hours and wage `ScansReportService::buildReport()`
+ *  - `staff`: `onNow` is the number of `names`, the people with an open shift `TimesheetSerializer::isOnShift()`
+ *    calls running (one population, so the two always agree), hours and wage `ScansReportService::buildReport()`
  *    over the scans checked in within the trading day (closed shifts only, as everywhere else), and
  *    `wageShareOfSales` = wage / sales, 0 when nothing sold.
  *
@@ -226,17 +226,22 @@ final class ListData
         $scans = $this->scans->scansForTradingDay($period->start, $period->end);
         $report = $this->scansReport->buildReport($scans, $now);
 
+        // On shift now is ONE population, so the count and the chips cannot disagree: the open shifts that
+        // TimesheetSerializer::isOnShift() calls running (checked in on now's Athens calendar day, as the sidebar badge
+        // and the Attendance page have it), already begun, one entry per person. It is deliberately not the trading-day
+        // window above: a 04:30 prep cook still in at 10:00 checked in before 05:00 and is genuinely on shift.
         $names = [];
-        foreach ($scans as $scan) {
-            if (TimesheetSerializer::isOnShift($scan, $now)) {
-                $names[] = $scan->getUser()->getFullName();
+        foreach ($this->scans->scansCheckedInOnDay($now) as $scan) {
+            if ($scan->getCheckIn() <= $now && TimesheetSerializer::isOnShift($scan, $now)) {
+                $names[$scan->getUser()->getId()] = $scan->getUser()->getFullName();
             }
         }
+        $names = array_values($names);
         $wage = round($report['salaries'], 2);
 
         return [
-            'onNow' => $this->scans->countOnShiftNow($now),
-            'names' => array_values(array_unique($names)),
+            'onNow' => count($names),
+            'names' => $names,
             'hoursToday' => $report['manHours'] * 60 + $report['manMinutes'],
             'wageToday' => $wage,
             'wageShareOfSales' => $sales > 0 ? $report['salaries'] / $sales : 0.0,
