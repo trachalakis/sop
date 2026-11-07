@@ -288,6 +288,31 @@ class ScansRepository extends EntityRepository
     }
 
     /**
+     * Every scan checked in within `[start, end)` -- a `ReportPeriod` window, the Dashboard's trading day -- with the
+     * person and their roles fetch-joined, oldest check-in first (ties by id). Same shape, binds and ordering as
+     * scansCheckedInOnDay(), over the caller's window instead of an Athens calendar day, so the Dashboard's staff
+     * figures cover the very hours its sales do. Open and closed alike.
+     *
+     * @return Scan[]
+     */
+    public function scansForTradingDay(\DateTimeImmutable $start, \DateTimeImmutable $end): array
+    {
+        return $this->getEntityManager()->createQueryBuilder()
+            ->select('s', 'u', 'r')
+            ->from(Scan::class, 's')
+            ->join('s.user', 'u')
+            ->leftJoin('u.roles', 'r')
+            ->andWhere('s.checkIn >= :start')
+            ->andWhere('s.checkIn < :end')
+            ->setParameter('start', $start, Types::DATETIMETZ_IMMUTABLE)
+            ->setParameter('end', $end, Types::DATETIMETZ_IMMUTABLE)
+            ->orderBy('s.checkIn', 'ASC')
+            ->addOrderBy('s.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
      * How many people are on shift at `$now`: open scans whose check-in falls on `$now`'s Athens calendar day. The same
      * population as `TimesheetSerializer::isOnShift()` (an open scan from an earlier day was forgotten, not running),
      * counted rather than hydrated, for the sidebar badge. One COUNT, bound with offsets like `scansCheckedInOnDay()`.

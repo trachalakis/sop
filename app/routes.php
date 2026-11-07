@@ -93,6 +93,7 @@ use Application\Actions\Admin\CreatePrintJob;
 use Application\Actions\Admin\DeleteOrder;
 use Application\Actions\Admin\GraphQl;
 use Application\Actions\Admin\Homepage as AdminHomepage;
+use Application\Actions\Admin\Api\Dashboard\ListData as ApiDashboardListData;
 use Application\Actions\Admin\Orders as AdminOrders;
 use Application\Actions\Admin\Languages;
 use Application\Actions\Admin\Menus as AdminMenus;
@@ -242,6 +243,9 @@ return function (App $app, $container) {
         // JSON API — Strings (the Κείμενα tab of the languages page)
         $group->get('/api/strings', ApiListStrings::class);
         $group->put('/api/strings/{id:[0-9]+}', ApiSetTranslation::class);
+
+        // JSON API — Dashboard (read only): the front door's payload, polled by the page.
+        $group->get('/api/dashboard', ApiDashboardListData::class);
 
         // JSON API — Reports (read only). The CSV export is a fixed sub-path and is registered before any
         // `/api/reports/{id}` route a later change adds, so a parameter cannot swallow `export`. It needs no
