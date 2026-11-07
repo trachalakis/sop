@@ -397,22 +397,24 @@ final class AdminRoutesTest extends TestCase
     }
 
     /**
-     * The back office opens on Reports: `/admin/` is a redirect, not a second home for the section.
+     * The back office opens on the Dashboard: `/admin/` is rendered by `Admin\Homepage` (it used to 302 to
+     * Reports, which stays at `/admin/reports`). The rendering itself is `DashboardPageTest`'s; this pins the
+     * binding, and that the dashboard's read API is a GET beside it.
      *
-     * It matters that this is a 302 and not a render. The Vue section keeps its state in the URL, so serving it
-     * from `/admin/` as well would let one period click mint `/admin/?period=week` — a second bookmarkable
-     * address for the same screen, and two URLs the owner could share that disagree about what "home" is.
-     *
-     * The house icon on every legacy admin page points at `/admin/` (`orders.twig`,
-     * `view_invoice.twig` and others), so this is also what those links now reach. It used to list
-     * `printers.twig` and then `print_jobs.twig`, each deleted when a Vue page replaced it: a template reachable from
-     * no action is not a specimen.
+     * The house icon on every legacy admin page points at `/admin/`, so this is also what those links now reach.
      */
-    public function test_the_back_office_root_redirects_to_the_reports_page(): void
+    public function test_the_back_office_root_is_the_dashboard_and_reports_keeps_its_own_path(): void
     {
-        $this->assertSame('/admin/reports', $this->redirectOf(new Homepage(), '/admin/'));
-        // No query is carried over: the root takes none, and Reports sanitises what it is given anyway.
-        $this->assertSame('/admin/reports', $this->redirectOf(new Homepage(), '/admin/', ['period' => 'week']));
+        $routes = $this->routes();
+
+        $this->assertContains('GET /admin/', $routes);
+        $this->assertContains('GET /admin/api/dashboard', $routes);
+        $this->assertContains('GET /admin/reports', $routes);
+
+        $resolver = $this->app()->getRouteResolver();
+        $root = $resolver->computeRoutingResults('/admin/', 'GET');
+        $this->assertSame(RoutingResults::FOUND, $root->getRouteStatus());
+        $this->assertSame(Homepage::class, $resolver->resolveRoute($root->getRouteIdentifier())->getCallable());
     }
 
     public function test_the_legacy_staff_urls_redirect(): void
