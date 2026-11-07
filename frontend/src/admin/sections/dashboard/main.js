@@ -1,5 +1,6 @@
-import { createApp, h } from 'vue'
+import { createApp } from 'vue'
+import DashboardApp from './DashboardApp.vue'
+import './dashboard.css'
 
-// Placeholder: the Dashboard's real root component replaces this. It mounts so /admin/ renders until then.
 const el = document.getElementById('bo-app')
-createApp({ render: () => h('div', { class: 'bo-placeholder' }) }, JSON.parse(el.dataset.props)).mount(el)
+createApp(DashboardApp, JSON.parse(el.dataset.props)).mount(el)
