@@ -81,7 +81,7 @@ describe('SuppliesApp', () => {
     expect(w.find('[data-test="cat-2"] .bo-cats__count').text()).toBe('2')
     expect(w.find('[data-test="list-title"]').text()).toBe('Όλες οι προμήθειες · 4')
     expect(w.find('[data-test="add-supply"]').text()).toBe('Προσθήκη προμήθειας')
-    expect(w.find('[data-test="add-supplier"]').text()).toBe('Προσθήκη προμηθευτή')
+    expect(w.find('[data-test="add-supplier"]').exists()).toBe(false)
     expect(names(w)).toEqual(['Αγγούρια', 'Γάλα', 'Ντομάτες', 'Τυρί φέτα'])
   })
 
@@ -224,7 +224,17 @@ describe('SuppliesApp', () => {
     expect(w.find('[data-test="cat-2"] .bo-cats__count').text()).toBe('3')
   })
 
-  it('adding a supplier from the supplies tab opens the supplier drawer on the suppliers tab', async () => {
+  it('each tab shows only its own add button', async () => {
+    const w = mountApp()
+    expect(w.find('[data-test="add-supply"]').exists()).toBe(true)
+    expect(w.find('[data-test="add-supplier"]').exists()).toBe(false)
+    await w.findAll('.bo-tab')[1].trigger('click')
+    expect(w.find('[data-test="add-supplier"]').exists()).toBe(true)
+    expect(w.find('[data-test="add-supply"]').exists()).toBe(false)
+  })
+
+  it('adding a supplier from the suppliers tab opens the supplier drawer', async () => {
+    window.history.replaceState(null, '', '/admin/supplies?tab=suppliers')
     const w = mountApp()
     await w.find('[data-test="add-supplier"]').trigger('click')
     expect(w.findAll('.bo-tab')[1].classes()).toContain('is-active')

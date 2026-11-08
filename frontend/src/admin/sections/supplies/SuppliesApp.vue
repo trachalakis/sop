@@ -79,8 +79,8 @@ async function removeGroup(id) {
 <template>
   <BoHeader :title="t('supplies.title')" :summary="summary">
     <template #actions>
-      <button type="button" class="bo-btn bo-btn--outline" data-test="add-supplier" @click="addNew('supplier')"><BoIcon name="plus" :size="16" />{{ t('supplies.addSupplier') }}</button>
-      <button type="button" class="bo-btn bo-btn--primary" data-test="add-supply" :disabled="groups.length === 0" @click="addNew('supply')"><BoIcon name="plus" :size="16" />{{ t('supplies.addSupply') }}</button>
+      <button v-if="tab === 'suppliers'" type="button" class="bo-btn bo-btn--primary" data-test="add-supplier" @click="addNew('supplier')"><BoIcon name="plus" :size="16" />{{ t('supplies.addSupplier') }}</button>
+      <button v-if="tab === 'supplies'" type="button" class="bo-btn bo-btn--primary" data-test="add-supply" :disabled="groups.length === 0" @click="addNew('supply')"><BoIcon name="plus" :size="16" />{{ t('supplies.addSupply') }}</button>
     </template>
     <template #below>
       <BoTabs :tabs="tabs" :model-value="tab" @update:model-value="changeTab" />
