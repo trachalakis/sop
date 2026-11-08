@@ -25,7 +25,7 @@ function upsertByName(list, record) {
   return sortByName([...list.filter((x) => x.id !== record.id), record])
 }
 
-/** State and API calls for the Supplies page. props = { data: {groups, supplies, suppliers, units}, shoppingUrl } */
+/** State and API calls for the Supplies page. props = { data: {groups, supplies, suppliers, units} } */
 export function useSupplies(props) {
   const groups = ref(byPosition(props.data.groups))
   const supplies = ref(sortByName(props.data.supplies))

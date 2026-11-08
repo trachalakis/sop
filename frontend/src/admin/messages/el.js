@@ -255,7 +255,6 @@ export default {
       suppliers: { one: '{n} προμηθευτής', other: '{n} προμηθευτές' },
     },
     summaryNoSupplier: ' · {k} χωρίς προμηθευτή',
-    shoppingLink: 'Οι λίστες αγορών ζουν στο Shopping →',
     addSupply: 'Προσθήκη προμήθειας',
     addSupplier: 'Προσθήκη προμηθευτή',
     tabs: { supplies: 'Προμήθειες', suppliers: 'Προμηθευτές' },

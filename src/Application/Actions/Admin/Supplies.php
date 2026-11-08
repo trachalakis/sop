@@ -12,8 +12,6 @@ use Slim\Views\Twig;
 /** The Supplies page: groups, supplies, suppliers and units, embedded as Vue props. */
 final class Supplies
 {
-    public const SHOPPING_URL = '/shopping-lists-app/update';
-
     public function __construct(
         private Twig $twig,
         private ListSupplies $list
@@ -28,7 +26,6 @@ final class Supplies
             'activeNavLink' => 'supplies',
             'props' => [
                 'data' => $this->list->payload(),
-                'shoppingUrl' => self::SHOPPING_URL,
             ],
         ]);
     }

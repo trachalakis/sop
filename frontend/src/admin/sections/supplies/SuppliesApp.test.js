@@ -42,7 +42,7 @@ function data() {
   }
 }
 
-const props = () => ({ data: data(), shoppingUrl: '/shopping-lists-app/update' })
+const props = () => ({ data: data() })
 
 const mounted = []
 function mountApp(p = props()) {
@@ -69,11 +69,10 @@ describe('SuppliesApp', () => {
     while (mounted.length > 0) mounted.pop().unmount()
   })
 
-  it('renders the header summary, the shopping link, the tabs and the categories', () => {
+  it('renders the header summary, the tabs and the categories', () => {
     const w = mountApp()
     expect(w.find('.bo-header__summary').text()).toBe('4 προμήθειες σε 2 κατηγορίες · 3 προμηθευτές · 1 χωρίς προμηθευτή')
-    expect(w.find('[data-test="shopping-link"]').attributes('href')).toBe('/shopping-lists-app/update')
-    expect(w.find('[data-test="shopping-link"]').text()).toBe('Οι λίστες αγορών ζουν στο Shopping →')
+    expect(w.find('[data-test="shopping-link"]').exists()).toBe(false)
     const tabs = w.findAll('.bo-tab')
     expect(tabs.map((x) => x.text())).toEqual(['Προμήθειες', 'Προμηθευτές'])
     expect(tabs[0].classes()).toContain('is-active')

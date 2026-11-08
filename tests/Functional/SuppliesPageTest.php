@@ -36,9 +36,8 @@ final class SuppliesPageTest extends DatabaseTestCase
 
         preg_match('/data-props="([^"]*)"/', $html, $m);
         $props = json_decode(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5), true);
-        $this->assertSame(['data', 'shoppingUrl'], array_keys($props));
+        $this->assertSame(['data'], array_keys($props));
         $this->assertSame(['groups', 'supplies', 'suppliers', 'units'], array_keys($props['data']));
-        $this->assertSame('/shopping-lists-app/update', $props['shoppingUrl']);
     }
 
     public function test_suppliers_redirects_to_the_suppliers_tab(): void

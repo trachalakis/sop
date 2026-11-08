@@ -42,7 +42,7 @@ function data() {
   }
 }
 
-const props = () => ({ data: data(), shoppingUrl: '/shopping-lists-app/update' })
+const props = () => ({ data: data() })
 const params = () => Object.fromEntries(new URLSearchParams(window.location.search))
 
 describe('useSupplies', () => {
