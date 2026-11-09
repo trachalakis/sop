@@ -133,6 +133,7 @@ export function useRota(props) {
 
   /** A click on an empty stretch of a role row (or the «+ Προσθήκη βάρδιας» button, which passes a role and a minute). */
   function openNew(roleId, clickMinute) {
+    if (draft.value) return // an open editor keeps its unsaved edits: close it first
     const seeded = seedShift(roleId, clickMinute ?? 1020, view.value.endMinute)
     draft.value = { id: null, userId: null, ...seeded }
   }

@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { BoConfirmInline, BoDrawer, BoField } from '../../components/index.js'
 import { t } from '../../lib/i18n.js'
 import { duration, money } from '../timesheets/timesheets.js'
-import { DAY_MINUTES, GRID, hm, parseHm } from './rota.js'
+import { DAY_MINUTES, GRID, endOf, hm, parseHm } from './rota.js'
 
 /**
  * The shift editor. Presentational over the draft: it shows `draft` (`{id, userId, roleId, in, out}` in grid minutes) and
@@ -19,12 +19,14 @@ const props = defineProps({
   dayLabel: { type: String, default: '' },
   saving: { type: Boolean, default: false },
   refusal: { type: String, default: '' },
+  /** Who the SAVED shift names (null for a new one), so a person who has since left stays on offer while editing. */
+  savedUserId: { type: Number, default: null },
 })
 const emit = defineEmits(['patch', 'save', 'remove', 'close'])
 
 const isNew = computed(() => props.draft.id === null || props.draft.id === undefined)
-// Active people, plus the person the shift already names when they have since left (so the chip is not silently lost).
-const choices = computed(() => props.people.filter((p) => p.isActive || p.id === props.draft.userId))
+// Active people, plus the person the saved shift names when they have since left (so the chip is not lost, and the original stays selectable).
+const choices = computed(() => props.people.filter((p) => p.isActive || p.id === props.draft.userId || p.id === props.savedUserId))
 const roleLabel = computed(() => (props.editor.role ? props.editor.role.label : ''))
 const title = computed(() => roleLabel.value || t('rota.title'))
 
@@ -49,15 +51,14 @@ function typeOut() {
   const m = parseHm(outText.value)
   outBad.value = m === null
   // An end at or before the start is the next morning, so it is kept as such on the draft.
-  if (m !== null) emit('patch', { out: m <= props.draft.in ? m + DAY_MINUTES : m })
+  if (m !== null) emit('patch', { out: endOf(props.draft.in, m) })
 }
 const stepIn = (d) => emit('patch', { in: Math.min(DAY_MINUTES - GRID, Math.max(0, props.draft.in + d)) })
 const stepOut = (d) => emit('patch', { out: Math.min(2 * DAY_MINUTES, Math.max(GRID, props.draft.out + d)) })
 
 // ---- what the shift costs, and what to look at -------------------------------------------------------------------
 const span = computed(() => {
-  const out = props.draft.out <= props.draft.in ? props.draft.out + DAY_MINUTES : props.draft.out
-  return out - props.draft.in
+  return endOf(props.draft.in, props.draft.out) - props.draft.in
 })
 const hours = (minutes) => (minutes / 60).toLocaleString('el-GR', { maximumFractionDigits: 2 })
 const cost = computed(() => props.editor.cost)

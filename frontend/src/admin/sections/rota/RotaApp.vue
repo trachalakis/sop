@@ -7,7 +7,7 @@ import DayTotals from './DayTotals.vue'
 import EditorDrawer from './EditorDrawer.vue'
 import RangeTabs from './RangeTabs.vue'
 import RotaGrid from './RotaGrid.vue'
-import { DAY, DAY_MINUTES, dayMinutes } from './rota.js'
+import { DAY, DAY_MINUTES, dayMinutes, endOf } from './rota.js'
 import { useRota } from './useRota.js'
 
 /**
@@ -40,7 +40,7 @@ const nowMinute = computed(() => (isToday.value && data.value.serverNow && shown
 const inDay = computed(() => (nowMinute.value !== null && nowMinute.value >= 0 && nowMinute.value < 2 * DAY_MINUTES ? nowMinute.value : null))
 
 /** An end at or before the start is the next morning: drawn as such, or the live preview would have no width. */
-const normalised = (d) => (d.out <= d.in ? { ...d, out: d.out + DAY_MINUTES } : d)
+const normalised = (d) => ({ ...d, out: endOf(d.in, d.out) })
 
 // The grid draws the shifts as they are, except the one being edited, which follows the draft live (and a new draft appears).
 const drawn = computed(() => {
@@ -52,28 +52,43 @@ const drawn = computed(() => {
 })
 
 const refusal = ref('')
+const savedUserId = computed(() => {
+  const d = draft.value
+  const saved = d && d.id !== null ? shifts.value.find((s) => s.id === d.id) : null
+  return saved && saved.userId !== null ? saved.userId : null
+})
 watch(() => draft.value && draft.value.id, () => { refusal.value = '' })
 
 function patch(changes) {
   refusal.value = ''
   rota.setDraft(changes)
 }
+// A 404 means the shift is gone (useRota has toasted and re-read the day): the editor has nothing left to act on.
+function refused(result) {
+  if (result.status === 404) rota.closeEditor()
+  else refusal.value = result.message
+}
 async function save() {
   const result = await rota.save()
   if (result.ok) show(t('rota.saved'))
-  else refusal.value = result.message
+  else refused(result)
 }
 async function remove() {
   const result = await rota.remove()
   if (result.ok) show(t('rota.removed'))
-  else refusal.value = result.message
+  else refused(result)
 }
+// A drag and the copy button have no editor to show a 409/422 in (useRota leaves those to the caller), so say it here.
 async function resize(id, minute) {
-  await rota.resize(id, minute)
+  const result = await rota.resize(id, minute)
+  if (!result.ok && result.message && (result.status === 409 || result.status === 422)) show(result.message)
 }
 async function copy() {
   const result = await rota.copyLastWeek()
-  if (!result.ok) return
+  if (!result.ok) {
+    if (result.message && (result.status === 409 || result.status === 422)) show(result.message)
+    return
+  }
   show(t(rota.hasShifts.value ? 'rota.copy.done' : 'rota.copy.nothing', { day: weekdayGen.value }))
 }
 function add() {
@@ -142,6 +157,7 @@ function pick(event) {
     :day-label="day.label"
     :saving="saving"
     :refusal="refusal"
+    :saved-user-id="savedUserId"
     @patch="patch"
     @save="save"
     @remove="remove"

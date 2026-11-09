@@ -59,6 +59,16 @@ describe('EditorDrawer', () => {
     expect(w.emitted('remove')).toHaveLength(1)
   })
 
+  it('keeps the saved shift\'s inactive person on offer after choosing someone else', () => {
+    window.history.replaceState(null, '', '/admin/rota')
+    const r = useRota(payload())
+    r.openNew(3, 1020)
+    r.setDraft({ userId: 8 }) // the draft names Νίκος now; the saved shift named Παύλος (inactive)
+    const props = { draft: r.draft.value, editor: r.editor.value, people: r.people.value, roles: r.roles.value, dayLabel: 'x', saving: false, refusal: '' }
+    expect(mount(EditorDrawer, { props }).findAll('.bo-rota-person').map((x) => x.text()).join('|')).not.toContain('Παύλος')
+    expect(mount(EditorDrawer, { props: { ...props, savedUserId: 9 } }).findAll('.bo-rota-person').map((x) => x.text()).join('|')).toContain('Παύλος Κρης')
+  })
+
   it('does not offer Remove on a new shift', () => {
     expect(open({ userId: 7 }).find('[data-test="remove"]').exists()).toBe(false)
   })

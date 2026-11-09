@@ -8,7 +8,8 @@ vi.mock('../../lib/api.js', () => {
   return { ApiError: MockApiError, api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }
 })
 
-import { api } from '../../lib/api.js'
+import { api, ApiError } from '../../lib/api.js'
+import { useToast } from '../../lib/toast.js'
 import RotaApp from './RotaApp.vue'
 import { payload, emptyPayload } from './fixtures.js'
 
@@ -18,6 +19,7 @@ const rowNames = (w) => w.findAll('.bo-rota-row__name').map((n) => n.text())
 beforeEach(() => {
   vi.clearAllMocks()
   window.history.replaceState(null, '', '/admin/rota')
+  useToast().message.value = ''
 })
 afterEach(() => { document.body.innerHTML = '' })
 
@@ -95,6 +97,63 @@ describe('RotaApp', () => {
     await flushPromises()
     expect(api.put).toHaveBeenCalledWith('/admin/api/rota/shifts/1', expect.objectContaining({ endAt: '2026-11-09T23:45' }))
     rect.mockRestore()
+  })
+
+  const rect780 = () => vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, right: 780, width: 780, top: 0, bottom: 40, height: 40 })
+  const drag = async (w, fromX, toX, afterUp = () => {}) => {
+    await w.findAll('.bo-rota-grip')[0].trigger('pointerdown', { clientX: fromX, button: 0 })
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: toX }))
+    window.dispatchEvent(new MouseEvent('pointerup', { clientX: toX }))
+    afterUp() // the browser's click comes in the same task as the release
+    await flushPromises()
+  }
+
+  it('does not open the editor when a resize is released over the block itself', async () => {
+    const rect = rect780()
+    api.put.mockResolvedValue(payload())
+    const w = mountApp()
+    // The browser clicks the block (the common ancestor of grip and block) right after the drag: not an edit.
+    await drag(w, 660, 600, () => w.findAll('.bo-rota-block')[0].element.click())
+    expect(api.put).toHaveBeenCalledTimes(1)
+    expect(document.body.querySelector('.bo-drawer')).toBeNull()
+    rect.mockRestore()
+  })
+
+  it('says so when a drag is refused, since there is no editor to show it in', async () => {
+    const rect = rect780()
+    api.put.mockRejectedValue(new ApiError(422, 'validation', 'Η βάρδια δεν μπορεί να ξεπερνά τις 14 ώρες'))
+    const w = mountApp()
+    await drag(w, 660, 700)
+    expect(useToast().message.value).toBe('Η βάρδια δεν μπορεί να ξεπερνά τις 14 ώρες')
+    rect.mockRestore()
+  })
+
+  it('says so when copying last week is refused', async () => {
+    const w = mountApp(emptyPayload())
+    api.post.mockRejectedValue(new ApiError(409, 'conflict', 'Η ημέρα έχει ήδη βάρδιες'))
+    await w.find('[data-test="copy"]').trigger('click')
+    await flushPromises()
+    expect(useToast().message.value).toBe('Η ημέρα έχει ήδη βάρδιες')
+  })
+
+  it('closes the editor when the shift being edited is already gone (404)', async () => {
+    const w = mountApp()
+    api.put.mockRejectedValue(new ApiError(404, 'not_found', 'Δεν βρέθηκε'))
+    api.get.mockResolvedValue(payload())
+    await w.findAll('.bo-rota-block')[0].trigger('click')
+    expect(document.body.querySelector('.bo-drawer')).not.toBeNull()
+    document.body.querySelector('[data-test="save"]').click()
+    await flushPromises()
+    expect(api.get).toHaveBeenCalled()
+    expect(document.body.querySelector('.bo-drawer')).toBeNull()
+  })
+
+  it('keeps an open editor\'s unsaved edits when an empty slot is clicked', async () => {
+    const w = mountApp()
+    await w.findAll('.bo-rota-block')[0].trigger('click')
+    await w.findAll('.bo-rota-track')[2].trigger('click')
+    expect(document.body.textContent).not.toContain('Νέα βάρδια')
+    expect(document.body.textContent).toContain('Διαγραφή βάρδιας')
   })
 
   it('shows the day totals and a link to the timesheets', () => {

@@ -120,6 +120,12 @@ function onTrackClick(role, event) {
   emit('add', role.id, minute)
 }
 
+function onOpen(id) {
+  // A resize released over its own block makes the browser click the block: that is the end of a drag, not an edit.
+  if (suppressClick) return
+  emit('edit', id)
+}
+
 function onGrab(event, shift) {
   const track = event.target.closest('.bo-rota-track')
   if (!track || (event.button !== undefined && event.button > 0)) return
@@ -201,7 +207,7 @@ function onCancel() {
           :end="sizing && sizing.id === b.shift.id ? sizing.end : null"
           :preview="!!b.shift.preview"
           :resizable="b.shift.out <= view.endMinute"
-          @open="emit('edit', $event)"
+          @open="onOpen"
           @grab="onGrab"
         />
         <span v-if="nowLeft !== null" class="bo-rota-now" :style="{ left: `${nowLeft}%` }" />

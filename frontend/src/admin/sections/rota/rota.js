@@ -29,8 +29,8 @@ export function rangeWindow(range, window) {
 
 const pad = (n) => String(n).padStart(2, '0')
 
-/** An end at or before its start is the next morning (the server rolls it once, the editor shows it the same way). */
-const endOf = (inM, outM) => (outM <= inM ? outM + DAY_MINUTES : outM)
+/** An end at or before its start is the next morning (the ONE spelling of the rule; the components import it) (the server rolls it once, the editor shows it the same way). */
+export const endOf = (inM, outM) => (outM <= inM ? outM + DAY_MINUTES : outM)
 
 /** `{leftPct, widthPct}` of a shift's block within `window`, clipped to it. `trackPx` (0 = unknown) enforces a minimum width. */
 export function blockGeometry(shift, window, trackPx = 0) {
