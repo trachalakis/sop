@@ -29,6 +29,6 @@ final class OpenOrder
 
     	$this->ordersRepository->persist($order);
 
-    	return $response->withHeader('Location', '/admin/report')->withStatus(302);
+    	return $response->withHeader('Location', '/admin/reports')->withStatus(302);
     }
 }

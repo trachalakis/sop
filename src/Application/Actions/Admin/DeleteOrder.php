@@ -20,6 +20,6 @@ final class DeleteOrder
 
 		$this->ordersRepository->delete($order);
 
-        return $response->withHeader('Location', '/admin/report')->withStatus(302);
+        return $response->withHeader('Location', '/admin/reports')->withStatus(302);
 	}
 }
