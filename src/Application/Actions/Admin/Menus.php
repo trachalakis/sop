@@ -18,8 +18,6 @@ use Slim\Views\Twig;
 /** The Menus page: the menu list plus the selected menu's detail, embedded as Vue props. */
 final class Menus
 {
-    public const PRINT_URL = '/admin/menu/print?menu={id}&template=menu&lang=el';
-
     public function __construct(
         private Twig $twig,
         private MenusRepository $menus,
@@ -61,7 +59,6 @@ final class Menus
                     'defaultLanguageId' => $this->support->defaultId(),
                 ],
                 'menu' => $detail,
-                'printUrl' => self::PRINT_URL,
             ],
         ]);
     }

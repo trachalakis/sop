@@ -43,7 +43,6 @@ function props(over = {}) {
       languages, printers, defaultLanguageId: 2,
     },
     menu: detail(),
-    printUrl: '/admin/menu/print?menu={id}&template=menu&lang=el',
     ...over,
   }
 }
@@ -74,7 +73,7 @@ describe('MenusApp', () => {
   it('renders header, tabs, categories and rows from the props', () => {
     const w = mountApp()
     expect(w.find('.bo-header__summary').text()).toBe('2 μενού · 8 προϊόντα συνολικά')
-    expect(w.find('[data-test="print"]').attributes('href')).toBe('/admin/menu/print?menu=1&template=menu&lang=el')
+    expect(w.find('[data-test="print"]').exists()).toBe(false)
     expect(w.findAll('.bo-tab')).toHaveLength(2)
     expect(w.findAll('.bo-tab')[0].classes()).toContain('is-active')
     expect(w.find('.bo-cats__head').text()).toBe('Κατηγορίες · 2')

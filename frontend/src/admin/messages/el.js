@@ -48,7 +48,6 @@ export default {
   menus: {
     title: 'Μενού',
     summary: '{menus} μενού · {items} προϊόντα συνολικά',
-    print: 'Εκτύπωση',
     newMenu: 'Νέο μενού',
     inactive: 'ανενεργό',
     settings: 'Ρυθμίσεις μενού',

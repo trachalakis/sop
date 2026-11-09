@@ -16,7 +16,6 @@ import MenuDialog from './MenuDialog.vue'
 const props = defineProps({
   list: { type: Object, required: true },
   menu: { type: Object, default: null },
-  printUrl: { type: String, required: true },
 })
 
 const {
@@ -35,7 +34,6 @@ const menuDialog = ref(null)
 
 const searching = computed(() => q.value.trim() !== '')
 const summary = computed(() => t('menus.summary', { menus: menus.value.length, items: totalItems.value }))
-const printHref = computed(() => (menuId.value === null ? null : props.printUrl.replace('{id}', String(menuId.value))))
 const menuName = computed(() => (menu.value ? menu.value.name : ''))
 const catName = computed(() => (currentSection.value ? nameOf(currentSection.value, defaultLanguageId) : null))
 const listTitle = computed(() => catalogueText({ q: q.value.trim(), catName: catName.value, menuName: menuName.value, n: visible.value.length }))
@@ -79,9 +77,6 @@ function onMenuSubmit(input) {
 
 <template>
   <BoHeader :title="t('menus.title')" :summary="summary">
-    <template #actions>
-      <a v-if="printHref" class="bo-btn bo-btn--outline" :href="printHref" target="_blank" rel="noopener" data-test="print"><BoIcon name="external" :size="16" />{{ t('menus.print') }}</a>
-    </template>
     <template #below>
       <MenuTabs :menus="menus" :model-value="menuId" :busy="busy" @update:model-value="selectMenu" @settings="menuDialog = { mode: 'edit' }" @create="menuDialog = { mode: 'create' }" />
     </template>

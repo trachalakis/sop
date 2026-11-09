@@ -43,12 +43,11 @@ final class MenusPageTest extends DatabaseTestCase
         $this->assertStringContainsString('id="bo-app"', $html);
         $this->assertStringContainsString('<title>Μενού | Test Site</title>', $html);
         $this->assertMatchesRegularExpression('#assets/sections/menus-[^"]+\.js#', $html);
-        $this->assertSame(['list', 'menu', 'printUrl'], array_keys($props));
+        $this->assertSame(['list', 'menu'], array_keys($props));
         $this->assertSame(['menus', 'languages', 'printers', 'defaultLanguageId'], array_keys($props['list']));
         $this->assertSame($this->defaultLanguageId(), $props['list']['defaultLanguageId']);
         $this->assertSame($b->getId(), $props['menu']['id']);
         $this->assertCount(1, $props['menu']['items']);
-        $this->assertSame('/admin/menu/print?menu={id}&template=menu&lang=el', $props['printUrl']);
         $mine = array_values(array_filter($props['list']['menus'], fn($m) => $m['id'] === $b->getId()))[0];
         $this->assertSame(1, $mine['itemCount']);
 

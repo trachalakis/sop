@@ -105,7 +105,6 @@ use Application\Actions\Admin\Printers;
 use Application\Actions\Admin\PrinterRequests;
 use Application\Actions\Admin\PrinterRequestsData;
 use Application\Actions\Admin\PrintQueue;
-use Application\Actions\Admin\PrintMenu;
 use Application\Actions\Admin\Attendance;
 use Application\Actions\Admin\Report;
 use Application\Actions\Admin\Reports;
@@ -324,9 +323,7 @@ return function (App $app, $container) {
         $group->delete('/api/ingredients/{id:[0-9]+}', ApiDeleteIngredient::class);
         $group->put('/api/menu-items/{id:[0-9]+}/recipe', ApiSetMenuItemRecipe::class);
 
-        $group->get('/menus', AdminMenus::class);
-        $group->get('/menu/print', PrintMenu::class);
-        
+        $group->get('/menus', AdminMenus::class);        
         $group->get('/menu-sections/statistics', MenuSectionStatistics::class);
         
         $group->get('/recipes', Recipes::class);

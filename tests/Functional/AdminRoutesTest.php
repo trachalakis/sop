@@ -19,7 +19,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Response;
 use Slim\Routing\RoutingResults;
 
-/** The legacy menu, supplies and recipe editing routes are gone; the page, print, statistics and JSON API routes stay. */
+/** The legacy menu, supplies and recipe editing routes are gone; the page, statistics and JSON API routes stay. The menu-print page was dropped 2026-11-09. */
 final class AdminRoutesTest extends TestCase
 {
     private function app(): App
@@ -58,9 +58,11 @@ final class AdminRoutesTest extends TestCase
                 $this->assertStringEndsNotWith(' ' . $pattern, $route, "$pattern should be gone");
             }
         }
-        foreach (['GET /admin/menus', 'GET /admin/menu/print', 'GET /admin/menu-sections/statistics', 'GET /admin/menu-items/statistics', 'GET /admin/api/menus', 'PUT /admin/api/items/{id:[0-9]+}'] as $kept) {
+        foreach (['GET /admin/menus', 'GET /admin/menu-sections/statistics', 'GET /admin/menu-items/statistics', 'GET /admin/api/menus', 'PUT /admin/api/items/{id:[0-9]+}'] as $kept) {
             $this->assertContains($kept, $routes);
         }
+        // The menu-print subsystem (GET /admin/menu/print) was dropped 2026-11-09; to be reimplemented later.
+        $this->assertNotContains('GET /admin/menu/print', $routes);
     }
 
     public function test_legacy_recipe_routes_are_not_registered(): void
