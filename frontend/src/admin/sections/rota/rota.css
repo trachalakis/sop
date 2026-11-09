@@ -64,3 +64,18 @@
   .bo-rota-axis, .bo-rota-row { grid-template-columns: 96px minmax(0, 1fr); }
   .bo-rota-row__label { padding: 8px; }
 }
+
+/* Day bar, range tabs, the now line and the draft preview (Task 5). */
+.bo-rota-bar__nav { display: flex; align-items: center; gap: 8px; }
+.bo-rota-bar__label { min-width: 190px; text-align: center; font-family: var(--bo-font-title); font-size: 18px; font-weight: 700; }
+.bo-rota-bar__picker { min-height: 40px; box-sizing: border-box; padding: 0 10px; border-radius: var(--bo-radius-btn); border: 1px solid var(--bo-input-border); background: var(--bo-surface); color: var(--bo-ink); font-family: inherit; font-size: 13px; }
+.bo-rota-tools { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.bo-rota-now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bo-red); opacity: 0.5; pointer-events: none; }
+.bo-rota-block.is-preview { pointer-events: none; opacity: 0.85; }
+.bo-rota-empty__title { font-size: 15px; font-weight: 700; color: var(--bo-ink); }
+.bo-rota-totals__link { margin-left: auto; align-self: center; font-size: 13px; font-weight: 700; }
+.bo-rota-time { display: flex; gap: 6px; }
+.bo-rota-time .bo-input { font-variant-numeric: tabular-nums; font-weight: 500; }
+.bo-rota-step { width: 38px; min-height: var(--bo-tap); border-radius: 10px; border: 1px solid var(--bo-input-border); background: var(--bo-surface); color: var(--bo-ink); font-size: 17px; font-weight: 700; cursor: pointer; }
+.bo-rota-footer-hint { flex: 1; font-size: 12px; color: var(--bo-ink-3); }
+.bo-rota-footer-hint.is-bad { color: var(--bo-red-ink); font-weight: 700; }

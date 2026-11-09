@@ -1,2 +1,152 @@
-<!-- Placeholder so the section builds; Task 5 replaces it with the real page. -->
-<template><div class="bo-rota-body" /></template>
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { BoHeader, BoIcon, BoToast } from '../../components/index.js'
+import { plural, t } from '../../lib/i18n.js'
+import { useToast } from '../../lib/toast.js'
+import DayTotals from './DayTotals.vue'
+import EditorDrawer from './EditorDrawer.vue'
+import RangeTabs from './RangeTabs.vue'
+import RotaGrid from './RotaGrid.vue'
+import { DAY, DAY_MINUTES, dayMinutes } from './rota.js'
+import { useRota } from './useRota.js'
+
+/**
+ * The Rota page: one Athens day, a row per schedulable role, who works it hour by hour. The props ARE the
+ * `GET /admin/api/rota` payload the page was rendered with; `useRota` owns the state, the URL (`?date=`) and the writes
+ * (each answers the whole refreshed day), and everything drawn here is read off the payload.
+ *
+ * Nothing here reads the browser's clock: the "now" line is the payload's `serverNow` as minutes on the day.
+ */
+const props = defineProps({
+  date: { type: Object, required: true },
+  serverNow: { type: String, default: null },
+  window: { type: Object, default: null },
+  roles: { type: Array, default: () => [] },
+  people: { type: Array, default: () => [] },
+  shifts: { type: Array, default: () => [] },
+  totals: { type: Object, required: true },
+})
+
+const rota = useRota(props)
+const { show } = useToast()
+const {
+  data, failed, saving, range, draft, view, shifts, people, roles, hasShifts, shownKey, isToday, weekdayGen, editor,
+} = rota
+
+const day = computed(() => data.value.date)
+const summary = computed(() => plural('rota.shiftsCount', shifts.value.length))
+
+const nowMinute = computed(() => (isToday.value && data.value.serverNow && shownKey.value ? dayMinutes(data.value.serverNow, shownKey.value) : null))
+const inDay = computed(() => (nowMinute.value !== null && nowMinute.value >= 0 && nowMinute.value < 2 * DAY_MINUTES ? nowMinute.value : null))
+
+/** An end at or before the start is the next morning: drawn as such, or the live preview would have no width. */
+const normalised = (d) => (d.out <= d.in ? { ...d, out: d.out + DAY_MINUTES } : d)
+
+// The grid draws the shifts as they are, except the one being edited, which follows the draft live (and a new draft appears).
+const drawn = computed(() => {
+  const d = draft.value
+  if (!d) return shifts.value
+  const live = { ...normalised(d), preview: true }
+  if (d.id === null) return [...shifts.value, { ...live, id: 'draft' }]
+  return shifts.value.map((s) => (s.id === d.id ? { ...live, id: d.id } : s))
+})
+
+const refusal = ref('')
+watch(() => draft.value && draft.value.id, () => { refusal.value = '' })
+
+function patch(changes) {
+  refusal.value = ''
+  rota.setDraft(changes)
+}
+async function save() {
+  const result = await rota.save()
+  if (result.ok) show(t('rota.saved'))
+  else refusal.value = result.message
+}
+async function remove() {
+  const result = await rota.remove()
+  if (result.ok) show(t('rota.removed'))
+  else refusal.value = result.message
+}
+async function resize(id, minute) {
+  await rota.resize(id, minute)
+}
+async function copy() {
+  const result = await rota.copyLastWeek()
+  if (!result.ok) return
+  show(t(rota.hasShifts.value ? 'rota.copy.done' : 'rota.copy.nothing', { day: weekdayGen.value }))
+}
+function add() {
+  const first = roles.value[0]
+  if (first) rota.openNew(first.id, null)
+}
+function pick(event) {
+  const value = event.target.value
+  if (DAY.test(value)) rota.goTo(value)
+  else event.target.value = day.value.key
+}
+</script>
+
+<template>
+  <BoHeader :title="t('rota.title')" :summary="summary" />
+
+  <div class="bo-rota-bar" data-test="daybar">
+    <div class="bo-rota-bar__nav" role="group" :aria-label="t('rota.day.aria')">
+      <button type="button" class="bo-btn bo-btn--outline bo-btn--icon" data-test="prev" :aria-label="t('rota.day.prev')" @click="rota.goPrev"><BoIcon name="chevron-left" /></button>
+      <span class="bo-rota-bar__label" data-test="label">{{ day.label }}</span>
+      <button type="button" class="bo-btn bo-btn--outline bo-btn--icon" data-test="next" :aria-label="t('rota.day.next')" @click="rota.goNext"><BoIcon name="chevron-right" /></button>
+    </div>
+    <button v-if="!isToday" type="button" class="bo-btn bo-btn--outline" data-test="to-today" @click="rota.goToday">{{ t('rota.day.today') }}</button>
+    <input type="date" class="bo-rota-bar__picker" data-test="picker" :aria-label="t('rota.day.pick')" :value="day.key" @change="pick">
+    <button type="button" class="bo-btn bo-btn--primary bo-rota-bar__add" data-test="add" :disabled="!roles.length" @click="add">{{ t('rota.add') }}</button>
+  </div>
+
+  <div class="bo-rota-body">
+    <div v-if="failed" class="bo-rota-notice" role="alert" data-test="failed">
+      <span>{{ t('rota.failed') }}</span>
+      <button type="button" class="bo-btn bo-btn--outline bo-btn--sm" data-test="retry" @click="rota.reload">{{ t('rota.retry') }}</button>
+    </div>
+
+    <div class="bo-rota-tools">
+      <RangeTabs :model-value="range" @update:model-value="rota.setRange" />
+      <div class="bo-rota-legend">
+        <span><span class="bo-rota-legend__swatch is-scheduled" />{{ t('rota.legend.scheduled') }}</span>
+        <span><span class="bo-rota-legend__swatch is-open" />{{ t('rota.legend.open') }}</span>
+        <span><span class="bo-rota-legend__swatch is-gap" />{{ t('rota.legend.gap') }}</span>
+      </div>
+    </div>
+
+    <RotaGrid
+      :roles="roles"
+      :shifts="drawn"
+      :people="people"
+      :view="view"
+      :now-minute="inDay"
+      :empty="!hasShifts && !draft"
+      :weekday-gen="weekdayGen"
+      @add="rota.openNew"
+      @edit="rota.openEdit"
+      @resize="resize"
+      @copy="copy"
+    />
+
+    <DayTotals :totals="data.totals" />
+  </div>
+
+  <EditorDrawer
+    v-if="draft && editor"
+    :draft="draft"
+    :editor="editor"
+    :people="people"
+    :roles="roles"
+    :day-label="day.label"
+    :saving="saving"
+    :refusal="refusal"
+    @patch="patch"
+    @save="save"
+    @remove="remove"
+    @close="rota.closeEditor"
+  />
+
+  <BoToast />
+</template>
