@@ -36,7 +36,11 @@ use Application\Actions\Admin\Api\Printers\UpdatePrinter as ApiUpdatePrinter;
 use Application\Actions\Admin\Api\Reports\ExportReport as ApiExportReport;
 use Application\Actions\Admin\Api\Reports\ListReport as ApiListReport;
 use Application\Actions\Admin\Api\Attendance\ListAttendance as ApiListAttendance;
+use Application\Actions\Admin\Api\Rota\CopyWeek as ApiCopyRotaWeek;
+use Application\Actions\Admin\Api\Rota\CreateShift as ApiCreateRotaShift;
+use Application\Actions\Admin\Api\Rota\DeleteShift as ApiDeleteRotaShift;
 use Application\Actions\Admin\Api\Rota\ListData as ApiListRota;
+use Application\Actions\Admin\Api\Rota\UpdateShift as ApiUpdateRotaShift;
 use Application\Actions\Admin\Api\Timesheets\AddEntry as ApiAddTimesheetEntry;
 use Application\Actions\Admin\Api\Timesheets\DeleteEntry as ApiDeleteTimesheetEntry;
 use Application\Actions\Admin\Api\Timesheets\EditEntry as ApiEditTimesheetEntry;
@@ -267,6 +271,10 @@ return function (App $app, $container) {
         // JSON API — Rota (the page at /admin/rota). Matched by the stored path `admin/api/rota` (an unanchored
         // regex), so the write routes that join this block need no permission row of their own.
         $group->get('/api/rota', ApiListRota::class);
+        $group->post('/api/rota/shifts', ApiCreateRotaShift::class);
+        $group->put('/api/rota/shifts/{id:[0-9]+}', ApiUpdateRotaShift::class);
+        $group->delete('/api/rota/shifts/{id:[0-9]+}', ApiDeleteRotaShift::class);
+        $group->post('/api/rota/copy-week', ApiCopyRotaWeek::class);
 
         // JSON API — Printers. The write paths are matched by the same stored permission path as the read one
         // (`admin/api/printers` is an unanchored regex), so they need no permission row of their own.

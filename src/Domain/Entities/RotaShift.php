@@ -94,6 +94,11 @@ class RotaShift
         return intdiv($this->endAt->getTimestamp() - $this->startAt->getTimestamp(), 60);
     }
 
+    public function setDate(DateTimeImmutable $date): void
+    {
+        $this->date = $date;
+    }
+
     public function setUser(?User $user): void
     {
         $this->user = $user;
