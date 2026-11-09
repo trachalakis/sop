@@ -106,7 +106,6 @@ use Application\Actions\Admin\PrinterRequests;
 use Application\Actions\Admin\PrinterRequestsData;
 use Application\Actions\Admin\PrintQueue;
 use Application\Actions\Admin\Attendance;
-use Application\Actions\Admin\Report;
 use Application\Actions\Admin\Reports;
 use Application\Actions\Admin\PrintRecipe;
 use Application\Actions\Admin\Recipes;
@@ -367,8 +366,6 @@ return function (App $app, $container) {
         $group->get('/printers/requests/data', PrinterRequestsData::class);
         $group->get('/print-jobs', PrintQueue::class);
         $group->post('/print-jobs/create', CreatePrintJob::class);
-
-        $group->get('/report', Report::class);
         $group->get('/reports', Reports::class);
         $group->get('/predict', Predict::class);
 
