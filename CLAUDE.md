@@ -497,7 +497,7 @@ the app was webmaster-only until it runs); the employee-home "Take away" tile th
 
 **Reuse, not rebuild.** A take-out order is the shared `Order` with `table === null`; the per-day number is
 `Order::ticketNumber` (05:00 business-day, via `OrdersRepository::getNextTicketNumber()`). The redesign is **UI + a
-take-out JSON API**; it reuses `TakeOutOrderFactory` (creation, `EcrJob` fiscal queue, stock), `ticketNumber`,
+take-out JSON API**; it reuses `TakeOutOrderFactory` (creation, stock — the `EcrJob` fiscal queue it once created was **dropped 2026-11-09**), `ticketNumber`,
 `POST /take-out/payment` (mark-paid), `POST /take-out/update?id=` (edit), the request accept/reject endpoints, and the
 **client-side ePOS receipt printing** (`drawReceiptOnCanvas` → `POST /admin/print-jobs/create`). The legacy
 `homepage/create_order/update_order` twigs are **deleted** and `/take-out/{create,update}` are **POST-only** (the Vue app
@@ -519,13 +519,13 @@ capability, built "properly" because it cannot be UI-only: `Order::cancel()` is 
 any later status flip. Exclusion is on `cancelled_at IS NULL` in **all** order-selecting paths: `ReportService`'s
 `inWindow()`/`inComparison()` predicates (every sales/hourly/waiter query routes through them; the lone `status='OPEN'`
 open-tables panel excludes a cancelled order anyway), legacy `OrdersReportService::buildReport`, `Admin\Report`'s criteria,
-and `OrdersRepository::findByDate` (Predict). The pending `EcrJob` is **voided** (`pending`/`failed` → `cancelled`, so
-`EcrJobsRepository::findPending()` won't hand it out); an already-**`sent`** job is left and the response flags
-`fiscalAlreadyIssued: true` — **cancel always proceeds and warns** (owner's call), never blocked. Stock is **restored** for
+and `OrdersRepository::findByDate` (Predict). (The **ECR fiscal queue was dropped 2026-11-09** — cancel no longer voids a
+fiscal job or returns `fiscalAlreadyIssued`; the cancel response is just the list payload, and the UI's fiscal-warning
+toast is gone.) Stock is **restored** for
 `trackAvailableQuantity` items; an accepted `TakeOutRequest` stays `ACCEPTED`. One guarded transaction (`FOR UPDATE`;
 refusal is a returned value, not an exception, per ORM 3). Known **display** edge (not corruption): `findActiveTakeOutOrders`
 filters on status alone, so an admin `OpenOrder` on a cancelled order would flip it back to `OPEN` and it reappears on the
-list — but stays out of all reports and its fiscal job stays voided; an optional one-line `cancelledAt IS NULL` guard on
+list — but stays out of all reports; an optional one-line `cancelledAt IS NULL` guard on
 `findActiveTakeOutOrders` is the follow-up.
 
 **Online requests fold into the screen** with a visible waiting count: accept (`AcceptDialog` ETA presets 15/25/40/60,

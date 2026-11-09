@@ -10,7 +10,6 @@ use Application\Http\JsonResponse;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManager;
 use Domain\Entities\Order;
-use Domain\Repositories\EcrJobsRepository;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
@@ -19,9 +18,6 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  *
  *  - the order goes `CANCELLED` and is stamped (`Order::cancel()`); it leaves the open list, and both report services
  *    exclude it, so its money is never counted as a sale;
- *  - its fiscal job is voided (`pending`/`failed` -> `cancelled`, so the ECR poller never prints it). A job already
- *    `sent` is left as it is and the answer says `fiscalAlreadyIssued: true` -- the receipt exists, the cancel still
- *    goes through, and the owner is told to deal with it on the fiscal side;
  *  - stock is put back for every tracked item, mirroring what `TakeOutOrderFactory` took;
  *  - an accepted online request is left ACCEPTED (it is the history of what the customer asked for).
  *
@@ -33,7 +29,6 @@ final class CancelOrder
 {
     public function __construct(
         private EntityManager $em,
-        private EcrJobsRepository $ecrJobs,
         private ListData $listData,
     ) {
     }
@@ -57,16 +52,6 @@ final class CancelOrder
 
             $order->cancel($now);
 
-            $fiscalAlreadyIssued = false;
-            $job = $this->ecrJobs->findByOrder($order);
-            if ($job !== null) {
-                if ($job->getStatus() === 'sent') {
-                    $fiscalAlreadyIssued = true;
-                } else {
-                    $job->setStatus('cancelled');
-                }
-            }
-
             foreach ($order->getOrderEntries() as $entry) {
                 $menuItem = $entry->getMenuItem();
                 if ($menuItem !== null && $menuItem->getTrackAvailableQuantity()) {
@@ -76,7 +61,7 @@ final class CancelOrder
 
             $this->em->flush();
 
-            return ['fiscalAlreadyIssued' => $fiscalAlreadyIssued];
+            return [];
         });
 
         if (isset($outcome['refusal'])) {
@@ -85,8 +70,6 @@ final class CancelOrder
             return JsonResponse::error($response, $status, $code, $message);
         }
 
-        return JsonResponse::ok($response, array_merge($this->listData->payload($now), [
-            'fiscalAlreadyIssued' => $outcome['fiscalAlreadyIssued'],
-        ]));
+        return JsonResponse::ok($response, $this->listData->payload($now));
     }
 }

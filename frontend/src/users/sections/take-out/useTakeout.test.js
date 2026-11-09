@@ -45,7 +45,7 @@ describe('useTakeout: reads', () => {
     api.get.mockReturnValueOnce(slow.promise)
     const polled = take.reload()
     // a write answers while the poll is still out
-    api.post.mockResolvedValue({ ...without(payloadFixture(), 12), fiscalAlreadyIssued: false })
+    api.post.mockResolvedValue(without(payloadFixture(), 12))
     await take.cancel(12)
     expect(take.orders.value.map((o) => o.id)).toEqual([13, 14])
     slow.resolve(payloadFixture()) // the stale list, with order 12 still in it
@@ -89,26 +89,12 @@ describe('useTakeout: mark as paid', () => {
 describe('useTakeout: cancel', () => {
   it('POSTs /take-out/api/orders/{id}/cancel and applies the refreshed payload', async () => {
     const take = useTakeout(payloadFixture())
-    api.post.mockResolvedValue({ ...without(payloadFixture(), 12), fiscalAlreadyIssued: false })
+    api.post.mockResolvedValue(without(payloadFixture(), 12))
     const out = await take.cancel(12)
     expect(api.post).toHaveBeenCalledWith('/take-out/api/orders/12/cancel', {})
-    expect(out).toEqual({ ok: true, fiscalAlreadyIssued: false })
+    expect(out).toEqual({ ok: true })
     expect(take.orders.value.map((o) => o.id)).toEqual([13, 14])
     expect(take.toast.value).toEqual({ text: 'Το #7 ακυρώθηκε', tone: 'ok' })
-  })
-
-  it('warns, longer and as a warning, when the fiscal receipt was already issued; the payload still applies', async () => {
-    const take = useTakeout(payloadFixture())
-    api.post.mockResolvedValue({ ...without(payloadFixture(), 12), fiscalAlreadyIssued: true })
-    const out = await take.cancel(12)
-    expect(out.fiscalAlreadyIssued).toBe(true)
-    expect(take.orders.value.map((o) => o.id)).toEqual([13, 14])
-    expect(take.toast.value.tone).toBe('warn')
-    expect(take.toast.value.text).toMatch(/φορολογικό παραστατικό/)
-    await vi.advanceTimersByTimeAsync(6000)
-    expect(take.toast.value).not.toBeNull() // still up after the 5 s of an ordinary toast
-    await vi.advanceTimersByTimeAsync(7000)
-    expect(take.toast.value).toBeNull()
   })
 
   it('on a 409 (already paid or cancelled elsewhere) toasts the server sentence and re-reads', async () => {
@@ -128,7 +114,7 @@ describe('useTakeout: cancel', () => {
     api.post.mockReturnValue(d.promise)
     const pending = take.cancel(12)
     expect(take.busy.value).toBe(true)
-    d.resolve({ ...without(payloadFixture(), 12), fiscalAlreadyIssued: false })
+    d.resolve(without(payloadFixture(), 12))
     await pending
     expect(take.busy.value).toBe(false)
   })

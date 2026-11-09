@@ -117,10 +117,10 @@ describe('TakeoutApp: phone', () => {
     expect(tid(w, 'toast').classes()).toContain('to-toast--error')
   })
 
-  it('⋯ then cancel (two taps) POSTs the cancel and applies the payload; a fiscal warning toasts as a warning', async () => {
+  it('⋯ then cancel (two taps) POSTs the cancel and applies the payload', async () => {
     const w = open()
     await cards(w)[0].find('[data-testid="order-more"]').trigger('click')
-    api.post.mockResolvedValue({ ...without(payloadFixture(), 12), fiscalAlreadyIssued: true })
+    api.post.mockResolvedValue(without(payloadFixture(), 12))
     await tid(w, 'act-cancel').trigger('click')
     expect(api.post).not.toHaveBeenCalled()
     await tid(w, 'act-cancel').trigger('click')
@@ -128,7 +128,7 @@ describe('TakeoutApp: phone', () => {
     expect(api.post).toHaveBeenCalledWith('/take-out/api/orders/12/cancel', {})
     expect(cards(w)).toHaveLength(2)
     expect(tid(w, 'sheet').exists()).toBe(false)
-    expect(tid(w, 'toast').classes()).toContain('to-toast--warn')
+    expect(tid(w, 'toast').classes()).not.toContain('to-toast--warn')
   })
 
   it('⋯ then edit opens the editor for that order; back returns to the list', async () => {

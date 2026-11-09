@@ -136,13 +136,6 @@ class MutationType extends ObjectType
 
                         $context->get(\Domain\Repositories\OrdersRepository::class)->persist($order);
 
-                        $ecrJob = new \Domain\Entities\EcrJob();
-                        $ecrJob->setOrder($order);
-                        $ecrJob->setStatus('pending');
-                        $ecrJob->setAttempts(0);
-                        $ecrJob->setCreatedAt(new \DateTimeImmutable());
-                        $context->get(\Domain\Repositories\EcrJobsRepository::class)->persist($ecrJob);
-
                         return $order;
                     },
                 ],

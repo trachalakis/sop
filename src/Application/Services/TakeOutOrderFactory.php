@@ -5,13 +5,11 @@ declare(strict_types=1);
 namespace Application\Services;
 
 use DateTimeImmutable;
-use Domain\Entities\EcrJob;
 use Domain\Entities\Order;
 use Domain\Entities\OrderEntry;
 use Domain\Entities\OrderEntryExtra;
 use Domain\Entities\OrderEntryGroup;
 use Domain\Entities\User;
-use Domain\Repositories\EcrJobsRepository;
 use Domain\Repositories\MenuItemsRepository;
 use Domain\Repositories\OrdersRepository;
 use Ramsey\Uuid\Uuid;
@@ -19,7 +17,6 @@ use Ramsey\Uuid\Uuid;
 final class TakeOutOrderFactory
 {
     public function __construct(
-        private EcrJobsRepository $ecrJobsRepository,
         private MenuItemsRepository $menuItemsRepository,
         private OrdersRepository $ordersRepository
     ) {}
@@ -103,13 +100,6 @@ final class TakeOutOrderFactory
         $order->setOrderEntryGroups([$orderEntryGroup]);
 
         $this->ordersRepository->persist($order);
-
-        $ecrJob = new EcrJob();
-        $ecrJob->setOrder($order);
-        $ecrJob->setStatus('pending');
-        $ecrJob->setAttempts(0);
-        $ecrJob->setCreatedAt(new DateTimeImmutable());
-        $this->ecrJobsRepository->persist($ecrJob);
 
         return $order;
     }

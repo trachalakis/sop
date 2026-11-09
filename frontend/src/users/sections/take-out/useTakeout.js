@@ -128,9 +128,7 @@ export function useTakeout(props) {
   }
 
   /**
-   * Cancel the whole order. The answer is the refreshed payload plus `fiscalAlreadyIssued`; the payload is applied
-   * either way, and when a fiscal receipt already went out the toast is a warning that says so (the cancel itself
-   * went through, and the credit note is the accountant's).
+   * Cancel the whole order. The answer is the refreshed payload, which is applied; the toast names the order.
    */
   async function cancel(id) {
     const order = orders.value.find((o) => o.id === id)
@@ -139,9 +137,8 @@ export function useTakeout(props) {
       const answer = await api.post(`${BASE}/orders/${id}/cancel`, {})
       apply(answer)
       const number = numberOf(order)
-      if (answer.fiscalAlreadyIssued) showToast(t('takeout.toast.fiscalIssued', { number }), 'warn', 12000)
-      else showToast(t('takeout.toast.cancelled', { number }))
-      return { ok: true, fiscalAlreadyIssued: Boolean(answer.fiscalAlreadyIssued) }
+      showToast(t('takeout.toast.cancelled', { number }))
+      return { ok: true }
     } catch (error) {
       await fail(error)
       return { ok: false, error }

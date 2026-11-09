@@ -5,12 +5,10 @@ declare(strict_types=1);
 namespace Tests\Functional;
 
 use Application\Actions\TakeOutApp\CancelOrder;
-use Domain\Entities\EcrJob;
 use Domain\Entities\MenuItem;
 use Domain\Entities\Order;
 use Domain\Entities\TakeOutRequest;
 use Domain\Enums\TakeOutRequestStatus;
-use Domain\Repositories\EcrJobsRepository;
 use Domain\Repositories\OrdersRepository;
 use Application\Services\TakeOutOrderFactory;
 use DateTimeImmutable;
@@ -21,9 +19,8 @@ use Tests\Support\DatabaseTestCase;
 /**
  * Task 2 of the Take-away redesign: `POST /take-out/api/orders/{id}/cancel`.
  *
- * A cancel is one transaction: the order leaves the open list (status CANCELLED + cancelled_at), the pending fiscal
- * job is voided (a `sent` one is left alone and flagged), the stock the order took is put back, and an accepted
- * online request stays ACCEPTED.
+ * A cancel is one transaction: the order leaves the open list (status CANCELLED + cancelled_at), the stock the order
+ * took is put back, and an accepted online request stays ACCEPTED.
  */
 final class CancelTakeOutOrderTest extends DatabaseTestCase
 {
@@ -67,29 +64,19 @@ final class CancelTakeOutOrderTest extends DatabaseTestCase
         return json_decode((string) $response->getBody(), true);
     }
 
-    private function ecrJob(Order $order): EcrJob
-    {
-        $job = $this->container->get(EcrJobsRepository::class)->findByOrder($order);
-        $this->assertNotNull($job);
-
-        return $job;
-    }
-
-    public function test_cancelling_an_open_order_voids_the_pending_fiscal_job_and_restores_stock(): void
+    public function test_cancelling_an_open_order_cancels_it_and_restores_stock(): void
     {
         $item = $this->item(true, 10);
         $order = $this->order($item, 3);
         $id = $order->getId();
         $itemId = $item->getId();
         $this->assertSame(7, $item->getAvailableQuantity(), 'the factory took the stock');
-        $this->assertSame('pending', $this->ecrJob($order)->getStatus());
 
         $response = $this->cancel($id);
         $body = $this->body($response);
 
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertFalse($body['fiscalAlreadyIssued']);
-        $this->assertSame(['serverNow', 'dayLabel', 'summary', 'orders', 'requests', 'fiscalAlreadyIssued'], array_keys($body));
+        $this->assertSame(['serverNow', 'dayLabel', 'summary', 'orders', 'requests'], array_keys($body));
         $this->assertNotContains($id, array_column($body['orders'], 'id'), 'the refreshed payload no longer lists it');
 
         $this->em->clear();
@@ -97,8 +84,6 @@ final class CancelTakeOutOrderTest extends DatabaseTestCase
         $this->assertSame('CANCELLED', $order->getStatus());
         $this->assertNotNull($order->getCancelledAt());
         $this->assertNotContains($id, array_map(fn (Order $o) => $o->getId(), $this->container->get(OrdersRepository::class)->findActiveTakeOutOrders()));
-        $this->assertSame('cancelled', $this->ecrJob($order)->getStatus());
-        $this->assertNotContains($this->ecrJob($order)->getId(), array_map(fn (EcrJob $j) => $j->getId(), $this->container->get(EcrJobsRepository::class)->findPending()));
         $this->assertSame(10, $this->em->find(MenuItem::class, $itemId)->getAvailableQuantity());
     }
 
@@ -114,47 +99,17 @@ final class CancelTakeOutOrderTest extends DatabaseTestCase
         $this->assertNull($this->em->find(MenuItem::class, $itemId)->getAvailableQuantity());
     }
 
-    public function test_a_fiscal_job_already_sent_is_left_and_flagged_but_the_cancel_still_happens(): void
+    public function test_an_order_cancels_and_restores_stock(): void
     {
-        $order = $this->order($this->item());
-        $id = $order->getId();
-        $job = $this->ecrJob($order);
-        $job->setStatus('sent');
-        $this->em->flush();
-
-        $response = $this->cancel($id);
-
-        $this->assertSame(200, $response->getStatusCode());
-        $this->assertTrue($this->body($response)['fiscalAlreadyIssued']);
-
-        $this->em->clear();
-        $this->assertSame('CANCELLED', $this->em->find(Order::class, $id)->getStatus());
-        $this->assertSame('sent', $this->ecrJob($this->em->find(Order::class, $id))->getStatus());
-    }
-
-    public function test_a_failed_fiscal_job_is_voided_too(): void
-    {
-        $order = $this->order($this->item());
-        $this->ecrJob($order)->setStatus('failed');
-        $this->em->flush();
-
-        $this->assertFalse($this->body($this->cancel($order->getId()))['fiscalAlreadyIssued']);
-
-        $this->em->clear();
-        $this->assertSame('cancelled', $this->ecrJob($this->em->find(Order::class, $order->getId()))->getStatus());
-    }
-
-    public function test_an_order_with_no_fiscal_job_still_cancels(): void
-    {
-        $order = $this->order($this->item());
-        $job = $this->ecrJob($order);
-        $this->em->remove($job);
-        $this->em->flush();
+        $item = $this->item(true, 10);
+        $order = $this->order($item, 4);
+        $itemId = $item->getId();
 
         $response = $this->cancel($order->getId());
 
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertFalse($this->body($response)['fiscalAlreadyIssued']);
+        $this->em->clear();
+        $this->assertSame(10, $this->em->find(MenuItem::class, $itemId)->getAvailableQuantity());
     }
 
     public function test_an_accepted_online_request_stays_accepted(): void

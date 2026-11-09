@@ -169,8 +169,6 @@ use Application\Actions\UsersApp\UpdatePin as UsersAppUpdatePin;
 use Application\Actions\UsersApp\Api\HomeData as ApiHomeData;
 use Application\Actions\UsersApp\Api\ListHours as ApiListHours;
 use Application\Actions\UsersApp\Api\ToggleShift as ApiToggleShift;
-use Application\Actions\Api\EcrJobs;
-use Application\Actions\Api\AckEcrJob;
 use Application\Actions\Api\ApiGraphQl;
 use Domain\Repositories\UserPermissionsRepository;
 use Middleware\Authentication;
@@ -444,11 +442,6 @@ return function (App $app, $container) {
         $group->post('/submit', CustomerSiteSubmitRequest::class);
         $group->get('/status/{token}', CustomerSiteStatus::class);
         $group->get('/status/{token}/poll', CustomerSiteStatusPoll::class);
-    });
-
-    $app->group('/api', function (RouteCollectorProxy $group) {
-        $group->get('/ecr/jobs', EcrJobs::class);
-        $group->post('/ecr/jobs/{id}/ack', AckEcrJob::class);
     });
 
     // Unauthenticated: login only. The schema is shared; other operations

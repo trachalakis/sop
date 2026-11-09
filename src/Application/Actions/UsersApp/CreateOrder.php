@@ -9,8 +9,6 @@ use Domain\Entities\Order;
 use Domain\Entities\OrderEntry;
 use Domain\Entities\OrderEntryExtra;
 use Domain\Entities\OrderEntryGroup;
-use Domain\Entities\EcrJob;
-use Domain\Repositories\EcrJobsRepository;
 use Domain\Repositories\MenuItemsRepository;
 use Domain\Repositories\OrdersRepository;
 use Domain\Repositories\UsersRepository;
@@ -23,7 +21,6 @@ final class CreateOrder
 {
     public function __construct(
         private Twig $twig,
-        private EcrJobsRepository $ecrJobsRepository,
         private MenuItemsRepository $menuItemsRepository,
         private OrdersRepository $ordersRepository,
         private UsersRepository $usersRepository
