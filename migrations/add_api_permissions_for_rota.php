@@ -6,7 +6,7 @@ declare(strict_types=1);
 /*
  * Rota (B12) page, permissions: grants `/admin/rota` and `admin/api/rota` to the roles
  * allowed on a legacy `/admin/rota` row, if one exists (spec
- * docs/superpowers/specs/2026-11-03-rota-design.md).
+ * docs/superpowers/specs/2026-11-09-rota-design.md).
  *
  * The screen is brand new, so on a real install there is NO such row and nobody to copy roles from: both paths then
  * get a row each with NO roles. Access is unchanged -- an empty list admits only `webmaster`, exactly as a missing row
