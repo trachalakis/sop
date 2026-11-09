@@ -16,6 +16,7 @@
     staff: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>',
     attendance: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg>',
     timesheets: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>',
+    rota: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 9h18M9 9v12M15 9v12M3 15h18"></path></svg>',
     printers: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5"></path><rect x="3" y="8" width="18" height="9" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg>',
     reports: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"></path></svg>',
     languages: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"></path></svg>',
@@ -48,6 +49,7 @@
         {{ nav.link(activeNavLink, 'staff', '/admin/staff', 'Προσωπικό'|_, false, icons.staff) }}
         {{ nav.link(activeNavLink, 'attendance', '/admin/attendance', 'Ποιος δουλεύει'|_, false, icons.attendance, attendanceBadge is defined ? attendanceBadge : null) }}
         {{ nav.link(activeNavLink, 'timesheets', '/admin/timesheets', 'Ώρες εργασίας'|_, false, icons.timesheets) }}
+        {{ nav.link(activeNavLink, 'rota', '/admin/rota', 'Πρόγραμμα'|_, false, icons.rota) }}
         {{ nav.link(activeNavLink, 'printers', '/admin/printers', 'Εκτυπωτές'|_, false, icons.printers) }}
         {{ nav.link(activeNavLink, 'printJobs', '/admin/print-jobs', 'Ουρά εκτύπωσης'|_, true, null, printQueueBadge is defined ? printQueueBadge : null) }}
         {{ nav.link(activeNavLink, 'reports', '/admin/reports', 'Αναφορές'|_, false, icons.reports) }}

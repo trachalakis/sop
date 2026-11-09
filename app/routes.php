@@ -36,6 +36,7 @@ use Application\Actions\Admin\Api\Printers\UpdatePrinter as ApiUpdatePrinter;
 use Application\Actions\Admin\Api\Reports\ExportReport as ApiExportReport;
 use Application\Actions\Admin\Api\Reports\ListReport as ApiListReport;
 use Application\Actions\Admin\Api\Attendance\ListAttendance as ApiListAttendance;
+use Application\Actions\Admin\Api\Rota\ListData as ApiListRota;
 use Application\Actions\Admin\Api\Timesheets\AddEntry as ApiAddTimesheetEntry;
 use Application\Actions\Admin\Api\Timesheets\DeleteEntry as ApiDeleteTimesheetEntry;
 use Application\Actions\Admin\Api\Timesheets\EditEntry as ApiEditTimesheetEntry;
@@ -106,6 +107,7 @@ use Application\Actions\Admin\PrinterRequests;
 use Application\Actions\Admin\PrinterRequestsData;
 use Application\Actions\Admin\PrintQueue;
 use Application\Actions\Admin\Attendance;
+use Application\Actions\Admin\Rota;
 use Application\Actions\Admin\Reports;
 use Application\Actions\Admin\PrintRecipe;
 use Application\Actions\Admin\Recipes;
@@ -262,6 +264,10 @@ return function (App $app, $container) {
         // stored path `admin/api/attendance` (an unanchored regex).
         $group->get('/api/attendance', ApiListAttendance::class);
 
+        // JSON API — Rota (the page at /admin/rota). Matched by the stored path `admin/api/rota` (an unanchored
+        // regex), so the write routes that join this block need no permission row of their own.
+        $group->get('/api/rota', ApiListRota::class);
+
         // JSON API — Printers. The write paths are matched by the same stored permission path as the read one
         // (`admin/api/printers` is an unanchored regex), so they need no permission row of their own.
         $group->get('/api/printers', ApiListPrinters::class);
@@ -341,6 +347,8 @@ return function (App $app, $container) {
         $group->get('/timesheets', Timesheets::class);
         // The Who's working screen (read-only, brand new: no legacy page behind it, so nothing redirects here).
         $group->get('/attendance', Attendance::class);
+        // The planned-shift rota (back-office, brand new).
+        $group->get('/rota', Rota::class);
 
         $group->get('/supplies', Supplies::class);
 
