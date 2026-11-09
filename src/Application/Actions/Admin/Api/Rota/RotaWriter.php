@@ -75,7 +75,7 @@ final class RotaWriter
     public function update(mixed $id, array $body): array
     {
         $shift = $this->find($id);
-        [$date, $user, $role, $start, $end] = $this->parse($body);
+        [$date, $user, $role, $start, $end] = $this->parse($body, $shift);
 
         return $this->write(function () use ($shift, $date, $user, $role, $start, $end): string {
             $shift->setUser($user);
@@ -121,19 +121,36 @@ final class RotaWriter
                 throw new HoursRefusal(409, 'conflict', 'Η ημέρα έχει ήδη βάρδιες', ['date' => $key]);
             }
             foreach ($this->shifts->forDate($source) as $shift) {
-                // Wall-clock arithmetic in Athens, so a shift keeps its time of day (and its midnight crossing)
-                // across a daylight-saving change.
-                $this->em->persist(new RotaShift(
-                    $target,
-                    $shift->getUser(),
-                    $shift->getRole(),
-                    HoursSupport::athens($shift->getStartAt())->modify('+7 days'),
-                    HoursSupport::athens($shift->getEndAt())->modify('+7 days')
-                ));
+                $copy = self::redated($shift, $target);
+                if ($copy === null) {
+                    continue;               // defensive: never persist a shift outside the length bounds
+                }
+                $this->em->persist($copy);
             }
 
             return $key;
         });
+    }
+
+    /**
+     * The shift re-dated onto `$target`: its START keeps the same Athens wall-clock time of day (and the same day offset
+     * from its rota date, so a 00:30-next-day start stays after midnight), and its END is the new start plus the source's
+     * EXACT length. So a daylight-saving change between the two weeks can neither move the time of day nor change the
+     * duration (an elapsed-time +7 days would, by +-60 minutes). Null when the length is outside the bounds.
+     */
+    private static function redated(RotaShift $source, DateTimeImmutable $target): ?RotaShift
+    {
+        $start = HoursSupport::athens($source->getStartAt());
+        $seconds = $source->getEndAt()->getTimestamp() - $source->getStartAt()->getTimestamp();
+        $minutes = intdiv($seconds, 60);
+        if ($minutes < self::MIN_MINUTES || $minutes > self::MAX_MINUTES) {
+            return null;
+        }
+        $offset = max(0, intdiv(strtotime($start->format('Y-m-d') . ' UTC') - strtotime($source->getDate()->format('Y-m-d') . ' UTC'), 86400));
+        $newStart = $target->modify('+' . $offset . ' days')->setTime((int) $start->format('G'), (int) $start->format('i'), 0);
+        $newEnd = $newStart->setTimestamp($newStart->getTimestamp() + $seconds);
+
+        return new RotaShift($target, $source->getUser(), $source->getRole(), $newStart, $newEnd);
     }
 
     /**
@@ -178,16 +195,22 @@ final class RotaWriter
     /**
      * Validates the whole body and composes the entities' inputs. Every bad field is reported, not just the first.
      *
+     * `$existing` is the shift under edit: the editor works within the day it is viewing, so its `date` may not change.
+     *
      * @param array<mixed> $body
      * @return array{0: DateTimeImmutable, 1: ?User, 2: Role, 3: DateTimeImmutable, 4: DateTimeImmutable}
      */
-    private function parse(array $body): array
+    private function parse(array $body, ?RotaShift $existing = null): array
     {
         $fields = [];
 
         $date = self::day($body['date'] ?? null);
         if ($date === null) {
             $fields['date'] = 'Απαιτείται ημερομηνία ΕΕΕΕ-ΜΜ-ΗΗ';
+        } elseif ($existing !== null && $existing->getDate()->format('Y-m-d') !== $date->format('Y-m-d')) {
+            // Moving a shift to another day is a drag action, not an edit: answering the NEW day's payload would leave
+            // the client, still on the old day, looking at a shift that silently vanished.
+            $fields['date'] = 'Η βάρδια δεν μπορεί να αλλάξει ημέρα από τη φόρμα επεξεργασίας';
         }
 
         $role = null;
@@ -221,6 +244,11 @@ final class RotaWriter
         }
         if ($end === null) {
             $fields['endAt'] = 'Απαιτείται ώρα λήξης ΕΕΕΕ-ΜΜ-ΗΗΤΩΩ:ΛΛ';
+        }
+        // The start must belong to the rota day: its own midnight up to the end of the NEXT day (a 00:30 start after
+        // midnight is minute 1470 of the day and stays valid). Anything else would blow that day's grid window out.
+        if ($start !== null && $date !== null && ($start < $date || $start >= $date->modify('+2 days'))) {
+            $fields['startAt'] = 'Η ώρα έναρξης δεν ανήκει σε αυτή τη μέρα';
         }
         if ($start !== null && $end !== null) {
             if ($end->getTimestamp() <= $start->getTimestamp()) {

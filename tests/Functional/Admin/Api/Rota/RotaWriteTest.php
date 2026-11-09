@@ -273,6 +273,37 @@ final class RotaWriteTest extends DatabaseTestCase
         $this->assertSame('bad_request', $answer['error']['code']);
     }
 
+    public function test_the_start_must_belong_to_the_rota_day(): void
+    {
+        foreach (['2031-12-25T18:00:00' => '2031-12-25T23:00:00', '2031-05-05T18:00:00' => '2031-05-05T23:00:00', '2031-05-08T00:00:00' => '2031-05-08T05:00:00'] as $start => $end) {
+            [$status, $answer] = $this->create(['startAt' => $start, 'endAt' => $end]);
+            $this->assertSame(422, $status, $start);
+            $this->assertSame('Η ώρα έναρξης δεν ανήκει σε αυτή τη μέρα', $answer['error']['fields']['startAt']);
+        }
+        $this->assertSame(0, $this->rowsOn(self::DAY));
+
+        [$status] = $this->create(['startAt' => self::DAY . 'T18:00:00', 'endAt' => self::DAY . 'T23:00:00']);
+        $this->assertSame(200, $status, 'a normal start');
+        [$status, $answer] = $this->create(['startAt' => '2031-05-07T00:30:00', 'endAt' => '2031-05-07T04:30:00']);
+        $this->assertSame(200, $status, 'a post-midnight start on date+1');
+        $this->assertSame(2, $this->rowsOn(self::DAY));
+        $this->assertCount(2, $answer['shifts']);
+    }
+
+    public function test_update_applies_the_same_start_bound(): void
+    {
+        $shift = $this->seed(null, self::DAY, self::DAY . ' 18:00:00', self::DAY . ' 23:00:00');
+
+        [$status, $answer] = $this->send(UpdateShift::class, 'PUT', ['id' => (string) $shift->getId()], $this->body([
+            'startAt' => '2031-12-25T18:00:00',
+            'endAt' => '2031-12-25T23:00:00',
+        ]));
+
+        $this->assertSame(422, $status);
+        $this->assertArrayHasKey('startAt', $answer['error']['fields']);
+        $this->assertSame(self::DAY . ' 18:00:00', $this->stored($shift->getId())['start_at']);
+    }
+
     // ---------------------------------------------------------------- update
 
     public function test_update_moves_a_shifts_role_user_and_time(): void
@@ -338,6 +369,22 @@ final class RotaWriteTest extends DatabaseTestCase
         $this->assertSame(self::DAY . ' 23:00:00', $this->stored($shift->getId())['end_at']);
     }
 
+    public function test_update_cannot_move_a_shift_to_another_day(): void
+    {
+        $shift = $this->seed(null, self::DAY, self::DAY . ' 18:00:00', self::DAY . ' 23:00:00');
+
+        [$status, $answer] = $this->send(UpdateShift::class, 'PUT', ['id' => (string) $shift->getId()], $this->body([
+            'date' => '2031-05-07',
+            'startAt' => '2031-05-07T18:00:00',
+            'endAt' => '2031-05-07T23:00:00',
+        ]));
+
+        $this->assertSame(422, $status);
+        $this->assertArrayHasKey('date', $answer['error']['fields']);
+        $this->assertSame(self::DAY, $this->stored($shift->getId())['date']);
+        $this->assertSame(self::DAY . ' 18:00:00', $this->stored($shift->getId())['start_at']);
+    }
+
     public function test_update_of_an_unknown_id_is_a_404(): void
     {
         [$status, $answer] = $this->send(UpdateShift::class, 'PUT', ['id' => '2147483000'], $this->body());
@@ -394,6 +441,37 @@ final class RotaWriteTest extends DatabaseTestCase
         $this->assertSame($user->getId(), (int) $rows[0]['user_id']);
         $this->assertNull($rows[1]['user_id']);
         $this->assertSame(300 + 270, $answer['totals']['scheduledMinutes']);
+    }
+
+    /** The 2031 DST changes: Athens springs forward on Sun 2031-03-30 and falls back on Sun 2031-10-26 (last Sundays). */
+    public function test_a_copied_shift_keeps_its_exact_duration_across_a_daylight_saving_change(): void
+    {
+        // Fall back: source Sunday 2031-10-19, target Sunday 2031-10-26 (the 25 h night). 14 h and 18:30->01:00 shifts.
+        $long = $this->seed(null, '2031-10-19', '2031-10-19 10:00:00', '2031-10-20 00:00:00');
+        $cross = $this->seed(null, '2031-10-19', '2031-10-19 18:30:00', '2031-10-20 01:00:00');
+        $this->assertSame(840, $long->getMinutes());
+
+        [$status, $answer] = $this->send(CopyWeek::class, 'POST', [], ['date' => '2031-10-26']);
+
+        $this->assertSame(200, $status);
+        $this->assertCount(2, $answer['shifts']);
+        $minutes = array_map(fn(int $id): int => $this->em->getRepository(RotaShift::class)->find($id)->getMinutes(), $this->shiftIds($answer));
+        sort($minutes);
+        $this->assertSame([390, 840], $minutes, 'the lengths are exactly the sources\'');
+        foreach ($this->shiftIds($answer) as $id) {
+            $row = $this->stored($id);
+            $this->assertContains(substr($row['start_at'], 11), ['10:00:00', '18:30:00'], 'wall-clock start time of day kept');
+            $this->assertSame('2031-10-26', substr($row['start_at'], 0, 10));
+        }
+
+        // Spring forward: source 2031-03-23, target 2031-03-30. A shift 22:00 -> 04:00 next day is 6 h on the source
+        // side; its copy must stay 6 h exactly (re-dating both ends by wall clock would make it 5 h).
+        $this->seed(null, '2031-03-23', '2031-03-23 22:00:00', '2031-03-24 04:00:00');
+        [$status, $answer] = $this->send(CopyWeek::class, 'POST', [], ['date' => '2031-03-30']);
+        $this->assertSame(200, $status);
+        $copy = $this->em->getRepository(RotaShift::class)->find($answer['shifts'][0]['id']);
+        $this->assertSame(360, $copy->getMinutes());
+        $this->assertSame('2031-03-30 22:00:00', $this->stored($copy->getId())['start_at']);
     }
 
     public function test_copy_week_onto_a_non_empty_day_is_a_409_and_writes_nothing(): void
