@@ -21,13 +21,10 @@ describe('MenuTabs', () => {
     expect(w.emitted('update:modelValue')[0]).toEqual([11])
     await w.find('[data-test="menu-settings"]').trigger('click')
     expect(w.emitted('settings')).toHaveLength(1)
-    await w.find('[data-test="menu-create"]').trigger('click')
-    expect(w.emitted('create')).toHaveLength(1)
   })
 
   it('hides the settings button without a selected menu', () => {
     const w = mount(MenuTabs, { props: { menus: [], modelValue: null, busy: false } })
     expect(w.find('[data-test="menu-settings"]').exists()).toBe(false)
-    expect(w.find('[data-test="menu-create"]').exists()).toBe(true)
   })
 })

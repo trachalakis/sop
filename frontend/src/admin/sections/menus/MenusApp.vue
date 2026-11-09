@@ -77,8 +77,11 @@ function onMenuSubmit(input) {
 
 <template>
   <BoHeader :title="t('menus.title')" :summary="summary">
+    <template #actions>
+      <button type="button" class="bo-btn bo-btn--primary" data-test="menu-create" @click="menuDialog = { mode: 'create' }"><BoIcon name="plus" :size="16" />{{ t('menus.newMenu') }}</button>
+    </template>
     <template #below>
-      <MenuTabs :menus="menus" :model-value="menuId" :busy="busy" @update:model-value="selectMenu" @settings="menuDialog = { mode: 'edit' }" @create="menuDialog = { mode: 'create' }" />
+      <MenuTabs :menus="menus" :model-value="menuId" :busy="busy" @update:model-value="selectMenu" @settings="menuDialog = { mode: 'edit' }" />
     </template>
   </BoHeader>
 
