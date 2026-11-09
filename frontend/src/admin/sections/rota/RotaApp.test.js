@@ -30,6 +30,9 @@ describe('RotaApp', () => {
     const rows = w.findAll('.bo-rota-row')
     expect(rows[2].find('.bo-rota-row__sub').text()).toBe('Κανείς')
     expect(rows[0].find('.bo-rota-row__sub').text()).toBe('1 βάρδια')
+    // No per-hour "uncovered" bars: a role with shifts shows its blocks and nothing red.
+    expect(w.find('.bo-rota-gap').exists()).toBe(false)
+    expect(w.text()).not.toContain('Χωρίς κάλυψη')
   })
 
   it('draws an assigned block with initials, name and duration, and an open one as the dashed to-fill style', () => {

@@ -76,7 +76,9 @@ const costLine = computed(() => {
 
 const warningText = (key) => t(`rota.warnings.${key}`, { name: person.value ? person.value.name : '', role: roleLabel.value })
 const over14 = computed(() => props.editor.warnings.includes('over_14h'))
-const cannotSave = computed(() => props.saving || over14.value || inBad.value || outBad.value)
+const under1 = computed(() => props.editor.warnings.includes('under_1h'))
+// Both length limits are the server's hard refusals, so Save is off for either (the other warnings never block).
+const cannotSave = computed(() => props.saving || over14.value || under1.value || inBad.value || outBad.value)
 
 const confirming = ref(false)
 watch(() => props.draft.id, () => { confirming.value = false })

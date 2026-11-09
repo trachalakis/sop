@@ -63,23 +63,6 @@ onBeforeUnmount(() => { window.removeEventListener('resize', measure); stopDrag(
 const LANE = 44
 const PAD = 6
 
-/** The stretches of the visible window nobody in this role covers. */
-function gapsOf(spans) {
-  const sorted = spans.map((s) => [Math.max(s.in, props.view.startMinute), Math.min(s.out, props.view.endMinute)])
-    .filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0])
-  const out = []
-  let cursor = props.view.startMinute
-  for (const [a, b] of sorted) {
-    if (a > cursor) out.push([cursor, a])
-    cursor = Math.max(cursor, b)
-  }
-  if (cursor < props.view.endMinute) out.push([cursor, props.view.endMinute])
-  return out.map(([a, b]) => ({
-    left: ((a - props.view.startMinute) / length.value) * 100,
-    width: ((b - a) / length.value) * 100,
-  }))
-}
-
 /** A shift as the drag is showing it. */
 const dragged = (shift) => (sizing.value && sizing.value.moved && sizing.value.id === shift.id ? { ...shift, out: sizing.value.end } : shift)
 
@@ -97,7 +80,6 @@ const rows = computed(() => props.roles.map((role) => {
     count: real,
     covered: real > 0,
     height: Math.max(56, laneCount * LANE + PAD * 2),
-    gaps: anyShift.value ? gapsOf(mine) : [],
   }
 }))
 
@@ -185,7 +167,7 @@ function onCancel() {
     <div v-for="(row, i) in rows" :key="row.role.id" class="bo-rota-row" data-test="row">
       <div class="bo-rota-row__label">
         <span class="bo-rota-row__name" :class="{ 'is-uncovered': anyShift && !row.covered }">{{ row.role.label }}</span>
-        <span class="bo-rota-row__sub" :class="{ 'is-gap': anyShift && !row.covered }">{{ row.covered ? plural('rota.shiftsCount', row.count) : t('rota.nobodyOn') }}</span>
+        <span class="bo-rota-row__sub" :class="{ 'is-uncovered': anyShift && !row.covered }">{{ row.covered ? plural('rota.shiftsCount', row.count) : t('rota.nobodyOn') }}</span>
       </div>
       <div
         :ref="(el) => { trackEls[i] = el }"
@@ -194,7 +176,6 @@ function onCancel() {
         data-test="track"
         @click="onTrackClick(row.role, $event)"
       >
-        <span v-for="(gap, g) in row.gaps" :key="g" class="bo-rota-gap" :title="t('rota.legend.gap')" :style="{ left: `${gap.left}%`, width: `${gap.width}%` }" />
         <ShiftBlock
           v-for="b in row.blocks"
           :key="b.shift.id"

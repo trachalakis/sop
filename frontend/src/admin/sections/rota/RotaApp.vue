@@ -127,7 +127,6 @@ function pick(event) {
       <div class="bo-rota-legend">
         <span><span class="bo-rota-legend__swatch is-scheduled" />{{ t('rota.legend.scheduled') }}</span>
         <span><span class="bo-rota-legend__swatch is-open" />{{ t('rota.legend.open') }}</span>
-        <span><span class="bo-rota-legend__swatch is-gap" />{{ t('rota.legend.gap') }}</span>
       </div>
     </div>
 

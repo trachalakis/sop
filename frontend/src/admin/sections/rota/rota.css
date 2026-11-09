@@ -14,7 +14,6 @@
 .bo-rota-legend__swatch { display: inline-block; width: 14px; height: 14px; margin-right: 6px; border-radius: 4px; vertical-align: -3px; box-sizing: border-box; }
 .bo-rota-legend__swatch.is-scheduled { background: var(--bo-accent-bg); border: 1.5px solid var(--bo-accent); }
 .bo-rota-legend__swatch.is-open { background: var(--bo-amber-bg); border: 1.5px dashed var(--bo-amber); }
-.bo-rota-legend__swatch.is-gap { background: var(--bo-red-bg); }
 
 /* The grid: a role-name column and a track whose width is the window (blocks are positioned in percent of it). */
 .bo-rota-grid { background: var(--bo-surface); border: 1px solid var(--bo-border); border-radius: var(--bo-radius-card); overflow: hidden; }
@@ -28,9 +27,8 @@
 .bo-rota-row__name { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bo-rota-row__name.is-uncovered { color: var(--bo-red-ink); }
 .bo-rota-row__sub { font-size: 12px; color: var(--bo-ink-3); }
-.bo-rota-row__sub.is-gap { color: var(--bo-red-ink); }
+.bo-rota-row__sub.is-uncovered { color: var(--bo-red-ink); }
 .bo-rota-track { position: relative; min-width: 0; cursor: cell; }
-.bo-rota-gap { position: absolute; top: 0; bottom: 0; background: var(--bo-red-bg); opacity: 0.6; pointer-events: none; }
 
 .bo-rota-block { position: absolute; height: 38px; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 0 14px 0 8px; border-radius: 9px; border: 1.5px solid var(--bo-accent); background: var(--bo-accent-bg); color: var(--bo-accent-dark); font-family: inherit; font-size: 12px; text-align: left; white-space: nowrap; overflow: hidden; cursor: pointer; }
 .bo-rota-block.is-open { border: 1.5px dashed var(--bo-amber); background: var(--bo-amber-bg); color: var(--bo-amber-text); }

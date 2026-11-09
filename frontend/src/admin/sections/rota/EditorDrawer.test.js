@@ -33,8 +33,10 @@ describe('EditorDrawer', () => {
     expect(warnings(w)).toContain('Ελένη Μαρινάκη δεν έχει τον ρόλο «Μπαρ»')
   })
 
-  it('warns of a shift under an hour, and of one over fourteen, which blocks Save', () => {
-    expect(warnings(open({ userId: 7, in: 1020, out: 1050 }))).toContain('Λιγότερο από μία ώρα')
+  it('warns of a shift under an hour or over fourteen, and both block Save', () => {
+    const short = open({ userId: 7, in: 1020, out: 1050 })
+    expect(warnings(short)).toContain('Λιγότερο από μία ώρα')
+    expect(short.find('[data-test="save"]').attributes('disabled')).toBeDefined()
     const w = open({ userId: 7, in: 720, out: 1620 })
     expect(warnings(w)).toContain('Περισσότερες από 14 ώρες')
     expect(w.find('[data-test="save"]').attributes('disabled')).toBeDefined()
