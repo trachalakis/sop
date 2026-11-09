@@ -131,6 +131,19 @@ describe('list maintenance', () => {
     expect(mixed[0].id).toBe(5)
   })
 
+  it('sortItems sinks inactive items to the bottom of their section, whatever their position', () => {
+    const sections = [{ id: 10, position: 1 }, { id: 20, position: 2 }]
+    const items = [
+      item({ id: 1, sectionId: 10, position: 1, isActive: false }),
+      item({ id: 2, sectionId: 10, position: 2, isActive: true }),
+      item({ id: 3, sectionId: 10, position: 3, isActive: true }),
+      item({ id: 4, sectionId: 20, position: 1, isActive: true }),
+      item({ id: 5, sectionId: 20, position: 2, isActive: false }),
+    ]
+    // Section 10: active 2,3 first then inactive 1; section 20: active 4 then inactive 5.
+    expect(sortItems(items, sections).map((x) => x.id)).toEqual([2, 3, 1, 4, 5])
+  })
+
   it('sortMenus and summaryOf', () => {
     const sorted = sortMenus([{ id: 1, name: 'B', isActive: true }, { id: 2, name: 'A', isActive: false }, { id: 3, name: 'A', isActive: true }])
     expect(sorted.map((m) => m.id)).toEqual([3, 1, 2])

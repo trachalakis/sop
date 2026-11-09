@@ -121,7 +121,8 @@ export function catalogueText({ q, catName, menuName, n }) {
 }
 
 function orderKey(x, sectionOrder) {
-  return [sectionOrder.get(x.sectionId) ?? Number.MAX_SAFE_INTEGER, x.position ?? Number.MAX_SAFE_INTEGER, x.id ?? Number.MAX_SAFE_INTEGER]
+  // Inactive items sink to the bottom of their section, whatever their position.
+  return [sectionOrder.get(x.sectionId) ?? Number.MAX_SAFE_INTEGER, x.isActive === false ? 1 : 0, x.position ?? Number.MAX_SAFE_INTEGER, x.id ?? Number.MAX_SAFE_INTEGER]
 }
 
 function keyAfter(a, b) {
@@ -129,7 +130,7 @@ function keyAfter(a, b) {
   return false
 }
 
-/** A copy ordered by section position, item position, id; items of unknown sections come last. */
+/** A copy ordered by section position, then active-before-inactive, then item position, id; unknown sections last. */
 export function sortItems(items, sections) {
   const order = new Map(sections.map((s) => [s.id, s.position]))
   return [...items].sort((a, b) => {
@@ -139,7 +140,7 @@ export function sortItems(items, sections) {
   })
 }
 
-/** Replaces or inserts `saved`, keeping the list ordered by section position, item position, id. */
+/** Replaces or inserts `saved`, keeping the list ordered by section position, active-first, item position, id. */
 export function insertItemInOrder(items, saved, sections) {
   const rest = items.filter((x) => x.id !== saved.id)
   const order = new Map(sections.map((s) => [s.id, s.position]))

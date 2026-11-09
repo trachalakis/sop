@@ -241,7 +241,7 @@ describe('design system css', () => {
       'bo-table--supplies', 'bo-apply-box',
       // Menus
       'bo-cats', 'bo-bulkbar', 'bo-group-card', 'bo-table--items', 'bo-col-active', 'bo-col-cost',
-      'bo-col-options', 'bo-col-stock', 'bo-reorder',
+      'bo-col-options', 'bo-reorder',
       // Tables
       'bo-table--tables', 'bo-target', 'bo-picker',
     ]

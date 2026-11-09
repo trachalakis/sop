@@ -176,7 +176,7 @@ describe('useMenus', () => {
     api.put.mockResolvedValueOnce({ item: item({ id: 1, isActive: false }) })
     await m.setActive(1, false)
     expect(api.put).toHaveBeenCalledWith('/admin/api/items/1', { isActive: false })
-    expect(m.items.value[0].isActive).toBe(false)
+    expect(m.items.value.find((x) => x.id === 1).isActive).toBe(false)
     expect(useToast().message.value).toBe('Κρυφό · Χωριάτικη')
     api.put.mockResolvedValueOnce({ item: item({ id: 1, inStock: false }) })
     await m.setInStock(1, false)
@@ -323,8 +323,9 @@ describe('useMenus', () => {
     await m.setActive(1, false)
     rejectOrder(new ApiError(500, 'error', 'Σφάλμα'))
     await moving
-    expect(m.items.value.map((x) => [x.id, x.position])).toEqual([[1, 1], [2, 2], [3, 3], [4, 1]])
-    expect(m.items.value[0].isActive).toBe(false)
+    // Positions restore to 1,2,3; item 1 is now inactive so it sinks below the active rows.
+    expect(m.items.value.map((x) => [x.id, x.position])).toEqual([[2, 2], [3, 3], [1, 1], [4, 1]])
+    expect(m.items.value.find((x) => x.id === 1).isActive).toBe(false)
     expect(useToast().message.value).toBe('Σφάλμα')
   })
 

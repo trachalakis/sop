@@ -116,22 +116,20 @@ describe('MenusApp', () => {
     expect(w.find('.bo-empty').text()).toBe('Δεν βρέθηκαν προϊόντα για «zzz» στο μενού À la carte.')
   })
 
-  it('toggles the active and stock checkboxes through the API', async () => {
+  it('toggles the active checkbox through the API; stock is not in the list', async () => {
     const w = mountApp()
     api.put.mockResolvedValueOnce({ item: item({ id: 1, isActive: false }) })
     await rows(w)[0].find('[data-test="active"]').setValue(false)
     await flushPromises()
     expect(api.put).toHaveBeenCalledWith('/admin/api/items/1', { isActive: false })
-    expect(rows(w)[0].classes()).toContain('is-inactive')
+    // Going inactive sinks the row below the active rows of its section (Χωριάτικη now follows Ντάκος).
+    expect(w.find('[data-test="row-1"]').classes()).toContain('is-inactive')
+    expect(names(w)).toEqual(['Ντάκος', 'Χωριάτικη', 'Μπριζόλα'])
     expect(w.find('.bo-toast').text()).toBe('Κρυφό · Χωριάτικη')
-    api.put.mockResolvedValueOnce({ item: item({ id: 3, inStock: false, translations: { 2: { name: 'Ντάκος' }, 1: { name: '' } } }) })
-    await rows(w)[1].find('[data-test="stock"]').setValue(false)
-    await flushPromises()
-    expect(api.put).toHaveBeenCalledWith('/admin/api/items/3', { inStock: false })
-    expect(rows(w)[1].classes()).toContain('is-out')
+    expect(w.find('[data-test="stock"]').exists()).toBe(false)
   })
 
-  it('keeps the checkboxes where they were when the save fails', async () => {
+  it('keeps the active checkbox where it was when the save fails', async () => {
     const w = mountApp()
     api.put.mockRejectedValueOnce(new ApiError(500, 'error', 'Σφάλμα'))
     const active = rows(w)[0].find('[data-test="active"]')
@@ -139,12 +137,6 @@ describe('MenusApp', () => {
     await flushPromises()
     expect(active.element.checked).toBe(true)
     expect(w.find('.bo-toast').text()).toBe('Σφάλμα')
-    api.put.mockRejectedValueOnce(new ApiError(500, 'error', 'Σφάλμα'))
-    const stock = rows(w)[1].find('[data-test="stock"]')
-    await stock.setValue(false)
-    await flushPromises()
-    expect(stock.element.checked).toBe(true)
-    expect(rows(w)[1].classes()).not.toContain('is-out')
   })
 
   it('reorders inside a category and restores the order when the server fails', async () => {

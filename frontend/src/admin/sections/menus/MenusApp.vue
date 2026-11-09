@@ -23,7 +23,7 @@ const {
   menus, languages, printers, defaultLanguageId, menu, menuId, loading, busy, q, catId, itemId, showArchived, selectedIds,
   sections, items, sectionNames, currentSection, visible, canReorder, openItem, countBySection, liveCount, totalItems, allVisibleSelected,
   selectMenu, setSearch, selectCat, toggleArchived, toggleSelect, toggleSelectAll, clearSelection,
-  setActive, setInStock, saveItem, deleteItem, archiveItems, setStock, moveItem,
+  setActive, saveItem, deleteItem, archiveItems, setStock, moveItem,
   createSection, moveSection, saveSection, deleteSection, applyDefaultGroups,
   createMenu, updateMenu, copyItems, copySection,
 } = useMenus(props)
@@ -103,7 +103,7 @@ function onMenuSubmit(input) {
           <BoChip filter :tone="showArchived ? 'on' : 'default'" data-test="archived-chip" @click="toggleArchived">{{ t('menus.list.archived') }}</BoChip>
           <button type="button" class="bo-btn bo-btn--primary" data-test="add-item" :disabled="sections.length === 0 || busy" @click="addItem"><BoIcon name="plus" :size="16" />{{ t('menus.list.addItem') }}</button>
         </div>
-        <ItemsTable :items="visible" :selected-ids="selectedIds" :all-selected="allVisibleSelected" :can-reorder="canReorder" :busy="busy" :ctx="ctx" :empty-text="emptyText" @toggle-select="toggleSelect" @toggle-all="toggleSelectAll" @move="moveItem" @active="setActive" @stock="setInStock" @open="openItemDrawer" />
+        <ItemsTable :items="visible" :selected-ids="selectedIds" :all-selected="allVisibleSelected" :can-reorder="canReorder" :busy="busy" :ctx="ctx" :empty-text="emptyText" @toggle-select="toggleSelect" @toggle-all="toggleSelectAll" @move="moveItem" @active="setActive" @open="openItemDrawer" />
       </section>
     </div>
 
