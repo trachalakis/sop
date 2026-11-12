@@ -67,6 +67,10 @@ async function openRoles(w) {
   await w.findAll('[role="tab"]')[1].trigger('click')
   await flushPromises()
 }
+async function openPermissions(w) {
+  await w.findAll('[role="tab"]')[2].trigger('click')
+  await flushPromises()
+}
 const confirmDelete = async (w) => {
   await inDrawer(w, 'delete').trigger('click')
   await w.find('.bo-drawer .bo-confirm__actions .bo-btn--danger').trigger('click')
@@ -108,8 +112,8 @@ describe('StaffApp', () => {
       expect(w.find('.bo-header__summary').text()).toBe('3 ενεργοί · 0 στη βάρδια · 1 ανενεργοί')
       expect(hook(w, 'new-person').text()).toBe('+ Νέο άτομο')
       const tabs = w.findAll('[role="tab"]')
-      expect(tabs.map((tab) => tab.find('.bo-tab__label').text())).toEqual(['Άτομα', 'Ρόλοι & άδειες'])
-      expect(tabs.map((tab) => tab.attributes('aria-selected'))).toEqual(['true', 'false'])
+      expect(tabs.map((tab) => tab.find('.bo-tab__label').text())).toEqual(['Άτομα', 'Ρόλοι', 'Άδειες'])
+      expect(tabs.map((tab) => tab.attributes('aria-selected'))).toEqual(['true', 'false', 'false'])
       // Inactive people are hidden by default (behind the "show inactive" button); Δήμητρα is not listed.
       expect(rowNames(w)).toEqual(['Αλέξης', 'Βασίλης', 'Γιάννης'])
     })
@@ -128,8 +132,19 @@ describe('StaffApp', () => {
       window.history.replaceState(null, '', '/admin/staff?tab=roles')
       const w = mountApp()
 
-      expect(w.findAll('[role="tab"]').map((tab) => tab.attributes('aria-selected'))).toEqual(['false', 'true'])
+      expect(w.findAll('[role="tab"]').map((tab) => tab.attributes('aria-selected'))).toEqual(['false', 'true', 'false'])
+      expect(w.find('.bo-roles__how').exists()).toBe(true)
+      expect(w.find('.bo-matrix').exists()).toBe(false)
+      expect(w.find('.bo-table--people').exists()).toBe(false)
+    })
+
+    it('starts on the permissions tab when the url says ?tab=permissions', () => {
+      window.history.replaceState(null, '', '/admin/staff?tab=permissions')
+      const w = mountApp()
+
+      expect(w.findAll('[role="tab"]').map((tab) => tab.attributes('aria-selected'))).toEqual(['false', 'false', 'true'])
       expect(w.find('.bo-matrix').exists()).toBe(true)
+      expect(w.find('.bo-roles__how').exists()).toBe(false)
       expect(w.find('.bo-table--people').exists()).toBe(false)
     })
 
@@ -144,7 +159,7 @@ describe('StaffApp', () => {
       window.history.replaceState(null, '', '/admin/staff?tab=roles&person=3')
       const w = mountApp(props({ selected: 3 }))
 
-      expect(w.find('.bo-matrix').exists()).toBe(true)
+      expect(w.find('.bo-roles__how').exists()).toBe(true)
       expect(drawer(w).exists()).toBe(false)
       expect(params()).toEqual({ tab: 'roles' })
     })
@@ -159,19 +174,30 @@ describe('StaffApp', () => {
   })
 
   describe('tabs', () => {
-    it('switching to the second tab shows the matrix and the roles panel, and the url remembers it', async () => {
+    it('switching to the roles tab shows the roles panel (not the matrix), and the url remembers it', async () => {
       const w = mountApp()
       await openRoles(w)
 
-      expect(w.find('.bo-matrix').exists()).toBe(true)
       expect(w.find('.bo-roles__how').exists()).toBe(true)
+      expect(w.find('.bo-matrix').exists()).toBe(false)
       expect(w.find('.bo-table--people').exists()).toBe(false)
-      expect(w.findAll('[role="tab"]').map((tab) => tab.attributes('aria-selected'))).toEqual(['false', 'true'])
+      expect(w.findAll('[role="tab"]').map((tab) => tab.attributes('aria-selected'))).toEqual(['false', 'true', 'false'])
       expect(params()).toEqual({ tab: 'roles' })
 
       await w.findAll('[role="tab"]')[0].trigger('click')
       expect(w.find('.bo-table--people').exists()).toBe(true)
       expect(params()).toEqual({})
+    })
+
+    it('switching to the permissions tab shows the matrix, and the url remembers it', async () => {
+      const w = mountApp()
+      await openPermissions(w)
+
+      expect(w.find('.bo-matrix').exists()).toBe(true)
+      expect(w.find('.bo-roles__how').exists()).toBe(false)
+      expect(w.find('.bo-table--people').exists()).toBe(false)
+      expect(w.findAll('[role="tab"]').map((tab) => tab.attributes('aria-selected'))).toEqual(['false', 'false', 'true'])
+      expect(params()).toEqual({ tab: 'permissions' })
     })
 
     it('closes an open person when the tab changes, so the url never names a drawer that is not there', async () => {
@@ -412,7 +438,7 @@ describe('StaffApp', () => {
   describe('the roles tab', () => {
     it('toggling a cell writes the whole row, and the switch moves once the server has answered', async () => {
       const w = mountApp()
-      await openRoles(w)
+      await openPermissions(w)
       const cell = () => hook(w, 'cell-10-waiter')
       expect(cell().attributes('aria-checked')).toBe('false')
       api.put.mockResolvedValue({ permission: permission({ roleNames: ['manager', 'waiter'] }) })
@@ -427,7 +453,7 @@ describe('StaffApp', () => {
 
     it('shows the cell as working for exactly as long as its write is out', async () => {
       const w = mountApp()
-      await openRoles(w)
+      await openPermissions(w)
       const pending = deferred()
       api.put.mockReturnValue(pending.promise)
 
@@ -449,7 +475,7 @@ describe('StaffApp', () => {
 
     it('stops showing the cell as working when its write is refused, and the switch stays where it was', async () => {
       const w = mountApp()
-      await openRoles(w)
+      await openPermissions(w)
       api.put.mockRejectedValue(fail(500, 'error', 'Κάτι πήγε στραβά'))
 
       await hook(w, 'cell-10-waiter').trigger('click')
@@ -477,8 +503,9 @@ describe('StaffApp', () => {
       expect(api.post).toHaveBeenCalledWith('/admin/api/roles', { name: 'cook', label: 'Μάγειρας', minimumManHours: null })
       expect(w.find('[data-test="form"]').exists()).toBe(false)
       expect(hook(w, 'role-7').exists()).toBe(true)
-      expect(hook(w, 'head-cook').exists()).toBe(true)
       expect(useToast().message.value).toBe('Ο ρόλος αποθηκεύτηκε · Μάγειρας')
+      await openPermissions(w) // the new role's column is on the permissions tab now
+      expect(hook(w, 'head-cook').exists()).toBe(true)
     })
 
     it('a 409 on a role delete shows in that role\'s form, and the role stays in the matrix', async () => {
@@ -492,6 +519,7 @@ describe('StaffApp', () => {
       await flushPromises()
 
       expect(w.find('[data-test="form"] [data-test="refusal"]').text()).toBe('Ο ρόλος έχει άτομα')
+      await openPermissions(w) // the role's column is on the permissions tab now
       expect(hook(w, 'head-waiter').exists()).toBe(true)
     })
 

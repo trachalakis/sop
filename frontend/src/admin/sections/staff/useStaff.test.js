@@ -128,6 +128,9 @@ describe('useStaff', () => {
       m.tab.value = 'roles'
       await nextTick()
       expect(params()).toEqual({ tab: 'roles' })
+      m.tab.value = 'permissions'
+      await nextTick()
+      expect(params()).toEqual({ tab: 'permissions' })
       m.tab.value = 'people'
       await nextTick()
       expect(params().tab).toBeUndefined()

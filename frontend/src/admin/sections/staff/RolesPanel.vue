@@ -107,7 +107,7 @@ const idOf = (suffix) => `role-${editing.value === NEW ? 'new' : editing.value}-
 </script>
 
 <template>
-  <aside class="bo-stack">
+  <div class="bo-stack bo-roles">
     <section class="bo-card bo-card--pad bo-roles__how" data-test="how">
       <h2 class="bo-card__title">{{ t('staff.roles.howTitle') }}</h2>
       <p>{{ t('staff.roles.how1') }}</p>
@@ -175,5 +175,5 @@ const idOf = (suffix) => `role-${editing.value === NEW ? 'new' : editing.value}-
         </li>
       </ul>
     </section>
-  </aside>
+  </div>
 </template>

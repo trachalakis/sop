@@ -8,6 +8,7 @@ import { sortPeople, statusOf } from './staff.js'
 
 const BASE = '/admin/api'
 const WEBMASTER = 'webmaster'
+const TABS = ['people', 'roles', 'permissions']
 // Refusals the drawer or panel renders itself. Anything else (network, 5xx) is unexpected and gets a toast.
 const EXPECTED = new Set([401, 403, 404, 409, 422])
 const PERSON_FIELDS = ['name', 'email', 'phone', 'notes', 'isActive', 'roleIds', 'pin', 'password']
@@ -74,7 +75,8 @@ export function useStaff(props) {
   const inFlight = ref(0)
   const busy = computed(() => inFlight.value > 0)
 
-  const tab = computed({ get: () => (url.tab.value === 'roles' ? 'roles' : 'people'), set: (v) => { url.tab.value = v === 'roles' ? 'roles' : null } })
+  // Three tabs: people (the default, the empty url key), roles, permissions. An unknown key opens people.
+  const tab = computed({ get: () => (TABS.includes(url.tab.value) ? url.tab.value : 'people'), set: (v) => { url.tab.value = v === 'people' ? null : v } })
   const personId = computed({
     get: () => toId(url.person.value),
     set: (v) => { drawerEpoch++; url.person.value = v === null ? null : String(v); if (v !== null) creating.value = false },

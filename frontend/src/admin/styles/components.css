@@ -453,6 +453,7 @@
   .bo-matrix__switch.is-pending .bo-switch__track { animation: bo-matrix-pulse 0.9s ease-in-out infinite alternate; }
 }
 @keyframes bo-matrix-pulse { from { opacity: 0.35; } to { opacity: 0.8; } }
+.bo-roles { max-width: 860px; }
 .bo-roles__how { font-size: 13px; color: var(--bo-ink-2); gap: 8px; }
 .bo-roles__how p, .bo-roles__how h2, .bo-roles__title { margin: 0; }
 .bo-roles__how h2 { color: var(--bo-ink); }

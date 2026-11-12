@@ -441,7 +441,7 @@ export default {
   staff: {
     title: 'Προσωπικό', summary: '{a} ενεργοί · {s} στη βάρδια · {i} ανενεργοί',
     add: '+ Νέο άτομο',
-    tabs: { people: 'Άτομα', roles: 'Ρόλοι & άδειες' },
+    tabs: { people: 'Άτομα', roles: 'Ρόλοι', permissions: 'Άδειες' },
     editPerson: 'Επεξεργασία: {name}',
     columns: { name: 'Όνομα', roles: 'Ρόλοι', rate: '€/ώρα', last: 'Τελευταία βάρδια', status: 'Κατάσταση' },
     status: { onShift: 'Στη βάρδια', active: 'Ενεργός', inactive: 'Ανενεργός' },

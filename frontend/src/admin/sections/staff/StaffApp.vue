@@ -38,6 +38,7 @@ if (personId.value !== null && (currentPerson.value === null || tab.value !== 'p
 const tabs = computed(() => [
   { id: 'people', label: t('staff.tabs.people') },
   { id: 'roles', label: t('staff.tabs.roles') },
+  { id: 'permissions', label: t('staff.tabs.permissions') },
 ])
 const headline = computed(() => summaryText(summary.value))
 
@@ -158,7 +159,7 @@ async function onToggle({ permissionId, roleName, on }) {
     </template>
   </BoHeader>
 
-  <div class="bo-page" :class="{ 'bo-page--split': tab === 'roles' }">
+  <div class="bo-page">
     <PeopleTable
       v-if="tab === 'people'"
       :people="people"
@@ -167,10 +168,17 @@ async function onToggle({ permissionId, roleName, on }) {
       @open="openPerson"
     />
 
-    <template v-else>
-      <RolesMatrix :permissions="permissions" :roles="roles" :busy="busy" :pending="pending" @toggle="onToggle" />
-      <RolesPanel :roles="roles" :busy="busy" :refusal="roleRefusal" :field-errors="roleFields" @save="onSaveRole" @delete="onDeleteRole" />
-    </template>
+    <RolesPanel
+      v-else-if="tab === 'roles'"
+      :roles="roles"
+      :busy="busy"
+      :refusal="roleRefusal"
+      :field-errors="roleFields"
+      @save="onSaveRole"
+      @delete="onDeleteRole"
+    />
+
+    <RolesMatrix v-else :permissions="permissions" :roles="roles" :busy="busy" :pending="pending" @toggle="onToggle" />
   </div>
 
   <PersonDrawer
