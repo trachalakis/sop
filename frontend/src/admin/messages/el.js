@@ -443,7 +443,7 @@ export default {
     add: '+ Νέο άτομο',
     tabs: { people: 'Άτομα', roles: 'Ρόλοι & άδειες' },
     editPerson: 'Επεξεργασία: {name}',
-    columns: { name: 'Όνομα', roles: 'Ρόλοι', pin: 'PIN', rate: '€/ώρα', last: 'Τελευταία βάρδια', status: 'Κατάσταση' },
+    columns: { name: 'Όνομα', roles: 'Ρόλοι', rate: '€/ώρα', last: 'Τελευταία βάρδια', status: 'Κατάσταση' },
     status: { onShift: 'Στη βάρδια', active: 'Ενεργός', inactive: 'Ανενεργός' },
     last: { never: 'Ποτέ', today: 'Σήμερα {time}', onShift: 'Στη βάρδια' },
     empty: 'Κανένας δεν ταιριάζει με αυτό το φίλτρο',

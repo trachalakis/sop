@@ -19,28 +19,27 @@ function mountTable(over = {}) {
 }
 
 describe('PeopleTable', () => {
-  it('heads the seven columns in the spec order', () => {
+  it('heads the six columns in the spec order', () => {
     const w = mountTable()
     const heads = w.findAll('.bo-table__head > span').map((s) => s.text())
-    expect(heads).toEqual(['Όνομα', 'Ρόλοι', 'PIN', '€/ώρα', 'Τελευταία βάρδια', 'Κατάσταση', ''])
+    expect(heads).toEqual(['Όνομα', 'Ρόλοι', '€/ώρα', 'Τελευταία βάρδια', 'Κατάσταση', ''])
   })
 
-  it('shows the initials, name, email, role chips, masked PIN, rate and status of a person', () => {
+  it('shows the initials, name, email, role chips, rate and status of a person', () => {
     const w = mountTable({ people: [person({ roleIds: [2, 3], hourlyRate: 7.5 })] })
     const row = w.find('[data-test="row-10"]')
     expect(row.find('[data-test="avatar"]').text()).toBe('ΜΚ')
     expect(row.find('[data-test="name"]').text()).toBe('Μαρία Κ')
     expect(row.find('[data-test="sub"]').text()).toBe('maria@example.com')
     expect(row.findAll('[data-test="role"]').map((c) => c.text())).toEqual(['Σερβιτόρος', 'Μπαρ'])
-    expect(row.find('[data-test="pin"]').text()).toBe('••••')
     expect(row.find('[data-test="rate"]').text()).toBe('7,50')
     expect(row.find('[data-test="status"]').text()).toBe('Ενεργός')
     expect(row.find('[data-test="last"]').text()).toBe('Ποτέ')
   })
 
-  it('never shows a PIN, even one that leaked into the data', () => {
+  it('never leaks a PIN or password hash into the table (there is no PIN column)', () => {
     const w = mountTable({ people: [person({ id: 1, pin: '4821' }), person({ id: 2, name: 'Νίκος', pin: '1907' })] })
-    for (const pin of w.findAll('[data-test="pin"]')) expect(pin.text()).toBe('••••')
+    expect(w.find('[data-test="pin"]').exists()).toBe(false)
     expect(w.text()).not.toContain('4821')
     expect(w.text()).not.toContain('1907')
     expect(w.text()).not.toContain('$2y$')
@@ -108,14 +107,14 @@ describe('PeopleTable', () => {
     expect(cell.find('[data-test="no-roles"]').text()).toBe('Χωρίς ρόλο δεν μπορεί να συνδεθεί πουθενά')
   })
 
-  it('on a narrow screen keeps only name, roles and status: PIN, rate, last shift and the Edit cell carry the hide class', () => {
+  it('on a narrow screen keeps only name, roles and status: rate, last shift and the Edit cell carry the hide class', () => {
     const w = mountTable()
     const hidden = (sel) => w.find(sel).classes().includes('bo-col-hide-narrow')
-    for (const n of [3, 4, 5, 7]) expect(hidden(`.bo-table__head > span:nth-child(${n})`), `head ${n}`).toBe(true)
-    for (const n of [1, 2, 6]) expect(hidden(`.bo-table__head > span:nth-child(${n})`), `head ${n}`).toBe(false)
+    for (const n of [3, 4, 6]) expect(hidden(`.bo-table__head > span:nth-child(${n})`), `head ${n}`).toBe(true)
+    for (const n of [1, 2, 5]) expect(hidden(`.bo-table__head > span:nth-child(${n})`), `head ${n}`).toBe(false)
     const cells = w.find('[data-test="row-10"]').findAll(':scope > span')
-    expect(cells).toHaveLength(7)
-    expect(cells.map((c) => c.classes().includes('bo-col-hide-narrow'))).toEqual([false, false, true, true, true, false, true])
+    expect(cells).toHaveLength(6)
+    expect(cells.map((c) => c.classes().includes('bo-col-hide-narrow'))).toEqual([false, false, true, true, false, true])
   })
 
   it('keeps a focusable control for the row when the Edit cell is hidden: the name is a button that opens the person once', async () => {
@@ -131,8 +130,8 @@ describe('PeopleTable', () => {
     expect(w.find('[data-test="rate"]').text()).toBe('—')
     expect(w.find('[data-test="rate"]').classes()).toContain('bo-col-hide-narrow')
     expect(w.find('[data-test="last"]').classes()).toContain('bo-col-hide-narrow')
+    expect(w.find('.bo-table__head > span:nth-child(3)').classes()).toContain('bo-col-hide-narrow')
     expect(w.find('.bo-table__head > span:nth-child(4)').classes()).toContain('bo-col-hide-narrow')
-    expect(w.find('.bo-table__head > span:nth-child(5)').classes()).toContain('bo-col-hide-narrow')
   })
 
   it('marks the table busy while a write is in flight', () => {

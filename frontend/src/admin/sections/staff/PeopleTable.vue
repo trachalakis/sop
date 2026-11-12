@@ -45,7 +45,6 @@ const rows = computed(() => props.people.map((person) => {
         <div class="bo-table__head">
           <span>{{ t('staff.columns.name') }}</span>
           <span>{{ t('staff.columns.roles') }}</span>
-          <span class="bo-col-hide-narrow">{{ t('staff.columns.pin') }}</span>
           <span class="bo-col-hide-narrow">{{ t('staff.columns.rate') }}</span>
           <span class="bo-col-hide-narrow">{{ t('staff.columns.last') }}</span>
           <span>{{ t('staff.columns.status') }}</span>
@@ -64,7 +63,6 @@ const rows = computed(() => props.people.map((person) => {
             <BoChip v-for="role in row.roles" :key="role.id" data-test="role">{{ role.label }}</BoChip>
             <span v-if="row.roles.length === 0" class="bo-table__sub is-warn" data-test="no-roles">{{ t('staff.noRoles') }}</span>
           </span>
-          <span class="bo-pin bo-col-hide-narrow" data-test="pin">{{ t('staff.pinMask') }}</span>
           <span class="bo-col-hide-narrow" data-test="rate">{{ row.rate }}</span>
           <span class="bo-people__last bo-col-hide-narrow" :class="{ 'is-live': row.onShift }" data-test="last">{{ row.last }}</span>
           <span class="bo-status" data-test="status-cell"><span class="bo-status__dot" :class="`is-${row.state}`" aria-hidden="true" data-test="status-dot"></span><span data-test="status">{{ t(`staff.status.${row.state}`) }}</span></span>
