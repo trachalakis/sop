@@ -50,7 +50,9 @@ final class Menus
         return $this->twig->render($response, 'admin/bo_skeleton.twig', [
             'section' => 'menus',
             'pageTitle' => 'Μενού',
-            'activeNavLink' => 'menus',
+            // Highlight the selected menu's own sidebar sub-link (its name is the link's identifier), not the
+            // parent "Μενού"; the sidebar then re-syncs client-side as the page selects other menus.
+            'activeNavLink' => $selected !== null ? $selected->getName() : 'menus',
             'props' => [
                 'list' => [
                     'menus' => array_map(fn(Menu $m) => MenuSerializer::summary($m, $counts[$m->getId()] ?? null), $all),

@@ -12,6 +12,8 @@ export function useUrlState(keys) {
       else next.set(key, String(value))
       const qs = next.toString()
       window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`)
+      // replaceState fires no event; tell the shell so the sidebar can re-highlight the selected menu.
+      window.dispatchEvent(new Event('bo:urlchange'))
     })
   }
   return state

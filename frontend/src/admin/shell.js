@@ -1,4 +1,8 @@
 import './styles/index.css'
+import { initSidebarNav } from './sidebarNav.js'
+
+// Keep the sidebar's menu highlight in step with client-side menu selection on the Menus page.
+initSidebarNav()
 
 // Mobile sidebar toggle. The sidebar markup lives in src/templates/admin/partials/bo_shell.twig.
 document.addEventListener('DOMContentLoaded', () => {
