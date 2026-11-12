@@ -22,10 +22,10 @@ describe('PeopleTable', () => {
   it('heads the six columns in the spec order', () => {
     const w = mountTable()
     const heads = w.findAll('.bo-table__head > span').map((s) => s.text())
-    expect(heads).toEqual(['Όνομα', 'Ρόλοι', '€/ώρα', 'Τελευταία βάρδια', 'Κατάσταση', ''])
+    expect(heads).toEqual(['Όνομα', 'Ρόλοι', '€/ώρα', 'Ώρες εργασίας', 'Κατάσταση', ''])
   })
 
-  it('shows the initials, name, email, role chips, rate and status of a person', () => {
+  it('shows the initials, name, email, role chips, rate, hours link and status of a person', () => {
     const w = mountTable({ people: [person({ roleIds: [2, 3], hourlyRate: 7.5 })] })
     const row = w.find('[data-test="row-10"]')
     expect(row.find('[data-test="avatar"]').text()).toBe('ΜΚ')
@@ -34,7 +34,14 @@ describe('PeopleTable', () => {
     expect(row.findAll('[data-test="role"]').map((c) => c.text())).toEqual(['Σερβιτόρος', 'Μπαρ'])
     expect(row.find('[data-test="rate"]').text()).toBe('7,50')
     expect(row.find('[data-test="status"]').text()).toBe('Ενεργός')
-    expect(row.find('[data-test="last"]').text()).toBe('Ποτέ')
+    const hours = row.find('[data-test="hours-link"]')
+    expect(hours.attributes('href')).toBe('/admin/timesheets?person=10')
+    expect(hours.text()).toBe('Προβολή')
+  })
+
+  it('links each person to their Ώρες εργασίας page by id', () => {
+    const w = mountTable({ people: [person({ id: 42 })] })
+    expect(w.find('[data-test="row-42"] [data-test="hours-link"]').attributes('href')).toBe('/admin/timesheets?person=42')
   })
 
   it('never leaks a PIN or password hash into the table (there is no PIN column)', () => {
@@ -70,15 +77,7 @@ describe('PeopleTable', () => {
     await w.find('[data-test="toggle-inactive"]').trigger('click') // the only person is inactive, hidden until asked for
     const row = w.find('[data-test="row-7"]')
     expect(row.find('[data-test="status"]').text()).toBe('Ανενεργός')
-    expect(row.find('[data-test="last"]').text()).not.toBe('Στη βάρδια')
-    expect(row.find('[data-test="last"]').classes()).not.toContain('is-live')
-    expect(row.text()).not.toContain('Στη βάρδια')
-  })
-
-  it('shows "on shift" in the last-shift column only for an active person on shift', () => {
-    const w = mountTable({ people: [person({ id: 8, lastActive: { at: '2026-10-24T10:00:00+03:00', onShift: true } })] })
-    expect(w.find('[data-test="row-8"] [data-test="last"]').text()).toBe('Στη βάρδια')
-    expect(w.find('[data-test="row-8"] [data-test="last"]').classes()).toContain('is-live')
+    expect(row.text()).not.toContain('Στη βάρδια') // the forgotten clock-out must not read as on shift
   })
 
   it('mutes an inactive row and leaves an active one alone', async () => {
@@ -146,11 +145,11 @@ describe('PeopleTable', () => {
     expect(w.emitted('open')).toEqual([[10]])
   })
 
-  it('shows a dash where there is no rate, and hides the rate and last-shift cells on a narrow screen by class', () => {
+  it('shows a dash where there is no rate, and hides the rate and hours cells on a narrow screen by class', () => {
     const w = mountTable({ people: [person({ hourlyRate: null })] })
     expect(w.find('[data-test="rate"]').text()).toBe('—')
     expect(w.find('[data-test="rate"]').classes()).toContain('bo-col-hide-narrow')
-    expect(w.find('[data-test="last"]').classes()).toContain('bo-col-hide-narrow')
+    expect(w.find('[data-test="hours"]').classes()).toContain('bo-col-hide-narrow')
     expect(w.find('.bo-table__head > span:nth-child(3)').classes()).toContain('bo-col-hide-narrow')
     expect(w.find('.bo-table__head > span:nth-child(4)').classes()).toContain('bo-col-hide-narrow')
   })

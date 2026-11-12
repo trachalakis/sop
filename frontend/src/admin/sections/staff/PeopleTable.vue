@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { BoChip, BoEmpty } from '../../components/index.js'
 import { t } from '../../lib/i18n.js'
-import { initials, avatarTone, statusOf, lastActiveText, rateText } from './staff.js'
+import { initials, avatarTone, statusOf, rateText } from './staff.js'
 
 const props = defineProps({
   people: { type: Array, required: true },
@@ -22,22 +22,19 @@ function rolesOf(person) {
   return (person.roleIds || []).map((id) => rolesById.value.get(id)).filter(Boolean)
 }
 
-/** Everything a row shows, worked out once. The on-shift flag is the status, not the raw time clock (an inactive person's forgotten clock-out must not read as "on shift"). */
+/** Everything a row shows, worked out once. The state is `statusOf`, not the raw time clock (an inactive person's forgotten clock-out must not read as "on shift"). */
 const rows = computed(() => props.people.map((person) => {
   const roles = rolesOf(person)
   const state = statusOf(person)
-  const onShift = state === 'onShift'
-  const last = person.lastActive || { at: null }
   return {
     person,
     roles,
     state,
-    onShift,
     tone: avatarTone(roles.map((r) => r.name)),
     initials: initials(person.name),
     sub: person.email || person.phone || '',
     rate: rateText(person.hourlyRate) || '—',
-    last: lastActiveText(last.at, onShift),
+    hoursHref: `/admin/timesheets?person=${person.id}`,
   }
 }))
 
@@ -53,7 +50,7 @@ const visibleRows = computed(() => (showInactive.value ? rows.value : rows.value
           <span>{{ t('staff.columns.name') }}</span>
           <span>{{ t('staff.columns.roles') }}</span>
           <span class="bo-col-hide-narrow">{{ t('staff.columns.rate') }}</span>
-          <span class="bo-col-hide-narrow">{{ t('staff.columns.last') }}</span>
+          <span class="bo-col-hide-narrow">{{ t('staff.columns.hours') }}</span>
           <span>{{ t('staff.columns.status') }}</span>
           <span class="bo-col-hide-narrow"></span>
         </div>
@@ -71,7 +68,7 @@ const visibleRows = computed(() => (showInactive.value ? rows.value : rows.value
             <span v-if="row.roles.length === 0" class="bo-table__sub is-warn" data-test="no-roles">{{ t('staff.noRoles') }}</span>
           </span>
           <span class="bo-col-hide-narrow" data-test="rate">{{ row.rate }}</span>
-          <span class="bo-people__last bo-col-hide-narrow" :class="{ 'is-live': row.onShift }" data-test="last">{{ row.last }}</span>
+          <span class="bo-col-hide-narrow" data-test="hours"><a class="bo-link-muted" :href="row.hoursHref" :aria-label="t('staff.hoursFor', { name: row.person.name })" data-test="hours-link" @click.stop>{{ t('staff.hoursLink') }}</a></span>
           <span class="bo-status" data-test="status-cell"><span class="bo-status__dot" :class="`is-${row.state}`" aria-hidden="true" data-test="status-dot"></span><span data-test="status">{{ t(`staff.status.${row.state}`) }}</span></span>
           <span class="bo-table__right bo-table__controls bo-col-hide-narrow"><button type="button" class="bo-btn bo-btn--outline bo-btn--sm" data-test="edit" :aria-label="t('staff.editPerson', { name: row.person.name })" @click.stop="emit('open', row.person.id)">{{ t('common.edit') }}</button></span>
         </div>
