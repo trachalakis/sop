@@ -20,10 +20,14 @@ final class Supplies
 
     public function __invoke(Request $request, Response $response): Response
     {
+        // Highlight the sidebar link for the tab being shown (Προμήθειες / Προμηθευτές); the sidebar then re-syncs
+        // client-side as the page switches tabs without a reload.
+        $onSuppliers = ($request->getQueryParams()['tab'] ?? null) === 'suppliers';
+
         return $this->twig->render($response, 'admin/bo_skeleton.twig', [
             'section' => 'supplies',
             'pageTitle' => 'Προμήθειες',
-            'activeNavLink' => 'supplies',
+            'activeNavLink' => $onSuppliers ? 'suppliers' : 'supplies',
             'props' => [
                 'data' => $this->list->payload(),
             ],

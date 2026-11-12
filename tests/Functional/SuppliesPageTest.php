@@ -48,4 +48,25 @@ final class SuppliesPageTest extends DatabaseTestCase
         $this->assertSame(302, $response->getStatusCode());
         $this->assertSame('/admin/supplies?tab=suppliers', $response->getHeaderLine('Location'));
     }
+
+    public function test_highlights_the_suppliers_sidebar_link_on_the_suppliers_tab(): void
+    {
+        $request = (new ServerRequestFactory())->createServerRequest('GET', '/admin/supplies')
+            ->withQueryParams(['tab' => 'suppliers']);
+        $response = $this->container->get(Supplies::class)($request, new Response());
+        $html = (string) $response->getBody();
+
+        $this->assertStringContainsString('class="bo-sidebar__link is-active is-sub" href="/admin/supplies?tab=suppliers"', $html);
+        $this->assertStringContainsString('class="bo-sidebar__link" href="/admin/supplies"', $html);
+    }
+
+    public function test_highlights_the_supplies_sidebar_link_by_default(): void
+    {
+        $request = (new ServerRequestFactory())->createServerRequest('GET', '/admin/supplies');
+        $response = $this->container->get(Supplies::class)($request, new Response());
+        $html = (string) $response->getBody();
+
+        $this->assertStringContainsString('class="bo-sidebar__link is-active" href="/admin/supplies"', $html);
+        $this->assertStringContainsString('class="bo-sidebar__link is-sub" href="/admin/supplies?tab=suppliers"', $html);
+    }
 }
