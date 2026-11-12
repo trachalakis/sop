@@ -22,8 +22,8 @@ const props = defineProps({
 })
 
 const {
-  tab, personId, roleId, q, status, creating, people, roles, permissions, summary, busy,
-  visiblePeople, currentPerson,
+  tab, personId, creating, people, roles, permissions, summary, busy,
+  currentPerson,
   openPerson, closePerson, newPerson, savePerson, deletePerson, togglePermission, saveRole, deleteRole,
 } = useStaff(props)
 
@@ -161,10 +161,7 @@ async function onToggle({ permissionId, roleName, on }) {
   <div class="bo-page" :class="{ 'bo-page--split': tab === 'roles' }">
     <PeopleTable
       v-if="tab === 'people'"
-      v-model:status="status"
-      v-model:role-id="roleId"
-      v-model:q="q"
-      :people="visiblePeople"
+      :people="people"
       :roles="roles"
       :busy="busy"
       @open="openPerson"

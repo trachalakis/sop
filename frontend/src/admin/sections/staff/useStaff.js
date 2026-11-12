@@ -4,7 +4,7 @@ import { t } from '../../lib/i18n.js'
 import { useToast } from '../../lib/toast.js'
 import { useUrlState } from '../../lib/urlState.js'
 import { errorMessage } from '../../lib/errors.js'
-import { filterPeople, sortPeople, statusOf } from './staff.js'
+import { sortPeople, statusOf } from './staff.js'
 
 const BASE = '/admin/api'
 const WEBMASTER = 'webmaster'
@@ -63,12 +63,11 @@ export function useStaff(props) {
   const roles = ref(props.data.roles)
   const permissions = ref(props.data.permissions)
   const summary = ref(props.data.summary)
-  const url = useUrlState(['tab', 'person', 'role', 'q'])
+  const url = useUrlState(['tab', 'person'])
   const { show } = useToast()
 
   if (url.person.value === null && toId(props.selected) !== null) url.person.value = String(props.selected)
 
-  const status = ref('all')
   const creating = ref(false)
   // Bumped whenever the drawer is pointed somewhere else, so a create that finishes late can tell it is no longer the one on screen.
   let drawerEpoch = 0
@@ -80,10 +79,6 @@ export function useStaff(props) {
     get: () => toId(url.person.value),
     set: (v) => { drawerEpoch++; url.person.value = v === null ? null : String(v); if (v !== null) creating.value = false },
   })
-  const roleId = computed({ get: () => toId(url.role.value), set: (v) => { url.role.value = blank(v) ? null : String(v) } })
-  const q = computed({ get: () => url.q.value ?? '', set: (v) => { url.q.value = blank(v) ? null : String(v) } })
-
-  const visiblePeople = computed(() => filterPeople(people.value, { status: status.value, roleId: roleId.value, q: q.value }))
   const currentPerson = computed(() => (personId.value === null ? null : people.value.find((p) => p.id === personId.value) || null))
 
   async function run(fn) {
@@ -218,7 +213,6 @@ export function useStaff(props) {
       permissions.value = permissions.value.map((p) => (p.roleNames.includes(name) ? { ...p, roleNames: p.roleNames.filter((n) => n !== name) } : p))
     }
     people.value = people.value.map((p) => ((p.roleIds || []).includes(id) ? { ...p, roleIds: p.roleIds.filter((x) => x !== id) } : p))
-    if (roleId.value === id) roleId.value = null
   }
 
   async function saveRole(form) {
@@ -252,14 +246,13 @@ export function useStaff(props) {
     if (!answer || !Array.isArray(answer.roles) || !Array.isArray(answer.permissions)) return refusal(null)
     roles.value = answer.roles
     permissions.value = answer.permissions
-    if (roleId.value === id) roleId.value = null
     show(t('staff.toast.roleDeleted', { name: victim ? victim.label : '' }))
     return { ok: true }
   }
 
   return {
-    tab, personId, roleId, q, status, creating, people, roles, permissions, summary, busy,
-    visiblePeople, currentPerson,
+    tab, personId, creating, people, roles, permissions, summary, busy,
+    currentPerson,
     openPerson, closePerson, newPerson, savePerson, deletePerson, togglePermission, saveRole, deleteRole,
   }
 }

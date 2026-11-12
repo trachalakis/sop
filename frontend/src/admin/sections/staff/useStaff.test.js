@@ -123,35 +123,17 @@ describe('useStaff', () => {
       expect(m.creating.value).toBe(false)
     })
 
-    it('mirrors tab, role and q to the url; an unknown tab falls back to people', async () => {
+    it('mirrors the tab to the url; an unknown tab falls back to people', async () => {
       const m = useStaff(props())
       m.tab.value = 'roles'
-      m.roleId.value = 3
-      m.q.value = 'αλ'
       await nextTick()
-      expect(params()).toEqual({ tab: 'roles', role: '3', q: 'αλ' })
+      expect(params()).toEqual({ tab: 'roles' })
       m.tab.value = 'people'
       await nextTick()
       expect(params().tab).toBeUndefined()
-      window.history.replaceState(null, '', '/admin/staff?tab=nonsense&role=x')
+      window.history.replaceState(null, '', '/admin/staff?tab=nonsense')
       const again = useStaff(props())
       expect(again.tab.value).toBe('people')
-      expect(again.roleId.value).toBeNull()
-    })
-
-    it('visiblePeople filters by status, role and search, deciding on shift by statusOf', () => {
-      const m = useStaff(props())
-      expect(m.visiblePeople.value.map((p) => p.id)).toEqual([1, 2, 3])
-      m.status.value = 'onShift'
-      expect(m.visiblePeople.value.map((p) => p.id)).toEqual([3]) // the inactive clock-out forgotten in 2024 is not on shift
-      m.status.value = 'inactive'
-      expect(m.visiblePeople.value.map((p) => p.id)).toEqual([4])
-      m.status.value = 'all'
-      m.roleId.value = 1
-      expect(m.visiblePeople.value.map((p) => p.id)).toEqual([2])
-      m.roleId.value = null
-      m.q.value = 'γιαν'
-      expect(m.visiblePeople.value.map((p) => p.id)).toEqual([3])
     })
   })
 
@@ -588,14 +570,6 @@ describe('useStaff', () => {
       expect(toast()).toBe(t('staff.toast.roleDeleted', { name: 'Manager' }))
     })
 
-    it('deleting the role the people table is filtered on clears that filter', async () => {
-      const m = useStaff(props())
-      m.roleId.value = 2
-      api.delete.mockResolvedValue({ roles: [data().roles[0]], permissions: [] })
-      await m.deleteRole(2)
-      expect(m.roleId.value).toBeNull()
-    })
-
     it('a 409 on delete (role in use) resolves {ok:false, message}, no toast, nothing changes', async () => {
       const m = useStaff(props())
       const [roles, permissions] = [m.roles.value, m.permissions.value]
@@ -618,14 +592,12 @@ describe('useStaff', () => {
   })
 
   describe('role 404s', () => {
-    it('a 404 on update drops the role locally, toasts, and clears the people filter on it', async () => {
+    it('a 404 on update drops the role locally and toasts', async () => {
       const m = useStaff(props())
-      m.roleId.value = 3
       api.put.mockRejectedValue(fail(404, 'not_found', 'Ο ρόλος δεν βρέθηκε'))
       const result = await m.saveRole({ id: 3, name: 'waiter', label: 'Χ' })
       expect(result).toEqual({ ok: false, fields: {}, message: 'Ο ρόλος δεν βρέθηκε' })
       expect(m.roles.value.map((r) => r.id)).toEqual([1, 2])
-      expect(m.roleId.value).toBeNull()
       expect(toast()).toBe('Ο ρόλος δεν βρέθηκε')
     })
 

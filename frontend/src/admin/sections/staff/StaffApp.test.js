@@ -110,8 +110,8 @@ describe('StaffApp', () => {
       const tabs = w.findAll('[role="tab"]')
       expect(tabs.map((tab) => tab.find('.bo-tab__label').text())).toEqual(['Άτομα', 'Ρόλοι & άδειες'])
       expect(tabs.map((tab) => tab.attributes('aria-selected'))).toEqual(['true', 'false'])
-      // The default filter lists the active people; Δήμητρα is inactive and not listed.
-      expect(rowNames(w)).toEqual(['Αλέξης', 'Βασίλης', 'Γιάννης'])
+      // The table lists everyone, inactive included (faded); Δήμητρα sorts last.
+      expect(rowNames(w)).toEqual(['Αλέξης', 'Βασίλης', 'Γιάννης', 'Δήμητρα'])
     })
 
     it('mounts neither the drawer nor the roles tab until they are asked for', () => {
@@ -260,7 +260,7 @@ describe('StaffApp', () => {
 
       expect(api.delete).toHaveBeenCalledWith('/admin/api/staff/3')
       expect(drawer(w).exists()).toBe(false)
-      expect(rowNames(w)).toEqual(['Αλέξης', 'Βασίλης'])
+      expect(rowNames(w)).toEqual(['Αλέξης', 'Βασίλης', 'Δήμητρα'])
       expect(w.find('.bo-header__summary').text()).toBe('2 ενεργοί · 0 στη βάρδια · 1 ανενεργοί')
     })
 
@@ -389,7 +389,7 @@ describe('StaffApp', () => {
       expect(w.find('.bo-drawer .bo-drawer__title').text()).toBe('Νίκος Κ.')
       expect(inDrawer(w, 'delete').exists()).toBe(false)
       expect(params()).toEqual({})
-      expect(rowNames(w)).toHaveLength(3)
+      expect(rowNames(w)).toHaveLength(4)
     })
 
     it('cancelling throws the form away, and a reload would not bring it back', async () => {

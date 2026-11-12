@@ -15,7 +15,7 @@ const person = (over = {}) => ({
 })
 
 function mountTable(over = {}) {
-  return mount(PeopleTable, { props: { people: [person()], roles, status: 'all', roleId: null, q: '', busy: false, ...over } })
+  return mount(PeopleTable, { props: { people: [person()], roles, busy: false, ...over } })
 }
 
 describe('PeopleTable', () => {
@@ -93,33 +93,6 @@ describe('PeopleTable', () => {
     await w.find('[data-test="edit"]').trigger('click')
     expect(w.emitted('open')).toEqual([[10], [10]])
     expect(w.find('[data-test="edit"]').text()).toBe('Επεξεργασία')
-  })
-
-  it('marks the status chip that is on and emits the status asked for', async () => {
-    const w = mountTable({ status: 'onShift' })
-    expect(w.find('[data-test="filter-onShift"]').attributes('aria-pressed')).toBe('true')
-    expect(w.find('[data-test="filter-all"]').attributes('aria-pressed')).toBe('false')
-    await w.find('[data-test="filter-inactive"]').trigger('click')
-    await w.find('[data-test="filter-all"]').trigger('click')
-    expect(w.emitted('update:status')).toEqual([['inactive'], ['all']])
-  })
-
-  it('lists every role in the select, selects the current one, and emits a number or null', async () => {
-    const w = mountTable({ roleId: 2 })
-    const select = w.find('[data-test="role-filter"]')
-    expect([...select.findAll('option')].map((o) => o.text())).toEqual(['Όλοι οι ρόλοι', 'Ιδιοκτήτης', 'Σερβιτόρος', 'Μπαρ'])
-    expect(select.element.value).toBe('2')
-    await select.setValue('3')
-    await select.setValue('')
-    expect(w.emitted('update:roleId')).toEqual([[3], [null]])
-  })
-
-  it('shows the search text and emits what is typed', async () => {
-    const w = mountTable({ q: 'μαρ' })
-    const input = w.find('[data-test="search"]')
-    expect(input.element.value).toBe('μαρ')
-    await input.setValue('νικ')
-    expect(w.emitted('update:q')).toEqual([['νικ']])
   })
 
   it('renders the empty sentence and no rows when nobody matches', () => {

@@ -442,8 +442,6 @@ export default {
     title: 'Προσωπικό', summary: '{a} ενεργοί · {s} στη βάρδια · {i} ανενεργοί',
     add: '+ Νέο άτομο',
     tabs: { people: 'Άτομα', roles: 'Ρόλοι & άδειες' },
-    filters: { all: 'Όλοι ενεργοί', onShift: 'Στη βάρδια', inactive: 'Ανενεργοί', allRoles: 'Όλοι οι ρόλοι', role: 'Ρόλος', aria: 'Φίλτρα προσωπικού' },
-    search: 'Αναζήτηση ονόματος ή email',
     editPerson: 'Επεξεργασία: {name}',
     columns: { name: 'Όνομα', roles: 'Ρόλοι', pin: 'PIN', rate: '€/ώρα', last: 'Τελευταία βάρδια', status: 'Κατάσταση' },
     status: { onShift: 'Στη βάρδια', active: 'Ενεργός', inactive: 'Ανενεργός' },

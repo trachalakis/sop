@@ -16,8 +16,8 @@ use Slim\Views\Twig;
  * The Staff page: the list payload plus the person `?person=` names, embedded as Vue props.
  *
  * `selected` is only ever an id the payload holds, so a stale or hand-edited link (`?person=3000000000`, `abc`, a
- * person since deleted) opens nothing, and the id never reaches a query. `?tab=`, `?role=` and `?q=` are read by the
- * page itself from the URL.
+ * person since deleted) opens nothing, and the id never reaches a query. `?tab=` is read by the page itself from the
+ * URL (the people-table filters — status, role and search — were removed 2026-11-12, so `?role=` and `?q=` are gone).
  */
 final class Staff
 {

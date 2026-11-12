@@ -1,21 +1,16 @@
 <script setup>
 import { computed } from 'vue'
-import { BoChip, BoEmpty, BoIcon } from '../../components/index.js'
+import { BoChip, BoEmpty } from '../../components/index.js'
 import { t } from '../../lib/i18n.js'
 import { initials, avatarTone, statusOf, lastActiveText, rateText } from './staff.js'
 
 const props = defineProps({
   people: { type: Array, required: true },
   roles: { type: Array, required: true },
-  status: { type: String, default: 'all' },
-  roleId: { type: [Number, String], default: null },
-  q: { type: String, default: '' },
   // A write is in flight: the table says so to assistive technology and nothing else (the owner may still open another person).
   busy: { type: Boolean, default: false },
 })
-const emit = defineEmits(['open', 'update:status', 'update:roleId', 'update:q'])
-
-const STATUSES = ['all', 'onShift', 'inactive']
+const emit = defineEmits(['open'])
 
 const rolesById = computed(() => new Map(props.roles.map((r) => [r.id, r])))
 
@@ -41,27 +36,10 @@ const rows = computed(() => props.people.map((person) => {
     last: lastActiveText(last.at, onShift),
   }
 }))
-
-function pickRole(event) {
-  const value = event.target.value
-  emit('update:roleId', value === '' ? null : Number(value))
-}
 </script>
 
 <template>
   <div class="bo-stack">
-    <div class="bo-toolbar" role="group" :aria-label="t('staff.filters.aria')">
-      <BoChip v-for="s in STATUSES" :key="s" filter :tone="s === status ? 'on' : 'default'" :data-test="`filter-${s}`" @click="emit('update:status', s)">{{ t(`staff.filters.${s}`) }}</BoChip>
-      <select class="bo-input bo-people__role-filter" :value="roleId === null ? '' : String(roleId)" :aria-label="t('staff.filters.role')" data-test="role-filter" @change="pickRole">
-        <option value="">{{ t('staff.filters.allRoles') }}</option>
-        <option v-for="r in roles" :key="r.id" :value="String(r.id)">{{ r.label }}</option>
-      </select>
-      <label class="bo-search">
-        <BoIcon name="search" :size="16" />
-        <input type="search" :value="q" :placeholder="t('staff.search')" :aria-label="t('staff.search')" data-test="search" @input="emit('update:q', $event.target.value)" />
-      </label>
-    </div>
-
     <div class="bo-card bo-table__scroll">
       <section class="bo-table bo-table--people" :aria-label="t('staff.title')" :aria-busy="busy ? 'true' : 'false'">
         <div class="bo-table__head">
