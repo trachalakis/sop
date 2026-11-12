@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { BoChip, BoEmpty } from '../../components/index.js'
 import { t } from '../../lib/i18n.js'
 import { initials, avatarTone, statusOf, lastActiveText, rateText } from './staff.js'
@@ -11,6 +11,10 @@ const props = defineProps({
   busy: { type: Boolean, default: false },
 })
 const emit = defineEmits(['open'])
+
+// Inactive people are hidden until the owner asks for them (the button under the table); deactivating someone from the
+// drawer moves them behind it. Local view state: it is not deep-linked, and a reload starts hidden again.
+const showInactive = ref(false)
 
 const rolesById = computed(() => new Map(props.roles.map((r) => [r.id, r])))
 
@@ -36,6 +40,9 @@ const rows = computed(() => props.people.map((person) => {
     last: lastActiveText(last.at, onShift),
   }
 }))
+
+const inactiveCount = computed(() => rows.value.reduce((n, row) => n + (row.state === 'inactive' ? 1 : 0), 0))
+const visibleRows = computed(() => (showInactive.value ? rows.value : rows.value.filter((row) => row.state !== 'inactive')))
 </script>
 
 <template>
@@ -50,8 +57,8 @@ const rows = computed(() => props.people.map((person) => {
           <span>{{ t('staff.columns.status') }}</span>
           <span class="bo-col-hide-narrow"></span>
         </div>
-        <BoEmpty v-if="rows.length === 0">{{ t('staff.empty') }}</BoEmpty>
-        <div v-for="row in rows" :key="row.person.id" class="bo-table__row is-clickable" :class="{ 'is-faded': row.state === 'inactive' }" :data-test="`row-${row.person.id}`" @click="emit('open', row.person.id)">
+        <BoEmpty v-if="visibleRows.length === 0">{{ t('staff.empty') }}</BoEmpty>
+        <div v-for="row in visibleRows" :key="row.person.id" class="bo-table__row is-clickable" :class="{ 'is-faded': row.state === 'inactive' }" :data-test="`row-${row.person.id}`" @click="emit('open', row.person.id)">
           <span class="bo-people__who">
             <span class="bo-avatar" :class="`bo-avatar--${row.tone}`" aria-hidden="true" data-test="avatar">{{ row.initials }}</span>
             <span class="bo-people__who-text">
@@ -69,6 +76,12 @@ const rows = computed(() => props.people.map((person) => {
           <span class="bo-table__right bo-table__controls bo-col-hide-narrow"><button type="button" class="bo-btn bo-btn--outline bo-btn--sm" data-test="edit" :aria-label="t('staff.editPerson', { name: row.person.name })" @click.stop="emit('open', row.person.id)">{{ t('common.edit') }}</button></span>
         </div>
       </section>
+    </div>
+
+    <div v-if="inactiveCount > 0" class="bo-people__more">
+      <button type="button" class="bo-btn bo-btn--outline bo-btn--sm" data-test="toggle-inactive" :aria-pressed="showInactive ? 'true' : 'false'" @click="showInactive = !showInactive">
+        {{ showInactive ? t('staff.hideInactive') : t('staff.showInactive', { n: inactiveCount }) }}
+      </button>
     </div>
   </div>
 </template>

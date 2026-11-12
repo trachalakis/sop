@@ -403,6 +403,7 @@
 .bo-people__roles { display: flex; gap: 4px; flex-wrap: wrap; }
 .bo-people__last { font-size: 13px; color: var(--bo-ink-3); }
 .bo-people__last.is-live { color: var(--bo-accent-dark); }
+.bo-people__more { display: flex; justify-content: center; }
 .bo-avatar { width: 34px; height: 34px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; background: var(--bo-ink-3); color: #FFFFFF; font-size: 13px; font-weight: 700; }
 .bo-avatar--owner { background: var(--bo-ink); }
 .bo-avatar--manager { background: #1F4E8C; }

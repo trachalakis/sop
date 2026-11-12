@@ -45,7 +45,7 @@ describe('PeopleTable', () => {
     expect(w.text()).not.toContain('$2y$')
   })
 
-  it('tints the avatar by the roles held and the status dot by the state', () => {
+  it('tints the avatar by the roles held and the status dot by the state', async () => {
     const w = mountTable({
       people: [
         person({ id: 1, roleIds: [1] }),
@@ -55,6 +55,7 @@ describe('PeopleTable', () => {
         person({ id: 5, roleIds: [2], isActive: false }),
       ],
     })
+    await w.find('[data-test="toggle-inactive"]').trigger('click') // reveal the inactive row-5
     expect(w.find('[data-test="row-1"] [data-test="avatar"]').classes()).toContain('bo-avatar--owner')
     expect(w.find('[data-test="row-2"] [data-test="avatar"]').classes()).toContain('bo-avatar--floor')
     expect(w.find('[data-test="row-3"] [data-test="avatar"]').classes()).toContain('bo-avatar--kitchen')
@@ -64,8 +65,9 @@ describe('PeopleTable', () => {
     expect(w.find('[data-test="row-5"] [data-test="status-dot"]').classes()).toContain('is-inactive')
   })
 
-  it('reads an inactive person as inactive even when the time clock says on shift', () => {
+  it('reads an inactive person as inactive even when the time clock says on shift', async () => {
     const w = mountTable({ people: [person({ id: 7, isActive: false, lastActive: { at: '2024-03-01T22:00:00+02:00', onShift: true } })] })
+    await w.find('[data-test="toggle-inactive"]').trigger('click') // the only person is inactive, hidden until asked for
     const row = w.find('[data-test="row-7"]')
     expect(row.find('[data-test="status"]').text()).toBe('Ανενεργός')
     expect(row.find('[data-test="last"]').text()).not.toBe('Στη βάρδια')
@@ -79,10 +81,29 @@ describe('PeopleTable', () => {
     expect(w.find('[data-test="row-8"] [data-test="last"]').classes()).toContain('is-live')
   })
 
-  it('mutes an inactive row and leaves an active one alone', () => {
+  it('mutes an inactive row and leaves an active one alone', async () => {
     const w = mountTable({ people: [person({ id: 1 }), person({ id: 2, isActive: false })] })
+    await w.find('[data-test="toggle-inactive"]').trigger('click') // reveal the inactive row-2
     expect(w.find('[data-test="row-1"]').classes()).not.toContain('is-faded')
     expect(w.find('[data-test="row-2"]').classes()).toContain('is-faded')
+  })
+
+  it('hides inactive people until the button is clicked, then shows and hides them again', async () => {
+    const w = mountTable({ people: [person({ id: 1 }), person({ id: 2, name: 'Νίκος', isActive: false }), person({ id: 3, name: 'Ελένη', isActive: false })] })
+    // Hidden by default: only the active row, and the button names the count.
+    expect(w.findAll('[data-test^="row-"]').map((r) => r.attributes('data-test'))).toEqual(['row-1'])
+    const button = w.find('[data-test="toggle-inactive"]')
+    expect(button.text()).toBe('Εμφάνιση ανενεργών (2)')
+    await button.trigger('click')
+    expect(w.findAll('[data-test^="row-"]').map((r) => r.attributes('data-test'))).toEqual(['row-1', 'row-2', 'row-3'])
+    expect(w.find('[data-test="toggle-inactive"]').text()).toBe('Απόκρυψη ανενεργών')
+    await w.find('[data-test="toggle-inactive"]').trigger('click')
+    expect(w.findAll('[data-test^="row-"]').map((r) => r.attributes('data-test'))).toEqual(['row-1'])
+  })
+
+  it('shows no toggle button when everyone is active', () => {
+    const w = mountTable({ people: [person({ id: 1 }), person({ id: 2, name: 'Νίκος' })] })
+    expect(w.find('[data-test="toggle-inactive"]').exists()).toBe(false)
   })
 
   it('opens a person once when the row is clicked, and once when Επεξεργασία is clicked', async () => {
@@ -94,9 +115,9 @@ describe('PeopleTable', () => {
     expect(w.find('[data-test="edit"]').text()).toBe('Επεξεργασία')
   })
 
-  it('renders the empty sentence and no rows when nobody matches', () => {
+  it('renders the empty sentence and no rows when there are no active people', () => {
     const w = mountTable({ people: [] })
-    expect(w.find('.bo-empty').text()).toBe('Κανένας δεν ταιριάζει με αυτό το φίλτρο')
+    expect(w.find('.bo-empty').text()).toBe('Κανένα ενεργό άτομο')
     expect(w.findAll('[data-test^="row-"]')).toHaveLength(0)
   })
 
