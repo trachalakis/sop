@@ -1,0 +1,231 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Functional;
+
+use DateTimeImmutable;
+use DateTimeZone;
+use Domain\Entities\Order;
+use Domain\Entities\OrderEntry;
+use Domain\Entities\Table;
+use Domain\Entities\TakeOutRequest;
+use Domain\Enums\TakeOutRequestStatus;
+use Domain\Repositories\OrdersRepository;
+use Ramsey\Uuid\Uuid;
+use Tests\Support\DatabaseTestCase;
+
+/**
+ * Task 1 of the back-office Orders screen: the range SQL behind the list and its KPIs. The crux is parity: the SQL
+ * `total` and `paid` must equal what the hydrated entity says (`Order::getPrice()`, `Order::isPaid()`).
+ */
+final class OrdersRangeQueryTest extends DatabaseTestCase
+{
+    private const TZ = 'Europe/Athens';
+
+    private OrdersRepository $repo;
+    /** @var array<string, Order> */
+    private array $orders = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->repo = $this->container->get(OrdersRepository::class);
+
+        $item = MenuEntitiesTest::makeItem(
+            $this->em,
+            MenuEntitiesTest::makeSection($this->em, MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3))), 'Grill'),
+            'Gyros',
+            6.5
+        );
+        $this->em->flush();
+
+        $table = new Table();
+        $table->setName('T' . bin2hex(random_bytes(3)));
+        $table->setPosition(1);
+        $table->setIsActive(true);
+        $this->em->persist($table);
+        $waiter = StaffEntitiesTest::makeUser($this->em, 'Waiter Wendy', 'w-' . bin2hex(random_bytes(4)) . '@example.test');
+        $this->em->flush();
+
+        // A table order, fully paid (2 x 6.5 + 1 x 3.3 with a discount -> fractional rounding exercised).
+        $this->orders['paid'] = $this->seed('2031-03-10 12:00', $table, $waiter, [[6.5, 2, true, 0.0], [3.3, 1, true, 0.15]], 2, 1, $item);
+        // An unpaid table order: one unpaid line, one free (price 0) unpaid line that still counts as paid.
+        $this->orders['unpaid'] = $this->seed('2031-03-10 13:00', $table, $waiter, [[6.5, 1, false, 0.0], [0.0, 3, false, 0.0]], 1, 0, $item);
+        // A paid take-away, with its accepted request.
+        $this->orders['take'] = $this->seed('2031-03-10 14:00', null, null, [[4.0, 3, true, 0.0]], 0, 0, $item, 7);
+        // A voided order (status deliberately not CANCELLED: voided is cancelled_at alone).
+        $this->orders['void'] = $this->seed('2031-03-10 15:00', $table, $waiter, [[10.0, 1, false, 0.0]], 0, 0, $item);
+        $this->orders['void']->cancel(new DateTimeImmutable('2031-03-10 15:30', new DateTimeZone(self::TZ)));
+        // An empty order.
+        $this->orders['empty'] = $this->seed('2031-03-10 16:00', $table, $waiter, [], 0, 0, $item);
+        $this->em->flush();
+
+        $request = new TakeOutRequest();
+        $request->setCreatedAt(new DateTimeImmutable());
+        $request->setToken(bin2hex(random_bytes(16)));
+        $request->setCustomerName('Μαρία Παπά');
+        $request->setCustomerPhone('6900000002');
+        $request->setNotes('');
+        $request->setStatus(TakeOutRequestStatus::Accepted);
+        $request->setEtaMinutes(null);
+        $request->setRespondedAt(new DateTimeImmutable());
+        $request->setOrder($this->orders['take']);
+        $request->setEntries([]);
+        $this->em->persist($request);
+        $this->em->flush();
+    }
+
+    private function at(string $s): DateTimeImmutable
+    {
+        return new DateTimeImmutable($s, new DateTimeZone(self::TZ));
+    }
+
+    private function start(): DateTimeImmutable
+    {
+        return $this->at('2031-03-10 05:00');
+    }
+
+    private function end(): DateTimeImmutable
+    {
+        return $this->at('2031-03-11 05:00');
+    }
+
+    /** @param array<array{0: float, 1: int, 2: bool, 3: float}> $lines */
+    private function seed(string $at, ?Table $table, $waiter, array $lines, int $adults, int $minors, $item, ?int $ticket = null): Order
+    {
+        $order = new Order();
+        $order->setUuid(Uuid::uuid4()->toString());
+        $order->setCreatedAt($this->at($at));
+        $order->setPaidAt($this->at($at));
+        $order->setStatus('PAID');
+        $order->setAdults($adults);
+        $order->setMinors($minors);
+        $order->setNotes('');
+        $order->setTable($table);
+        $order->setWaiter($waiter);
+        $order->setEmployee(null);
+        $order->setReservation(null);
+        $order->setTicketNumber($ticket);
+        $entries = [];
+        foreach ($lines as [$unit, $qty, $paid, $discount]) {
+            $e = new OrderEntry();
+            $e->setOrder($order);
+            $e->setMenuItem($item);
+            $e->setMenuItemPrice($unit);
+            $e->setQuantity($qty);
+            $e->setWeight(null);
+            $e->setDiscount($discount);
+            $e->setDiscountReason(null);
+            $e->setNotes('');
+            $e->setFamily(1);
+            $e->setTiming(1);
+            $e->setIsPaid($paid);
+            $e->setOrderEntryGroup(null);
+            $e->setOrderEntryExtras([]);
+            $e->setOrderEntryCancellations([]);
+            $entries[] = $e;
+        }
+        $order->setOrderEntries($entries);
+        $order->setOrderEntryGroups([]);
+        $this->em->persist($order);
+        foreach ($entries as $e) {
+            $this->em->persist($e);
+        }
+        $this->em->flush();
+
+        return $order;
+    }
+
+    private function rows(?string $kind = null, int $limit = 50, int $offset = 0): array
+    {
+        return $this->repo->summaryRows($this->start(), $this->end(), $kind, $limit, $offset);
+    }
+
+    public function test_rows_exclude_empty_and_are_newest_first_with_parity(): void
+    {
+        $rows = $this->rows();
+        $this->assertSame(
+            [$this->orders['void']->getId(), $this->orders['take']->getId(), $this->orders['unpaid']->getId(), $this->orders['paid']->getId()],
+            array_column($rows, 'id')
+        );
+
+        foreach ($rows as $row) {
+            $order = $this->em->find(Order::class, $row['id']);
+            $this->assertEqualsWithDelta($order->getPrice(), $row['total'], 0.0001, 'total parity for ' . $row['id']);
+            $this->assertSame($order->isPaid(), $row['paid'], 'paid parity for ' . $row['id']);
+        }
+
+        $byId = array_column($rows, null, 'id');
+        $take = $byId[$this->orders['take']->getId()];
+        $this->assertSame('takeaway', $take['kind']);
+        $this->assertSame(7, $take['ticketNumber']);
+        $this->assertSame('Μαρία Παπά', $take['customerName']);
+        $this->assertNull($take['tableName']);
+        $this->assertSame(3, $take['items']);
+
+        $paid = $byId[$this->orders['paid']->getId()];
+        $this->assertSame('table', $paid['kind']);
+        $this->assertSame(3, $paid['items']);
+        $this->assertSame(2, $paid['adults']);
+        $this->assertSame(1, $paid['minors']);
+        $this->assertSame('Waiter Wendy', $paid['waiter']);
+        $this->assertNotNull($paid['tableName']);
+        $this->assertFalse($paid['voided']);
+
+        $unpaid = $byId[$this->orders['unpaid']->getId()];
+        $this->assertFalse($unpaid['paid']);
+        $this->assertSame(4, $unpaid['items']);
+
+        $this->assertTrue($byId[$this->orders['void']->getId()]['voided']);
+    }
+
+    public function test_kind_counts_are_period_wide(): void
+    {
+        $this->assertSame(['all' => 4, 'table' => 3, 'takeaway' => 1], $this->repo->kindCounts($this->start(), $this->end()));
+    }
+
+    public function test_aggregate(): void
+    {
+        $agg = $this->repo->summaryAggregate($this->start(), $this->end(), null);
+        $this->assertSame(4, $agg['orders']);
+        $this->assertSame(1, $agg['voidedCount']);
+        $this->assertSame(2, $agg['paidCount']);
+        $this->assertSame(1, $agg['unpaidCount']);
+        $this->assertSame(1, $agg['tradingDays']);
+        $this->assertEqualsWithDelta($this->orders['paid']->getPrice() + $this->orders['take']->getPrice(), $agg['sales'], 0.0001);
+        $this->assertEqualsWithDelta($this->orders['unpaid']->getPrice(), $agg['notPaid'], 0.0001);
+
+        $tables = $this->repo->summaryAggregate($this->start(), $this->end(), 'table');
+        $this->assertSame(3, $tables['orders']);
+        $this->assertSame(1, $tables['paidCount']);
+        $this->assertEqualsWithDelta($this->orders['paid']->getPrice(), $tables['sales'], 0.0001);
+    }
+
+    public function test_kind_filter_on_rows(): void
+    {
+        $rows = $this->rows('takeaway');
+        $this->assertSame([$this->orders['take']->getId()], array_column($rows, 'id'));
+        $this->assertCount(3, $this->rows('table'));
+    }
+
+    public function test_trading_days_split_at_five_am(): void
+    {
+        $item = $this->em->find(OrderEntry::class, $this->orders['paid']->getOrderEntries()[0]->getId())->getMenuItem();
+        // 03:00 on the 11th still belongs to the 10th; 06:00 on the 11th is a new trading day.
+        $this->seed('2031-03-11 03:00', null, null, [[1.0, 1, true, 0.0]], 0, 0, $item);
+        $this->seed('2031-03-11 06:00', null, null, [[1.0, 1, true, 0.0]], 0, 0, $item);
+        $agg = $this->repo->summaryAggregate($this->start(), $this->at('2031-03-12 05:00'), null);
+        $this->assertSame(2, $agg['tradingDays']);
+    }
+
+    public function test_pagination(): void
+    {
+        $first = $this->rows(null, 1, 0);
+        $second = $this->rows(null, 1, 1);
+        $this->assertCount(1, $first);
+        $this->assertCount(1, $second);
+        $this->assertSame($this->orders['void']->getId(), $first[0]['id']);
+        $this->assertSame($this->orders['take']->getId(), $second[0]['id']);
+    }
+}

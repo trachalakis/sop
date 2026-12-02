@@ -7,6 +7,7 @@ namespace Domain\Repositories;
 use Domain\Entities\Order;
 use Doctrine\ORM\EntityRepository;
 use Doctrine\DBAL\Types\Types;
+use Application\Services\ReportSql;
 
 class OrdersRepository extends EntityRepository
 {
@@ -79,6 +80,151 @@ class OrdersRepository extends EntityRepository
 			->orderBy('o.createdAt', 'desc')
 			->getQuery()
 			->getResult();
+	}
+
+	/**
+	 * KPI figures over orders created in [start, end): voided orders are counted in `orders`/`voidedCount` but never
+	 * in the money or the paid/unpaid split. Empty (0-item) orders are excluded everywhere.
+	 *
+	 * @return array{orders:int, paidCount:int, unpaidCount:int, voidedCount:int, sales:float, notPaid:float, tradingDays:int}
+	 */
+	public function summaryAggregate(\DateTimeImmutable $start, \DateTimeImmutable $end, ?string $kind): array
+	{
+		$kindSql = $this->kindPredicate($kind);
+		$total = ReportSql::orderTotal('o');
+		$paid = $this->paidPredicate('o');
+
+		$sql = "SELECT
+				count(*) AS orders,
+				count(*) FILTER (WHERE voided) AS voided_count,
+				count(*) FILTER (WHERE NOT voided AND paid) AS paid_count,
+				count(*) FILTER (WHERE NOT voided AND NOT paid) AS unpaid_count,
+				COALESCE(sum(total) FILTER (WHERE NOT voided AND paid), 0) AS sales,
+				COALESCE(sum(total) FILTER (WHERE NOT voided AND NOT paid), 0) AS not_paid,
+				count(DISTINCT trading_day) AS trading_days
+			FROM (
+				SELECT o.cancelled_at IS NOT NULL AS voided,
+					{$paid} AS paid,
+					{$total} AS total,
+					((o.created_at AT TIME ZONE 'Europe/Athens') - interval '5 hours')::date AS trading_day
+				FROM orders o
+				WHERE o.created_at >= :start AND o.created_at < :end
+					AND EXISTS (SELECT 1 FROM order_entries x WHERE x.order_id = o.id)
+					{$kindSql}
+			) t";
+
+		$row = $this->window($sql, $start, $end)->fetchAssociative();
+
+		return [
+			'orders' => (int) $row['orders'],
+			'paidCount' => (int) $row['paid_count'],
+			'unpaidCount' => (int) $row['unpaid_count'],
+			'voidedCount' => (int) $row['voided_count'],
+			'sales' => (float) $row['sales'],
+			'notPaid' => (float) $row['not_paid'],
+			'tradingDays' => (int) $row['trading_days'],
+		];
+	}
+
+	/**
+	 * Period-wide counts per kind (ignores any kind filter); voided orders count, empty ones do not.
+	 *
+	 * @return array{all:int, table:int, takeaway:int}
+	 */
+	public function kindCounts(\DateTimeImmutable $start, \DateTimeImmutable $end): array
+	{
+		$sql = "SELECT count(*) AS all_count,
+				count(*) FILTER (WHERE o.table_id IS NOT NULL) AS table_count,
+				count(*) FILTER (WHERE o.table_id IS NULL) AS takeaway_count
+			FROM orders o
+			WHERE o.created_at >= :start AND o.created_at < :end
+				AND EXISTS (SELECT 1 FROM order_entries x WHERE x.order_id = o.id)";
+
+		$row = $this->window($sql, $start, $end)->fetchAssociative();
+
+		return ['all' => (int) $row['all_count'], 'table' => (int) $row['table_count'], 'takeaway' => (int) $row['takeaway_count']];
+	}
+
+	/**
+	 * One page of list rows, newest first. Voided orders are included (flagged), empty ones are not.
+	 *
+	 * @return list<array{id:int, kind:string, tableName:?string, ticketNumber:?int, customerName:?string, waiter:?string,
+	 *     adults:int, minors:int, items:int, total:float, paid:bool, voided:bool, createdAt:string}>
+	 */
+	public function summaryRows(\DateTimeImmutable $start, \DateTimeImmutable $end, ?string $kind, int $limit, int $offset): array
+	{
+		$kindSql = $this->kindPredicate($kind);
+		$total = ReportSql::orderTotal('o');
+		$paid = $this->paidPredicate('o');
+
+		$sql = "SELECT o.id, o.table_id IS NULL AS is_takeaway, tb.name AS table_name, o.ticket_number,
+				(SELECT min(r.customer_name) FROM take_out_requests r WHERE r.order_id = o.id AND r.status = 'ACCEPTED') AS customer_name,
+				u.full_name AS waiter, o.adults, o.minors,
+				(SELECT COALESCE(sum(x.quantity), 0) FROM order_entries x WHERE x.order_id = o.id) AS items,
+				{$total} AS total,
+				{$paid} AS paid,
+				o.cancelled_at IS NOT NULL AS voided,
+				o.created_at
+			FROM orders o
+			LEFT JOIN tables tb ON tb.id = o.table_id
+			LEFT JOIN users u ON u.id = o.user_id
+			WHERE o.created_at >= :start AND o.created_at < :end
+				AND EXISTS (SELECT 1 FROM order_entries x WHERE x.order_id = o.id)
+				{$kindSql}
+			ORDER BY o.created_at DESC, o.id DESC
+			LIMIT :limit OFFSET :offset";
+
+		$result = $this->getEntityManager()->getConnection()->executeQuery(
+			$sql,
+			['start' => $start, 'end' => $end, 'limit' => $limit, 'offset' => $offset],
+			['start' => Types::DATETIMETZ_IMMUTABLE, 'end' => Types::DATETIMETZ_IMMUTABLE, 'limit' => \Doctrine\DBAL\ParameterType::INTEGER, 'offset' => \Doctrine\DBAL\ParameterType::INTEGER]
+		);
+
+		$rows = [];
+		foreach ($result->fetchAllAssociative() as $r) {
+			$rows[] = [
+				'id' => (int) $r['id'],
+				'kind' => $r['is_takeaway'] ? 'takeaway' : 'table',
+				'tableName' => $r['table_name'],
+				'ticketNumber' => $r['ticket_number'] === null ? null : (int) $r['ticket_number'],
+				'customerName' => $r['customer_name'],
+				'waiter' => $r['waiter'],
+				'adults' => (int) $r['adults'],
+				'minors' => (int) $r['minors'],
+				'items' => (int) $r['items'],
+				'total' => (float) $r['total'],
+				'paid' => (bool) $r['paid'],
+				'voided' => (bool) $r['voided'],
+				'createdAt' => (new \DateTimeImmutable($r['created_at']))->setTimezone(new \DateTimeZone('Europe/Athens'))->format(DATE_ATOM),
+			];
+		}
+
+		return $rows;
+	}
+
+	private function kindPredicate(?string $kind): string
+	{
+		return match ($kind) {
+			'table' => 'AND o.table_id IS NOT NULL',
+			'takeaway' => 'AND o.table_id IS NULL',
+			default => '',
+		};
+	}
+
+	/** SQL of `Order::isPaid()`: every entry is flagged paid or has a line total of 0. */
+	private function paidPredicate(string $orderAlias): string
+	{
+		return "NOT EXISTS (SELECT 1 FROM order_entries e WHERE e.order_id = {$orderAlias}.id AND e.is_paid = false AND "
+			. ReportSql::lineTotal('e') . ' <> 0)';
+	}
+
+	private function window(string $sql, \DateTimeImmutable $start, \DateTimeImmutable $end): \Doctrine\DBAL\Result
+	{
+		return $this->getEntityManager()->getConnection()->executeQuery(
+			$sql,
+			['start' => $start, 'end' => $end],
+			['start' => Types::DATETIMETZ_IMMUTABLE, 'end' => Types::DATETIMETZ_IMMUTABLE]
+		);
 	}
 
 	public function persist(Order $order)
