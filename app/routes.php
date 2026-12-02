@@ -37,6 +37,7 @@ use Application\Actions\Admin\Api\Reports\ExportReport as ApiExportReport;
 use Application\Actions\Admin\Api\Reports\ListReport as ApiListReport;
 use Application\Actions\Admin\Api\Attendance\ListAttendance as ApiListAttendance;
 use Application\Actions\Admin\Api\Orders\ListData as ApiListOrders;
+use Application\Actions\Admin\Api\Orders\ShowOrder as ApiShowOrder;
 use Application\Actions\Admin\Api\Rota\CopyWeek as ApiCopyRotaWeek;
 use Application\Actions\Admin\Api\Rota\CreateShift as ApiCreateRotaShift;
 use Application\Actions\Admin\Api\Rota\DeleteShift as ApiDeleteRotaShift;
@@ -266,6 +267,7 @@ return function (App $app, $container) {
         $group->get('/api/attendance', ApiListAttendance::class);
         // JSON API — Orders (read only; the page at /admin/orders).
         $group->get('/api/orders', ApiListOrders::class);
+        $group->get('/api/orders/{id:[0-9]+}', ApiShowOrder::class);
 
         // JSON API — Rota (the page at /admin/rota). Matched by the stored path `admin/api/rota` (an unanchored
         // regex), so the write routes that join this block need no permission row of their own.
