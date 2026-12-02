@@ -56,6 +56,8 @@ export function useOrders(props) {
     if (!p) return
     url.period.value = p.preset === 'today' ? null : p.preset
     if (p.preset === 'custom') {
+      const asked = url.from.value || url.to.value
+      if (asked && (url.from.value !== p.from || url.to.value !== p.to)) status.value = t('orders.messages.clamped')
       url.from.value = p.from
       url.to.value = p.to
     } else {
@@ -171,12 +173,14 @@ export function useOrders(props) {
   const setTo = (v) => setDates(url.from.value || (data.value.period || {}).from, v, 'to')
 
   const notifyReprint = () => { status.value = t('orders.messages.reprintQueued') }
+  // Task 6 fills this in (queues the bill on the print queue, then calls notifyReprint). The drawer button is wired to it already.
+  const reprint = async () => {}
   const clearStatus = () => { status.value = '' }
 
   if (orderId.value) loadDrawer(orderId.value)
 
   return {
     data, rows, loading, failed, status, drawer, drawerLoading, preset, kind, orderId, hasMore,
-    load, showMore, openOrder, closeOrder, setPreset, setKind, setFrom, setTo, notifyReprint, clearStatus,
+    load, showMore, openOrder, closeOrder, setPreset, setKind, setFrom, setTo, notifyReprint, clearStatus, reprint,
   }
 }
