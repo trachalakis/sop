@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { BoDrawer } from '../../components/index.js'
 import { t } from '../../lib/i18n.js'
-import { statusPill, eur } from './orders.js'
+import { statusPill, eur, timeOf } from './orders.js'
 
 const props = defineProps({
   orderId: { type: String, required: true },
@@ -23,7 +23,7 @@ const money = (v) => (typeof v === 'number' ? eur(v) : v)
         <span>{{ t('orders.drawer.payment') }}</span>
         <span class="ord-status" :class="`is-${pill.tone}`"><i />{{ pill.text }}</span>
         <span>{{ t('orders.drawer.waiter') }}</span><span class="ord-strong">{{ order.waiter }}</span>
-        <span>{{ t('orders.drawer.opened') }}</span><span>{{ order.opened }}</span>
+        <span>{{ t('orders.drawer.opened') }}</span><span>{{ timeOf(order.opened) }}</span>
         <span>{{ t('orders.drawer.closed') }}</span><span>{{ order.closed }}</span>
         <span>{{ order.sizeLabel }}</span><span>{{ order.sizeValue }}</span>
       </div>
@@ -43,7 +43,7 @@ const money = (v) => (typeof v === 'number' ? eur(v) : v)
       <section :aria-label="t('orders.drawer.history')">
         <span class="ord-h">{{ t('orders.drawer.history') }}</span>
         <div v-for="(e, i) in order.history" :key="i" class="ord-hist" :class="`is-${e.tone}`" data-test="history">
-          <span class="ord-mono">{{ e.at }}</span><span>{{ e.text }}</span>
+          <span class="ord-mono">{{ e.at ? timeOf(e.at) : '' }}</span><span>{{ e.text }}</span>
         </div>
       </section>
     </template>

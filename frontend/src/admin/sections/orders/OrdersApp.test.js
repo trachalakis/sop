@@ -77,7 +77,7 @@ describe('OrdersApp', () => {
     expect(w.findAll('[data-test="kpi"]')).toHaveLength(0)
   })
   it('a row click opens the drawer and sets ?order=; close clears it', async () => {
-    api.get.mockResolvedValue({ no: '#1', where: 'Τραπέζι 1', status: 'paid', waiter: 'Νίκος', opened: '20:00', closed: '20:30', sizeLabel: 'Άτομα', sizeValue: '2', lines: [], total: '€10.00', history: [] })
+    api.get.mockResolvedValue({ no: '#1', where: 'Τραπέζι 1', status: 'paid', waiter: 'Νίκος', opened: '2026-10-31T20:00:00+02:00', closed: '20:30', sizeLabel: 'Άτομα', sizeValue: '2', lines: [], total: '€10.00', history: [] })
     const w = mount(OrdersApp, { props: props(), attachTo: document.body })
     await w.find('[data-test="open"]').trigger('click')
     await flushPromises()

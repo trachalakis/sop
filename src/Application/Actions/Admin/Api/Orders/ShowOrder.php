@@ -119,7 +119,7 @@ final class ShowOrder
             'closed' => $closed,
             'sizeLabel' => $takeAway ? 'Είδη' : 'Άτομα',
             'sizeValue' => $takeAway
-                ? count($lines) . ' είδη'
+                ? array_sum(array_column($lines, 'qty')) . ' είδη'
                 : $people . ' ' . ($people === 1 ? 'άτομο' : 'άτομα'),
             'lines' => $lines,
             'total' => round($order->getPrice(), 2),
@@ -140,7 +140,7 @@ final class ShowOrder
             return $where;
         }
 
-        return '«' . $order->getTable()->getName() . '»' . ($people > 0 ? ' · ' . $people . ' άτομα' : '');
+        return '«' . $order->getTable()->getName() . '»' . ($people > 0 ? ' · ' . $people . ($people === 1 ? ' άτομο' : ' άτομα') : '');
     }
 
     private function lineName(OrderEntry $entry): string

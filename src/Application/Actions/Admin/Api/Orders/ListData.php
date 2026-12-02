@@ -189,7 +189,7 @@ final class ListData
                 $where .= ' · ' . $r['customerName'];
             }
         } else {
-            $where = '«' . ($r['tableName'] ?? '—') . '»' . ($people > 0 ? ' · ' . $people . ' άτομα' : '');
+            $where = '«' . ($r['tableName'] ?? '—') . '»' . ($people > 0 ? ' · ' . $people . ($people === 1 ? ' άτομο' : ' άτομα') : '');
         }
 
         $created = new DateTimeImmutable($r['createdAt']);
@@ -204,7 +204,7 @@ final class ListData
             'total' => round($r['total'], 2),
             'status' => $r['voided'] ? 'voided' : ($r['paid'] ? 'paid' : 'unpaid'),
             'createdAt' => $r['createdAt'],
-            'tradingDay' => $created->setTimezone($zone)->modify('-5 hours')->format('Y-m-d'),
+            'tradingDay' => ReportPeriod::tradingDayOf($created->setTimezone($zone))->format('Y-m-d'),
         ];
     }
 }

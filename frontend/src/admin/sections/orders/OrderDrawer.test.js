@@ -3,9 +3,9 @@ import { mount } from '@vue/test-utils'
 import OrderDrawer from './OrderDrawer.vue'
 
 const order = (o = {}) => ({
-  no: '#12', where: 'Τραπέζι 4', status: 'unpaid', waiter: 'Νίκος', opened: '20:15', closed: '—', sizeLabel: 'Άτομα', sizeValue: '2',
+  no: '#12', where: 'Τραπέζι 4', status: 'unpaid', waiter: 'Νίκος', opened: '2026-12-02T20:15:00+02:00', closed: '—', sizeLabel: 'Άτομα', sizeValue: '2',
   lines: [{ qty: 2, name: 'Μπύρα', note: 'κρύα', money: '€6.00' }, { qty: 1, name: 'Σαλάτα', note: '', money: '€5.00' }],
-  total: '€11.00', history: [{ at: '20:15', text: 'Άνοιξε', tone: 'ok' }, { at: '20:40', text: 'Ακυρώθηκε γραμμή', tone: 'warn' }], ...o,
+  total: '€11.00', history: [{ at: '2026-12-02T20:15:00+02:00', text: 'Άνοιξε', tone: 'ok' }, { at: '2026-12-02T20:40:00+02:00', text: 'Ακυρώθηκε γραμμή', tone: 'warn' }], ...o,
 })
 const mountIt = (props) => mount(OrderDrawer, { props: { orderId: '12', order: order(), loading: false, ...props }, attachTo: document.body })
 
@@ -20,6 +20,9 @@ describe('OrderDrawer', () => {
     expect(text).toContain('κρύα')
     expect(document.body.querySelector('[data-test="total"]').textContent).toContain('€11.00')
     expect(document.body.querySelectorAll('[data-test="history"]')).toHaveLength(2)
+    expect(document.body.querySelector('[data-test="details"]').textContent).toContain('20:15')
+    expect(text).not.toContain('2026-12-02T')
+    expect(document.body.querySelectorAll('[data-test="history"]')[1].textContent).toContain('20:40')
     w.unmount()
   })
   it('emits reprint and close', async () => {

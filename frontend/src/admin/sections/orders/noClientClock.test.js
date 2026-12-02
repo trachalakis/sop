@@ -15,4 +15,8 @@ describe('the orders section and the clock', () => {
       expect(code, file).not.toMatch(/Date\.now\(|new Date\(\s*\)|performance\.now\(/)
     }
   })
+  it('never reads the browser clock in the bill printer it uses', () => {
+    const code = readFileSync(fileURLToPath(new URL('../../lib/billPrinter.js', import.meta.url)), 'utf8')
+    expect(code).not.toMatch(/Date\.now\(|new Date\(\s*\)|performance\.now\(/)
+  })
 })

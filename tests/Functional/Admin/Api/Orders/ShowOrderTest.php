@@ -117,12 +117,12 @@ final class ShowOrderTest extends DatabaseTestCase
 
     public function test_unpaid_take_away_uses_injected_now(): void
     {
-        $o = $this->seed(false, false, null, [1]);
+        $o = $this->seed(false, false, null, [3, 0, 2]);
         $p = $this->show->payload($o->getId(), $this->at('2040-06-15 14:10'));
 
         $this->assertSame('unpaid', $p['status']);
         $this->assertSame('ακόμη ανοιχτή · 70′', $p['closed']);
-        $this->assertSame(['Είδη', '1 είδη'], [$p['sizeLabel'], $p['sizeValue']]);
+        $this->assertSame(['Είδη', '5 είδη'], [$p['sizeLabel'], $p['sizeValue']]);
         $this->assertSame('Παραλαβή #7', $p['where']);
         $this->assertSame('σε αναμονή παραλαβής', $p['history'][1]['text']);
         $this->assertCount(2, $p['history']);
