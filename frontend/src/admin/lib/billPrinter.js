@@ -2,7 +2,12 @@ import { api as defaultApi } from './api.js'
 
 export const PRINT_JOBS_URL = '/admin/print-jobs/create'
 const GRAPHQL_URL = '/admin/graph-ql'
-export const COMPOSER_SCRIPTS = Object.freeze(['/assets/js/epos-2.24.0.js', '/assets/js/receipt-builder.js'])
+export const COMPOSER_SCRIPTS = Object.freeze([
+  '/assets/js/lodash.min.js',
+  '/assets/js/epos-2.24.0.js',
+  '/assets/js/translations.js',
+  '/assets/js/receipt-builder.js',
+])
 const LOGO_URL = '/assets/logo.webp'
 const WIDTH = 576
 const CANVAS_HEIGHT = 5000
@@ -28,12 +33,12 @@ function loadScript(src) {
   return loading.get(src)
 }
 
-const composerReady = () => Boolean(window.epson && window.ReceiptBuilder)
+export const composerReady = () => Boolean(window._ && window.i18n && window.epson && window.ReceiptBuilder)
 
 async function loadComposer() {
   for (const src of COMPOSER_SCRIPTS) {
     if (composerReady()) break
-    await loadScript(src)
+    await loadScript(src) // in order: receipt-builder.js needs `_` and `i18n` already present
   }
   if (!composerReady()) throw new Error('The receipt composer did not load')
 }

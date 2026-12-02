@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { reprintBill } from '../../lib/billPrinter.js'
+import { reprintBill, COMPOSER_SCRIPTS, composerReady } from '../../lib/billPrinter.js'
 
 const order = (qty = [1, 0]) => ({
   id: 42,
@@ -47,5 +47,30 @@ describe('reprintBill', () => {
     const e = setup(order([0]))
     expect(await reprintBill(42, { ...e, printers })).toEqual({ ok: false, reason: 'empty' })
     expect(e.api.post).not.toHaveBeenCalled()
+  })
+})
+
+describe('composer loader', () => {
+  it('loads lodash, epos, translations, then receipt-builder, in that order', () => {
+    expect(COMPOSER_SCRIPTS).toEqual([
+      '/assets/js/lodash.min.js',
+      '/assets/js/epos-2.24.0.js',
+      '/assets/js/translations.js',
+      '/assets/js/receipt-builder.js',
+    ])
+  })
+
+  it('is ready only when _, i18n, epson and ReceiptBuilder are all present', () => {
+    const keys = ['_', 'i18n', 'epson', 'ReceiptBuilder']
+    try {
+      keys.forEach((k) => delete window[k])
+      expect(composerReady()).toBe(false)
+      keys.slice(0, 3).forEach((k) => { window[k] = {} })
+      expect(composerReady()).toBe(false)
+      window.ReceiptBuilder = {}
+      expect(composerReady()).toBe(true)
+    } finally {
+      keys.forEach((k) => delete window[k])
+    }
   })
 })
