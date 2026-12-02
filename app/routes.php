@@ -36,6 +36,7 @@ use Application\Actions\Admin\Api\Printers\UpdatePrinter as ApiUpdatePrinter;
 use Application\Actions\Admin\Api\Reports\ExportReport as ApiExportReport;
 use Application\Actions\Admin\Api\Reports\ListReport as ApiListReport;
 use Application\Actions\Admin\Api\Attendance\ListAttendance as ApiListAttendance;
+use Application\Actions\Admin\Api\Orders\ListData as ApiListOrders;
 use Application\Actions\Admin\Api\Rota\CopyWeek as ApiCopyRotaWeek;
 use Application\Actions\Admin\Api\Rota\CreateShift as ApiCreateRotaShift;
 use Application\Actions\Admin\Api\Rota\DeleteShift as ApiDeleteRotaShift;
@@ -95,7 +96,6 @@ use Application\Actions\PrinterStatus;
 use Application\Actions\Admin\Permissions;
 use Application\Actions\Admin\Roles;
 use Application\Actions\Admin\CreatePrintJob;
-use Application\Actions\Admin\DeleteOrder;
 use Application\Actions\Admin\GraphQl;
 use Application\Actions\Admin\Homepage as AdminHomepage;
 use Application\Actions\Admin\Api\Dashboard\ListData as ApiDashboardListData;
@@ -104,7 +104,6 @@ use Application\Actions\Admin\Languages;
 use Application\Actions\Admin\Menus as AdminMenus;
 use Application\Actions\Admin\MenuItemStatistics;
 use Application\Actions\Admin\MenuSectionStatistics;
-use Application\Actions\Admin\OpenOrder;
 use Application\Actions\Admin\Predict;
 use Application\Actions\Admin\Printers;
 use Application\Actions\Admin\PrinterRequests;
@@ -200,9 +199,7 @@ return function (App $app, $container) {
         $group->get('/', AdminHomepage::class);
 
         $group->get('/orders', AdminOrders::class);
-        $group->get('/orders/open', OpenOrder::class);
         $group->get('/orders/view', ViewOrder::class);
-        $group->get('/orders/delete', DeleteOrder::class);
 
         $group->get('/tables', Tables::class);
         // JSON API — Tables (fixed sub-paths before {id} patterns)
@@ -267,6 +264,8 @@ return function (App $app, $container) {
         // JSON API — Attendance (the page at /admin/attendance; read only, so no X-Requested-With). Matched by the
         // stored path `admin/api/attendance` (an unanchored regex).
         $group->get('/api/attendance', ApiListAttendance::class);
+        // JSON API — Orders (read only; the page at /admin/orders).
+        $group->get('/api/orders', ApiListOrders::class);
 
         // JSON API — Rota (the page at /admin/rota). Matched by the stored path `admin/api/rota` (an unanchored
         // regex), so the write routes that join this block need no permission row of their own.

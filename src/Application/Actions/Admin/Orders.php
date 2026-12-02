@@ -4,20 +4,31 @@ declare(strict_types=1);
 
 namespace Application\Actions\Admin;
 
+use Application\Actions\Admin\Api\Orders\ListData;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Slim\Views\Twig;
 
+/**
+ * The back-office Orders page: the Vue shell with the read API's own payload as props, parsed by the same
+ * {@see ListData::payloadFromQuery()} the API uses, so first paint and the first fetch cannot disagree. A bad query
+ * opens today, never an error.
+ */
 final class Orders
 {
     public function __construct(
-        private Twig $twig
-    ) { }
+        private Twig $twig,
+        private ListData $data
+    ) {
+    }
 
-    public function __invoke(Request $request, Response $response)
+    public function __invoke(Request $request, Response $response): Response
     {
-        // Visual shell only — the orders table renders with sample data for now;
-        // live order data will be wired in a later pass.
-        return $this->twig->render($response, 'admin/orders.twig');
+        return $this->twig->render($response, 'admin/bo_skeleton.twig', [
+            'section' => 'orders',
+            'pageTitle' => 'Παραγγελίες',
+            'activeNavLink' => 'orders',
+            'props' => $this->data->payloadFromQuery($request->getQueryParams()),
+        ]);
     }
 }
