@@ -57,6 +57,12 @@ final class OrdersRangeQueryTest extends DatabaseTestCase
         // A voided order (status deliberately not CANCELLED: voided is cancelled_at alone).
         $this->orders['void'] = $this->seed('2031-03-10 15:00', $table, $waiter, [[10.0, 1, false, 0.0]], 0, 0, $item);
         $this->orders['void']->cancel(new DateTimeImmutable('2031-03-10 15:30', new DateTimeZone(self::TZ)));
+        // Only unpaid line is free (price 0): must still count as paid.
+        $this->orders['free'] = $this->seed('2031-03-10 11:00', $table, $waiter, [[5.0, 1, true, 0.0], [0.0, 2, false, 0.0]], 0, 0, $item);
+        // Weight branches (<1000, >=1000) and extras.
+        $this->orders['weight'] = $this->seed('2031-03-10 10:00', $table, $waiter, [[7.3, 1, true, 0.0, 500], [9.9, 2, true, 0.0, 1500], [4.4, 3, true, 0.2, null, [0.5, 1.0]]], 0, 0, $item);
+        // Every line cancelled down to quantity 0: empty.
+        $this->orders['zeroqty'] = $this->seed('2031-03-10 16:30', $table, $waiter, [[6.5, 0, true, 0.0]], 0, 0, $item);
         // An empty order.
         $this->orders['empty'] = $this->seed('2031-03-10 16:00', $table, $waiter, [], 0, 0, $item);
         $this->em->flush();
@@ -91,7 +97,7 @@ final class OrdersRangeQueryTest extends DatabaseTestCase
         return $this->at('2031-03-11 05:00');
     }
 
-    /** @param array<array{0: float, 1: int, 2: bool, 3: float}> $lines */
+    /** @param array<array{0: float, 1: int, 2: bool, 3: float, 4?: ?int, 5?: float[]}> $lines */
     private function seed(string $at, ?Table $table, $waiter, array $lines, int $adults, int $minors, $item, ?int $ticket = null): Order
     {
         $order = new Order();
@@ -108,13 +114,16 @@ final class OrdersRangeQueryTest extends DatabaseTestCase
         $order->setReservation(null);
         $order->setTicketNumber($ticket);
         $entries = [];
-        foreach ($lines as [$unit, $qty, $paid, $discount]) {
+        foreach ($lines as $l) {
+            [$unit, $qty, $paid, $discount] = $l;
+            $weight = $l[4] ?? null;
+            $extraPrices = $l[5] ?? [];
             $e = new OrderEntry();
             $e->setOrder($order);
             $e->setMenuItem($item);
             $e->setMenuItemPrice($unit);
             $e->setQuantity($qty);
-            $e->setWeight(null);
+            $e->setWeight($weight);
             $e->setDiscount($discount);
             $e->setDiscountReason(null);
             $e->setNotes('');
@@ -122,7 +131,15 @@ final class OrdersRangeQueryTest extends DatabaseTestCase
             $e->setTiming(1);
             $e->setIsPaid($paid);
             $e->setOrderEntryGroup(null);
-            $e->setOrderEntryExtras([]);
+            $extras = [];
+            foreach ($extraPrices as $i => $price) {
+                $x = new \Domain\Entities\OrderEntryExtra();
+                $x->setName('Extra ' . $i);
+                $x->setPrice($price);
+                $x->setOrderEntry($e);
+                $extras[] = $x;
+            }
+            $e->setOrderEntryExtras($extras);
             $e->setOrderEntryCancellations([]);
             $entries[] = $e;
         }
@@ -131,6 +148,9 @@ final class OrdersRangeQueryTest extends DatabaseTestCase
         $this->em->persist($order);
         foreach ($entries as $e) {
             $this->em->persist($e);
+            foreach ($e->getOrderEntryExtras() as $x) {
+                $this->em->persist($x);
+            }
         }
         $this->em->flush();
 
@@ -146,7 +166,7 @@ final class OrdersRangeQueryTest extends DatabaseTestCase
     {
         $rows = $this->rows();
         $this->assertSame(
-            [$this->orders['void']->getId(), $this->orders['take']->getId(), $this->orders['unpaid']->getId(), $this->orders['paid']->getId()],
+            [$this->orders['void']->getId(), $this->orders['take']->getId(), $this->orders['unpaid']->getId(), $this->orders['paid']->getId(), $this->orders['free']->getId(), $this->orders['weight']->getId()],
             array_column($rows, 'id')
         );
 
@@ -178,35 +198,49 @@ final class OrdersRangeQueryTest extends DatabaseTestCase
         $this->assertSame(4, $unpaid['items']);
 
         $this->assertTrue($byId[$this->orders['void']->getId()]['voided']);
+
+        $free = $byId[$this->orders['free']->getId()];
+        $this->assertTrue($free['paid'], 'a free unpaid line never makes an order unpaid');
+        $this->assertTrue($this->orders['free']->isPaid());
+
+        $weight = $this->orders['weight'];
+        $this->assertGreaterThan(0, $weight->getPrice());
+        $this->assertEqualsWithDelta($weight->getPrice(), $byId[$weight->getId()]['total'], 0.0001);
+        $this->assertNotContains($this->orders['zeroqty']->getId(), array_keys($byId));
     }
 
     public function test_kind_counts_are_period_wide(): void
     {
-        $this->assertSame(['all' => 4, 'table' => 3, 'takeaway' => 1], $this->repo->kindCounts($this->start(), $this->end()));
+        $this->assertSame(['all' => 6, 'table' => 5, 'takeaway' => 1], $this->repo->kindCounts($this->start(), $this->end()));
     }
 
     public function test_aggregate(): void
     {
         $agg = $this->repo->summaryAggregate($this->start(), $this->end(), null);
-        $this->assertSame(4, $agg['orders']);
+        $this->assertSame(6, $agg['orders']);
         $this->assertSame(1, $agg['voidedCount']);
-        $this->assertSame(2, $agg['paidCount']);
+        $this->assertSame(4, $agg['paidCount']);
         $this->assertSame(1, $agg['unpaidCount']);
         $this->assertSame(1, $agg['tradingDays']);
-        $this->assertEqualsWithDelta($this->orders['paid']->getPrice() + $this->orders['take']->getPrice(), $agg['sales'], 0.0001);
+        $this->assertEqualsWithDelta($this->orders['paid']->getPrice() + $this->orders['take']->getPrice() + $this->orders['free']->getPrice() + $this->orders['weight']->getPrice(), $agg['sales'], 0.0001);
         $this->assertEqualsWithDelta($this->orders['unpaid']->getPrice(), $agg['notPaid'], 0.0001);
 
         $tables = $this->repo->summaryAggregate($this->start(), $this->end(), 'table');
-        $this->assertSame(3, $tables['orders']);
-        $this->assertSame(1, $tables['paidCount']);
-        $this->assertEqualsWithDelta($this->orders['paid']->getPrice(), $tables['sales'], 0.0001);
+        $this->assertSame(5, $tables['orders']);
+        $this->assertSame(3, $tables['paidCount']);
+        $this->assertEqualsWithDelta($this->orders['paid']->getPrice() + $this->orders['free']->getPrice() + $this->orders['weight']->getPrice(), $tables['sales'], 0.0001);
+
+        $take = $this->repo->summaryAggregate($this->start(), $this->end(), 'takeaway');
+        $this->assertSame(1, $take['orders']);
+        $this->assertSame(1, $take['paidCount']);
+        $this->assertEqualsWithDelta($this->orders['take']->getPrice(), $take['sales'], 0.0001);
     }
 
     public function test_kind_filter_on_rows(): void
     {
         $rows = $this->rows('takeaway');
         $this->assertSame([$this->orders['take']->getId()], array_column($rows, 'id'));
-        $this->assertCount(3, $this->rows('table'));
+        $this->assertCount(5, $this->rows('table'));
     }
 
     public function test_trading_days_split_at_five_am(): void

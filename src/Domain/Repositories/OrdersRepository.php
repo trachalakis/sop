@@ -8,6 +8,7 @@ use Domain\Entities\Order;
 use Doctrine\ORM\EntityRepository;
 use Doctrine\DBAL\Types\Types;
 use Application\Services\ReportSql;
+use Doctrine\DBAL\ParameterType;
 
 class OrdersRepository extends EntityRepository
 {
@@ -91,6 +92,7 @@ class OrdersRepository extends EntityRepository
 	public function summaryAggregate(\DateTimeImmutable $start, \DateTimeImmutable $end, ?string $kind): array
 	{
 		$kindSql = $this->kindPredicate($kind);
+		$nonEmpty = $this->nonEmptyPredicate('o');
 		$total = ReportSql::orderTotal('o');
 		$paid = $this->paidPredicate('o');
 
@@ -109,7 +111,7 @@ class OrdersRepository extends EntityRepository
 					((o.created_at AT TIME ZONE 'Europe/Athens') - interval '5 hours')::date AS trading_day
 				FROM orders o
 				WHERE o.created_at >= :start AND o.created_at < :end
-					AND EXISTS (SELECT 1 FROM order_entries x WHERE x.order_id = o.id)
+					AND {$nonEmpty}
 					{$kindSql}
 			) t";
 
@@ -133,12 +135,13 @@ class OrdersRepository extends EntityRepository
 	 */
 	public function kindCounts(\DateTimeImmutable $start, \DateTimeImmutable $end): array
 	{
+		$nonEmpty = $this->nonEmptyPredicate('o');
 		$sql = "SELECT count(*) AS all_count,
 				count(*) FILTER (WHERE o.table_id IS NOT NULL) AS table_count,
 				count(*) FILTER (WHERE o.table_id IS NULL) AS takeaway_count
 			FROM orders o
 			WHERE o.created_at >= :start AND o.created_at < :end
-				AND EXISTS (SELECT 1 FROM order_entries x WHERE x.order_id = o.id)";
+				AND {$nonEmpty}";
 
 		$row = $this->window($sql, $start, $end)->fetchAssociative();
 
@@ -154,6 +157,7 @@ class OrdersRepository extends EntityRepository
 	public function summaryRows(\DateTimeImmutable $start, \DateTimeImmutable $end, ?string $kind, int $limit, int $offset): array
 	{
 		$kindSql = $this->kindPredicate($kind);
+		$nonEmpty = $this->nonEmptyPredicate('o');
 		$total = ReportSql::orderTotal('o');
 		$paid = $this->paidPredicate('o');
 
@@ -169,7 +173,7 @@ class OrdersRepository extends EntityRepository
 			LEFT JOIN tables tb ON tb.id = o.table_id
 			LEFT JOIN users u ON u.id = o.user_id
 			WHERE o.created_at >= :start AND o.created_at < :end
-				AND EXISTS (SELECT 1 FROM order_entries x WHERE x.order_id = o.id)
+				AND {$nonEmpty}
 				{$kindSql}
 			ORDER BY o.created_at DESC, o.id DESC
 			LIMIT :limit OFFSET :offset";
@@ -177,7 +181,7 @@ class OrdersRepository extends EntityRepository
 		$result = $this->getEntityManager()->getConnection()->executeQuery(
 			$sql,
 			['start' => $start, 'end' => $end, 'limit' => $limit, 'offset' => $offset],
-			['start' => Types::DATETIMETZ_IMMUTABLE, 'end' => Types::DATETIMETZ_IMMUTABLE, 'limit' => \Doctrine\DBAL\ParameterType::INTEGER, 'offset' => \Doctrine\DBAL\ParameterType::INTEGER]
+			['start' => Types::DATETIMETZ_IMMUTABLE, 'end' => Types::DATETIMETZ_IMMUTABLE, 'limit' => ParameterType::INTEGER, 'offset' => ParameterType::INTEGER]
 		);
 
 		$rows = [];
@@ -200,6 +204,12 @@ class OrdersRepository extends EntityRepository
 		}
 
 		return $rows;
+	}
+
+	/** An order with at least one unit: an order whose every line was cancelled down to quantity 0 is empty too. */
+	private function nonEmptyPredicate(string $orderAlias): string
+	{
+		return "EXISTS (SELECT 1 FROM order_entries x WHERE x.order_id = {$orderAlias}.id AND x.quantity > 0)";
 	}
 
 	private function kindPredicate(?string $kind): string
