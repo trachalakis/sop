@@ -4,6 +4,7 @@ import { errorMessage } from '../../lib/errors.js'
 import { useToast } from '../../lib/toast.js'
 import { useUrlState } from '../../lib/urlState.js'
 import { t } from '../../lib/i18n.js'
+import { reprintBill } from '../../lib/billPrinter.js'
 import { BASE, DAY } from './orders.js'
 
 const FIELDS = ['serverNow', 'period', 'kinds', 'kpis', 'total', 'limit']
@@ -173,8 +174,13 @@ export function useOrders(props) {
   const setTo = (v) => setDates(url.from.value || (data.value.period || {}).from, v, 'to')
 
   const notifyReprint = () => { status.value = t('orders.messages.reprintQueued') }
-  // Task 6 fills this in (queues the bill on the print queue, then calls notifyReprint). The drawer button is wired to it already.
-  const reprint = async () => {}
+  const reprint = async () => {
+    const id = orderId.value
+    if (!id) return
+    const result = await reprintBill(id, { api })
+    if (result.ok) notifyReprint()
+    else status.value = t(`orders.messages.reprint_${result.reason}`)
+  }
   const clearStatus = () => { status.value = '' }
 
   if (orderId.value) loadDrawer(orderId.value)
