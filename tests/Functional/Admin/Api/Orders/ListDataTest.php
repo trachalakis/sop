@@ -105,7 +105,7 @@ final class ListDataTest extends DatabaseTestCase
         $this->assertSame(['2040-05-17', '2040-06-15'], [$p('last30')['from'], $p('last30')['to']]);
         $c = $p('custom', '2040-06-10', '2040-06-12');
         $this->assertSame(['custom', '2040-06-10', '2040-06-12', 3, false, false], [$c['preset'], $c['from'], $c['to'], $c['days'], $c['singleDay'], $c['toToday']]);
-        $this->assertSame('2040-05-17', $c['minDate']);
+        $this->assertSame('2024-01-01', $c['minDate']); // the reportable floor, so dates well over a month ago are pickable
         $this->assertSame('2040-06-15', $c['maxDate']);
         $this->assertTrue($p('today')['singleDay']);
         $this->assertTrue($p('today')['toToday']);
@@ -127,10 +127,14 @@ final class ListDataTest extends DatabaseTestCase
             $p = $this->data->payload($t, $f, $to, null, 0, $now)['period'];
             $this->assertSame(['today', '2040-06-15', '2040-06-15'], [$p['preset'], $p['from'], $p['to']]);
         }
+        // A custom start before the reportable floor clamps to the floor (not to the 30-day preset start).
         $p = $this->data->payload('custom', '2000-01-01', '2040-06-12', null, 0, $now)['period'];
-        $this->assertSame(['custom', '2040-05-17', '2040-06-12'], [$p['preset'], $p['from'], $p['to']]);
+        $this->assertSame(['custom', '2024-01-01', '2040-06-12'], [$p['preset'], $p['from'], $p['to']]);
         $p = $this->data->payload('custom', '2040-06-10', '2099-01-01', null, 0, $now)['period'];
         $this->assertSame('2040-06-15', $p['to']);
+        // A custom range more than a month ago is honoured as-is (within [floor, today]).
+        $p = $this->data->payload('custom', '2040-03-01', '2040-03-31', null, 0, $now)['period'];
+        $this->assertSame(['custom', '2040-03-01', '2040-03-31'], [$p['preset'], $p['from'], $p['to']]);
     }
 
     public function test_kpis_kinds_and_rows(): void

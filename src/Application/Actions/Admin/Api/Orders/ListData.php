@@ -20,8 +20,9 @@ use Throwable;
  *
  * B13's period tokens are `today|yesterday|last7|last30|custom`; they are mapped onto {@see ReportPeriod} here (never
  * passed through its own `sanitise`). "Today" is the TRADING day (05:00 to 02:00 Athens), so at 02:30 it is still
- * yesterday's calendar date. History is capped at 30 trading days (`minDate = today - 29`); a custom range is clamped
- * into [minDate, today], and anything unusable (garbled token, bad or reversed dates) opens today - never a 422.
+ * yesterday's calendar date. The Last-30-days preset spans 30 trading days, but a custom range may reach back to the
+ * reportable floor (`ReportPeriod::FORMAT_CHANGED_AT`, the earliest priceable day): `minDate = floor`, and a custom
+ * range is clamped into [floor, today]. Anything unusable (garbled token, bad or reversed dates) opens today - never a 422.
  */
 final class ListData
 {
@@ -68,9 +69,10 @@ final class ListData
             : DateTimeImmutable::createFromInterface($now)->setTimezone($zone);
 
         $today = ReportPeriod::tradingDayOf($nowAthens)->format('Y-m-d');
-        $min = self::shift($today, -(self::HISTORY_DAYS - 1));
+        $min = self::shift($today, -(self::HISTORY_DAYS - 1)); // the Last-30-days preset start
+        $floor = ReportPeriod::FORMAT_CHANGED_AT;              // earliest reportable day — the custom-range floor (pick any date back to here)
 
-        [$preset, $fromKey, $toKey] = $this->resolve($period, $from, $to, $today, $min);
+        [$preset, $fromKey, $toKey] = $this->resolve($period, $from, $to, $today, $min, $floor);
         $window = $this->window($preset, $fromKey, $toKey, $nowAthens);
         if ($window === null) { // cannot happen for validated keys; belt and braces
             [$preset, $fromKey, $toKey] = ['today', $today, $today];
@@ -92,7 +94,7 @@ final class ListData
                 'preset' => $preset,
                 'from' => $fromKey,
                 'to' => $toKey,
-                'minDate' => $min,
+                'minDate' => $floor,
                 'maxDate' => $today,
                 'days' => $days,
                 'rangeLine' => $window->label,
@@ -127,7 +129,7 @@ final class ListData
     }
 
     /** @return array{0: string, 1: string, 2: string} preset, from, to (Y-m-d, inside [min, today]) */
-    private function resolve(?string $period, ?string $from, ?string $to, string $today, string $min): array
+    private function resolve(?string $period, ?string $from, ?string $to, string $today, string $min, string $floor): array
     {
         $period = in_array($period, self::PRESETS, true) ? $period : 'today';
 
@@ -146,7 +148,7 @@ final class ListData
                 if ($f === null || $t === null || $f > $t) {
                     return ['today', $today, $today];
                 }
-                $clamp = static fn(string $d): string => max($min, min($today, $d));
+                $clamp = static fn(string $d): string => max($floor, min($today, $d));
 
                 return ['custom', $clamp($f), $clamp($t)];
             default:
