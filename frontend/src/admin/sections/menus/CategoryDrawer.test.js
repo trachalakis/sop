@@ -6,7 +6,7 @@ const languages = [{ id: 2, code: 'el_GR', name: 'Ελληνικά' }, { id: 1, 
 const printers = [{ id: 1, name: 'Κουζίνα' }, { id: 2, name: 'Μπαρ' }, { id: 3, name: 'Πάσο' }]
 const group = (title) => ({ id: 1, title, isRequired: false, maxChoices: 1, position: 1, choices: [{ id: 1, name: 'A', price: 0, position: 1 }] })
 const section = (over) => ({ id: 10, menuId: 1, position: 1, isActive: true, translations: { 2: { name: 'Σαλάτες' }, 1: { name: 'Salads' } }, printerIds: [1], partialPrinterIds: [], ownPrinterIds: [2], optionGroups: [], itemCount: 2, ...over })
-const item = (over) => ({ id: 1, sectionId: 10, isArchived: false, printerIds: [], optionGroups: [], translations: { 2: { name: 'X' } }, ...over })
+const item = (over) => ({ id: 1, sectionId: 10, isActive: true, printerIds: [], optionGroups: [], translations: { 2: { name: 'X' } }, ...over })
 
 function mountDrawer(over = {}) {
   const handlers = { onSave: vi.fn().mockResolvedValue({}), onDelete: vi.fn().mockResolvedValue(undefined), onApply: vi.fn().mockResolvedValue(2) }
@@ -40,7 +40,7 @@ describe('CategoryDrawer', () => {
   })
 
   it('apply box: missing on some items enables the button, all present disables it, no items says so', async () => {
-    const { w, onApply } = mountDrawer({ section: section({ optionGroups: [group('Σως')] }), menu: { id: 1, name: 'M', items: [item({ optionGroups: [{ title: 'σως' }] }), item({ id: 2 }), item({ id: 3, isArchived: true })] } })
+    const { w, onApply } = mountDrawer({ section: section({ optionGroups: [group('Σως')] }), menu: { id: 1, name: 'M', items: [item({ optionGroups: [{ title: 'σως' }] }), item({ id: 2 }), item({ id: 3, isActive: false })] } })
     expect(w.find('[data-test="apply-text"]').text()).toBe('1 από 2 προϊόντα δεν έχουν κάποιες από αυτές τις ομάδες')
     expect(w.find('[data-test="apply"]').attributes('disabled')).toBeUndefined()
     await w.find('[data-test="apply"]').trigger('click')
@@ -213,14 +213,14 @@ describe('CategoryDrawer', () => {
   })
 
   /**
-   * Items: A inherits, B overrides with its own printer, C inherits but is archived, D inherits. So the section has
+   * Items: A inherits, B overrides with its own printer, C inherits but is inactive, D inherits. So the section has
    * four items, three live, two live inheritors: the count that names them is 2, and it is neither 4 (all), 3
    * (live) nor 1 (live with an own list).
    */
   const items = () => [
     item({ id: 1, printerIds: [] }),
     item({ id: 2, printerIds: [1] }),
-    item({ id: 3, printerIds: [], isArchived: true }),
+    item({ id: 3, printerIds: [], isActive: false }),
     item({ id: 4, printerIds: [] }),
   ]
   const menuOf = (its) => ({ id: 1, name: 'À la carte', items: its })
@@ -243,8 +243,8 @@ describe('CategoryDrawer', () => {
   })
 
   it('does not warn when emptying the default strands nothing', async () => {
-    // Every live item has its own printers, and the only inheritor is archived.
-    const { w } = mountDrawer({ section: section({ ownPrinterIds: [2] }), menu: menuOf([item({ id: 1, printerIds: [1] }), item({ id: 2, printerIds: [3] }), item({ id: 3, printerIds: [], isArchived: true })]) })
+    // Every live item has its own printers, and the only inheritor is inactive.
+    const { w } = mountDrawer({ section: section({ ownPrinterIds: [2] }), menu: menuOf([item({ id: 1, printerIds: [1] }), item({ id: 2, printerIds: [3] }), item({ id: 3, printerIds: [], isActive: false })]) })
     await w.find('[data-test="cat-default"] [data-test="printer-2"]').trigger('click')
     expect(warning(w).exists()).toBe(false)
   })

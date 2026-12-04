@@ -13,7 +13,7 @@ const sections = [
 ]
 const sectionNames = { 10: 'Σαλάτες', 20: 'Κυρίως' }
 const item = (over) => ({
-  id: 1, sectionId: 10, position: 1, price: 8.5, priceUnit: 'item', isActive: true, inStock: true, isArchived: false,
+  id: 1, sectionId: 10, position: 1, price: 8.5, priceUnit: 'item', isActive: true, inStock: true,
   printerIds: [], optionGroups: [], translations: { 2: { name: 'Χωριάτικη', description: 'Με φέτα' }, 1: { name: 'Greek salad', description: null } },
   ...over,
 })
@@ -51,20 +51,19 @@ describe('visibleItems', () => {
   const items = [
     item({ id: 1 }),
     item({ id: 2, sectionId: 20, translations: { 2: { name: 'Μπριζόλα', description: 'Σχάρας' }, 1: { name: 'Steak', description: null } } }),
-    item({ id: 3, sectionId: 20, isArchived: true, translations: { 2: { name: 'Παλιό πιάτο', description: null }, 1: { name: '', description: null } } }),
+    item({ id: 3, sectionId: 20, isActive: false, translations: { 2: { name: 'Παλιό πιάτο', description: null }, 1: { name: '', description: null } } }),
   ]
 
-  it('hides archived items unless asked and filters by category', () => {
-    expect(visibleItems(items, { catId: null, q: '', showArchived: false, sectionNames }).map((x) => x.id)).toEqual([1, 2])
-    expect(visibleItems(items, { catId: 20, q: '', showArchived: false, sectionNames }).map((x) => x.id)).toEqual([2])
-    expect(visibleItems(items, { catId: 20, q: '', showArchived: true, sectionNames }).map((x) => x.id)).toEqual([2, 3])
+  it('filters by category and never hides by active state (the table owns that)', () => {
+    expect(visibleItems(items, { catId: null, q: '', sectionNames }).map((x) => x.id)).toEqual([1, 2, 3])
+    expect(visibleItems(items, { catId: 20, q: '', sectionNames }).map((x) => x.id)).toEqual([2, 3])
   })
 
   it('search matches any language, the description and the category name, ignoring the category filter and accents', () => {
-    expect(visibleItems(items, { catId: 10, q: 'steak', showArchived: false, sectionNames }).map((x) => x.id)).toEqual([2])
-    expect(visibleItems(items, { catId: null, q: 'σχαρας', showArchived: false, sectionNames }).map((x) => x.id)).toEqual([2])
-    expect(visibleItems(items, { catId: null, q: 'κυριως', showArchived: true, sectionNames }).map((x) => x.id)).toEqual([2, 3])
-    expect(visibleItems(items, { catId: null, q: 'παλιό', showArchived: false, sectionNames })).toEqual([])
+    expect(visibleItems(items, { catId: 10, q: 'steak', sectionNames }).map((x) => x.id)).toEqual([2])
+    expect(visibleItems(items, { catId: null, q: 'σχαρας', sectionNames }).map((x) => x.id)).toEqual([2])
+    expect(visibleItems(items, { catId: null, q: 'κυριως', sectionNames }).map((x) => x.id)).toEqual([2, 3])
+    expect(visibleItems(items, { catId: null, q: 'παλιό', sectionNames }).map((x) => x.id)).toEqual([3])
   })
 })
 
@@ -77,8 +76,8 @@ describe('row composition', () => {
 
   it('itemSubline joins the parts in order', () => {
     const ctx = { languages, defaultLanguageId: 2, printers, sectionNames, searching: true }
-    const it1 = item({ isActive: false, isArchived: true, printerIds: [2], translations: { 2: { name: 'Χ', description: 'Με φέτα' }, 1: { name: '', description: null } } })
-    expect(itemSubline(it1, ctx)).toBe('Κρυφό · Αρχειοθετημένο · Σαλάτες · Χωρίς όνομα EN · Εκτυπώνει: Μπαρ · Με φέτα')
+    const it1 = item({ isActive: false, printerIds: [2], translations: { 2: { name: 'Χ', description: 'Με φέτα' }, 1: { name: '', description: null } } })
+    expect(itemSubline(it1, ctx)).toBe('Κρυφό · Σαλάτες · Χωρίς όνομα EN · Εκτυπώνει: Μπαρ · Με φέτα')
     expect(itemSubline(item({ translations: { 2: { name: 'Χ', description: null }, 1: { name: 'X', description: null } } }), { ...ctx, searching: false })).toBe('—')
   })
 
@@ -147,8 +146,9 @@ describe('list maintenance', () => {
   it('sortMenus and summaryOf', () => {
     const sorted = sortMenus([{ id: 1, name: 'B', isActive: true }, { id: 2, name: 'A', isActive: false }, { id: 3, name: 'A', isActive: true }])
     expect(sorted.map((m) => m.id)).toEqual([3, 1, 2])
-    expect(summaryOf({ id: 5, name: 'N', note: null, menuType: 'stuff', isActive: true, sections: [{ id: 1 }], items: [item(), item({ isArchived: true })] }))
-      .toEqual({ id: 5, name: 'N', note: null, menuType: 'stuff', isActive: true, sectionCount: 1, itemCount: 1, archivedCount: 1 })
+    // itemCount is every item now (there is no hidden subset to split out).
+    expect(summaryOf({ id: 5, name: 'N', note: null, menuType: 'stuff', isActive: true, sections: [{ id: 1 }], items: [item(), item({ isActive: false })] }))
+      .toEqual({ id: 5, name: 'N', note: null, menuType: 'stuff', isActive: true, sectionCount: 1, itemCount: 2 })
   })
 })
 
@@ -246,7 +246,7 @@ describe('drafts', () => {
     derived.ownPrinterIds = [1]
     expect(sectionInput(derived).ownPrinterIds).toEqual([1])
     expect(Object.keys(sectionInput(derived))).not.toContain('savedOwnPrinterIds')
-    const items = [item({ optionGroups: [{ title: 'μέγεθος' }] }), item({ id: 2, optionGroups: [] }), item({ id: 3, isArchived: true, optionGroups: [] })]
+    const items = [item({ optionGroups: [{ title: 'μέγεθος' }] }), item({ id: 2, optionGroups: [] }), item({ id: 3, isActive: false, optionGroups: [] })]
     expect(itemsMissingGroups(['Μέγεθος'], items)).toBe(1)
     expect(itemsMissingGroups([], items)).toBe(0)
   })

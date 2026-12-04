@@ -16,7 +16,7 @@ import { useMenus } from './useMenus.js'
 const languages = [{ id: 2, code: 'el_GR', name: 'Ελληνικά' }, { id: 1, code: 'en_EN', name: 'English' }]
 const printers = [{ id: 1, name: 'Κουζίνα' }]
 const item = (over) => ({
-  id: 1, sectionId: 10, position: 1, price: 8.5, priceUnit: 'item', isActive: true, inStock: true, isArchived: false,
+  id: 1, sectionId: 10, position: 1, price: 8.5, priceUnit: 'item', isActive: true, inStock: true,
   printerIds: [], optionGroups: [], translations: { 2: { name: 'Χωριάτικη', description: null }, 1: { name: '', description: null } }, ...over,
 })
 const section = (over) => ({ id: 10, menuId: 1, position: 1, isActive: true, translations: { 2: { name: 'Σαλάτες' }, 1: { name: '' } }, printerIds: [1], optionGroups: [], itemCount: 2, ...over })
@@ -27,7 +27,7 @@ function detail() {
     sections: [section(), section({ id: 20, position: 2, translations: { 2: { name: 'Κυρίως' }, 1: { name: '' } }, itemCount: 1 })],
     items: [
       item({ id: 1, sectionId: 10, position: 1 }),
-      item({ id: 2, sectionId: 10, position: 2, isArchived: true }),
+      item({ id: 2, sectionId: 10, position: 2, isActive: false }),
       item({ id: 3, sectionId: 10, position: 3 }),
       item({ id: 4, sectionId: 20, position: 1, translations: { 2: { name: 'Μπριζόλα', description: null }, 1: { name: 'Steak', description: null } } }),
     ],
@@ -38,8 +38,8 @@ function props(over = {}) {
   return {
     list: {
       menus: [
-        { id: 1, name: 'À la carte', note: null, menuType: 'a_la_carte', isActive: true, sectionCount: 2, itemCount: 3, archivedCount: 1 },
-        { id: 7, name: 'Stuff', note: null, menuType: 'stuff', isActive: true, sectionCount: 1, itemCount: 5, archivedCount: 0 },
+        { id: 1, name: 'À la carte', note: null, menuType: 'a_la_carte', isActive: true, sectionCount: 2, itemCount: 4 },
+        { id: 7, name: 'Stuff', note: null, menuType: 'stuff', isActive: true, sectionCount: 1, itemCount: 5 },
       ],
       languages, printers, defaultLanguageId: 2,
     },
@@ -61,10 +61,11 @@ describe('useMenus', () => {
     expect(window.location.search).toBe('?menu=1')
     expect(m.sections.value.map((s) => s.id)).toEqual([10, 20])
     expect(m.sectionNames.value).toEqual({ 10: 'Σαλάτες', 20: 'Κυρίως' })
-    expect(m.visible.value.map((x) => x.id)).toEqual([1, 3, 4])
+    // visible now carries every item (the inactive id 2 sinks to the end of its section); the table hides it.
+    expect(m.visible.value.map((x) => x.id)).toEqual([1, 3, 2, 4])
     expect(m.countBySection.value).toEqual({ 10: 2, 20: 1 })
     expect(m.liveCount.value).toBe(3)
-    expect(m.totalItems.value).toBe(8)
+    expect(m.totalItems.value).toBe(9)
     expect(m.canReorder.value).toBe(false)
   })
 
@@ -104,48 +105,27 @@ describe('useMenus', () => {
     expect(m.visible.value.map((x) => x.id)).toEqual([4])
   })
 
-  it('the archived chip reveals archived rows and openItem finds an archived item from the url', async () => {
+  it('openItem finds an item from the url, including an inactive one', async () => {
     window.history.replaceState(null, '', '/admin/menus?menu=1&item=2')
     const m = useMenus(props())
     expect(m.openItem.value.id).toBe(2)
-    expect(m.visible.value.map((x) => x.id)).toEqual([1, 3, 4])
-    m.toggleArchived()
-    await nextTick()
-    expect(window.location.search).toContain('archived=1')
-    expect(m.visible.value.map((x) => x.id)).toEqual([1, 2, 3, 4])
+    // visible carries every item regardless of active state (the table hides inactive rows itself).
+    expect(m.visible.value.map((x) => x.id)).toEqual([1, 3, 2, 4])
   })
 
-  it('turning a filter off drops the hidden rows from the selection', async () => {
-    const m = useMenus(props())
-    m.toggleArchived()
-    await nextTick()
-    m.toggleSelectAll()
-    expect(m.selectedIds.value).toEqual([1, 2, 3, 4])
-    m.toggleArchived()
-    await nextTick()
-    expect(m.selectedIds.value).toEqual([1, 3, 4])
-  })
-
-  it('archiveItems resolves true on success and false after a failure', async () => {
-    const m = useMenus(props())
-    api.put.mockResolvedValueOnce(null)
-    expect(await m.archiveItems([1], true)).toBe(true)
-    api.put.mockRejectedValueOnce(new ApiError(500, 'error', 'Σφάλμα'))
-    expect(await m.archiveItems([3], true)).toBe(false)
-    expect(useToast().message.value).toBe('Σφάλμα')
-  })
-
-  it('moveItem swaps across a hidden archived row, sends the full category order and rolls back on failure', async () => {
+  it('moveItem swaps the active rows, sends the full category order and rolls back on failure', async () => {
     const m = useMenus(props())
     m.selectCat(10)
+    // Category 10 in order: active 1, 3, then the inactive 2 sunk to the end.
+    expect(m.visible.value.map((x) => x.id)).toEqual([1, 3, 2])
     api.put.mockResolvedValueOnce(null)
     await m.moveItem(1, 1)
-    expect(api.put).toHaveBeenCalledWith('/admin/api/sections/10/items/order', { ids: [3, 2, 1] })
-    expect(m.items.value.map((x) => [x.id, x.position])).toEqual([[3, 1], [2, 2], [1, 3], [4, 1]])
+    expect(api.put).toHaveBeenCalledWith('/admin/api/sections/10/items/order', { ids: [3, 1, 2] })
+    expect(m.items.value.map((x) => [x.id, x.position])).toEqual([[3, 1], [1, 2], [2, 3], [4, 1]])
     api.put.mockRejectedValueOnce(new ApiError(500, 'error', 'Σφάλμα'))
     await m.moveItem(1, -1)
     await flushPromises()
-    expect(m.items.value.map((x) => x.id)).toEqual([3, 2, 1, 4])
+    expect(m.items.value.map((x) => x.id)).toEqual([3, 1, 2, 4])
     expect(useToast().message.value).toBe('Σφάλμα')
   })
 
@@ -155,13 +135,14 @@ describe('useMenus', () => {
     const saved = await m.saveItem({ price: 9, sectionId: 20 }, 1)
     expect(saved.sectionId).toBe(20)
     expect(api.put).toHaveBeenCalledWith('/admin/api/items/1', { price: 9, sectionId: 20 })
-    expect(m.items.value.map((x) => x.id)).toEqual([2, 3, 4, 1])
+    // The inactive id 2 sinks below the active id 3 in its section.
+    expect(m.items.value.map((x) => x.id)).toEqual([3, 2, 4, 1])
     expect(useToast().message.value).toBe('Αποθηκεύτηκε · Χωριάτικη')
     api.post.mockResolvedValueOnce({ item: item({ id: 5, sectionId: 10, position: 4, translations: { 2: { name: 'Νέο' }, 1: { name: '' } } }) })
     await m.saveItem({ sectionId: 10 }, null)
     expect(api.post).toHaveBeenCalledWith('/admin/api/sections/10/items', { sectionId: 10 })
-    expect(m.items.value.map((x) => x.id)).toEqual([2, 3, 5, 4, 1])
-    expect(m.menus.value[0].itemCount).toBe(4)
+    expect(m.items.value.map((x) => x.id)).toEqual([3, 5, 2, 4, 1])
+    expect(m.menus.value[0].itemCount).toBe(5)
     expect(useToast().message.value).toBe('Προστέθηκε · Νέο')
   })
 
@@ -183,23 +164,27 @@ describe('useMenus', () => {
     expect(useToast().message.value).toBe('Μη διαθέσιμο · Χωριάτικη')
   })
 
-  it('bulk stock patches locally after a 204 and archiving drops the rows from the selection', async () => {
+  it('select-all (no ids) selects every visible row and bulk stock patches locally after a 204', async () => {
     const m = useMenus(props())
+    // No ids passed: the fallback selects every visible row, inactive included.
     m.toggleSelectAll()
-    expect(m.selectedIds.value).toEqual([1, 3, 4])
+    expect(m.selectedIds.value).toEqual([1, 3, 2, 4])
     expect(m.allVisibleSelected.value).toBe(true)
     api.put.mockResolvedValueOnce(null)
     await m.setStock([1, 3], false)
     expect(api.put).toHaveBeenCalledWith('/admin/api/items/stock', { ids: [1, 3], inStock: false })
     expect(m.items.value.filter((x) => !x.inStock).map((x) => x.id)).toEqual([1, 3])
     expect(useToast().message.value).toBe('Εκτός διαθεσιμότητας · 2 προϊόντα')
-    api.put.mockResolvedValueOnce(null)
-    await m.archiveItems([1], true)
-    expect(api.put).toHaveBeenCalledWith('/admin/api/items/archive', { ids: [1], isArchived: true })
-    expect(m.items.value[0].isArchived).toBe(true)
-    expect(m.selectedIds.value).toEqual([3, 4])
-    expect(m.menus.value[0]).toMatchObject({ itemCount: 2, archivedCount: 2 })
+    // A second call with the same visible rows already selected clears the selection.
     m.toggleSelectAll()
+    expect(m.selectedIds.value).toEqual([])
+  })
+
+  it('select-all with explicit shown ids selects only those (the table hides inactive rows)', () => {
+    const m = useMenus(props())
+    m.toggleSelectAll([1, 3, 4])
+    expect(m.selectedIds.value).toEqual([1, 3, 4])
+    m.toggleSelectAll([1, 3, 4])
     expect(m.selectedIds.value).toEqual([])
   })
 
@@ -211,7 +196,7 @@ describe('useMenus', () => {
     expect(m.items.value.map((x) => x.id)).toEqual([1, 2, 4])
     expect(m.itemId.value).toBeNull()
     expect(useToast().message.value).toBe('Διαγράφηκε · Χωριάτικη')
-    api.delete.mockRejectedValueOnce(new ApiError(409, 'conflict', 'Το προϊόν υπάρχει σε παραγγελίες — αρχειοθετήστε το'))
+    api.delete.mockRejectedValueOnce(new ApiError(409, 'conflict', 'Το προϊόν υπάρχει σε παραγγελίες'))
     await expect(m.deleteItem(1)).rejects.toMatchObject({ status: 409 })
     expect(m.items.value).toHaveLength(3)
   })
@@ -260,7 +245,7 @@ describe('useMenus', () => {
     expect(m.menu.value.id).toBe(12)
     expect(window.location.search).toBe('?menu=12')
     expect(m.menus.value.map((x) => x.name)).toEqual(['À la carte', 'Brunch', 'Stuff'])
-    api.put.mockResolvedValueOnce({ menu: { id: 12, name: 'Brunch 2', note: 'Κυριακές', menuType: 'a_la_carte', isActive: false, sectionCount: 0, itemCount: 0, archivedCount: 0 } })
+    api.put.mockResolvedValueOnce({ menu: { id: 12, name: 'Brunch 2', note: 'Κυριακές', menuType: 'a_la_carte', isActive: false, sectionCount: 0, itemCount: 0 } })
     await m.updateMenu(12, { name: 'Brunch 2', note: 'Κυριακές', isActive: false })
     expect(m.menu.value).toMatchObject({ name: 'Brunch 2', note: 'Κυριακές', isActive: false })
     expect(m.menus.value.map((x) => x.name)).toEqual(['À la carte', 'Stuff', 'Brunch 2'])
@@ -286,14 +271,15 @@ describe('useMenus', () => {
     api.put.mockResolvedValueOnce(null)
     await m.moveSection(20, -1)
     expect(m.sections.value.map((s) => s.id)).toEqual([20, 10])
-    expect(m.items.value.map((x) => x.id)).toEqual([4, 1, 2, 3])
+    // Section 10 keeps active 1, 3 ahead of the inactive 2.
+    expect(m.items.value.map((x) => x.id)).toEqual([4, 1, 3, 2])
     api.post.mockResolvedValueOnce({ item: item({ id: 5, sectionId: 20, position: 2, translations: { 2: { name: 'Νέο' }, 1: { name: '' } } }) })
     await m.saveItem({ sectionId: 20 }, null)
-    expect(m.items.value.map((x) => x.id)).toEqual([4, 5, 1, 2, 3])
+    expect(m.items.value.map((x) => x.id)).toEqual([4, 5, 1, 3, 2])
     m.selectCat(10)
     api.put.mockResolvedValueOnce(null)
     await m.moveItem(3, -1)
-    expect(api.put).toHaveBeenLastCalledWith('/admin/api/sections/10/items/order', { ids: [3, 2, 1] })
+    expect(api.put).toHaveBeenLastCalledWith('/admin/api/sections/10/items/order', { ids: [3, 1, 2] })
   })
 
   it('a write that resolves after switching menus does not touch the new menu', async () => {
@@ -318,13 +304,13 @@ describe('useMenus', () => {
     let rejectOrder
     api.put.mockImplementationOnce(() => new Promise((resolve, reject) => { rejectOrder = reject }))
     const moving = m.moveItem(1, 1)
-    expect(m.items.value.map((x) => x.id)).toEqual([3, 2, 1, 4])
+    expect(m.items.value.map((x) => x.id)).toEqual([3, 1, 2, 4])
     api.put.mockResolvedValueOnce({ item: item({ id: 1, isActive: false, position: 3 }) })
     await m.setActive(1, false)
     rejectOrder(new ApiError(500, 'error', 'Σφάλμα'))
     await moving
-    // Positions restore to 1,2,3; item 1 is now inactive so it sinks below the active rows.
-    expect(m.items.value.map((x) => [x.id, x.position])).toEqual([[2, 2], [3, 3], [1, 1], [4, 1]])
+    // Positions restore to 1,2,3; item 1 is now inactive so it joins the already-inactive id 2 below the active id 3.
+    expect(m.items.value.map((x) => [x.id, x.position])).toEqual([[3, 3], [1, 1], [2, 2], [4, 1]])
     expect(m.items.value.find((x) => x.id === 1).isActive).toBe(false)
     expect(useToast().message.value).toBe('Σφάλμα')
   })

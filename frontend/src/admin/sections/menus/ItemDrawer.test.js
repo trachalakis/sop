@@ -18,13 +18,13 @@ const sections = [
   { id: 40, position: 4, ownPrinterIds: [2], printerIds: [3, 4], translations: { 2: { name: 'Ποτά' }, 1: { name: '' } } },
 ]
 const existing = {
-  id: 1, sectionId: 10, position: 1, price: 8.5, priceUnit: 'item', isActive: true, inStock: false, isArchived: false, printerIds: [4],
+  id: 1, sectionId: 10, position: 1, price: 8.5, priceUnit: 'item', isActive: true, inStock: false, printerIds: [4],
   optionGroups: [{ id: 7, title: 'Μέγεθος', isRequired: true, maxChoices: 1, position: 1, choices: [{ id: 70, name: 'Μεγάλο', price: 1.5, position: 1 }] }],
   translations: { 2: { name: 'Χωριάτικη', description: 'Με φέτα' }, 1: { name: 'Greek salad', description: null } },
 }
 
 function mountDrawer(over = {}) {
-  const handlers = { onSave: vi.fn().mockResolvedValue({}), onDelete: vi.fn().mockResolvedValue(undefined), onArchive: vi.fn().mockResolvedValue(true) }
+  const handlers = { onSave: vi.fn().mockResolvedValue({}), onDelete: vi.fn().mockResolvedValue(undefined) }
   const w = mount(ItemDrawer, {
     props: { open: true, item: null, sectionId: 20, menuName: 'À la carte', sections, languages, defaultLanguageId: 2, printers, busy: false, ...handlers, ...over },
     attachTo: document.body,
@@ -118,27 +118,14 @@ describe('ItemDrawer', () => {
     expect(w.findAll('.bo-field.is-error')).toHaveLength(0)
   })
 
-  it('stays open when archiving fails', async () => {
-    const { w, onArchive } = mountDrawer({ item: existing, sectionId: 10, onArchive: vi.fn().mockResolvedValue(false) })
-    await w.find('[data-test="archive"]').trigger('click')
-    await flushPromises()
-    expect(onArchive).toHaveBeenCalledWith(1, true)
-    expect(w.emitted('close')).toBeUndefined()
-  })
-
-  it('copy, archive and the delete flow with a 409', async () => {
-    const { w, onDelete, onArchive } = mountDrawer({ item: existing, sectionId: 10 })
+  it('copy and the delete flow with a 409', async () => {
+    const { w, onDelete } = mountDrawer({ item: existing, sectionId: 10 })
     await w.find('[data-test="copy"]').trigger('click')
     expect(w.emitted('copy')[0]).toEqual([1])
-    expect(w.find('[data-test="archive"]').text()).toBe('Αρχειοθέτηση')
-    await w.find('[data-test="archive"]').trigger('click')
-    await flushPromises()
-    expect(onArchive).toHaveBeenCalledWith(1, true)
-    expect(w.emitted('close')).toHaveLength(1)
 
     await w.find('[data-test="delete"]').trigger('click')
     expect(w.find('.bo-confirm__title').text()).toBe('Διαγραφή «Χωριάτικη»;')
-    onDelete.mockRejectedValueOnce({ status: 409, message: 'Το προϊόν υπάρχει σε παραγγελίες — αρχειοθετήστε το' })
+    onDelete.mockRejectedValueOnce({ status: 409, message: 'Το προϊόν υπάρχει σε παραγγελίες' })
     await w.find('.bo-btn--danger').trigger('click')
     await flushPromises()
     expect(w.find('[data-test="delete-error"]').text()).toContain('υπάρχει σε παραγγελίες')
@@ -149,12 +136,7 @@ describe('ItemDrawer', () => {
     await w.find('.bo-btn--danger').trigger('click')
     await flushPromises()
     expect(onDelete).toHaveBeenCalledTimes(2)
-    expect(w.emitted('close')).toHaveLength(2)
-  })
-
-  it('shows "Επαναφορά" for an archived item', () => {
-    const { w } = mountDrawer({ item: { ...existing, isArchived: true }, sectionId: 10 })
-    expect(w.find('[data-test="archive"]').text()).toBe('Επαναφορά')
+    expect(w.emitted('close')).toHaveLength(1)
   })
 
   describe('inheritance', () => {

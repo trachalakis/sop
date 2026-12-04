@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
-import { BoHeader, BoToast, BoEmpty, BoIcon, BoChip } from '../../components/index.js'
+import { BoHeader, BoToast, BoEmpty, BoIcon } from '../../components/index.js'
 import { t } from '../../lib/i18n.js'
 import { useMenus } from './useMenus.js'
 import { nameOf, catalogueText } from './menus.js'
@@ -19,10 +19,10 @@ const props = defineProps({
 })
 
 const {
-  menus, languages, printers, defaultLanguageId, menu, menuId, loading, busy, q, catId, itemId, showArchived, selectedIds,
-  sections, items, sectionNames, currentSection, visible, canReorder, openItem, countBySection, liveCount, totalItems, allVisibleSelected,
-  selectMenu, setSearch, selectCat, toggleArchived, toggleSelect, toggleSelectAll, clearSelection,
-  setActive, saveItem, deleteItem, archiveItems, setStock, moveItem,
+  menus, languages, printers, defaultLanguageId, menu, menuId, loading, busy, q, catId, itemId, selectedIds,
+  sections, items, sectionNames, currentSection, visible, canReorder, openItem, countBySection, liveCount, totalItems,
+  selectMenu, setSearch, selectCat, toggleSelect, toggleSelectAll, clearSelection,
+  setActive, saveItem, deleteItem, setStock, moveItem,
   createSection, moveSection, saveSection, deleteSection, applyDefaultGroups,
   createMenu, updateMenu, copyItems, copySection,
 } = useMenus(props)
@@ -36,7 +36,10 @@ const searching = computed(() => q.value.trim() !== '')
 const summary = computed(() => t('menus.summary', { menus: menus.value.length, items: totalItems.value }))
 const menuName = computed(() => (menu.value ? menu.value.name : ''))
 const catName = computed(() => (currentSection.value ? nameOf(currentSection.value, defaultLanguageId) : null))
-const listTitle = computed(() => catalogueText({ q: q.value.trim(), catName: catName.value, menuName: menuName.value, n: visible.value.length }))
+// The count names the live (active) rows, matching the category pane and what the table shows by default; inactive
+// rows are revealed behind the table's own toggle and are not in this total.
+const visibleActiveCount = computed(() => visible.value.filter((i) => i.isActive !== false).length)
+const listTitle = computed(() => catalogueText({ q: q.value.trim(), catName: catName.value, menuName: menuName.value, n: visibleActiveCount.value }))
 const emptyText = computed(() => {
   if (searching.value) return t('menus.list.emptySearch', { q: q.value.trim(), menu: menuName.value })
   if (currentSection.value) return t('menus.list.emptyCat', { menu: menuName.value })
@@ -52,7 +55,6 @@ const editingMenu = computed(() => menus.value.find((x) => x.id === menuId.value
 function openItemDrawer(id) { newItem.value = false; itemId.value = id }
 function addItem() { itemId.value = null; newItem.value = true }
 function closeItem() { newItem.value = false; itemId.value = null }
-function archiveOne(id, isArchived) { return archiveItems([id], isArchived) }
 
 function openCopyForItems(ids) {
   const only = ids.length === 1 ? items.value.find((x) => x.id === ids[0]) : null
@@ -98,10 +100,9 @@ function onMenuSubmit(input) {
             <BoIcon name="search" :size="16" />
             <input type="search" data-test="search" :value="q" :placeholder="t('menus.list.search')" :aria-label="t('menus.list.search')" @input="setSearch($event.target.value)" />
           </label>
-          <BoChip filter :tone="showArchived ? 'on' : 'default'" data-test="archived-chip" @click="toggleArchived">{{ t('menus.list.archived') }}</BoChip>
           <button type="button" class="bo-btn bo-btn--primary" data-test="add-item" :disabled="sections.length === 0 || busy" @click="addItem"><BoIcon name="plus" :size="16" />{{ t('menus.list.addItem') }}</button>
         </div>
-        <ItemsTable :items="visible" :selected-ids="selectedIds" :all-selected="allVisibleSelected" :can-reorder="canReorder" :busy="busy" :ctx="ctx" :empty-text="emptyText" @toggle-select="toggleSelect" @toggle-all="toggleSelectAll" @move="moveItem" @active="setActive" @open="openItemDrawer" />
+        <ItemsTable :items="visible" :selected-ids="selectedIds" :can-reorder="canReorder" :busy="busy" :ctx="ctx" :empty-text="emptyText" @toggle-select="toggleSelect" @toggle-all="toggleSelectAll" @move="moveItem" @active="setActive" @open="openItemDrawer" />
       </section>
     </div>
 
@@ -122,7 +123,6 @@ function onMenuSubmit(input) {
     :busy="busy"
     :on-save="saveItem"
     :on-delete="deleteItem"
-    :on-archive="archiveOne"
     @close="closeItem"
     @copy="openCopyForItems([$event])"
   />

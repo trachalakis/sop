@@ -19,7 +19,6 @@ const props = defineProps({
   busy: { type: Boolean, default: false },
   onSave: { type: Function, required: true },
   onDelete: { type: Function, required: true },
-  onArchive: { type: Function, required: true },
 })
 const emit = defineEmits(['close', 'copy'])
 
@@ -104,10 +103,6 @@ async function save() {
   }
 }
 
-async function archive() {
-  if (await props.onArchive(props.item.id, !props.item.isArchived)) emit('close')
-}
-
 async function remove() {
   try {
     await props.onDelete(props.item.id)
@@ -150,7 +145,6 @@ async function remove() {
       <template v-if="!isNew">
         <div class="bo-row">
           <button type="button" class="bo-btn bo-btn--outline" data-test="copy" :disabled="busy" @click="emit('copy', draft.id)"><BoIcon name="copy" :size="16" />{{ t('menus.item.copy') }}</button>
-          <button type="button" class="bo-btn bo-btn--outline" data-test="archive" :disabled="busy" @click="archive">{{ item.isArchived ? t('menus.item.restore') : t('menus.item.archive') }}</button>
           <button v-if="!confirming && !deleteError" type="button" class="bo-btn bo-btn--danger-outline" data-test="delete" :disabled="busy" @click="confirming = true"><BoIcon name="trash" :size="16" />{{ t('menus.item.delete') }}</button>
         </div>
         <BoConfirmInline v-if="confirming" :title="t('menus.item.confirmDelete.title', { name: savedName })" :hint="t('menus.item.confirmDelete.hint')" :confirm-label="t('common.delete')" :keep-label="t('common.keep')" :busy="busy" @confirm="remove" @keep="confirming = false" />

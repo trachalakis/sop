@@ -3,8 +3,8 @@ import { mount, flushPromises } from '@vue/test-utils'
 import MenuDialog from './MenuDialog.vue'
 
 const menus = [
-  { id: 1, name: 'À la carte', note: null, menuType: 'a_la_carte', isActive: true, sectionCount: 12, itemCount: 335, archivedCount: 170 },
-  { id: 7, name: 'Stuff', note: null, menuType: 'stuff', isActive: true, sectionCount: 3, itemCount: 38, archivedCount: 0 },
+  { id: 1, name: 'À la carte', note: null, menuType: 'a_la_carte', isActive: true, sectionCount: 12, itemCount: 335 },
+  { id: 7, name: 'Stuff', note: null, menuType: 'stuff', isActive: true, sectionCount: 3, itemCount: 38 },
 ]
 
 describe('MenuDialog', () => {

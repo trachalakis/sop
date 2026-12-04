@@ -31,7 +31,7 @@ export function useMenus(props) {
   const printers = props.list.printers
   const defaultLanguageId = props.list.defaultLanguageId
   const menu = ref(props.menu ? clone(props.menu) : null)
-  const url = useUrlState(['menu', 'cat', 'item', 'archived'])
+  const url = useUrlState(['menu', 'cat', 'item'])
   if (menu.value) url.menu.value = String(menu.value.id)
   const { show } = useToast()
 
@@ -44,23 +44,23 @@ export function useMenus(props) {
   const menuId = computed(() => (menu.value ? menu.value.id : null))
   const catId = computed({ get: () => toId(url.cat.value), set: (v) => { url.cat.value = v === null ? null : String(v) } })
   const itemId = computed({ get: () => toId(url.item.value), set: (v) => { url.item.value = v === null ? null : String(v) } })
-  const showArchived = computed({ get: () => url.archived.value === '1', set: (v) => { url.archived.value = v ? '1' : null } })
 
   const sections = computed(() => (menu.value ? sortSections(menu.value.sections) : []))
   const items = computed(() => (menu.value ? itemsOf(menu.value) : []))
   const sectionNames = computed(() => Object.fromEntries(sections.value.map((s) => [s.id, nameOf(s, defaultLanguageId)])))
   const currentSection = computed(() => sections.value.find((s) => s.id === catId.value) || null)
   const visible = computed(() => visibleItems(items.value, {
-    catId: currentSection.value ? currentSection.value.id : null, q: q.value, showArchived: showArchived.value, sectionNames: sectionNames.value,
+    catId: currentSection.value ? currentSection.value.id : null, q: q.value, sectionNames: sectionNames.value,
   }))
   const canReorder = computed(() => currentSection.value !== null && q.value.trim() === '')
   const openItem = computed(() => (itemId.value === null ? null : items.value.find((x) => x.id === itemId.value) || null))
+  // Category counts and the "all" total are the live (active) items: inactive items are hidden by default in the list.
   const countBySection = computed(() => {
     const counts = {}
-    for (const i of items.value) if (!i.isArchived) counts[i.sectionId] = (counts[i.sectionId] || 0) + 1
+    for (const i of items.value) if (i.isActive !== false) counts[i.sectionId] = (counts[i.sectionId] || 0) + 1
     return counts
   })
-  const liveCount = computed(() => items.value.filter((i) => !i.isArchived).length)
+  const liveCount = computed(() => items.value.filter((i) => i.isActive !== false).length)
   const totalItems = computed(() => menus.value.reduce((n, m) => n + (m.itemCount || 0), 0))
   /* Bulk actions only touch rows the user can see: drop selected ids that a filter has hidden. */
   watch(visible, (rows) => {
@@ -78,8 +78,8 @@ export function useMenus(props) {
 
   /** Updates the counts of `target`'s summary, whichever menu is open by now. */
   function syncCounts(target) {
-    const { sectionCount, itemCount, archivedCount } = summaryOf(target)
-    menus.value = menus.value.map((m) => (m.id === target.id ? { ...m, sectionCount, itemCount, archivedCount } : m))
+    const { sectionCount, itemCount } = summaryOf(target)
+    menus.value = menus.value.map((m) => (m.id === target.id ? { ...m, sectionCount, itemCount } : m))
   }
 
   function replaceItem(target, saved) { target.items = insertItemInOrder(itemsOf(target), saved, sortSections(target.sections)) }
@@ -120,16 +120,17 @@ export function useMenus(props) {
     q.value = ''
   }
 
-  function toggleArchived() { showArchived.value = !showArchived.value }
-
   /* ---- selection ---- */
 
   function toggleSelect(id) {
     selectedIds.value = selectedIds.value.includes(id) ? selectedIds.value.filter((x) => x !== id) : [...selectedIds.value, id]
   }
 
-  function toggleSelectAll() {
-    selectedIds.value = allVisibleSelected.value ? [] : visible.value.map((x) => x.id)
+  /** `ids` are the rows the table actually shows (it hides inactive ones); falls back to every visible row. */
+  function toggleSelectAll(ids = null) {
+    const shown = ids ?? visible.value.map((x) => x.id)
+    const all = shown.length > 0 && shown.every((id) => selectedIds.value.includes(id))
+    selectedIds.value = all ? [] : shown
   }
 
   function clearSelection() { selectedIds.value = [] }
@@ -174,22 +175,6 @@ export function useMenus(props) {
     }
     syncCounts(target)
     show(t('menus.item.toast.deleted', { name: victim ? itemName(victim) : '' }))
-  }
-
-  async function archiveItems(ids, isArchived) {
-    const target = menu.value
-    try {
-      await run(() => api.put(`${BASE}/items/archive`, { ids, isArchived }))
-      patchItems(target, ids, { isArchived })
-      if (isArchived && menu.value === target) selectedIds.value = selectedIds.value.filter((x) => !ids.includes(x))
-      syncCounts(target)
-      const first = itemsOf(target).find((x) => x.id === ids[0])
-      show(t(isArchived ? 'menus.item.toast.archived' : 'menus.item.toast.restored', { name: first ? itemName(first) : '' }))
-      return true
-    } catch (e) {
-      show(e.message)
-      return false
-    }
   }
 
   async function setStock(ids, inStock) {
@@ -343,10 +328,10 @@ export function useMenus(props) {
   }
 
   return {
-    menus, languages, printers, defaultLanguageId, menu, menuId, loading, busy, q, catId, itemId, showArchived, selectedIds,
+    menus, languages, printers, defaultLanguageId, menu, menuId, loading, busy, q, catId, itemId, selectedIds,
     sections, items, sectionNames, currentSection, visible, canReorder, openItem, countBySection, liveCount, totalItems, allVisibleSelected,
-    selectMenu, setSearch, selectCat, toggleArchived, toggleSelect, toggleSelectAll, clearSelection,
-    setActive, setInStock, saveItem, deleteItem, archiveItems, setStock, moveItem,
+    selectMenu, setSearch, selectCat, toggleSelect, toggleSelectAll, clearSelection,
+    setActive, setInStock, saveItem, deleteItem, setStock, moveItem,
     createSection, moveSection, saveSection, deleteSection, applyDefaultGroups,
     createMenu, updateMenu, refreshMenus, copyItems, copySection,
   }

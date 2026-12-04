@@ -40,7 +40,7 @@ const savedName = computed(() => nameOf(props.section, props.defaultLanguageId))
 const draftName = computed(() => ((draft.value.translations[props.defaultLanguageId] || {}).name || '').trim())
 const title = computed(() => draftName.value || savedName.value)
 const allItems = computed(() => props.menu.items.filter((i) => i.sectionId === props.section.id))
-const liveItems = computed(() => allItems.value.filter((i) => !i.isArchived))
+const liveItems = computed(() => allItems.value.filter((i) => i.isActive !== false))
 const n = computed(() => liveItems.value.length)
 const savedTitles = computed(() => (props.section.optionGroups || []).map((g) => g.title))
 const missing = computed(() => itemsMissingGroups(savedTitles.value, liveItems.value))
@@ -67,7 +67,7 @@ const routes = computed(() => (props.section.printerIds || []).map((id) => ({
 })))
 /**
  * Live items with no printers of their own: the ones that print to this category's default, and so the ones that
- * print nowhere once it is emptied. Archived items are out (they never reach a ticket); an item with its own list
+ * print nowhere once it is emptied. Inactive items are out (they never reach a ticket); an item with its own list
  * is out (it does not read the default).
  */
 const inheritingCount = computed(() => liveItems.value.filter((i) => (i.printerIds || []).length === 0).length)

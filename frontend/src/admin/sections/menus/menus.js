@@ -66,11 +66,10 @@ export function sectionDefaultIds(sections, sectionId) {
   return section && section.ownPrinterIds ? section.ownPrinterIds : []
 }
 
-/** Rows for the current filters. A search ignores the category; archived rows only with showArchived. */
-export function visibleItems(items, { catId = null, q = '', showArchived = false, sectionNames = {} }) {
+/** Rows for the current filters. A search ignores the category. */
+export function visibleItems(items, { catId = null, q = '', sectionNames = {} }) {
   const needle = normalize(q)
   return items.filter((item) => {
-    if (item.isArchived && !showArchived) return false
     if (needle === '') return catId === null || item.sectionId === catId
     const texts = [sectionNames[item.sectionId]]
     for (const tr of Object.values(item.translations || {})) texts.push(tr.name, tr.description)
@@ -92,7 +91,6 @@ export function optionChips(item) {
 export function itemSubline(item, ctx) {
   const parts = []
   if (!item.isActive) parts.push(t('menus.list.hidden'))
-  if (item.isArchived) parts.push(t('menus.list.archived'))
   if (ctx.searching) parts.push(ctx.sectionNames[item.sectionId] || '')
   const missing = ctx.languages.filter((l) => l.id !== ctx.defaultLanguageId && !nameOf(item, l.id)).map((l) => langLabel(l.code, ctx.languages))
   if (missing.length > 0) parts.push(t('menus.list.missingName', { lang: missing.join('/') }))
@@ -167,12 +165,11 @@ export function sortMenus(menus) {
   return [...menus].sort((a, b) => (a.isActive === b.isActive ? a.name.localeCompare(b.name, 'el') : a.isActive ? -1 : 1))
 }
 
-/** A list summary computed from a detail payload. */
+/** A list summary computed from a detail payload. `itemCount` is every item (there is no hidden subset to split out). */
 export function summaryOf(detail) {
-  const live = detail.items.filter((i) => !i.isArchived).length
   return {
     id: detail.id, name: detail.name, note: detail.note, menuType: detail.menuType, isActive: detail.isActive,
-    sectionCount: detail.sections.length, itemCount: live, archivedCount: detail.items.length - live,
+    sectionCount: detail.sections.length, itemCount: detail.items.length,
   }
 }
 
@@ -297,11 +294,11 @@ export function sectionInput(draft) {
   return body
 }
 
-/** How many non-archived items lack at least one of the given group titles (case- and accent-insensitive). */
+/** How many active items lack at least one of the given group titles (case- and accent-insensitive). */
 export function itemsMissingGroups(groupTitles, items) {
   const wanted = groupTitles.map(normalize).filter(Boolean)
   if (wanted.length === 0) return 0
-  return items.filter((i) => !i.isArchived).filter((i) => {
+  return items.filter((i) => i.isActive !== false).filter((i) => {
     const have = new Set((i.optionGroups || []).map((g) => normalize(g.title)))
     return wanted.some((w) => !have.has(w))
   }).length

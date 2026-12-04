@@ -15,7 +15,7 @@ import MenusApp from './MenusApp.vue'
 const languages = [{ id: 2, code: 'el_GR', name: 'Ελληνικά' }, { id: 1, code: 'en_EN', name: 'English' }]
 const printers = [{ id: 1, name: 'Κουζίνα' }, { id: 2, name: 'Μπαρ' }]
 const item = (over) => ({
-  id: 1, sectionId: 10, position: 1, price: 8.5, priceUnit: 'item', isActive: true, inStock: true, isArchived: false, printerIds: [], optionGroups: [],
+  id: 1, sectionId: 10, position: 1, price: 8.5, priceUnit: 'item', isActive: true, inStock: true, printerIds: [], optionGroups: [],
   translations: { 2: { name: 'Χωριάτικη', description: null }, 1: { name: 'Greek salad', description: null } }, ...over,
 })
 const section = (over) => ({ id: 10, menuId: 1, position: 1, isActive: true, translations: { 2: { name: 'Σαλάτες' }, 1: { name: 'Salads' } }, printerIds: [1], optionGroups: [], itemCount: 3, ...over })
@@ -26,7 +26,7 @@ function detail() {
     sections: [section(), section({ id: 20, position: 2, translations: { 2: { name: 'Κυρίως' }, 1: { name: '' } }, itemCount: 1 })],
     items: [
       item({ id: 1 }),
-      item({ id: 2, position: 2, isArchived: true, translations: { 2: { name: 'Παλιό', description: null }, 1: { name: '', description: null } } }),
+      item({ id: 2, position: 2, isActive: false, translations: { 2: { name: 'Παλιό', description: null }, 1: { name: '', description: null } } }),
       item({ id: 3, position: 3, translations: { 2: { name: 'Ντάκος', description: 'Με ντομάτα' }, 1: { name: '', description: null } } }),
       item({ id: 4, sectionId: 20, translations: { 2: { name: 'Μπριζόλα', description: null }, 1: { name: 'Steak', description: null } } }),
     ],
@@ -37,8 +37,8 @@ function props(over = {}) {
   return {
     list: {
       menus: [
-        { id: 1, name: 'À la carte', note: null, menuType: 'a_la_carte', isActive: true, sectionCount: 2, itemCount: 3, archivedCount: 1 },
-        { id: 7, name: 'Stuff', note: 'Κουζίνα', menuType: 'stuff', isActive: true, sectionCount: 1, itemCount: 5, archivedCount: 0 },
+        { id: 1, name: 'À la carte', note: null, menuType: 'a_la_carte', isActive: true, sectionCount: 2, itemCount: 4 },
+        { id: 7, name: 'Stuff', note: 'Κουζίνα', menuType: 'stuff', isActive: true, sectionCount: 1, itemCount: 5 },
       ],
       languages, printers, defaultLanguageId: 2,
     },
@@ -72,7 +72,7 @@ describe('MenusApp', () => {
 
   it('renders header, tabs, categories and rows from the props', () => {
     const w = mountApp()
-    expect(w.find('.bo-header__summary').text()).toBe('2 μενού · 8 προϊόντα συνολικά')
+    expect(w.find('.bo-header__summary').text()).toBe('2 μενού · 9 προϊόντα συνολικά')
     expect(w.find('[data-test="print"]').exists()).toBe(false)
     expect(w.findAll('.bo-tab')).toHaveLength(2)
     expect(w.findAll('.bo-tab')[0].classes()).toContain('is-active')
@@ -115,17 +115,21 @@ describe('MenusApp', () => {
     expect(w.find('.bo-empty').text()).toBe('Δεν βρέθηκαν προϊόντα για «zzz» στο μενού À la carte.')
   })
 
-  it('toggles the active checkbox through the API; stock is not in the list', async () => {
+  it('toggles the active checkbox through the API; the row then hides behind the inactive toggle', async () => {
     const w = mountApp()
     api.put.mockResolvedValueOnce({ item: item({ id: 1, isActive: false }) })
     await rows(w)[0].find('[data-test="active"]').setValue(false)
     await flushPromises()
     expect(api.put).toHaveBeenCalledWith('/admin/api/items/1', { isActive: false })
-    // Going inactive sinks the row below the active rows of its section (Χωριάτικη now follows Ντάκος).
-    expect(w.find('[data-test="row-1"]').classes()).toContain('is-inactive')
-    expect(names(w)).toEqual(['Ντάκος', 'Χωριάτικη', 'Μπριζόλα'])
+    // Going inactive drops the row out of the default list, leaving the other active rows.
+    expect(w.find('[data-test="row-1"]').exists()).toBe(false)
+    expect(names(w)).toEqual(['Ντάκος', 'Μπριζόλα'])
     expect(w.find('.bo-toast').text()).toBe('Κρυφό · Χωριάτικη')
     expect(w.find('[data-test="stock"]').exists()).toBe(false)
+    // Revealing inactive brings it back, muted; Παλιό is inactive too, so the count is 2.
+    expect(w.find('[data-test="toggle-inactive"]').text()).toBe('Εμφάνιση ανενεργών (2)')
+    await w.find('[data-test="toggle-inactive"]').trigger('click')
+    expect(w.find('[data-test="row-1"]').classes()).toContain('is-inactive')
   })
 
   it('keeps the active checkbox where it was when the save fails', async () => {
@@ -144,7 +148,7 @@ describe('MenusApp', () => {
     api.put.mockResolvedValueOnce(null)
     await rows(w)[0].find('.bo-reorder__btn:last-child').trigger('click')
     await flushPromises()
-    expect(api.put).toHaveBeenCalledWith('/admin/api/sections/10/items/order', { ids: [3, 2, 1] })
+    expect(api.put).toHaveBeenCalledWith('/admin/api/sections/10/items/order', { ids: [3, 1, 2] })
     expect(names(w)).toEqual(['Ντάκος', 'Χωριάτικη'])
     api.put.mockRejectedValueOnce(new ApiError(500, 'error', 'Σφάλμα'))
     await rows(w)[1].find('.bo-reorder__btn:first-child').trigger('click')
@@ -167,12 +171,10 @@ describe('MenusApp', () => {
     expect(w.find('[data-test="bulk"]').exists()).toBe(false)
   })
 
-  it('bulk actions skip rows a filter has hidden since they were selected', async () => {
+  it('select-all covers only the rows on screen, not the hidden inactive ones', async () => {
     const w = mountApp()
-    await w.find('[data-test="archived-chip"]').trigger('click')
+    // The inactive Παλιό is hidden by default, so select-all picks the three active rows only.
     await w.find('[data-test="select-all"]').trigger('change')
-    expect(w.find('[data-test="bulk"] .bo-bulkbar__text').text()).toBe('4 προϊόντα επιλεγμένα')
-    await w.find('[data-test="archived-chip"]').trigger('click')
     expect(w.find('[data-test="bulk"] .bo-bulkbar__text').text()).toBe('3 προϊόντα επιλεγμένα')
     api.put.mockResolvedValueOnce(null)
     await w.find('[data-test="bulk-out"]').trigger('click')
@@ -189,11 +191,10 @@ describe('MenusApp', () => {
     expect(w.find('[data-test="section"]').element.value).toBe('10')
   })
 
-  it('opens the drawer from ?item= even for an archived item', () => {
+  it('opens the drawer from ?item= even for an inactive item', () => {
     window.history.replaceState(null, '', '/admin/menus?menu=1&item=2')
     const w = mountApp()
     expect(w.find('.bo-drawer__title').text()).toBe('Παλιό')
-    expect(w.find('[data-test="archive"]').text()).toBe('Επαναφορά')
   })
 
   it('saving from the drawer replaces the row and closes', async () => {
@@ -273,7 +274,7 @@ describe('MenusApp', () => {
     expect(w.find('.bo-empty').text()).toContain('δεν έχει ακόμη προϊόντα')
     await w.find('[data-test="menu-settings"]').trigger('click')
     expect(w.find('[data-test="menu-name"]').element.value).toBe('Brunch')
-    api.put.mockResolvedValueOnce({ menu: { id: 12, name: 'Brunch', note: 'Κυριακές', menuType: 'a_la_carte', isActive: true, sectionCount: 0, itemCount: 0, archivedCount: 0 } })
+    api.put.mockResolvedValueOnce({ menu: { id: 12, name: 'Brunch', note: 'Κυριακές', menuType: 'a_la_carte', isActive: true, sectionCount: 0, itemCount: 0 } })
     await w.find('[data-test="menu-note"]').setValue('Κυριακές')
     await w.find('[data-test="menu-submit"]').trigger('click')
     await flushPromises()
@@ -281,14 +282,17 @@ describe('MenusApp', () => {
     expect(w.findAll('.bo-tab')[1].find('.bo-tab__note').text()).toBe('Κυριακές · 0 προϊόντα')
   })
 
-  it('the archived chip reveals faded archived rows', async () => {
+  it('the inactive toggle reveals the muted inactive row', async () => {
     const w = mountApp()
-    await w.find('[data-test="archived-chip"]').trigger('click')
-    await flushPromises()
-    expect(window.location.search).toContain('archived=1')
-    expect(names(w)).toEqual(['Χωριάτικη', 'Παλιό', 'Ντάκος', 'Μπριζόλα'])
-    expect(rows(w)[1].classes()).toContain('is-archived')
-    expect(w.find('[data-test="archived-chip"]').attributes('aria-pressed')).toBe('true')
+    // Παλιό is inactive: hidden by default, revealed by the toggle under the table, muted when shown.
+    expect(names(w)).toEqual(['Χωριάτικη', 'Ντάκος', 'Μπριζόλα'])
+    const toggle = w.find('[data-test="toggle-inactive"]')
+    expect(toggle.text()).toBe('Εμφάνιση ανενεργών (1)')
+    expect(toggle.attributes('aria-pressed')).toBe('false')
+    await toggle.trigger('click')
+    expect(names(w)).toEqual(['Χωριάτικη', 'Ντάκος', 'Παλιό', 'Μπριζόλα'])
+    expect(w.find('[data-test="row-2"]').classes()).toContain('is-inactive')
+    expect(w.find('[data-test="toggle-inactive"]').attributes('aria-pressed')).toBe('true')
   })
 
   it('opens the category drawer from the pane and adds a category from the field', async () => {
