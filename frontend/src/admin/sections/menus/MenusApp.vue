@@ -37,6 +37,8 @@ const menuName = computed(() => (menu.value ? menu.value.name : ''))
 const catName = computed(() => (currentSection.value ? nameOf(currentSection.value, defaultLanguageId) : null))
 // The count names the live (active) rows, matching the category pane and what the table shows by default; inactive
 // rows are revealed behind the table's own toggle and are not in this total.
+const showInactive = ref(false)
+const inactiveCount = computed(() => visible.value.filter((i) => i.isActive === false).length)
 const visibleActiveCount = computed(() => visible.value.filter((i) => i.isActive !== false).length)
 const listTitle = computed(() => catalogueText({ catName: catName.value, menuName: menuName.value, n: visibleActiveCount.value }))
 const emptyText = computed(() => {
@@ -97,13 +99,20 @@ function onMenuSubmit(input) {
     <div v-else class="bo-page--pane" :aria-busy="loading ? 'true' : 'false'">
       <CategoryPane :sections="sections" :counts="countBySection" :total="liveCount" :selected-id="currentSection ? currentSection.id : null" :busy="busy" :default-language-id="defaultLanguageId" @select="selectCat" @move="moveSection" @settings="catDrawerId = $event" @add="createSection" />
 
-      <section class="bo-card">
-        <div class="bo-toolbar">
-          <span class="bo-toolbar__title" data-test="list-title">{{ listTitle }}</span>
-          <button type="button" class="bo-btn bo-btn--primary" data-test="add-item" :disabled="sections.length === 0 || busy" @click="addItem"><BoIcon name="plus" :size="16" />{{ t('menus.list.addItem') }}</button>
+      <div class="bo-stack">
+        <section class="bo-card">
+          <div class="bo-toolbar">
+            <span class="bo-toolbar__title" data-test="list-title">{{ listTitle }}</span>
+            <button type="button" class="bo-btn bo-btn--primary" data-test="add-item" :disabled="sections.length === 0 || busy" @click="addItem"><BoIcon name="plus" :size="16" />{{ t('menus.list.addItem') }}</button>
+          </div>
+          <ItemsTable :items="visible" :selected-ids="selectedIds" :can-reorder="canReorder" :busy="busy" :ctx="ctx" :empty-text="emptyText" :show-inactive="showInactive" @toggle-select="toggleSelect" @toggle-all="toggleSelectAll" @move="moveItem" @open="openItemDrawer" />
+        </section>
+        <div v-if="inactiveCount > 0" class="bo-people__more">
+          <button type="button" class="bo-btn bo-btn--outline bo-btn--sm" data-test="toggle-inactive" :aria-pressed="showInactive ? 'true' : 'false'" @click="showInactive = !showInactive">
+            {{ showInactive ? t('menus.hideInactive') : t('menus.showInactive', { n: inactiveCount }) }}
+          </button>
         </div>
-        <ItemsTable :items="visible" :selected-ids="selectedIds" :can-reorder="canReorder" :busy="busy" :ctx="ctx" :empty-text="emptyText" @toggle-select="toggleSelect" @toggle-all="toggleSelectAll" @move="moveItem" @open="openItemDrawer" />
-      </section>
+      </div>
     </div>
 
     <BulkBar v-if="selectedIds.length > 0" :count="selectedIds.length" :busy="busy" @copy="openCopyForItems(selectedIds)" @stock="setStock(selectedIds, $event)" @clear="clearSelection" />

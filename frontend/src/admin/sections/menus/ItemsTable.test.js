@@ -17,9 +17,8 @@ function mountTable(over = {}) {
 
 describe('ItemsTable', () => {
   it('renders the columns, rows, prices, chips, states and emits', async () => {
-    // Reveal the inactive row-2 so both rows are on screen for the assertions below.
-    const w = mountTable()
-    await w.find('[data-test="toggle-inactive"]').trigger('click')
+    // showInactive puts the inactive row-2 on screen so both rows are there for the assertions below.
+    const w = mountTable({ showInactive: true })
     expect(w.find('.bo-table__head').text()).toContain('Σειρά')
     const rows = w.findAll('.bo-table__row')
     expect(rows).toHaveLength(2)
@@ -49,8 +48,7 @@ describe('ItemsTable', () => {
   })
 
   it('disables the arrows when reorder is not allowed ', async () => {
-    const w = mountTable({ canReorder: false })
-    await w.find('[data-test="toggle-inactive"]').trigger('click')
+    const w = mountTable({ canReorder: false, showInactive: true })
     const rows = w.findAll('.bo-table__row')
     expect(rows[0].find('.bo-reorder__btn:last-child').attributes('disabled')).toBeDefined()
     expect(rows[0].find('.bo-table__pos').attributes('title')).toBe('Η αλλαγή σειράς γίνεται μέσα σε μια κατηγορία')
@@ -62,27 +60,13 @@ describe('ItemsTable', () => {
     expect(w.find('[data-test="select-all"]').attributes('disabled')).toBeDefined()
   })
 
-  it('hides inactive rows until the button is clicked, then shows and hides them again', async () => {
-    const w = mountTable({
-      items: [item({ id: 1 }), item({ id: 2, isActive: false }), item({ id: 3, isActive: false })],
-      selectedIds: [],
-    })
-    // Hidden by default: only the active row, and the button names the count.
+  it('hides inactive rows unless showInactive is set, and has no toggle button of its own', async () => {
+    const items = [item({ id: 1 }), item({ id: 2, isActive: false }), item({ id: 3, isActive: false })]
+    const w = mountTable({ items, selectedIds: [], showInactive: false })
     expect(w.findAll('[data-test^="row-"]').map((r) => r.attributes('data-test'))).toEqual(['row-1'])
-    const button = w.find('[data-test="toggle-inactive"]')
-    expect(button.text()).toBe('Εμφάνιση ανενεργών (2)')
-    expect(button.attributes('aria-pressed')).toBe('false')
-    await button.trigger('click')
-    expect(w.findAll('[data-test^="row-"]').map((r) => r.attributes('data-test'))).toEqual(['row-1', 'row-2', 'row-3'])
-    expect(w.find('[data-test="toggle-inactive"]').text()).toBe('Απόκρυψη ανενεργών')
-    expect(w.find('[data-test="toggle-inactive"]').attributes('aria-pressed')).toBe('true')
-    await w.find('[data-test="toggle-inactive"]').trigger('click')
-    expect(w.findAll('[data-test^="row-"]').map((r) => r.attributes('data-test'))).toEqual(['row-1'])
-  })
-
-  it('shows no toggle button when every item is active', () => {
-    const w = mountTable({ items: [item({ id: 1 }), item({ id: 2 })], selectedIds: [] })
     expect(w.find('[data-test="toggle-inactive"]').exists()).toBe(false)
+    await w.setProps({ showInactive: true })
+    expect(w.findAll('[data-test^="row-"]').map((r) => r.attributes('data-test'))).toEqual(['row-1', 'row-2', 'row-3'])
   })
 
   it('select-all while inactive is hidden carries only the shown ids, and is checked only when they are all selected', async () => {

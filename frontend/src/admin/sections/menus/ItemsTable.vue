@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { BoReorder, BoChip, BoEmpty, BoIcon } from '../../components/index.js'
 import { t } from '../../lib/i18n.js'
 import { nameOf, itemSubline, optionChips, formatPrice } from './menus.js'
@@ -11,14 +11,12 @@ const props = defineProps({
   busy: { type: Boolean, default: false },
   ctx: { type: Object, required: true },
   emptyText: { type: String, required: true },
+  showInactive: { type: Boolean, default: false },
 })
 const emit = defineEmits(['toggle-select', 'toggle-all', 'move', 'open'])
 
-// Inactive items are hidden until the owner asks for them (the button under the table), exactly as the Staff people
-// table hides inactive people. Local view state: it is not deep-linked, and a reload starts hidden again.
-const showInactive = ref(false)
-const inactiveCount = computed(() => props.items.reduce((n, item) => n + (item.isActive === false ? 1 : 0), 0))
-const visibleRows = computed(() => (showInactive.value ? props.items : props.items.filter((item) => item.isActive !== false)))
+// Inactive items are hidden unless the parent (MenusApp, which owns the toggle below the card) passes showInactive.
+const visibleRows = computed(() => (props.showInactive ? props.items : props.items.filter((item) => item.isActive !== false)))
 // Select-all and its checkbox state follow only the rows on screen, so the bulk bar can never count a hidden row.
 const allSelected = computed(() => visibleRows.value.length > 0 && visibleRows.value.every((item) => props.selectedIds.includes(item.id)))
 </script>
@@ -57,12 +55,6 @@ const allSelected = computed(() => visibleRows.value.length > 0 && visibleRows.v
         <span class="bo-table__right bo-table__controls"><button type="button" class="bo-btn bo-btn--outline bo-btn--icon" data-test="edit" :aria-label="t('menus.list.editItem', { name: nameOf(item, ctx.defaultLanguageId) })" @click="emit('open', item.id)"><BoIcon name="pencil" /></button></span>
       </div>
     </section>
-    </div>
-
-    <div v-if="inactiveCount > 0" class="bo-people__more">
-      <button type="button" class="bo-btn bo-btn--outline bo-btn--sm" data-test="toggle-inactive" :aria-pressed="showInactive ? 'true' : 'false'" @click="showInactive = !showInactive">
-        {{ showInactive ? t('menus.hideInactive') : t('menus.showInactive', { n: inactiveCount }) }}
-      </button>
     </div>
   </div>
 </template>

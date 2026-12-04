@@ -250,9 +250,10 @@ describe('MenusApp', () => {
 
   it('the inactive toggle reveals the muted inactive row', async () => {
     const w = mountApp()
-    // Παλιό is inactive: hidden by default, revealed by the toggle under the table, muted when shown.
+    // Παλιό is inactive: hidden by default, revealed by the toggle below (outside) the card, muted when shown.
     expect(names(w)).toEqual(['Χωριάτικη', 'Ντάκος', 'Μπριζόλα'])
     const toggle = w.find('[data-test="toggle-inactive"]')
+    expect(toggle.element.closest('.bo-card')).toBeNull()
     expect(toggle.text()).toBe('Εμφάνιση ανενεργών (1)')
     expect(toggle.attributes('aria-pressed')).toBe('false')
     await toggle.trigger('click')
