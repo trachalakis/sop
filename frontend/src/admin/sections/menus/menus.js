@@ -66,15 +66,9 @@ export function sectionDefaultIds(sections, sectionId) {
   return section && section.ownPrinterIds ? section.ownPrinterIds : []
 }
 
-/** Rows for the current filters. A search ignores the category. */
-export function visibleItems(items, { catId = null, q = '', sectionNames = {} }) {
-  const needle = normalize(q)
-  return items.filter((item) => {
-    if (needle === '') return catId === null || item.sectionId === catId
-    const texts = [sectionNames[item.sectionId]]
-    for (const tr of Object.values(item.translations || {})) texts.push(tr.name, tr.description)
-    return texts.some((text) => normalize(text).includes(needle))
-  })
+/** Rows for the current category filter (all rows when no category is chosen). */
+export function visibleItems(items, { catId = null }) {
+  return items.filter((item) => catId === null || item.sectionId === catId)
 }
 
 export function optionChips(item) {
@@ -87,11 +81,10 @@ export function optionChips(item) {
   return chips.length > 0 ? chips : [{ tone: 'default', text: t('menus.list.none') }]
 }
 
-/** ctx: { languages, defaultLanguageId, printers, sections, sectionNames, searching }. Parts in the spec's order, joined by " · ". */
+/** ctx: { languages, defaultLanguageId, printers, sections, sectionNames }. Parts in the spec's order, joined by " · ". */
 export function itemSubline(item, ctx) {
   const parts = []
   if (!item.isActive) parts.push(t('menus.list.hidden'))
-  if (ctx.searching) parts.push(ctx.sectionNames[item.sectionId] || '')
   const missing = ctx.languages.filter((l) => l.id !== ctx.defaultLanguageId && !nameOf(item, l.id)).map((l) => langLabel(l.code, ctx.languages))
   if (missing.length > 0) parts.push(t('menus.list.missingName', { lang: missing.join('/') }))
   if (item.printerIds && item.printerIds.length > 0) parts.push(t('menus.list.prints', { names: printerNames(item.printerIds, ctx.printers) }))
@@ -112,8 +105,7 @@ export function languageSummary(translations, languages, defaultLanguageId) {
     .join(' · ')
 }
 
-export function catalogueText({ q, catName, menuName, n }) {
-  if (q) return t('menus.list.searchTitle', { q, n })
+export function catalogueText({ catName, menuName, n }) {
   if (catName) return t('menus.list.catTitle', { cat: catName, n })
   return t('menus.list.allTitle', { menu: menuName, n })
 }

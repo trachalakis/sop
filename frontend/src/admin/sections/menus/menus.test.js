@@ -40,10 +40,9 @@ describe('text helpers', () => {
     expect(formatPrice(11)).toBe('€11,00')
   })
 
-  it('catalogueText picks the search, category or menu title', () => {
-    expect(catalogueText({ q: 'σαλ', catName: 'X', menuName: 'M', n: 2 })).toBe('Αποτελέσματα για «σαλ» · 2')
-    expect(catalogueText({ q: '', catName: 'Σαλάτες', menuName: 'M', n: 4 })).toBe('Σαλάτες · 4')
-    expect(catalogueText({ q: '', catName: null, menuName: 'À la carte', n: 40 })).toBe('À la carte · όλα τα 40 προϊόντα')
+  it('catalogueText picks the category or menu title', () => {
+    expect(catalogueText({ catName: 'Σαλάτες', menuName: 'M', n: 4 })).toBe('Σαλάτες · 4')
+    expect(catalogueText({ catName: null, menuName: 'À la carte', n: 40 })).toBe('À la carte · όλα τα 40 προϊόντα')
   })
 })
 
@@ -55,16 +54,10 @@ describe('visibleItems', () => {
   ]
 
   it('filters by category and never hides by active state (the table owns that)', () => {
-    expect(visibleItems(items, { catId: null, q: '', sectionNames }).map((x) => x.id)).toEqual([1, 2, 3])
-    expect(visibleItems(items, { catId: 20, q: '', sectionNames }).map((x) => x.id)).toEqual([2, 3])
+    expect(visibleItems(items, { catId: null, sectionNames }).map((x) => x.id)).toEqual([1, 2, 3])
+    expect(visibleItems(items, { catId: 20, sectionNames }).map((x) => x.id)).toEqual([2, 3])
   })
 
-  it('search matches any language, the description and the category name, ignoring the category filter and accents', () => {
-    expect(visibleItems(items, { catId: 10, q: 'steak', sectionNames }).map((x) => x.id)).toEqual([2])
-    expect(visibleItems(items, { catId: null, q: 'σχαρας', sectionNames }).map((x) => x.id)).toEqual([2])
-    expect(visibleItems(items, { catId: null, q: 'κυριως', sectionNames }).map((x) => x.id)).toEqual([2, 3])
-    expect(visibleItems(items, { catId: null, q: 'παλιό', sectionNames }).map((x) => x.id)).toEqual([3])
-  })
 })
 
 describe('row composition', () => {
@@ -75,10 +68,10 @@ describe('row composition', () => {
   })
 
   it('itemSubline joins the parts in order', () => {
-    const ctx = { languages, defaultLanguageId: 2, printers, sectionNames, searching: true }
+    const ctx = { languages, defaultLanguageId: 2, printers, sectionNames }
     const it1 = item({ isActive: false, printerIds: [2], translations: { 2: { name: 'Χ', description: 'Με φέτα' }, 1: { name: '', description: null } } })
-    expect(itemSubline(it1, ctx)).toBe('Κρυφό · Σαλάτες · Χωρίς όνομα EN · Εκτυπώνει: Μπαρ · Με φέτα')
-    expect(itemSubline(item({ translations: { 2: { name: 'Χ', description: null }, 1: { name: 'X', description: null } } }), { ...ctx, searching: false })).toBe('—')
+    expect(itemSubline(it1, ctx)).toBe('Κρυφό · Χωρίς όνομα EN · Εκτυπώνει: Μπαρ · Με φέτα')
+    expect(itemSubline(item({ translations: { 2: { name: 'Χ', description: null }, 1: { name: 'X', description: null } } }), ctx)).toBe('—')
   })
 
   it('itemSubline shows inherited printers, labelled, for an item with none of its own', () => {
@@ -89,7 +82,7 @@ describe('row composition', () => {
       { id: 20, ownPrinterIds: [2], printerIds: [1] },
       { id: 30, ownPrinterIds: [], printerIds: [1, 2] },
     ]
-    const ctx = { languages, defaultLanguageId: 2, printers: [...printers, { id: 3, name: 'Πάσο' }], sections: withDefaults, sectionNames, searching: false }
+    const ctx = { languages, defaultLanguageId: 2, printers: [...printers, { id: 3, name: 'Πάσο' }], sections: withDefaults, sectionNames }
     const plain = { translations: { 2: { name: 'Χ', description: null }, 1: { name: 'X', description: null } } }
     expect(itemSubline(item({ ...plain, sectionId: 10 }), ctx)).toBe('Εκτυπώνει: Κουζίνα (από την κατηγορία) · —')
     expect(itemSubline(item({ ...plain, sectionId: 20 }), ctx)).toBe('Εκτυπώνει: Μπαρ (από την κατηγορία) · —')

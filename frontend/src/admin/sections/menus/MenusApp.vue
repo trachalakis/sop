@@ -19,9 +19,9 @@ const props = defineProps({
 })
 
 const {
-  menus, languages, printers, defaultLanguageId, menu, menuId, loading, busy, q, catId, itemId, selectedIds,
+  menus, languages, printers, defaultLanguageId, menu, menuId, loading, busy, catId, itemId, selectedIds,
   sections, items, sectionNames, currentSection, visible, canReorder, openItem, countBySection, liveCount, totalItems,
-  selectMenu, setSearch, selectCat, toggleSelect, toggleSelectAll, clearSelection,
+  selectMenu, selectCat, toggleSelect, toggleSelectAll, clearSelection,
   setActive, saveItem, deleteItem, setStock, moveItem,
   createSection, moveSection, saveSection, deleteSection, applyDefaultGroups,
   createMenu, updateMenu, copyItems, copySection,
@@ -32,20 +32,18 @@ const catDrawerId = ref(null)
 const copy = ref(null)
 const menuDialog = ref(null)
 
-const searching = computed(() => q.value.trim() !== '')
 const summary = computed(() => t('menus.summary', { menus: menus.value.length, items: totalItems.value }))
 const menuName = computed(() => (menu.value ? menu.value.name : ''))
 const catName = computed(() => (currentSection.value ? nameOf(currentSection.value, defaultLanguageId) : null))
 // The count names the live (active) rows, matching the category pane and what the table shows by default; inactive
 // rows are revealed behind the table's own toggle and are not in this total.
 const visibleActiveCount = computed(() => visible.value.filter((i) => i.isActive !== false).length)
-const listTitle = computed(() => catalogueText({ q: q.value.trim(), catName: catName.value, menuName: menuName.value, n: visibleActiveCount.value }))
+const listTitle = computed(() => catalogueText({ catName: catName.value, menuName: menuName.value, n: visibleActiveCount.value }))
 const emptyText = computed(() => {
-  if (searching.value) return t('menus.list.emptySearch', { q: q.value.trim(), menu: menuName.value })
   if (currentSection.value) return t('menus.list.emptyCat', { menu: menuName.value })
   return t('menus.list.emptyMenu', { menu: menuName.value })
 })
-const ctx = computed(() => ({ languages, defaultLanguageId, printers, sections: sections.value, sectionNames: sectionNames.value, searching: searching.value }))
+const ctx = computed(() => ({ languages, defaultLanguageId, printers, sections: sections.value, sectionNames: sectionNames.value }))
 const itemDrawerOpen = computed(() => newItem.value || openItem.value !== null)
 const drawerItem = computed(() => (newItem.value ? null : openItem.value))
 const drawerKey = computed(() => (newItem.value ? 'new' : openItem.value ? openItem.value.id : 'none'))
@@ -95,11 +93,7 @@ function onMenuSubmit(input) {
       <section class="bo-card">
         <div class="bo-toolbar">
           <span class="bo-toolbar__title" data-test="list-title">{{ listTitle }}</span>
-          <button v-if="currentSection && !searching" type="button" class="bo-btn bo-btn--outline bo-btn--sm" data-test="copy-cat" :disabled="busy" @click="openCopyForSection"><BoIcon name="copy" :size="14" />{{ t('menus.list.copyCat') }}</button>
-          <label class="bo-search">
-            <BoIcon name="search" :size="16" />
-            <input type="search" data-test="search" :value="q" :placeholder="t('menus.list.search')" :aria-label="t('menus.list.search')" @input="setSearch($event.target.value)" />
-          </label>
+          <button v-if="currentSection" type="button" class="bo-btn bo-btn--outline bo-btn--sm" data-test="copy-cat" :disabled="busy" @click="openCopyForSection"><BoIcon name="copy" :size="14" />{{ t('menus.list.copyCat') }}</button>
           <button type="button" class="bo-btn bo-btn--primary" data-test="add-item" :disabled="sections.length === 0 || busy" @click="addItem"><BoIcon name="plus" :size="16" />{{ t('menus.list.addItem') }}</button>
         </div>
         <ItemsTable :items="visible" :selected-ids="selectedIds" :can-reorder="canReorder" :busy="busy" :ctx="ctx" :empty-text="emptyText" @toggle-select="toggleSelect" @toggle-all="toggleSelectAll" @move="moveItem" @active="setActive" @open="openItemDrawer" />

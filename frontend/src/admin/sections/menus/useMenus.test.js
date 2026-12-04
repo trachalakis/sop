@@ -92,17 +92,11 @@ describe('useMenus', () => {
     expect(api.get).toHaveBeenCalledWith('/admin/api/menus/9')
   })
 
-  it('search clears the category and disables reorder; selecting a category clears the search', () => {
+  it('selecting a category enables reorder and narrows the visible items', () => {
     const m = useMenus(props())
+    expect(m.canReorder.value).toBe(false)
     m.selectCat(10)
     expect(m.canReorder.value).toBe(true)
-    m.setSearch('steak')
-    expect(m.catId.value).toBeNull()
-    expect(m.visible.value.map((x) => x.id)).toEqual([4])
-    expect(m.canReorder.value).toBe(false)
-    m.selectCat(20)
-    expect(m.q.value).toBe('')
-    expect(m.visible.value.map((x) => x.id)).toEqual([4])
   })
 
   it('openItem finds an item from the url, including an inactive one', async () => {

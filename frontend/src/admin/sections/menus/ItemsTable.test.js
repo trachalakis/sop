@@ -4,7 +4,7 @@ import ItemsTable from './ItemsTable.vue'
 
 const ctx = {
   languages: [{ id: 2, code: 'el_GR', name: 'Ελληνικά' }, { id: 1, code: 'en_EN', name: 'English' }],
-  defaultLanguageId: 2, printers: [{ id: 1, name: 'Κουζίνα' }], sectionNames: { 10: 'Σαλάτες' }, searching: false,
+  defaultLanguageId: 2, printers: [{ id: 1, name: 'Κουζίνα' }], sectionNames: { 10: 'Σαλάτες' },
 }
 const item = (over) => ({
   id: 1, sectionId: 10, position: 3, price: 12.5, priceUnit: 'item', isActive: true, inStock: true, printerIds: [],
@@ -50,13 +50,12 @@ describe('ItemsTable', () => {
     expect(rows[0].find('.bo-reorder__btn:first-child').attributes('disabled')).toBeDefined()
   })
 
-  it('disables the arrows when reorder is not allowed and shows the category while searching', async () => {
-    const w = mountTable({ canReorder: false, ctx: { ...ctx, searching: true } })
+  it('disables the arrows when reorder is not allowed ', async () => {
+    const w = mountTable({ canReorder: false })
     await w.find('[data-test="toggle-inactive"]').trigger('click')
     const rows = w.findAll('.bo-table__row')
     expect(rows[0].find('.bo-reorder__btn:last-child').attributes('disabled')).toBeDefined()
-    expect(rows[0].find('.bo-table__pos').attributes('title')).toBe('Η αλλαγή σειράς γίνεται μέσα σε μια κατηγορία, χωρίς αναζήτηση')
-    expect(rows[0].find('[data-test="sub"]').text()).toBe('Σαλάτες · Με φέτα')
+    expect(rows[0].find('.bo-table__pos').attributes('title')).toBe('Η αλλαγή σειράς γίνεται μέσα σε μια κατηγορία')
   })
 
   it('shows the empty text', () => {

@@ -97,22 +97,13 @@ describe('MenusApp', () => {
     expect(w.find('[data-test="list-title"]').text()).toBe('Stuff · όλα τα 1 προϊόντα')
   })
 
-  it('selects a category, then search clears it and disables reorder', async () => {
+  it('selects a category and shows its title and copy button', async () => {
     const w = mountApp()
     await w.find('[data-test="cat-10"]').trigger('click')
     expect(names(w)).toEqual(['Χωριάτικη', 'Ντάκος'])
     expect(w.find('[data-test="list-title"]').text()).toBe('Σαλάτες · 2')
     expect(w.find('[data-test="copy-cat"]').exists()).toBe(true)
     expect(rows(w)[0].find('.bo-reorder__btn:last-child').attributes('disabled')).toBeUndefined()
-    await w.find('[data-test="search"]').setValue('steak')
-    expect(w.find('[data-test="list-title"]').text()).toBe('Αποτελέσματα για «steak» · 1')
-    expect(names(w)).toEqual(['Μπριζόλα'])
-    expect(rows(w)[0].find('[data-test="sub"]').text()).toBe('Κυρίως · —')
-    expect(rows(w)[0].find('.bo-reorder__btn:last-child').attributes('disabled')).toBeDefined()
-    expect(w.find('[data-test="cat-all"]').classes()).toContain('is-selected')
-    expect(w.find('[data-test="copy-cat"]').exists()).toBe(false)
-    await w.find('[data-test="search"]').setValue('zzz')
-    expect(w.find('.bo-empty').text()).toBe('Δεν βρέθηκαν προϊόντα για «zzz» στο μενού À la carte.')
   })
 
   it('toggles the active checkbox through the API; the row then hides behind the inactive toggle', async () => {

@@ -38,7 +38,6 @@ export function useMenus(props) {
   const inFlight = ref(0)
   const busy = computed(() => inFlight.value > 0)
   const loading = ref(false)
-  const q = ref('')
   const selectedIds = ref([])
 
   const menuId = computed(() => (menu.value ? menu.value.id : null))
@@ -50,9 +49,9 @@ export function useMenus(props) {
   const sectionNames = computed(() => Object.fromEntries(sections.value.map((s) => [s.id, nameOf(s, defaultLanguageId)])))
   const currentSection = computed(() => sections.value.find((s) => s.id === catId.value) || null)
   const visible = computed(() => visibleItems(items.value, {
-    catId: currentSection.value ? currentSection.value.id : null, q: q.value, sectionNames: sectionNames.value,
+    catId: currentSection.value ? currentSection.value.id : null,
   }))
-  const canReorder = computed(() => currentSection.value !== null && q.value.trim() === '')
+  const canReorder = computed(() => currentSection.value !== null)
   const openItem = computed(() => (itemId.value === null ? null : items.value.find((x) => x.id === itemId.value) || null))
   // Category counts and the "all" total are the live (active) items: inactive items are hidden by default in the list.
   const countBySection = computed(() => {
@@ -90,7 +89,6 @@ export function useMenus(props) {
   function resetView() {
     catId.value = null
     itemId.value = null
-    q.value = ''
     selectedIds.value = []
   }
 
@@ -110,14 +108,8 @@ export function useMenus(props) {
     }
   }
 
-  function setSearch(text) {
-    q.value = text
-    if (text.trim() !== '') catId.value = null
-  }
-
   function selectCat(id) {
     catId.value = id
-    q.value = ''
   }
 
   /* ---- selection ---- */
@@ -328,9 +320,9 @@ export function useMenus(props) {
   }
 
   return {
-    menus, languages, printers, defaultLanguageId, menu, menuId, loading, busy, q, catId, itemId, selectedIds,
+    menus, languages, printers, defaultLanguageId, menu, menuId, loading, busy, catId, itemId, selectedIds,
     sections, items, sectionNames, currentSection, visible, canReorder, openItem, countBySection, liveCount, totalItems, allVisibleSelected,
-    selectMenu, setSearch, selectCat, toggleSelect, toggleSelectAll, clearSelection,
+    selectMenu, selectCat, toggleSelect, toggleSelectAll, clearSelection,
     setActive, setInStock, saveItem, deleteItem, setStock, moveItem,
     createSection, moveSection, saveSection, deleteSection, applyDefaultGroups,
     createMenu, updateMenu, refreshMenus, copyItems, copySection,
