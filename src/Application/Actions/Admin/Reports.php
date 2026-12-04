@@ -28,7 +28,7 @@ use Slim\Views\Twig;
  *
  * "Now" comes from `ReportScope::now()`, which builds it in the explicit zone: nothing in this application sets
  * PHP's default timezone, and a bare `new DateTimeImmutable()` would shift every trading day on a host whose
- * php.ini differs. It is the one place the zone is chosen, for this page, `ListReport` and `ExportReport` alike.
+ * php.ini differs. It is the one place the zone is chosen, for this page and `ListReport` alike.
  *
  * A period before the format cutoff is not an error: it renders, with `period.reportable` false, and the screen says
  * why instead of printing zeroes.

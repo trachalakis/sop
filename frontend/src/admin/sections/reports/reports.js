@@ -195,7 +195,7 @@ export function averageMinutes(minutes) {
 
 /**
  * Who a row belongs to. The API sends `null` when nobody keyed the order and `''` when the `users` row is gone
- * (the id is in the payload where there is one, and the CSV writes it the same way): two different things.
+ * (the id is in the payload where there is one): two different things.
  */
 export function waiterName(name, id) {
   if (name === null || name === undefined) return t('reports.waiter.nobody')

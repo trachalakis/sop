@@ -547,7 +547,7 @@ describe('useReports', () => {
     expect(api.get).toHaveBeenCalledTimes(2)
   })
 
-  it('returns the query the screen is showing, the one string the export button must reuse', async () => {
+  it('returns the query the screen is showing', async () => {
     window.history.replaceState(null, '', '/admin/reports?waiter=9&period=month&menu=4')
     const m = useReports(props())
     expect(new URLSearchParams(m.query.value).get('waiter')).toBeNull() // dropped on the overview view

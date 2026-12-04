@@ -11,7 +11,7 @@ use Doctrine\DBAL\Connection;
 
 /**
  * The two questions of a reports query that only the database can answer, asked once for every action that takes
- * the query string (`ListReport`, `ExportReport`) so that they cannot answer differently.
+ * the query string (`ListReport` and the Reports page action) so that they cannot answer differently.
  *
  * Two ids are checked, and they are treated differently on purpose. A `waiter` that nobody has ever been is a
  * 422, because the figures would be attributed to a person. A `menu` that no menu has is sanitised to `null`,

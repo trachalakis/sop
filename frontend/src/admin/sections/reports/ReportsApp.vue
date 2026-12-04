@@ -201,11 +201,6 @@ function onRange(range) {
   to.value = range.to
 }
 
-/** The CSV of exactly the question the state asks: `query` is built once by the composable, never rebuilt here. */
-function onExport() {
-  window.open(`/admin/api/reports/export?${query.value}`, '_blank', 'noopener')
-}
-
 /** The browser's print dialog against the print rules in components.css: no second copy of the layout. */
 function onPrint() {
   window.print()
@@ -226,7 +221,6 @@ function onPrint() {
     @update:period="period = $event"
     @update:range="onRange"
     @update:menu-id="menuId = $event"
-    @export="onExport"
     @print="onPrint"
   />
 

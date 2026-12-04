@@ -68,8 +68,8 @@ final class PermissionRolesRuleTest extends TestCase
                 ['waiter', 'manager'],
             ],
             'a stored path with no leading slash, as half the live rows have none' => [
-                [['path' => 'admin/api/reports', 'allowed_roles' => 'manager']],
-                '/admin/api/reports/export',
+                [['path' => 'admin/api/orders', 'allowed_roles' => 'manager']],
+                '/admin/api/orders/5',
                 ['manager'],
             ],
             'a path no row matches' => [

@@ -738,44 +738,9 @@ describe('ReportsApp', () => {
     })
   })
 
-  // ---- the header's two buttons -------------------------------------------------------------------------------------
+  // ---- the header's print button -------------------------------------------------------------------------------------
 
-  describe('export and print', () => {
-    it('opens the CSV for the question the state asks, built from the composable\'s query', async () => {
-      const open = vi.spyOn(window, 'open').mockReturnValue(null)
-      mountApp(overviewPayload({}, WEEK, { menu: 3 }), '/admin/reports?period=week&menu=3')
-      await wrapper.find('[data-test="export"]').trigger('click')
-      expect(open).toHaveBeenCalledTimes(1)
-      expect(open.mock.calls[0][0]).toBe('/admin/api/reports/export?view=overview&period=week&menu=3')
-    })
-
-    it('does not send the leftover waiter on the overview view', async () => {
-      const open = vi.spyOn(window, 'open').mockReturnValue(null)
-      mountApp(overviewPayload(), '/admin/reports?waiter=12')
-      await wrapper.find('[data-test="export"]').trigger('click')
-      expect(open.mock.calls[0][0]).toBe('/admin/api/reports/export?view=overview&period=today')
-      expect(open.mock.calls[0][0]).not.toContain('waiter')
-    })
-
-    it('sends the waiter on the per-waiter view, and the custom range on a custom period', async () => {
-      const open = vi.spyOn(window, 'open').mockReturnValue(null)
-      const answered = waitersPayload(12, { period: 'custom' })
-      answered.filters = { ...answered.filters, from: '2026-02-16', to: '2026-02-17' } // what the server echoes for this URL
-      mountApp(answered, '/admin/reports?view=waiters&waiter=12&period=custom&from=2026-02-16&to=2026-02-17')
-      await wrapper.find('[data-test="export"]').trigger('click')
-      expect(open.mock.calls[0][0]).toBe('/admin/api/reports/export?view=waiters&period=custom&from=2026-02-16&to=2026-02-17&waiter=12')
-    })
-
-    it('exports what the state asks, not what the stale figures answer', async () => {
-      const open = vi.spyOn(window, 'open').mockReturnValue(null)
-      api.get.mockRejectedValueOnce(new ApiError(500, 'error', 'boom'))
-      mountApp()
-      await tab('Χθες').trigger('click')
-      await flushPromises()
-      await wrapper.find('[data-test="export"]').trigger('click')
-      expect(open.mock.calls[0][0]).toBe('/admin/api/reports/export?view=overview&period=yesterday')
-    })
-
+  describe('print', () => {
     it('prints through the browser, against the page\'s own print rules', async () => {
       const print = vi.spyOn(window, 'print').mockImplementation(() => {})
       mountApp()

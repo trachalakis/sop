@@ -22,7 +22,7 @@ const props = defineProps({
   periodText: { type: String, default: '' },
   menuText: { type: String, default: '' },
 })
-const emit = defineEmits(['update:view', 'update:period', 'update:range', 'update:menuId', 'export', 'print'])
+const emit = defineEmits(['update:view', 'update:period', 'update:range', 'update:menuId', 'print'])
 
 const views = [
   { id: 'overview', label: t('reports.view.overview') },
@@ -55,9 +55,6 @@ function apply() {
       <span v-if="menuText" class="bo-header__summary bo-reports-bar__print-menu" data-test="print-menu">{{ menuText }}</span>
       <BoSegmented class="bo-reports-bar__views" :aria-label="t('reports.view.aria')" :options="views" :model-value="view" @update:model-value="emit('update:view', $event)" />
       <div class="bo-header__actions">
-        <button type="button" class="bo-btn bo-btn--outline" data-test="export" @click="emit('export')">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 19h16" /></svg>{{ t('reports.export') }}
-        </button>
         <button type="button" class="bo-btn bo-btn--outline" data-test="print" @click="emit('print')">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5" /><rect x="3" y="8" width="18" height="9" rx="2" /><path d="M7 14h10v7H7z" /></svg>{{ t('reports.print') }}
         </button>

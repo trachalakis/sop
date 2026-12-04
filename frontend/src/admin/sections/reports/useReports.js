@@ -38,9 +38,8 @@ const toDate = (value) => (typeof value === 'string' && value !== '' ? value : n
  *  - `data` can be null (a page rendered without a payload).
  *  - No fetch on mount, and `useUrlState` reads `window.location` at construction, so a mount test must `replaceState`
  *    before it mounts.
- *  - `query` is the one string the screen is showing, built once: the export button must open
- *    `/admin/api/reports/export?${query}` rather than rebuild it (a rebuilt string would send the leftover `waiter` on
- *    the overview view, which `query` deliberately drops).
+ *  - `query` is the one canonical string the screen is showing, built once and used as the read-fetch key; it
+ *    deliberately drops a leftover `waiter` on the overview view.
  *  - In tests, a mocked answer must echo the menu asked for or omit `filters.menu` (the menu is read back from the
  *    answer), and `api.get.mockReset()` is needed because `vi.clearAllMocks` leaves `mockReturnValueOnce` queues that
  *    cascade into the next test.

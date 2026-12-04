@@ -33,7 +33,6 @@ use Application\Actions\Admin\Api\Printers\ListPrinters as ApiListPrinters;
 use Application\Actions\Admin\Api\Printers\RetryJobs as ApiRetryPrinterJobs;
 use Application\Actions\Admin\Api\Printers\TestPrinter as ApiTestPrinter;
 use Application\Actions\Admin\Api\Printers\UpdatePrinter as ApiUpdatePrinter;
-use Application\Actions\Admin\Api\Reports\ExportReport as ApiExportReport;
 use Application\Actions\Admin\Api\Reports\ListReport as ApiListReport;
 use Application\Actions\Admin\Api\Attendance\ListAttendance as ApiListAttendance;
 use Application\Actions\Admin\Api\Orders\ListData as ApiListOrders;
@@ -247,10 +246,7 @@ return function (App $app, $container) {
         // JSON API — Dashboard (read only): the front door's payload, polled by the page.
         $group->get('/api/dashboard', ApiDashboardListData::class);
 
-        // JSON API — Reports (read only). The CSV export is a fixed sub-path and is registered before any
-        // `/api/reports/{id}` route a later change adds, so a parameter cannot swallow `export`. It needs no
-        // permission row of its own: the stored path `admin/api/reports` is an unanchored regex and matches it.
-        $group->get('/api/reports/export', ApiExportReport::class);
+        // JSON API — Reports (read only).
         $group->get('/api/reports', ApiListReport::class);
 
         // JSON API — Timesheets (the page at /admin/timesheets). Matched by the stored path `admin/api/timesheets`

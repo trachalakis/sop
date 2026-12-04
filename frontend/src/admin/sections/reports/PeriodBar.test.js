@@ -254,16 +254,6 @@ describe('PeriodBar', () => {
   })
 
   describe('header buttons', () => {
-    it('emits export once, and nothing else, from the export button', async () => {
-      const w = mountBar()
-      const button = w.find('[data-test="export"]')
-      expect(button.element.tagName).toBe('BUTTON')
-      expect(button.text()).toBe('Εξαγωγή CSV')
-      await button.trigger('click')
-      expect(w.emitted('export')).toHaveLength(1)
-      expect(w.emitted('print')).toBeUndefined()
-    })
-
     it('emits print once, and nothing else, from the print button', async () => {
       const w = mountBar()
       const button = w.find('[data-test="print"]')
@@ -271,7 +261,6 @@ describe('PeriodBar', () => {
       expect(button.text()).toBe('Εκτύπωση')
       await button.trigger('click')
       expect(w.emitted('print')).toHaveLength(1)
-      expect(w.emitted('export')).toBeUndefined()
     })
 
     it('follows no link: the bar holds no anchor', () => {
