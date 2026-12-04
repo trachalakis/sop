@@ -22,7 +22,7 @@ class MenuItemsRepository extends EntityRepository
 	}
 
 	/**
-	 * Active, non-archived items with their translations, section and menu fetch-joined, for the recipe link select.
+	 * Active items with their translations, section and menu fetch-joined, for the recipe link select.
 	 *
 	 * @return MenuItem[]
 	 */
@@ -32,7 +32,7 @@ class MenuItemsRepository extends EntityRepository
 			'SELECT mi, t, l, ms, m FROM ' . MenuItem::class . ' mi
 			 JOIN mi.menuSection ms JOIN ms.menu m
 			 LEFT JOIN mi.translations t LEFT JOIN t.language l
-			 WHERE mi.isActive = true AND mi.isArchived = false
+			 WHERE mi.isActive = true
 			 ORDER BY mi.id ASC'
 		)->getResult();
 	}

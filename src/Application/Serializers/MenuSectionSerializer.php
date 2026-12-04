@@ -27,7 +27,7 @@ final class MenuSectionSerializer
         $partial = [];
         foreach (SectionRouting::routesOf($section) as $printer) {
             $printerIds[] = $printer->getId();
-            // `some`, not `all`: at least one non-archived item routes here and at least one does not. A reader that
+            // `some`, not `all`: at least one active item routes here and at least one does not. A reader that
             // could not tell the two apart would show a checked box for a partial route and, on the next save,
             // apply it to every item the owner never touched.
             if (SectionRouting::stateOf($section, $printer) === SectionRouting::STATE_SOME) {
@@ -40,9 +40,9 @@ final class MenuSectionSerializer
         // meaning "what the items route to" because a shipped consumer reads it under that key. No extra query:
         // MenuSectionsRepository::primeForMenu() already fetch-joins s.printers.
         //
-        // Which items each figure counts: `itemCount` is EVERY item, archived included (it is what DeleteSection
-        // refuses on), while `printerIds` and `partialPrinterIds` are derived from the non-archived items only
-        // (SectionRouting::liveItems()). An archived item that names a printer is in the first number and not the others.
+        // Which items each figure counts: `itemCount` is EVERY item, inactive included (it is what DeleteSection
+        // refuses on), while `printerIds` and `partialPrinterIds` are derived from the active items only
+        // (SectionRouting::liveItems()). An inactive item that names a printer is in the first number and not the others.
         $own = $section->getPrinters()->toArray();
         usort($own, fn ($a, $b) => [$a->getName(), $a->getId()] <=> [$b->getName(), $b->getId()]);
         return [

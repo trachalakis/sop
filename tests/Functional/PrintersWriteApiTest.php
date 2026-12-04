@@ -1113,7 +1113,7 @@ final class PrintersWriteApiTest extends ApiTestCase
      * A category that reaches this printer through its section's list, over items that name nothing, is routed
      * here, and whether it is orphaned depends on what ELSE its items inherit. `$shared`'s section names the
      * printer and a second one, so the second keeps it printing; `$alone`'s names only this one, and so does the
-     * third, whose second printer sits on an archived item. Counted over the
+     * third, whose second printer sits on an inactive item. Counted over the
      * items' own lists alone, both would read as orphaned, because neither item names any printer of its own.
      */
     public function test_a_delete_counts_a_category_served_through_its_section_by_what_it_inherits(): void
@@ -1127,12 +1127,12 @@ final class PrintersWriteApiTest extends ApiTestCase
         $alone = MenuEntitiesTest::makeSection($this->em, $menu, 'Alone ' . bin2hex(random_bytes(2)), 2);
         $alone->setPrinters(new ArrayCollection([$printer]));
         MenuEntitiesTest::makeItem($this->em, $alone, 'inherits one', 5.0, 1);
-        // Its only other printer is on an ARCHIVED item, which does not print: still left with nothing.
-        $archivedOther = MenuEntitiesTest::makeSection($this->em, $menu, 'Archived other ' . bin2hex(random_bytes(2)), 3);
-        $archivedOther->setPrinters(new ArrayCollection([$printer]));
-        MenuEntitiesTest::makeItem($this->em, $archivedOther, 'inherits one', 5.0, 1);
-        $gone = MenuEntitiesTest::makeItem($this->em, $archivedOther, 'archived, names the other', 5.0, 2);
-        $gone->setIsArchived(true);
+        // Its only other printer is on an INACTIVE item, which does not print: still left with nothing.
+        $inactiveOther = MenuEntitiesTest::makeSection($this->em, $menu, 'Inactive other ' . bin2hex(random_bytes(2)), 3);
+        $inactiveOther->setPrinters(new ArrayCollection([$printer]));
+        MenuEntitiesTest::makeItem($this->em, $inactiveOther, 'inherits one', 5.0, 1);
+        $gone = MenuEntitiesTest::makeItem($this->em, $inactiveOther, 'inactive, names the other', 5.0, 2);
+        $gone->setIsActive(false);
         $gone->setPrinters(new ArrayCollection([$other]));
         $this->em->flush();
 

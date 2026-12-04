@@ -69,7 +69,6 @@ final class MenuEntitiesTest extends DatabaseTestCase
         $item->setPrice($price);
         $item->setPriceUnit(PriceUnit::item);
         $item->setIsActive(true);
-        $item->setIsArchived(false);
         $item->setIsDrink(false);
         $item->setTrackAvailableQuantity(false);
         $item->setAvailableQuantity(null);

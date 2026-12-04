@@ -29,7 +29,7 @@ final class MenusApiTest extends ApiTestCase
         $this->assertContains($this->defaultLanguage()->getLocale(), $codes, 'code is the full locale');
         $this->assertNotContains($this->defaultLanguageIso(), $codes, 'never the two-letter code two locales can share');
         $mine = array_values(array_filter($data['menus'], fn($m) => $m['id'] === $menu->getId()))[0];
-        $this->assertSame(['id' => $menu->getId(), 'name' => $menu->getName(), 'note' => null, 'menuType' => 'a_la_carte', 'isActive' => true, 'sectionCount' => 1, 'itemCount' => 1, 'archivedCount' => 0], $mine);
+        $this->assertSame(['id' => $menu->getId(), 'name' => $menu->getName(), 'note' => null, 'menuType' => 'a_la_carte', 'isActive' => true, 'sectionCount' => 1, 'itemCount' => 1], $mine);
         foreach ($data['printers'] as $p) {
             $this->assertSame(['id', 'name'], array_keys($p));
         }

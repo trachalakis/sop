@@ -11,18 +11,15 @@ use Domain\Entities\MenuSection;
 
 final class MenuSerializer
 {
-    /** @param array{sections:int, items:int, archived:int}|null $counts precomputed by MenusRepository::countsByMenu() */
+    /** @param array{sections:int, items:int}|null $counts precomputed by MenusRepository::countsByMenu() */
     public static function summary(Menu $menu, ?array $counts = null): array
     {
         if ($counts === null) {
             $items = 0;
-            $archived = 0;
             foreach ($menu->getMenuSections() as $section) {
-                foreach ($section->getMenuItems() as $item) {
-                    $item->getIsArchived() ? $archived++ : $items++;
-                }
+                $items += $section->getMenuItems()->count();
             }
-            $counts = ['sections' => $menu->getMenuSections()->count(), 'items' => $items, 'archived' => $archived];
+            $counts = ['sections' => $menu->getMenuSections()->count(), 'items' => $items];
         }
         return [
             'id' => $menu->getId(),
@@ -32,7 +29,6 @@ final class MenuSerializer
             'isActive' => $menu->getIsActive(),
             'sectionCount' => $counts['sections'],
             'itemCount' => $counts['items'],
-            'archivedCount' => $counts['archived'],
         ];
     }
 

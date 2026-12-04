@@ -134,7 +134,7 @@ final class SectionsApiTest extends ApiTestCase
     {
         $own = $this->printer();
         $viaItems = $this->printer();
-        $archivedOnly = $this->printer();
+        $inactiveOnly = $this->printer();
         $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
         $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Two facts', 1);
         $section->getPrinters()->add($own);
@@ -143,8 +143,8 @@ final class SectionsApiTest extends ApiTestCase
         $gone = MenuEntitiesTest::makeItem($this->em, $section, 'Gone', 1.0, 3);
         $a->getPrinters()->add($viaItems);
         $b->getPrinters()->add($viaItems);
-        $gone->getPrinters()->add($archivedOnly);
-        $gone->setIsArchived(true);
+        $gone->getPrinters()->add($inactiveOnly);
+        $gone->setIsActive(false);
         $this->em->flush();
         $id = $section->getId();
         $this->em->clear();
@@ -152,9 +152,9 @@ final class SectionsApiTest extends ApiTestCase
         $languages = $this->container->get(LanguagesRepository::class)->findBy(['isActive' => true]);
         $payload = MenuSectionSerializer::toArray($this->em->find(MenuSection::class, $id), $languages);
         $this->assertSame([$own->getId()], $payload['ownPrinterIds'], 'the section\'s own list');
-        $this->assertSame([$viaItems->getId()], $payload['printerIds'], 'what its non-archived items route to, which is not the own list');
-        $this->assertSame([], $payload['partialPrinterIds'], 'both live items name it, so it is not partial');
-        $this->assertSame(3, $payload['itemCount'], 'itemCount is every item, the derived lists are non-archived only');
+        $this->assertSame([$viaItems->getId()], $payload['printerIds'], 'what its active items route to, which is not the own list');
+        $this->assertSame([], $payload['partialPrinterIds'], 'both active items name it, so it is not partial');
+        $this->assertSame(3, $payload['itemCount'], 'itemCount is every item, the derived lists are active only');
 
         // And over the wire, by the literal key.
         $this->em->clear();

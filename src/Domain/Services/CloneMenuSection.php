@@ -62,7 +62,7 @@ final class CloneMenuSection
         $menuItems = new ArrayCollection;
         if ($withItems) {
             foreach ($menuSection->getMenuItems() as $menuItem) {
-                if ($menuItem->getIsArchived()) {
+                if (!$menuItem->getIsActive()) {
                     continue;
                 }
                 $clonedMenuItem = ($this->cloneMenuItem)($menuItem);

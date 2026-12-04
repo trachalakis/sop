@@ -35,8 +35,8 @@ final class MenuCopyServiceTest extends DatabaseTestCase
         $burger->addOptionGroup($group);
         $burger->addExtra($c);
         $steak = MenuEntitiesTest::makeItem($this->em, $section, 'Steak', 20.0, 2);
-        $archived = MenuEntitiesTest::makeItem($this->em, $section, 'Old', 1.0, 3);
-        $archived->setIsArchived(true);
+        $inactive = MenuEntitiesTest::makeItem($this->em, $section, 'Old', 1.0, 3);
+        $inactive->setIsActive(false);
         $this->em->flush();
         return [$menu, $section, $burger, $steak];
     }
@@ -88,7 +88,7 @@ final class MenuCopyServiceTest extends DatabaseTestCase
         $this->assertCount(2, $this->em->find(Menu::class, $target->getId())->getMenuSections()->first()->getMenuItems(), 'no duplicate created');
     }
 
-    public function test_copy_section_creates_missing_section_and_skips_archived(): void
+    public function test_copy_section_creates_missing_section_and_skips_inactive(): void
     {
         [$menu, $section] = $this->sourceMenu();
         $target = MenuEntitiesTest::makeMenu($this->em, 'tgt ' . bin2hex(random_bytes(3)));
@@ -103,10 +103,10 @@ final class MenuCopyServiceTest extends DatabaseTestCase
         $this->assertCount(1, $target->getMenuSections());
         $created = $target->getMenuSections()->first();
         $this->assertSame('Grill ' . $this->defaultLanguageIso(), $created->getTranslation($this->defaultLanguageIso())->getName());
-        $this->assertCount(2, $created->getMenuItems(), 'archived item not copied');
+        $this->assertCount(2, $created->getMenuItems(), 'inactive item not copied');
     }
 
-    public function test_copy_menu_clones_all_sections_with_non_archived_items(): void
+    public function test_copy_menu_clones_all_sections_with_active_items(): void
     {
         [$menu] = $this->sourceMenu();
         $second = MenuEntitiesTest::makeSection($this->em, $menu, 'Drinks', 2);

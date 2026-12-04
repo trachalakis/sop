@@ -88,7 +88,6 @@ use Application\Actions\Admin\Api\Items\UpdateItem as ApiUpdateItem;
 use Application\Actions\Admin\Api\Items\DeleteItem as ApiDeleteItem;
 use Application\Actions\Admin\Api\Items\CopyItems as ApiCopyItems;
 use Application\Actions\Admin\Api\Items\BulkStock as ApiBulkStock;
-use Application\Actions\Admin\Api\Items\BulkArchive as ApiBulkArchive;
 use Application\Actions\Login;
 use Application\Actions\Logout;
 use Application\Actions\Sdp;
@@ -228,7 +227,6 @@ return function (App $app, $container) {
         $group->post('/api/sections/{id:[0-9]+}/items', ApiCreateItem::class);
         $group->post('/api/items/copy', ApiCopyItems::class);
         $group->put('/api/items/stock', ApiBulkStock::class);
-        $group->put('/api/items/archive', ApiBulkArchive::class);
         $group->put('/api/items/{id:[0-9]+}', ApiUpdateItem::class);
         $group->delete('/api/items/{id:[0-9]+}', ApiDeleteItem::class);
 

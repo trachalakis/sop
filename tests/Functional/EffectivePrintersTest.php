@@ -251,13 +251,13 @@ final class EffectivePrintersTest extends DatabaseTestCase
         $routed = array_filter($pick($ownLive), fn(array $r) => $r['printers'] !== []);
         $this->assertNotEmpty($routed, 'and at least one of them routes somewhere, so equal is not the same as both empty');
 
-        // Every non-archived live item, INACTIVE ones included, read through the entity: no resolver on this path filters
+        // Every live item, INACTIVE ones included, read through the entity: no resolver on this path filters
         // `is_active`, and `order(id:)` still reaches an item that was deactivated after it was ordered. Read-only.
         $all = array_map('intval', $conn->fetchFirstColumn(
-            'SELECT i.id FROM menu_items i WHERE NOT i.is_archived AND NOT EXISTS (SELECT 1 FROM menu_sections_printers sp WHERE sp.menu_section_id = i.menu_section_id) ORDER BY i.id'
+            'SELECT i.id FROM menu_items i WHERE NOT EXISTS (SELECT 1 FROM menu_sections_printers sp WHERE sp.menu_section_id = i.menu_section_id) ORDER BY i.id'
         ));
         $inactive = (int) $conn->fetchOne(
-            'SELECT COUNT(*) FROM menu_items i WHERE NOT i.is_archived AND NOT i.is_active AND NOT EXISTS (SELECT 1 FROM menu_sections_printers sp WHERE sp.menu_section_id = i.menu_section_id)'
+            'SELECT COUNT(*) FROM menu_items i WHERE NOT i.is_active AND NOT EXISTS (SELECT 1 FROM menu_sections_printers sp WHERE sp.menu_section_id = i.menu_section_id)'
         );
         $this->em->clear();
         $ownById = [];
@@ -271,7 +271,7 @@ final class EffectivePrintersTest extends DatabaseTestCase
             $routedAll += $own === [] ? 0 : 1;
         }
         $this->assertCount(count($all), $ownById, 'every selected item was loaded');
-        $this->assertSame($ownById, $effectiveById, sprintf('%d live non-archived items (%d of them inactive) with no section printers', count($all), $inactive));
+        $this->assertSame($ownById, $effectiveById, sprintf('%d live items (%d of them inactive) with no section printers', count($all), $inactive));
         $this->assertGreaterThan(0, $routedAll, 'and some of them route, so equal is not both empty');
     }
 

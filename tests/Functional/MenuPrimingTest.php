@@ -39,7 +39,7 @@ final class MenuPrimingTest extends DatabaseTestCase
                 $item->addOptionGroup($group);
                 $item->addExtra($choice);
                 if ($i === 3) {
-                    $item->setIsArchived(true);
+                    $item->setIsActive(false);
                 }
             }
         }
@@ -75,17 +75,17 @@ final class MenuPrimingTest extends DatabaseTestCase
         $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
         $section = MenuEntitiesTest::makeSection($this->em, $menu, 'C');
         MenuEntitiesTest::makeItem($this->em, $section, 'a');
-        MenuEntitiesTest::makeItem($this->em, $section, 'b')->setIsArchived(true);
+        MenuEntitiesTest::makeItem($this->em, $section, 'b')->setIsActive(false);
         MenuEntitiesTest::makeSection($this->em, $menu, 'Empty', 2);
         $this->em->flush();
 
         $counts = $this->container->get(MenusRepository::class)->countsByMenu();
-        $this->assertSame(['sections' => 2, 'items' => 1, 'archived' => 1], $counts[$menu->getId()]);
+        $this->assertSame(['sections' => 2, 'items' => 2], $counts[$menu->getId()], 'items is every item, active or not');
 
         $summary = MenuSerializer::summary($menu, $counts[$menu->getId()]);
         $this->assertSame(2, $summary['sectionCount']);
-        $this->assertSame(1, $summary['itemCount']);
-        $this->assertSame(1, $summary['archivedCount']);
+        $this->assertSame(2, $summary['itemCount']);
+        $this->assertArrayNotHasKey('archivedCount', $summary);
         $this->assertSame(MenuSerializer::summary($menu), $summary, 'the fallback computation agrees');
     }
 

@@ -21,14 +21,13 @@ class MenusRepository extends EntityRepository
 	   	$this->getEntityManager()->flush();
 	}
 
-	/** One grouped query: sections, non-archived items and archived items per menu id. @return array<int, array{sections:int, items:int, archived:int}> */
+	/** One grouped query: sections and items per menu id. @return array<int, array{sections:int, items:int}> */
 	public function countsByMenu(): array
 	{
 		$rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
 			'SELECT m.id,
 			        COUNT(DISTINCT s.id) AS sections,
-			        COUNT(i.id) FILTER (WHERE i.is_archived = false) AS items,
-			        COUNT(i.id) FILTER (WHERE i.is_archived = true) AS archived
+			        COUNT(i.id) AS items
 			 FROM menus m
 			 LEFT JOIN menu_sections s ON s.menu_id = m.id
 			 LEFT JOIN menu_items i ON i.menu_section_id = s.id
@@ -36,7 +35,7 @@ class MenusRepository extends EntityRepository
 		);
 		$out = [];
 		foreach ($rows as $row) {
-			$out[(int) $row['id']] = ['sections' => (int) $row['sections'], 'items' => (int) $row['items'], 'archived' => (int) $row['archived']];
+			$out[(int) $row['id']] = ['sections' => (int) $row['sections'], 'items' => (int) $row['items']];
 		}
 		return $out;
 	}

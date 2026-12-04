@@ -41,7 +41,6 @@ final class CreateItem
 
         $item = new MenuItem();
         $item->setMenuSection($section);
-        $item->setIsArchived(false);
         $item->setAvailableQuantity(null);
         $item->setCustomFields(null);
         $items = MenuSerializer::sortedItems($section);

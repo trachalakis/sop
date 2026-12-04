@@ -26,7 +26,7 @@ final class ApplyDefaultGroups
         }
         $updated = 0;
         foreach ($section->getMenuItems() as $item) {
-            if ($item->getIsArchived()) {
+            if (!$item->getIsActive()) {
                 continue;
             }
             $have = array_map(fn(OptionGroup $g) => mb_strtolower(trim($g->getTitle())), $item->getOptionGroups()->toArray());

@@ -37,7 +37,7 @@ final class SectionRouting
 
     /**
      * How a category stands towards one printer, from its items' **own** lists: `all`, `some` or `none` of the
-     * non-archived items name it, or `empty` when the category has no non-archived items.
+     * active items name it, or `empty` when the category has no active items.
      *
      * `empty` is its own state and not a vacuous `all`: a category with nothing to print has no answer to give.
      * `some` is real too - 9 of the 144 live printer/category pairs were partial - so a caller that collapsed this
@@ -67,7 +67,7 @@ final class SectionRouting
     }
 
     /**
-     * The printers this category's items name **themselves**, by name: the union of the non-archived items' own
+     * The printers this category's items name **themselves**, by name: the union of the active items' own
      * lists, so a printer on even one item is in it. It answers for what is written on the items and does not apply
      * the inheritance rule: a category whose items all inherit reports none here, and its own list is the section's
      * to publish. Bill and inactive printers are included, because they are routes.
@@ -89,22 +89,22 @@ final class SectionRouting
 
     /**
      * The inverse: the categories this printer serves, for a printer card's route list and the delete dialog's
-     * "these categories print here" warning. A category is served when a non-archived item in it **names** the
+     * "these categories print here" warning. A category is served when an active item in it **names** the
      * printer, or when the section names it and that item names no printer of its own and so inherits it - the same
      * answer `MenuItem::getEffectivePrinters()` gives per item.
      *
      * **Two things it deliberately does not report**, and neither is an oversight:
      * - An item with printers of its own does not inherit, so a section's printer is not credited for it. If every
      *   item in the section names its own, the section's printer serves nothing there and the section is absent.
-     * - A section that names the printer but holds no non-archived item is absent, because there is nothing in it
+     * - A section that names the printer but holds no active item is absent, because there is nothing in it
      *   to print: it belongs in neither the card's list nor a warning that deleting the printer strands something.
-     *   This is the rule archived items already follow, and the reason `STATE_EMPTY` exists. `JOIN ms.menuItems` is
-     *   an inner join to say so; the archived predicate would also reject the NULL row a LEFT JOIN produced, so the
+     *   This is the reason `STATE_EMPTY` exists. `JOIN ms.menuItems` is
+     *   an inner join to say so; the active predicate would also reject the NULL row a LEFT JOIN produced, so the
      *   two agree, and the join is what states the intent.
      *
      * The printer join is a LEFT join, because the inheriting branch is exactly the population that has no rows in
      * `menu_items_printers`: an inner join would remove them before the WHERE was read, and the branch could never
-     * match. The archived filter sits **outside** both branches, so it applies to each. `menu_items_printers` has no
+     * match. The active filter sits **outside** both branches, so it applies to each. `menu_items_printers` has no
      * foreign key on either column, and the query is immune to both kinds of dangling row. A row whose
      * `menu_item_id` points at no item (5 exist live) cannot reach it, since it starts from `menu_items`. A row
      * whose `station_id` points at no printer is not an item's own printer - `getEffectivePrinters()` never sees
@@ -125,15 +125,14 @@ final class SectionRouting
                LEFT JOIN mi.printers p
               WHERE (p = :printer OR (:printer MEMBER OF ms.printers
                                       AND NOT EXISTS (SELECT 1 FROM ' . Printer::class . ' px WHERE px MEMBER OF mi.printers)))
-                AND mi.isArchived = false
+                AND mi.isActive = true
               ORDER BY ms.position ASC, ms.id ASC'
         )->setParameter('printer', $printer)->getResult();
     }
 
     /**
-     * The section's non-archived items. `isArchived` and `isActive` are different columns and this is the archived
-     * one - the live `Pass` section has 285 items, 20 archived and 46 merely inactive, and only the 20 are out:
-     * an inactive item can be reactivated and keeps its routing.
+     * The section's active items. Inactive items are the single hidden state: they are out of routing and off the
+     * floor, and reactivating one brings its routing back.
      *
      * Read through the mapped collection rather than a query of its own: MenuSection::getMenuItems() is the
      * OneToMany Doctrine already maps, as getActiveMenuItems() filters over.
@@ -142,7 +141,7 @@ final class SectionRouting
      */
     private static function liveItems(MenuSection $section): array
     {
-        return array_values($section->getMenuItems()->filter(fn (MenuItem $item) => !$item->getIsArchived())->toArray());
+        return array_values($section->getMenuItems()->filter(fn (MenuItem $item) => $item->getIsActive())->toArray());
     }
 
     private static function routes(MenuItem $item, Printer $printer): bool

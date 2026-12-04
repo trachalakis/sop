@@ -65,7 +65,7 @@ final class MenuCopyService
         foreach ($targets as $target) {
             $this->findOrCreateSection($target, $section, $default);
         }
-        $items = array_values(array_filter($section->getMenuItems()->toArray(), fn(MenuItem $i) => !$i->getIsArchived()));
+        $items = array_values(array_filter($section->getMenuItems()->toArray(), fn(MenuItem $i) => $i->getIsActive()));
         return $this->copyItems($items, $targets, $overwrite);
     }
 
@@ -99,7 +99,7 @@ final class MenuCopyService
     {
         $wanted = $this->normalise($name);
         foreach ($section->getMenuItems() as $item) {
-            if (!$item->getIsArchived() && $this->normalise($this->nameOf($item, $default)) === $wanted) {
+            if ($item->getIsActive() && $this->normalise($this->nameOf($item, $default)) === $wanted) {
                 return $item;
             }
         }

@@ -131,7 +131,7 @@ final class DeletePrinter
      * before the delete, that item reports only this printer and the category is counted as stranded while it
      * still prints on the section's other printer - a wrong number in a toast that follows an irreversible action.
      * So the item's own list is taken minus this printer, and only when that leaves nothing does the section's list
-     * (also minus this printer: its rows cascade) stand in. Only non-archived items count.
+     * (also minus this printer: its rows cascade) stand in. Only active items count.
      */
     private function orphanedCategories(Printer $printer): int
     {
@@ -140,7 +140,7 @@ final class DeletePrinter
             /** @var MenuSection $section */
             $others = 0;
             foreach ($section->getMenuItems() as $item) {
-                if ($item->getIsArchived()) {
+                if (!$item->getIsActive()) {
                     continue;
                 }
                 $others += count(self::printersAfterRemoving($item, $printer));

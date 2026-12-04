@@ -51,9 +51,6 @@ class MenuItem
     #[ORM\OrderBy(['position' => 'ASC', 'id' => 'ASC'])]
     private Collection $optionGroups;
 
-    #[ORM\Column(type: 'boolean', name: 'is_archived')]
-    private bool $isArchived;
-
     #[ORM\Column(type: 'string', name: 'barcode', nullable: true)]
     private ?string $barcode = null;
 
@@ -162,11 +159,6 @@ class MenuItem
     public function getIsActive(): bool
     {
         return $this->isActive;
-    }
-
-    public function getIsArchived(): bool
-    {
-        return $this->isArchived;
     }
 
     public function getIsDrink(): bool
@@ -283,11 +275,6 @@ class MenuItem
     public function setIsActive(bool $isActive): void
     {
         $this->isActive = $isActive;
-    }
-
-    public function setIsArchived(bool $isArchived): void
-    {
-        $this->isArchived = $isArchived;
     }
 
     public function setIsDrink(bool $isDrink): void

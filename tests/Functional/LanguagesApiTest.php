@@ -70,12 +70,12 @@ final class LanguagesApiTest extends ApiTestCase
         return (int) $this->em->getConnection()->fetchOne($sql, $params);
     }
 
-    private function inUseItem(string $name, bool $archived = false): MenuItem
+    private function inUseItem(string $name, bool $active = true): MenuItem
     {
         $menu = MenuEntitiesTest::makeMenu($this->em, $this->suffix());
         $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Sec ' . $this->suffix());
         $item = MenuEntitiesTest::makeItem($this->em, $section, $name);
-        $item->setIsArchived($archived);
+        $item->setIsActive($active);
         $this->em->flush();
         return $item;
     }
@@ -209,9 +209,9 @@ final class LanguagesApiTest extends ApiTestCase
 
     // ---- progress: items and sections -------------------------------------------------------------------------
 
-    public function test_items_total_counts_non_archived_items_and_done_is_a_join_never_a_count_of_translation_rows(): void
+    public function test_items_total_counts_active_items_and_done_is_a_join_never_a_count_of_translation_rows(): void
     {
-        $inUse = $this->one('SELECT count(*) FROM menu_items WHERE NOT COALESCE(is_archived, false)');
+        $inUse = $this->one('SELECT count(*) FROM menu_items WHERE is_active');
 
         foreach ($this->payload()['languages'] as $row) {
             $this->assertSame($inUse, $row['progress']['items']['total']);
@@ -219,7 +219,7 @@ final class LanguagesApiTest extends ApiTestCase
             // The independent formulation: the in-use items that have a non-blank name in this language.
             $this->assertSame(
                 $this->one(
-                    'SELECT count(*) FROM menu_items i WHERE NOT COALESCE(i.is_archived, false) AND EXISTS (
+                    'SELECT count(*) FROM menu_items i WHERE i.is_active AND EXISTS (
                         SELECT 1 FROM menu_item_translations t WHERE t.menu_item_id = i.id AND t.language_id = ? AND trim(t.name) <> \'\')',
                     [$row['id']]
                 ),
@@ -229,13 +229,13 @@ final class LanguagesApiTest extends ApiTestCase
         }
     }
 
-    public function test_an_archived_item_is_neither_in_the_total_nor_in_done(): void
+    public function test_an_inactive_item_is_neither_in_the_total_nor_in_done(): void
     {
         $language = $this->zz();
         $before = $this->row($this->payload(), $language->getId())['progress']['items'];
 
         $kept = $this->inUseItem('Kept ' . $this->suffix());
-        $gone = $this->inUseItem('Archived ' . $this->suffix(), true);
+        $gone = $this->inUseItem('Inactive ' . $this->suffix(), false);
 
         $after = $this->row($this->payload(), $language->getId())['progress']['items'];
         $this->assertSame($before['total'] + 1, $after['total']);
@@ -271,11 +271,11 @@ final class LanguagesApiTest extends ApiTestCase
         $this->inUseItem('Named ' . $this->suffix());
         $blank = $this->inUseItem('Blank ' . $this->suffix());
         $absent = $this->inUseItem('Absent ' . $this->suffix());
-        $archivedBlank = $this->inUseItem('Archived ' . $this->suffix(), true);
-        $conn->executeStatement("UPDATE menu_item_translations SET name = '' WHERE language_id = ? AND menu_item_id IN (?, ?)", [$zz, $blank->getId(), $archivedBlank->getId()]);
+        $inactiveBlank = $this->inUseItem('Inactive ' . $this->suffix(), false);
+        $conn->executeStatement("UPDATE menu_item_translations SET name = '' WHERE language_id = ? AND menu_item_id IN (?, ?)", [$zz, $blank->getId(), $inactiveBlank->getId()]);
         $conn->executeStatement('DELETE FROM menu_item_translations WHERE language_id = ? AND menu_item_id = ?', [$zz, $absent->getId()]);
 
-        $this->assertSame($baseline + 2, $this->row($this->payload(), $zz)['missingDefaultNames'], 'blank and absent count, named and archived do not');
+        $this->assertSame($baseline + 2, $this->row($this->payload(), $zz)['missingDefaultNames'], 'blank and absent count, named and inactive do not');
 
         $menu = MenuEntitiesTest::makeMenu($this->em, $this->suffix());
         $nameless = MenuEntitiesTest::makeSection($this->em, $menu, 'Nameless ' . $this->suffix());
@@ -291,7 +291,7 @@ final class LanguagesApiTest extends ApiTestCase
     {
         foreach ($this->payload()['languages'] as $row) {
             $items = $this->one(
-                'SELECT count(*) FROM menu_items i WHERE NOT COALESCE(i.is_archived, false) AND NOT EXISTS (
+                'SELECT count(*) FROM menu_items i WHERE i.is_active AND NOT EXISTS (
                     SELECT 1 FROM menu_item_translations t WHERE t.menu_item_id = i.id AND t.language_id = ? AND trim(t.name) <> \'\')',
                 [$row['id']]
             );
@@ -398,10 +398,10 @@ final class LanguagesApiTest extends ApiTestCase
         $this->assertFalse($this->row($this->payload(), $language->getId())['deletable']);
     }
 
-    public function test_an_item_translation_makes_a_language_undeletable_even_when_the_item_is_archived_and_the_name_blank(): void
+    public function test_an_item_translation_makes_a_language_undeletable_even_when_the_item_is_inactive_and_the_name_blank(): void
     {
         $language = $this->zz();
-        $item = $this->inUseItem('Gone ' . $this->suffix(), true);
+        $item = $this->inUseItem('Gone ' . $this->suffix(), false);
         $this->em->getConnection()->executeStatement("UPDATE menu_item_translations SET name = '' WHERE language_id = ? AND menu_item_id = ?", [$language->getId(), $item->getId()]);
 
         $this->assertFalse(
@@ -712,7 +712,7 @@ final class LanguagesApiTest extends ApiTestCase
         $id = $language->getId();
         $conn->executeStatement(
             "INSERT INTO menu_item_translations (menu_item_id, language_id, name)
-             SELECT i.id, ?, 'zz' FROM menu_items i WHERE NOT COALESCE(i.is_archived, false)
+             SELECT i.id, ?, 'zz' FROM menu_items i WHERE i.is_active
                AND NOT EXISTS (SELECT 1 FROM menu_item_translations t WHERE t.menu_item_id = i.id AND t.language_id = ?)",
             [$id, $id]
         );

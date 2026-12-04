@@ -65,11 +65,10 @@ final class SectionRoutingTest extends ApiTestCase
         return $printer;
     }
 
-    /** An item of this section, with the archived and active flags set independently: they are different columns. */
-    private function item(MenuSection $section, string $name, bool $archived = false, bool $active = true, array $printers = []): MenuItem
+    /** An item of this section; an inactive item is the single hidden state - out of the floor and out of routing. */
+    private function item(MenuSection $section, string $name, bool $active = true, array $printers = []): MenuItem
     {
         $item = MenuEntitiesTest::makeItem($this->em, $section, $name, 5.0, 1);
-        $item->setIsArchived($archived);
         $item->setIsActive($active);
         if ($printers !== []) {
             $item->setPrinters(new ArrayCollection($printers));
@@ -98,7 +97,7 @@ final class SectionRoutingTest extends ApiTestCase
 
     /**
      * The fixture the four states need at once: one section with every item routed, one with some, one with none,
-     * one with no items at all, and one whose items are all archived. `some` is not hypothetical - 9 of the 144
+     * one with no items at all, and one whose items are all inactive. `some` is not hypothetical - 9 of the 144
      * live cells were partial - so no two of these may coincide.
      *
      * @return array<string, mixed>
@@ -123,13 +122,13 @@ final class SectionRoutingTest extends ApiTestCase
 
         $empty = MenuEntitiesTest::makeSection($this->em, $menu, 'Empty', 4);
 
-        $archived = MenuEntitiesTest::makeSection($this->em, $menu, 'Archived', 5);
-        $this->item($archived, 'R1', archived: true, printers: [$kitchen]);
-        $this->item($archived, 'R2', archived: true);
+        $allInactive = MenuEntitiesTest::makeSection($this->em, $menu, 'All inactive', 5);
+        $this->item($allInactive, 'R1', active: false, printers: [$kitchen]);
+        $this->item($allInactive, 'R2', active: false);
 
         $this->em->flush();
 
-        return compact('menu', 'kitchen', 'bar', 'all', 'some', 'none', 'empty', 'archived');
+        return compact('menu', 'kitchen', 'bar', 'all', 'some', 'none', 'empty', 'allInactive');
     }
 
     /** The printers this item routes to, read from the table that routes at print time. @return int[] */
@@ -216,65 +215,47 @@ final class SectionRoutingTest extends ApiTestCase
     }
 
     /**
-     * Archived items are out of both halves, and the filter is outside both. Two sections, because one section
-     * cannot show both: in `$inheritsArchived` the only item that would inherit `$p` is archived (and the live item
-     * names `$q`), in `$namesArchived` the only item that names `$p` is archived (and the live item names nothing,
-     * in a section that names nothing).
+     * Inactive items are out of both halves, and the filter is outside both: inactive is now the single hidden
+     * state. Two sections, because one section cannot show both: in `$inheritsInactive` the only item that would
+     * inherit `$p` is inactive (and the active item names `$q`), in `$namesInactive` the only item that names `$p`
+     * is inactive (and the active item names nothing, in a section that names nothing).
      */
-    public function test_an_archived_item_is_excluded_from_both_halves(): void
+    public function test_an_inactive_item_is_excluded_from_both_halves(): void
     {
         $p = $this->printer();
         $q = $this->printer();
 
-        $inheritsArchived = $this->section('Inherits archived', [$p]);
-        $this->item($inheritsArchived, 'live, own list', printers: [$q]);
-        $this->item($inheritsArchived, 'archived, inherits', archived: true);
+        $inheritsInactive = $this->section('Inherits inactive', [$p]);
+        $this->item($inheritsInactive, 'active, own list', printers: [$q]);
+        $this->item($inheritsInactive, 'inactive, inherits', active: false);
 
-        $namesArchived = $this->section('Names archived');
-        $this->item($namesArchived, 'live, nothing');
-        $this->item($namesArchived, 'archived, own list', archived: true, printers: [$p]);
+        $namesInactive = $this->section('Names inactive');
+        $this->item($namesInactive, 'active, nothing');
+        $this->item($namesInactive, 'inactive, own list', active: false, printers: [$p]);
 
         $this->em->flush();
 
-        $this->assertSame([], $this->servedBy($p), 'neither an archived inheritor nor an archived namer puts a section on a printer');
-        $this->assertSame([$inheritsArchived->getId()], $this->servedBy($q), 'the live item still does');
+        $this->assertSame([], $this->servedBy($p), 'neither an inactive inheritor nor an inactive namer puts a section on a printer');
+        $this->assertSame([$inheritsInactive->getId()], $this->servedBy($q), 'the active item still does');
     }
 
     /**
-     * A section that names a printer and holds no live item is not reported: the inner join to its items is
+     * A section that names a printer and holds no active item is not reported: the inner join to its items is
      * deliberate, because there is nothing in it to print and the delete dialog must not count it. Held-nothing and
-     * held-only-archived are both here, since they reach "no live item" by different routes.
+     * held-only-inactive are both here, since they reach "no active item" by different routes.
      */
     public function test_a_section_with_nothing_to_print_is_not_reported(): void
     {
         $p = $this->printer();
         $empty = $this->section('Empty', [$p]);
-        $onlyArchived = $this->section('Only archived', [$p]);
-        $this->item($onlyArchived, 'archived', archived: true);
+        $onlyInactive = $this->section('Only inactive', [$p]);
+        $this->item($onlyInactive, 'inactive', active: false);
         $live = $this->section('Live', [$p]);
         $this->item($live, 'inherits');
         $this->em->flush();
 
         $this->assertNotNull($empty->getId());
         $this->assertSame([$live->getId()], $this->servedBy($p));
-    }
-
-    /**
-     * An inactive item is still a live one: `isArchived` and `isActive` are different columns, and an inactive item
-     * can be reactivated and keeps its routing. Both halves.
-     */
-    public function test_an_inactive_item_still_counts_in_both_halves(): void
-    {
-        $p = $this->printer();
-        $q = $this->printer();
-        $inherits = $this->section('Inactive inheritor', [$p]);
-        $this->item($inherits, 'inactive', active: false);
-        $names = $this->section('Inactive namer');
-        $this->item($names, 'inactive', active: false, printers: [$q]);
-        $this->em->flush();
-
-        $this->assertSame([$inherits->getId()], $this->servedBy($p));
-        $this->assertSame([$names->getId()], $this->servedBy($q));
     }
 
     /**
@@ -350,7 +331,7 @@ final class SectionRoutingTest extends ApiTestCase
         $sections[] = $two;
         $three = $this->section('Three', [$q]);
         $this->item($three, 'a');
-        $this->item($three, 'b', archived: true, printers: [$p]);
+        $this->item($three, 'b', active: false, printers: [$p]);
         $sections[] = $three;
         $four = $this->section('Four');
         $this->item($four, 'a', printers: [$q]);
@@ -361,7 +342,7 @@ final class SectionRoutingTest extends ApiTestCase
             $expected = [];
             foreach ($sections as $section) {
                 foreach ($section->getMenuItems() as $item) {
-                    if (!$item->getIsArchived() && in_array($printer->getId(), $this->ids($item->getEffectivePrinters()), true)) {
+                    if ($item->getIsActive() && in_array($printer->getId(), $this->ids($item->getEffectivePrinters()), true)) {
                         $expected[$section->getId()] = $section->getId();
                     }
                 }
@@ -415,9 +396,9 @@ final class SectionRoutingTest extends ApiTestCase
         $this->assertSame('none', SectionRouting::stateOf($f['none'], $f['kitchen']));
         $this->assertSame('empty', SectionRouting::stateOf($f['empty'], $f['kitchen']), 'a section with no items has no state to show');
         $this->assertSame('none', SectionRouting::stateOf($f['all'], $f['bar']), 'a second printer is read on its own');
-        // One of the archived section's two items IS routed to this printer: were archived items counted, this
+        // One of the all-inactive section's two items IS routed to this printer: were inactive items counted, this
         // would read `some`.
-        $this->assertSame('empty', SectionRouting::stateOf($f['archived'], $f['kitchen']));
+        $this->assertSame('empty', SectionRouting::stateOf($f['allInactive'], $f['kitchen']));
     }
 
     public function test_routes_of_reports_the_printers_the_items_name_themselves(): void
@@ -427,7 +408,7 @@ final class SectionRoutingTest extends ApiTestCase
         $this->assertSame($this->ids([$f['kitchen']]), $this->ids(SectionRouting::routesOf($f['some'])));
         $this->assertSame([], SectionRouting::routesOf($f['none']));
         $this->assertSame([], SectionRouting::routesOf($f['empty']));
-        $this->assertSame([], SectionRouting::routesOf($f['archived']), 'archived items are not routes');
+        $this->assertSame([], SectionRouting::routesOf($f['allInactive']), 'inactive items are not routes');
     }
 
     /**
@@ -652,7 +633,7 @@ final class SectionRoutingTest extends ApiTestCase
      * A category's payload must not cost a query per item (N2).
      *
      * The serializer reads the section's real routes from its items and MenuItem::$printers is lazy, so without
-     * priming, serializing the largest live section - 55 non-archived items, not the 285 that figure is sometimes
+     * priming, serializing the largest live section - 55 active items, not the 285 that figure is sometimes
      * quoted as - ran about 56 SELECTs where the old code ran 2. Both arms are measured here: primed, six times
      * the items cost the same statements; unprimed, they do not. The second arm is what shows the first is not
      * measuring nothing.

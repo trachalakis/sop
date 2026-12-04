@@ -40,7 +40,7 @@ final class MenuSerializersTest extends DatabaseTestCase
         $this->em->flush();
 
         $item = MenuItemSerializer::toArray($a, $languages);
-        $this->assertSame(['id', 'sectionId', 'position', 'price', 'priceUnit', 'isActive', 'inStock', 'isArchived', 'barcode', 'fiscalDepartment', 'isDrink', 'trackAvailableQuantity', 'availableQuantity', 'translations', 'printerIds', 'optionGroups'], array_keys($item));
+        $this->assertSame(['id', 'sectionId', 'position', 'price', 'priceUnit', 'isActive', 'inStock', 'barcode', 'fiscalDepartment', 'isDrink', 'trackAvailableQuantity', 'availableQuantity', 'translations', 'printerIds', 'optionGroups'], array_keys($item));
         $this->assertSame($first->getId(), $item['sectionId']);
         $this->assertSame(1.0, $item['price']);
         $this->assertSame('item', $item['priceUnit']);
@@ -64,7 +64,7 @@ final class MenuSerializersTest extends DatabaseTestCase
         $this->assertSame(2, $section['itemCount']);
 
         $summary = MenuSerializer::summary($menu);
-        $this->assertSame(['id' => $menu->getId(), 'name' => $menu->getName(), 'note' => null, 'menuType' => 'a_la_carte', 'isActive' => true, 'sectionCount' => 2, 'itemCount' => 2, 'archivedCount' => 0], $summary);
+        $this->assertSame(['id' => $menu->getId(), 'name' => $menu->getName(), 'note' => null, 'menuType' => 'a_la_carte', 'isActive' => true, 'sectionCount' => 2, 'itemCount' => 2], $summary);
 
         $detail = MenuSerializer::detail($menu, $languages);
         $this->assertSame([$first->getId(), $second->getId()], array_column($detail['sections'], 'id'), 'sections by position');

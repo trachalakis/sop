@@ -132,9 +132,9 @@ final class LanguageApiSupport
      *   non-blank translation for. The source language is reported as complete (`done` = `total`) because nobody
      *   translates Greek into Greek; the number is a real 100%, not a flag, so the front end's progress maths needs
      *   no special case and the key set never varies.
-     * - `items`: `total` is the in-use items (not archived); `done` is those with a non-blank name here. A JOIN
-     *   against the in-use items, never a count of translation rows: archived items keep theirs (861 rows per
-     *   language against 857 items on the live install), so a row count would overshoot the total.
+     * - `items`: `total` is the in-use (active) items; `done` is those with a non-blank name here. A JOIN
+     *   against the in-use items, never a count of translation rows: inactive items keep theirs, so a row count
+     *   would overshoot the total.
      * - `sections`: the same over active sections, the in-use test a section has (it has no archive flag).
      *
      * @param int|null $languageId narrow to one language
@@ -148,9 +148,9 @@ final class LanguageApiSupport
                 (SELECT COUNT(*) FROM po_strings WHERE is_active) AS interface_total,
                 (SELECT COUNT(*) FROM po_string_translations pt JOIN po_strings p ON p.id = pt.po_string_id
                     WHERE pt.language_id = l.id AND p.is_active AND TRIM(pt.translation) <> '') AS interface_done,
-                (SELECT COUNT(*) FROM menu_items WHERE NOT COALESCE(is_archived, false)) AS items_total,
+                (SELECT COUNT(*) FROM menu_items WHERE is_active) AS items_total,
                 (SELECT COUNT(*) FROM menu_items i JOIN menu_item_translations t ON t.menu_item_id = i.id
-                    WHERE t.language_id = l.id AND NOT COALESCE(i.is_archived, false) AND TRIM(t.name) <> '') AS items_done,
+                    WHERE t.language_id = l.id AND i.is_active AND TRIM(t.name) <> '') AS items_done,
                 (SELECT COUNT(*) FROM menu_sections WHERE is_active) AS sections_total,
                 (SELECT COUNT(*) FROM menu_sections s JOIN menu_section_translations t ON t.menu_section_id = s.id
                     WHERE t.language_id = l.id AND s.is_active AND TRIM(t.name) <> '') AS sections_done

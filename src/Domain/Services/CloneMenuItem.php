@@ -21,7 +21,6 @@ final class CloneMenuItem
         $clone->setCustomFields($menuItem->getCustomFields());
         $clone->setIsActive($menuItem->getIsActive());
         $clone->setInStock($menuItem->getInStock());
-        $clone->setIsArchived(false); // Cloned items are not archived
         $clone->setIsDrink($menuItem->getIsDrink());
         $clone->setMenuSection($menuItem->getMenuSection());
         $clone->setPosition($menuItem->getPosition());

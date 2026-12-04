@@ -121,8 +121,6 @@ final class RecipesApiTest extends ApiTestCase
     {
         $menu = $this->menu();
         $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Bar');
-        $archived = MenuEntitiesTest::makeItem($this->em, $section, 'Archived', 4.0, 1);
-        $archived->setIsArchived(true);
         $inactive = MenuEntitiesTest::makeItem($this->em, $section, 'Inactive', 4.0, 2);
         $inactive->setIsActive(false);
         $drink = MenuEntitiesTest::makeItem($this->em, $section, 'Beer', 4.5, 3);
@@ -131,13 +129,12 @@ final class RecipesApiTest extends ApiTestCase
         $food = MenuEntitiesTest::makeItem($this->em, $section, 'Salad', 7.0, 4);
         $food->setRecipe($dish);
         $this->em->flush();
-        [$archivedId, $inactiveId, $drinkId, $foodId, $dishId] = [$archived->getId(), $inactive->getId(), $drink->getId(), $food->getId(), $dish->getId()];
+        [$inactiveId, $drinkId, $foodId, $dishId] = [$inactive->getId(), $drink->getId(), $food->getId(), $dish->getId()];
         $menuName = $menu->getName();
         $this->em->clear();
 
         $items = $this->list()['menuItems'];
 
-        $this->assertNull($this->byId($items, $archivedId));
         $this->assertNull($this->byId($items, $inactiveId));
         $this->assertEquals(
             ['id' => $drinkId, 'name' => 'Beer el', 'menuName' => $menuName, 'price' => 4.5, 'recipeId' => null, 'isDrink' => true],
@@ -252,16 +249,14 @@ final class RecipesApiTest extends ApiTestCase
         $this->assertSame([], $recipe['problems']);
     }
 
-    public function test_menu_item_count_covers_only_active_non_archived_items(): void
+    public function test_menu_item_count_covers_only_active_items(): void
     {
         $section = MenuEntitiesTest::makeSection($this->em, $this->menu(), 'Mains');
         $dish = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Dish'), RecipeKind::dish, 1.0, 'portion');
         $live = MenuEntitiesTest::makeItem($this->em, $section, 'Live', 5.0, 1);
-        $old = MenuEntitiesTest::makeItem($this->em, $section, 'Old', 5.0, 2);
-        $old->setIsArchived(true);
         $off = MenuEntitiesTest::makeItem($this->em, $section, 'Off', 5.0, 3);
         $off->setIsActive(false);
-        foreach ([$live, $old, $off] as $item) {
+        foreach ([$live, $off] as $item) {
             $item->setRecipe($dish);
         }
         $this->em->flush();
@@ -420,9 +415,9 @@ final class RecipesApiTest extends ApiTestCase
         $user = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Sauce user'), RecipeKind::dish, 1.0, 'portion');
         RecipeEntitiesTest::makeIngredient($this->em, $user, null, $prep, 50.0, 'g');
         $dish = RecipeEntitiesTest::makeRecipe($this->em, $this->unique('Dish'), RecipeKind::dish, 1.0, 'portion');
-        $item = MenuEntitiesTest::makeItem($this->em, MenuEntitiesTest::makeSection($this->em, $this->menu(), 'Mains'), 'Archived Burger', 8.0);
+        $item = MenuEntitiesTest::makeItem($this->em, MenuEntitiesTest::makeSection($this->em, $this->menu(), 'Mains'), 'Inactive Burger', 8.0);
         $item->setRecipe($dish);
-        $item->setIsArchived(true);
+        $item->setIsActive(false);
         $this->em->flush();
 
         [$prepId, $dishId, $itemId, $userName] = [$prep->getId(), $dish->getId(), $item->getId(), $user->getName()];
@@ -434,11 +429,11 @@ final class RecipesApiTest extends ApiTestCase
         $this->assertSame('Χρησιμοποιείται σε: ' . $userName . ' — αφαιρέστε το από εκεί πρώτα', $this->json($response)['error']['message']);
         $this->assertSame(RecipeKind::prep, $this->em->find(Recipe::class, $prepId)->getKind());
 
-        // The archived item still blocks: the guard reads every link, not the displayed ones.
+        // The inactive item still blocks: the guard reads every link, not the displayed ones.
         $response = $this->update($dishId, ['kind' => 'prep']);
         $this->assertSame(409, $response->getStatusCode());
         $itemName = $this->em->find(MenuItem::class, $itemId)->getTranslation('el')->getName();
-        $this->assertStringContainsString('Archived Burger', $itemName);
+        $this->assertStringContainsString('Inactive Burger', $itemName);
         $this->assertSame('Συνδεδεμένο με: ' . $itemName . ' — αποσυνδέστε τα πρώτα', $this->json($response)['error']['message']);
         $this->assertSame(RecipeKind::dish, $this->em->find(Recipe::class, $dishId)->getKind());
 
@@ -545,7 +540,7 @@ final class RecipesApiTest extends ApiTestCase
         $section = MenuEntitiesTest::makeSection($this->em, $this->menu(), 'Mains');
         $a = MenuEntitiesTest::makeItem($this->em, $section, 'A', 5.0, 1);
         $b = MenuEntitiesTest::makeItem($this->em, $section, 'B', 5.0, 2);
-        $b->setIsArchived(true);
+        $b->setIsActive(false);
         $a->setRecipe($dish);
         $b->setRecipe($dish);
         $this->em->flush();

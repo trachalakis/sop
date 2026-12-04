@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
-use Application\Actions\Admin\Api\Items\BulkArchive;
 use Application\Actions\Admin\Api\Items\BulkStock;
 use Application\Actions\Admin\Api\Items\CopyItems;
 use Application\Actions\Admin\Api\Items\CreateItem;
@@ -127,7 +126,7 @@ final class ItemsApiTest extends ApiTestCase
         $this->assertStringContainsString('αρχειοθετήστε', $this->json($conflict)['error']['message']);
     }
 
-    public function test_copy_bulk_stock_and_archive(): void
+    public function test_copy_and_bulk_stock(): void
     {
         [$menu, $section] = $this->sectionWithDefault();
         $a = MenuEntitiesTest::makeItem($this->em, $section, 'A', 1.0, 1);
@@ -141,12 +140,9 @@ final class ItemsApiTest extends ApiTestCase
 
         $stock = $this->call(BulkStock::class, 'PUT', '/admin/api/items/stock', ['ids' => [$a->getId(), $b->getId()], 'inStock' => false]);
         $this->assertSame(204, $stock->getStatusCode());
-        $archive = $this->call(BulkArchive::class, 'PUT', '/admin/api/items/archive', ['ids' => [$b->getId()], 'isArchived' => true]);
-        $this->assertSame(204, $archive->getStatusCode());
         $this->em->clear();
         $this->assertFalse($this->em->find(MenuItem::class, $a->getId())->getInStock());
-        $this->assertTrue($this->em->find(MenuItem::class, $b->getId())->getIsArchived());
-        $this->assertFalse($this->em->find(MenuItem::class, $a->getId())->getIsArchived());
+        $this->assertFalse($this->em->find(MenuItem::class, $b->getId())->getInStock());
 
         $this->assertSame(400, $this->call(BulkStock::class, 'PUT', '/admin/api/items/stock', ['ids' => 'x', 'inStock' => true])->getStatusCode());
         $this->assertSame(422, $this->call(CopyItems::class, 'POST', '/admin/api/items/copy', ['ids' => [$a->getId()], 'targetMenuIds' => [$menu->getId()]])->getStatusCode(), 'same menu rejected');
@@ -212,17 +208,17 @@ final class ItemsApiTest extends ApiTestCase
         $this->assertSame(['copied' => 0, 'skipped' => 1], $this->json($second));
     }
 
-    public function test_copy_skips_archived_items(): void
+    public function test_copy_skips_inactive_items(): void
     {
         [, $section] = $this->sectionWithDefault();
         $active = MenuEntitiesTest::makeItem($this->em, $section, 'Active', 1.0, 1);
-        $archived = MenuEntitiesTest::makeItem($this->em, $section, 'Archived', 2.0, 2);
-        $archived->setIsArchived(true);
+        $inactive = MenuEntitiesTest::makeItem($this->em, $section, 'Inactive', 2.0, 2);
+        $inactive->setIsActive(false);
         $target = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
         $this->em->flush();
         $targetId = $target->getId();
 
-        $copy = $this->call(CopyItems::class, 'POST', '/admin/api/items/copy', ['ids' => [$active->getId(), $archived->getId()], 'targetMenuIds' => [$targetId]]);
+        $copy = $this->call(CopyItems::class, 'POST', '/admin/api/items/copy', ['ids' => [$active->getId(), $inactive->getId()], 'targetMenuIds' => [$targetId]]);
         $this->assertSame(200, $copy->getStatusCode(), (string) $copy->getBody());
         $this->assertSame(['copied' => 1, 'skipped' => 1], $this->json($copy));
         $this->em->clear();
@@ -232,8 +228,8 @@ final class ItemsApiTest extends ApiTestCase
         }
         $this->assertSame(1, $count);
 
-        $onlyArchived = $this->call(CopyItems::class, 'POST', '/admin/api/items/copy', ['ids' => [$archived->getId()], 'targetMenuIds' => [$targetId]]);
-        $this->assertSame(['copied' => 0, 'skipped' => 1], $this->json($onlyArchived));
+        $onlyInactive = $this->call(CopyItems::class, 'POST', '/admin/api/items/copy', ['ids' => [$inactive->getId()], 'targetMenuIds' => [$targetId]]);
+        $this->assertSame(['copied' => 0, 'skipped' => 1], $this->json($onlyInactive));
     }
 
     /**

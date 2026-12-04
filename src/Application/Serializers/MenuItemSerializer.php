@@ -30,7 +30,6 @@ final class MenuItemSerializer
             'priceUnit' => $item->getPriceUnit(),
             'isActive' => $item->getIsActive(),
             'inStock' => $item->getInStock(),
-            'isArchived' => $item->getIsArchived(),
             'barcode' => $item->getBarcode(),
             'fiscalDepartment' => $item->getFiscalDepartment(),
             'isDrink' => $item->getIsDrink(),
