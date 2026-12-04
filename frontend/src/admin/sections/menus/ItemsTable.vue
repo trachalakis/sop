@@ -12,7 +12,7 @@ const props = defineProps({
   ctx: { type: Object, required: true },
   emptyText: { type: String, required: true },
 })
-const emit = defineEmits(['toggle-select', 'toggle-all', 'move', 'active', 'open'])
+const emit = defineEmits(['toggle-select', 'toggle-all', 'move', 'open'])
 
 // Inactive items are hidden until the owner asks for them (the button under the table), exactly as the Staff people
 // table hides inactive people. Local view state: it is not deep-linked, and a reload starts hidden again.
@@ -21,13 +21,6 @@ const inactiveCount = computed(() => props.items.reduce((n, item) => n + (item.i
 const visibleRows = computed(() => (showInactive.value ? props.items : props.items.filter((item) => item.isActive !== false)))
 // Select-all and its checkbox state follow only the rows on screen, so the bulk bar can never count a hidden row.
 const allSelected = computed(() => visibleRows.value.length > 0 && visibleRows.value.every((item) => props.selectedIds.includes(item.id)))
-
-/** Checkboxes follow the server: undo the browser's toggle now, the row re-renders it once the save is confirmed. */
-function onToggle(event, name, id) {
-  const value = event.target.checked
-  event.target.checked = !value
-  emit(name, id, value)
-}
 </script>
 
 <template>
@@ -40,7 +33,6 @@ function onToggle(event, name, id) {
         <span>{{ t('menus.list.columns.item') }}</span>
         <span>{{ t('menus.list.columns.price') }}</span>
         <span class="bo-col-options">{{ t('menus.list.columns.options') }}</span>
-        <span class="bo-col-active">{{ t('menus.list.columns.active') }}</span>
         <span></span>
       </div>
       <BoEmpty v-if="visibleRows.length === 0">{{ emptyText }}</BoEmpty>
@@ -62,7 +54,6 @@ function onToggle(event, name, id) {
         </span>
         <span data-test="price">{{ formatPrice(item.price) }}{{ item.priceUnit === 'kg' ? ' ' + t('menus.list.perKg') : '' }}</span>
         <span class="bo-row bo-col-options" style="gap: 4px"><BoChip v-for="(chip, i) in optionChips(item)" :key="i" :tone="chip.tone">{{ chip.text }}</BoChip></span>
-        <span class="bo-table__controls bo-col-active"><input type="checkbox" class="bo-check" data-test="active" :checked="item.isActive" :disabled="busy" :aria-label="t('menus.list.activeLabel', { name: nameOf(item, ctx.defaultLanguageId) })" @change="onToggle($event, 'active', item.id)" /></span>
         <span class="bo-table__right bo-table__controls"><button type="button" class="bo-btn bo-btn--outline bo-btn--icon" data-test="edit" :aria-label="t('menus.list.editItem', { name: nameOf(item, ctx.defaultLanguageId) })" @click="emit('open', item.id)"><BoIcon name="pencil" /></button></span>
       </div>
     </section>

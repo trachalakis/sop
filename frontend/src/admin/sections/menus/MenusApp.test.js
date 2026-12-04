@@ -106,33 +106,6 @@ describe('MenusApp', () => {
     expect(rows(w)[0].find('.bo-reorder__btn:last-child').attributes('disabled')).toBeUndefined()
   })
 
-  it('toggles the active checkbox through the API; the row then hides behind the inactive toggle', async () => {
-    const w = mountApp()
-    api.put.mockResolvedValueOnce({ item: item({ id: 1, isActive: false }) })
-    await rows(w)[0].find('[data-test="active"]').setValue(false)
-    await flushPromises()
-    expect(api.put).toHaveBeenCalledWith('/admin/api/items/1', { isActive: false })
-    // Going inactive drops the row out of the default list, leaving the other active rows.
-    expect(w.find('[data-test="row-1"]').exists()).toBe(false)
-    expect(names(w)).toEqual(['Ντάκος', 'Μπριζόλα'])
-    expect(w.find('.bo-toast').text()).toBe('Κρυφό · Χωριάτικη')
-    expect(w.find('[data-test="stock"]').exists()).toBe(false)
-    // Revealing inactive brings it back, muted; Παλιό is inactive too, so the count is 2.
-    expect(w.find('[data-test="toggle-inactive"]').text()).toBe('Εμφάνιση ανενεργών (2)')
-    await w.find('[data-test="toggle-inactive"]').trigger('click')
-    expect(w.find('[data-test="row-1"]').classes()).toContain('is-inactive')
-  })
-
-  it('keeps the active checkbox where it was when the save fails', async () => {
-    const w = mountApp()
-    api.put.mockRejectedValueOnce(new ApiError(500, 'error', 'Σφάλμα'))
-    const active = rows(w)[0].find('[data-test="active"]')
-    await active.setValue(false)
-    await flushPromises()
-    expect(active.element.checked).toBe(true)
-    expect(w.find('.bo-toast').text()).toBe('Σφάλμα')
-  })
-
   it('reorders inside a category and restores the order when the server fails', async () => {
     const w = mountApp()
     await w.find('[data-test="cat-10"]').trigger('click')

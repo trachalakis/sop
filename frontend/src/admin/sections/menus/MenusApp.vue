@@ -22,7 +22,7 @@ const {
   menus, languages, printers, defaultLanguageId, menu, menuId, loading, busy, catId, itemId, selectedIds,
   sections, items, sectionNames, currentSection, visible, canReorder, openItem, countBySection, liveCount, totalItems,
   selectMenu, selectCat, toggleSelect, toggleSelectAll, clearSelection,
-  setActive, saveItem, deleteItem, setStock, moveItem,
+  saveItem, deleteItem, setStock, moveItem,
   createSection, moveSection, saveSection, deleteSection, applyDefaultGroups,
   createMenu, updateMenu, copyItems, copySection,
 } = useMenus(props)
@@ -96,7 +96,7 @@ function onMenuSubmit(input) {
           <button v-if="currentSection" type="button" class="bo-btn bo-btn--outline bo-btn--sm" data-test="copy-cat" :disabled="busy" @click="openCopyForSection"><BoIcon name="copy" :size="14" />{{ t('menus.list.copyCat') }}</button>
           <button type="button" class="bo-btn bo-btn--primary" data-test="add-item" :disabled="sections.length === 0 || busy" @click="addItem"><BoIcon name="plus" :size="16" />{{ t('menus.list.addItem') }}</button>
         </div>
-        <ItemsTable :items="visible" :selected-ids="selectedIds" :can-reorder="canReorder" :busy="busy" :ctx="ctx" :empty-text="emptyText" @toggle-select="toggleSelect" @toggle-all="toggleSelectAll" @move="moveItem" @active="setActive" @open="openItemDrawer" />
+        <ItemsTable :items="visible" :selected-ids="selectedIds" :can-reorder="canReorder" :busy="busy" :ctx="ctx" :empty-text="emptyText" @toggle-select="toggleSelect" @toggle-all="toggleSelectAll" @move="moveItem" @open="openItemDrawer" />
       </section>
     </div>
 

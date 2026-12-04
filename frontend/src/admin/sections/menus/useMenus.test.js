@@ -146,13 +146,8 @@ describe('useMenus', () => {
     await expect(m.saveItem({}, 1)).rejects.toMatchObject({ fields: { name: 'Δώστε όνομα' } })
   })
 
-  it('checkbox toggles patch one item and toast', async () => {
+  it('stock toggle patches one item and toasts', async () => {
     const m = useMenus(props())
-    api.put.mockResolvedValueOnce({ item: item({ id: 1, isActive: false }) })
-    await m.setActive(1, false)
-    expect(api.put).toHaveBeenCalledWith('/admin/api/items/1', { isActive: false })
-    expect(m.items.value.find((x) => x.id === 1).isActive).toBe(false)
-    expect(useToast().message.value).toBe('Κρυφό · Χωριάτικη')
     api.put.mockResolvedValueOnce({ item: item({ id: 1, inStock: false }) })
     await m.setInStock(1, false)
     expect(useToast().message.value).toBe('Μη διαθέσιμο · Χωριάτικη')
@@ -280,12 +275,12 @@ describe('useMenus', () => {
     const m = useMenus(props())
     let resolveToggle
     api.put.mockImplementationOnce(() => new Promise((r) => { resolveToggle = r }))
-    const toggled = m.setActive(1, false)
+    const toggled = m.setInStock(1, false)
     api.get.mockResolvedValueOnce({ menu: { ...detail(), id: 7, name: 'Stuff' } })
     await m.selectMenu(7)
     const before = JSON.stringify(m.items.value)
     const counts = { ...m.menus.value[1] }
-    resolveToggle({ item: item({ id: 1, isActive: false }) })
+    resolveToggle({ item: item({ id: 1, inStock: false }) })
     await expect(toggled).resolves.toMatchObject({ id: 1 })
     expect(JSON.stringify(m.items.value)).toBe(before)
     expect(m.menu.value.id).toBe(7)
@@ -299,13 +294,13 @@ describe('useMenus', () => {
     api.put.mockImplementationOnce(() => new Promise((resolve, reject) => { rejectOrder = reject }))
     const moving = m.moveItem(1, 1)
     expect(m.items.value.map((x) => x.id)).toEqual([3, 1, 2, 4])
-    api.put.mockResolvedValueOnce({ item: item({ id: 1, isActive: false, position: 3 }) })
-    await m.setActive(1, false)
+    api.put.mockResolvedValueOnce({ item: item({ id: 1, inStock: false, position: 3 }) })
+    await m.setInStock(1, false)
     rejectOrder(new ApiError(500, 'error', 'Σφάλμα'))
     await moving
-    // Positions restore to 1,2,3; item 1 is now inactive so it joins the already-inactive id 2 below the active id 3.
-    expect(m.items.value.map((x) => [x.id, x.position])).toEqual([[3, 3], [1, 1], [2, 2], [4, 1]])
-    expect(m.items.value.find((x) => x.id === 1).isActive).toBe(false)
+    // Positions restore to 1,2,3.
+    expect(m.items.value.map((x) => [x.id, x.position])).toEqual([[1, 1], [3, 3], [2, 2], [4, 1]])
+    expect(m.items.value.find((x) => x.id === 1).inStock).toBe(false)
     expect(useToast().message.value).toBe('Σφάλμα')
   })
 

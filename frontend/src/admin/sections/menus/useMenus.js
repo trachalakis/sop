@@ -142,7 +142,6 @@ export function useMenus(props) {
     }
   }
 
-  const setActive = (id, isActive) => patchItem(id, { isActive }, isActive ? 'menus.item.toast.active' : 'menus.item.toast.hidden')
   const setInStock = (id, inStock) => patchItem(id, { inStock }, inStock ? 'menus.item.toast.inStock' : 'menus.item.toast.outOfStock')
 
   /** Throws ApiError (422 fields, 404…) for the drawer to render. */
@@ -323,7 +322,7 @@ export function useMenus(props) {
     menus, languages, printers, defaultLanguageId, menu, menuId, loading, busy, catId, itemId, selectedIds,
     sections, items, sectionNames, currentSection, visible, canReorder, openItem, countBySection, liveCount, totalItems, allVisibleSelected,
     selectMenu, selectCat, toggleSelect, toggleSelectAll, clearSelection,
-    setActive, setInStock, saveItem, deleteItem, setStock, moveItem,
+    setInStock, saveItem, deleteItem, setStock, moveItem,
     createSection, moveSection, saveSection, deleteSection, applyDefaultGroups,
     createMenu, updateMenu, refreshMenus, copyItems, copySection,
   }

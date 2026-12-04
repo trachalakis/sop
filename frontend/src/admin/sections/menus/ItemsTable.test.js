@@ -38,8 +38,6 @@ describe('ItemsTable', () => {
     await w.find('[data-test="select-all"]').trigger('change')
     // Select-all carries the ids of the rows on screen (both, now that inactive is shown).
     expect(w.emitted('toggle-all')[0]).toEqual([[1, 2]])
-    await rows[0].find('[data-test="active"]').setValue(false)
-    expect(w.emitted('active')[0]).toEqual([1, false])
     expect(rows[0].find('[data-test="stock"]').exists()).toBe(false)
     await rows[0].find('[data-test="name"]').trigger('click')
     expect(w.emitted('open')[0]).toEqual([1])

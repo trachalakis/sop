@@ -240,7 +240,7 @@ describe('design system css', () => {
       'bo-supplier-card', 'bo-pack-qty', 'bo-pack-unit', 'bo-day-chips', 'bo-table--suppliers',
       'bo-table--supplies', 'bo-apply-box',
       // Menus
-      'bo-cats', 'bo-bulkbar', 'bo-group-card', 'bo-table--items', 'bo-col-active', 'bo-col-cost',
+      'bo-cats', 'bo-bulkbar', 'bo-group-card', 'bo-table--items', 'bo-col-cost',
       'bo-col-options', 'bo-reorder',
       // Tables
       'bo-table--tables', 'bo-target', 'bo-picker',
