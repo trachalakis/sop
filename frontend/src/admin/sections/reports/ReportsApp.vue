@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { BoEmpty, BoToast } from '../../components/index.js'
+import { graphql, PRINTERS_QUERY } from '../../lib/billPrinter.js'
 import { t, plural } from '../../lib/i18n.js'
 import CancellationList from './CancellationList.vue'
 import CategoryBars from './CategoryBars.vue'
@@ -8,6 +9,8 @@ import HourChart from './HourChart.vue'
 import KpiRow from './KpiRow.vue'
 import OpenTables from './OpenTables.vue'
 import PeriodBar from './PeriodBar.vue'
+import PrinterPicker from './PrinterPicker.vue'
+import { printReport } from './reportTicket.js'
 import WaiterDetail from './WaiterDetail.vue'
 import WaiterTable from './WaiterTable.vue'
 import { count, decimal, delta, money, periodLabel, sharePercent1, waiterName } from './reports.js'
@@ -201,9 +204,48 @@ function onRange(range) {
   to.value = range.to
 }
 
-/** The browser's print dialog against the print rules in components.css: no second copy of the layout. */
-function onPrint() {
-  window.print()
+const picking = ref(false)
+const printers = ref([])
+const printersLoading = ref(false)
+const printersFailed = ref(false)
+const printStatus = ref('')
+let printToken = 0
+let statusTimer = null
+
+/** The selected menu's name for the ticket's header ('' for all menus: the ticket then says nothing about it). */
+const ticketMenuName = computed(() => {
+  const id = data.value && data.value.filters ? data.value.filters.menu ?? null : null
+  const menu = id === null ? null : props.menus.find((m) => m.id === id)
+  return menu ? menu.name : ''
+})
+
+/** Print goes to a thermal printer through the queue: open the picker, and fetch the active printers behind it. */
+async function onPrint() {
+  picking.value = true
+  printersLoading.value = true
+  printersFailed.value = false
+  const token = ++printToken
+  try {
+    const list = ((await graphql(PRINTERS_QUERY)).printers || []).filter((p) => p.isActive !== false)
+    if (token === printToken) printers.value = list
+  } catch (e) {
+    if (token === printToken) { printers.value = []; printersFailed.value = true }
+  } finally {
+    if (token === printToken) printersLoading.value = false
+  }
+}
+
+function closePicker() {
+  printToken++
+  picking.value = false
+}
+
+async function onChoosePrinter(printer) {
+  closePicker()
+  const result = await printReport(printer, data.value, t, { menuName: ticketMenuName.value })
+  printStatus.value = result.ok ? t('reports.printer.queued') : t('reports.printer.failed')
+  clearTimeout(statusTimer)
+  statusTimer = setTimeout(() => { printStatus.value = '' }, 6000)
 }
 </script>
 
@@ -283,6 +325,16 @@ function onPrint() {
 
     <BoEmpty v-else-if="!loading" data-test="nothing">{{ t('reports.failed') }}</BoEmpty>
   </div>
+
+  <PrinterPicker
+    v-if="picking"
+    :printers="printers"
+    :loading="printersLoading"
+    :error="printersFailed"
+    @choose="onChoosePrinter"
+    @close="closePicker"
+  />
+  <p v-if="printStatus" class="bo-rep-note" role="status" data-test="print-status">{{ printStatus }}</p>
 
   <BoToast />
 </template>

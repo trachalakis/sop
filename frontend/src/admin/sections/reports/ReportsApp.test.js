@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 
+vi.mock('./reportTicket.js', () => ({ printReport: vi.fn() }))
 vi.mock('../../lib/api.js', () => {
   class MockApiError extends Error {
     constructor(status, code, message, fields = {}) { super(message); this.status = status; this.code = code; this.fields = fields }
@@ -19,6 +20,8 @@ import WaiterTable from './WaiterTable.vue'
 import CancellationList from './CancellationList.vue'
 import OpenTables from './OpenTables.vue'
 import WaiterDetail from './WaiterDetail.vue'
+import PrinterPicker from './PrinterPicker.vue'
+import { printReport } from './reportTicket.js'
 
 // ---- fixtures -------------------------------------------------------------------------------------------------------
 // Nothing coincides with anything else it could be mistaken for. Each KPI's delta is a different percentage (+17, +14,
@@ -741,11 +744,49 @@ describe('ReportsApp', () => {
   // ---- the header's print button -------------------------------------------------------------------------------------
 
   describe('print', () => {
-    it('prints through the browser, against the page\'s own print rules', async () => {
+    const gqlPrinters = [
+      { id: 1, name: 'Receipts', isActive: true },
+      { id: 2, name: 'Old', isActive: false },
+    ]
+    beforeEach(() => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: { printers: gqlPrinters } }) }))
+      vi.mocked(printReport).mockReset().mockResolvedValue({ ok: true })
+    })
+    afterEach(() => vi.unstubAllGlobals())
+
+    const openPicker = async () => {
+      await wrapper.find('[data-test="print"]').trigger('click')
+      await flushPromises()
+    }
+
+    it('opens the printer picker with the active printers and never calls window.print', async () => {
       const print = vi.spyOn(window, 'print').mockImplementation(() => {})
       mountApp()
-      await wrapper.find('[data-test="print"]').trigger('click')
-      expect(print).toHaveBeenCalledTimes(1)
+      await openPicker()
+      expect(print).not.toHaveBeenCalled()
+      const picker = wrapper.findComponent(PrinterPicker)
+      expect(picker.exists()).toBe(true)
+      expect(picker.props('printers').map((p) => p.name)).toEqual(['Receipts'])
+    })
+
+    it('queues the report on the chosen printer and says so', async () => {
+      mountApp()
+      await openPicker()
+      wrapper.findComponent(PrinterPicker).vm.$emit('choose', { id: 1, name: 'Receipts' })
+      await flushPromises()
+      expect(printReport).toHaveBeenCalledTimes(1)
+      expect(vi.mocked(printReport).mock.calls[0][0]).toEqual({ id: 1, name: 'Receipts' })
+      expect(wrapper.findComponent(PrinterPicker).exists()).toBe(false)
+      expect(wrapper.find('[data-test="print-status"]').text()).toBe('Η αναφορά στάλθηκε στην ουρά')
+    })
+
+    it('shows a failure notice when queuing fails', async () => {
+      vi.mocked(printReport).mockResolvedValue({ ok: false, reason: 'error' })
+      mountApp()
+      await openPicker()
+      wrapper.findComponent(PrinterPicker).vm.$emit('choose', { id: 1, name: 'Receipts' })
+      await flushPromises()
+      expect(wrapper.find('[data-test="print-status"]').text()).toContain('δεν στάλθηκε')
     })
   })
 })

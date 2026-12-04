@@ -589,6 +589,25 @@ export default {
     },
     menus: { aria: 'Μενού', all: 'Όλα τα μενού', printed: 'Μενού: {name}' },
     print: 'Εκτύπωση',
+    // Print goes to a thermal printer through the queue: the picker, the ticket's own words, and the status line.
+    printer: {
+      title: 'Εκτύπωση σε θερμικό εκτυπωτή',
+      hint: 'Διαλέξτε τον εκτυπωτή που θα βγάλει την αναφορά.',
+      aria: 'Εκτυπωτές',
+      none: 'Δεν υπάρχει ενεργός εκτυπωτής.',
+      loading: 'Φόρτωση εκτυπωτών…',
+      loadFailed: 'Δεν ήταν δυνατή η φόρτωση των εκτυπωτών.',
+      print: 'Εκτύπωση',
+      cancel: 'Άκυρο',
+      queued: 'Η αναφορά στάλθηκε στην ουρά',
+      failed: 'Η αναφορά δεν στάλθηκε στην ουρά. Δοκιμάστε ξανά.',
+    },
+    ticket: {
+      title: 'ΑΝΑΦΟΡΑ',
+      jobTitle: 'Αναφορά · {period}',
+      team: 'Σύνολο ομάδας',
+      waiters: 'Σερβιτόροι',
+    },
     loading: 'Φόρτωση αναφοράς…',
     failed: 'Δεν ήταν δυνατή η φόρτωση της αναφοράς',
     // The button beside `failed`: the owner's only way to ask again, since pressing the selected tab asks nothing.

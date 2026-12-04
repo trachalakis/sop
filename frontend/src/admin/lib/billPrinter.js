@@ -1,47 +1,12 @@
 import { api as defaultApi } from './api.js'
+import { COMPOSER_SCRIPTS, composerReady, loadComposer } from './composerScripts.js'
 
 export const PRINT_JOBS_URL = '/admin/print-jobs/create'
 const GRAPHQL_URL = '/admin/graph-ql'
-export const COMPOSER_SCRIPTS = Object.freeze([
-  '/assets/js/lodash.min.js',
-  '/assets/js/epos-2.24.0.js',
-  '/assets/js/translations.js',
-  '/assets/js/receipt-builder.js',
-])
+export { COMPOSER_SCRIPTS, composerReady, loadComposer }
 const LOGO_URL = '/assets/logo.webp'
 const WIDTH = 576
 const CANVAS_HEIGHT = 5000
-
-const loading = new Map()
-
-function loadScript(src) {
-  if (!loading.has(src)) {
-    loading.set(
-      src,
-      new Promise((resolve, reject) => {
-        const el = document.createElement('script')
-        el.src = src
-        el.addEventListener('load', () => resolve())
-        el.addEventListener('error', () => {
-          loading.delete(src)
-          reject(new Error(`Could not load ${src}`))
-        })
-        document.head.appendChild(el)
-      })
-    )
-  }
-  return loading.get(src)
-}
-
-export const composerReady = () => Boolean(window._ && window.i18n && window.epson && window.ReceiptBuilder)
-
-async function loadComposer() {
-  for (const src of COMPOSER_SCRIPTS) {
-    if (composerReady()) break
-    await loadScript(src) // in order: receipt-builder.js needs `_` and `i18n` already present
-  }
-  if (!composerReady()) throw new Error('The receipt composer did not load')
-}
 
 function loadLogo() {
   return new Promise((resolve) => {
@@ -83,7 +48,7 @@ const orderQuery = (id) => `{
   }
 }`
 const LANGUAGES_QUERY = '{ languages { id, name, isoCode, isDefault } }'
-const PRINTERS_QUERY = '{ printers { id, name, printerAddress, isReceiptPrinter, isActive } }'
+export const PRINTERS_QUERY = '{ printers { id, name, printerAddress, isReceiptPrinter, isActive } }'
 
 /** Drop lines with quantity 0 (fully cancelled) so they never reach the composer. */
 export function withoutZeroLines(order) {
