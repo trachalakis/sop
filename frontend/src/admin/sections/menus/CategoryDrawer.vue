@@ -19,7 +19,7 @@ const props = defineProps({
   onDelete: { type: Function, required: true },
   onApply: { type: Function, required: true },
 })
-const emit = defineEmits(['close'])
+const emit = defineEmits(['close', 'copy'])
 
 const draft = ref(sectionDraft(props.section, props.languages))
 const fieldErrors = ref({})
@@ -146,6 +146,7 @@ async function remove() {
 
       <div class="bo-stack" style="gap: 6px">
         <div class="bo-row">
+          <button v-if="!confirming" type="button" class="bo-btn bo-btn--outline" data-test="copy-cat" :disabled="busy" @click="emit('copy')"><BoIcon name="copy" :size="16" />{{ t('menus.cat.copy') }}</button>
           <button v-if="!confirming" type="button" class="bo-btn bo-btn--danger-outline" data-test="delete" :disabled="!canDelete" @click="confirming = true"><BoIcon name="trash" :size="16" />{{ t('menus.cat.delete') }}</button>
           <span v-if="allItems.length > 0" class="bo-field__hint" data-test="delete-blocked">{{ t('menus.cat.deleteBlocked', { n: allItems.length }) }}</span>
         </div>

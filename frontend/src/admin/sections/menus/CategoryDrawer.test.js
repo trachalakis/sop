@@ -76,6 +76,15 @@ describe('CategoryDrawer', () => {
     expect(w.emitted('close')).toBeUndefined()
   })
 
+  it('has a copy button before delete that emits copy', async () => {
+    const { w } = mountDrawer()
+    const btns = w.findAll('.bo-row button').map((b) => b.attributes('data-test'))
+    expect(btns.indexOf('copy-cat')).toBeGreaterThanOrEqual(0)
+    expect(btns.indexOf('copy-cat')).toBeLessThan(btns.indexOf('delete'))
+    await w.find('[data-test="copy-cat"]').trigger('click')
+    expect(w.emitted('copy')).toHaveLength(1)
+  })
+
   it('deletes an empty category after confirming and shows a 409 message', async () => {
     const { w, onDelete } = mountDrawer({ menu: { id: 1, name: 'M', items: [] } })
     expect(w.find('[data-test="delete"]').attributes('disabled')).toBeUndefined()

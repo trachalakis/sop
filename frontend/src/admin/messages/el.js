@@ -68,7 +68,6 @@ export default {
     list: {
       catTitle: '{cat} · {n}',
       allTitle: '{menu} · όλα τα {n} προϊόντα',
-      copyCat: 'Αντιγραφή κατηγορίας σε…',
       addItem: 'Προσθήκη προϊόντος',
       columns: { order: 'Σειρά', item: 'Προϊόν', price: 'Τιμή', options: 'Επιλογές' },
       reorderHint: 'Η αλλαγή σειράς γίνεται μέσα σε μια κατηγορία',
@@ -186,6 +185,7 @@ export default {
     },
     cat: {
       kicker: 'Κατηγορία · {menu}',
+      copy: 'Αντιγραφή κατηγορίας σε…',
       items: { one: '{n} προϊόν στην κατηγορία', other: '{n} προϊόντα στην κατηγορία' },
       applyNone: 'Δεν υπάρχουν προϊόντα',
       applyNoGroups: '{n} προϊόντα · προσθέστε ομάδα για να εφαρμοστεί',

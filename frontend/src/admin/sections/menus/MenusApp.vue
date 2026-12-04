@@ -58,9 +58,16 @@ function openCopyForItems(ids) {
   const only = ids.length === 1 ? items.value.find((x) => x.id === ids[0]) : null
   copy.value = { kind: 'items', ids: [...ids], what: only ? nameOf(only, defaultLanguageId) : t('menus.copy.itemsWhat', { n: ids.length }) }
 }
-function openCopyForSection() {
-  const s = currentSection.value
+function openCopyForSection(section) {
+  const s = section || currentSection.value
+  if (!s) return
   copy.value = { kind: 'section', sectionId: s.id, what: t('menus.copy.catWhat', { cat: nameOf(s, defaultLanguageId), n: countBySection.value[s.id] || 0 }) }
+}
+function copyCatFromDrawer() {
+  const s = catDrawerSection.value
+  if (!s) return
+  catDrawerId.value = null
+  openCopyForSection(s)
 }
 async function onCopy(targetIds, overwrite) {
   if (copy.value.kind === 'section') {
@@ -93,7 +100,6 @@ function onMenuSubmit(input) {
       <section class="bo-card">
         <div class="bo-toolbar">
           <span class="bo-toolbar__title" data-test="list-title">{{ listTitle }}</span>
-          <button v-if="currentSection" type="button" class="bo-btn bo-btn--outline bo-btn--sm" data-test="copy-cat" :disabled="busy" @click="openCopyForSection"><BoIcon name="copy" :size="14" />{{ t('menus.list.copyCat') }}</button>
           <button type="button" class="bo-btn bo-btn--primary" data-test="add-item" :disabled="sections.length === 0 || busy" @click="addItem"><BoIcon name="plus" :size="16" />{{ t('menus.list.addItem') }}</button>
         </div>
         <ItemsTable :items="visible" :selected-ids="selectedIds" :can-reorder="canReorder" :busy="busy" :ctx="ctx" :empty-text="emptyText" @toggle-select="toggleSelect" @toggle-all="toggleSelectAll" @move="moveItem" @open="openItemDrawer" />
@@ -135,6 +141,7 @@ function onMenuSubmit(input) {
     :on-delete="deleteSection"
     :on-apply="applyDefaultGroups"
     @close="catDrawerId = null"
+    @copy="copyCatFromDrawer"
   />
 
   <CopyDialog :open="copy !== null" :what="copy ? copy.what : ''" :menus="menus" :current-menu-id="menuId" :busy="busy" :on-copy="onCopy" @close="copy = null" />

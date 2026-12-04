@@ -80,7 +80,6 @@ describe('MenusApp', () => {
     expect(w.find('[data-test="cat-10"] .bo-cats__count').text()).toBe('2')
     expect(w.find('[data-test="list-title"]').text()).toBe('À la carte · όλα τα 3 προϊόντα')
     expect(names(w)).toEqual(['Χωριάτικη', 'Ντάκος', 'Μπριζόλα'])
-    expect(w.find('[data-test="copy-cat"]').exists()).toBe(false)
     expect(w.find('[data-test="bulk"]').exists()).toBe(false)
   })
 
@@ -97,12 +96,12 @@ describe('MenusApp', () => {
     expect(w.find('[data-test="list-title"]').text()).toBe('Stuff · όλα τα 1 προϊόντα')
   })
 
-  it('selects a category and shows its title and copy button', async () => {
+  it('selects a category and shows its title', async () => {
     const w = mountApp()
     await w.find('[data-test="cat-10"]').trigger('click')
     expect(names(w)).toEqual(['Χωριάτικη', 'Ντάκος'])
     expect(w.find('[data-test="list-title"]').text()).toBe('Σαλάτες · 2')
-    expect(w.find('[data-test="copy-cat"]').exists()).toBe(true)
+    expect(w.find('[data-test="copy-cat"]').exists()).toBe(false)
     expect(rows(w)[0].find('.bo-reorder__btn:last-child').attributes('disabled')).toBeUndefined()
   })
 
@@ -211,10 +210,13 @@ describe('MenusApp', () => {
     expect(w.findAll('.bo-tab')[1].find('.bo-tab__note').text()).toBe('Κουζίνα · 7 προϊόντα')
   })
 
-  it('copies the selected category from the toolbar', async () => {
+  it('copies the category from its drawer, closing the drawer first', async () => {
     const w = mountApp()
     await w.find('[data-test="cat-10"]').trigger('click')
+    await w.find('[data-test="cat-settings"]').trigger('click')
     await w.find('[data-test="copy-cat"]').trigger('click')
+    await flushPromises()
+    expect(w.find('.bo-drawer').exists()).toBe(false)
     expect(w.find('.bo-modal__title').text()).toBe('Αντιγραφή Σαλάτες (2 προϊόντα)')
     await w.find('[data-test="target-7"]').setValue(true)
     api.post.mockResolvedValueOnce({ copied: 2, skipped: 0 })
