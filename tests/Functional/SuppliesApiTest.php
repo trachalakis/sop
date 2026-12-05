@@ -86,7 +86,7 @@ final class SuppliesApiTest extends ApiTestCase
         $rowA = $this->byId($payload['suppliers'], $a->getId());
         $rowB = $this->byId($payload['suppliers'], $b->getId());
         $this->assertSame(
-            ['id' => $a->getId(), 'name' => $a->getName(), 'contactPerson' => null, 'telephone' => null, 'email' => null, 'deliveryDays' => [], 'note' => null, 'preferredCount' => 1, 'backupCount' => 0, 'invoiceCount' => 0],
+            ['id' => $a->getId(), 'name' => $a->getName(), 'contactPerson' => null, 'telephone' => null, 'email' => null, 'deliveryDays' => [], 'note' => null, 'isActive' => true, 'preferredCount' => 1, 'backupCount' => 0, 'invoiceCount' => 0],
             $rowA
         );
         $this->assertSame([0, 1, 0], [$rowB['preferredCount'], $rowB['backupCount'], $rowB['invoiceCount']]);

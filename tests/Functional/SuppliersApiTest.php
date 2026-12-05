@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use Application\Actions\Admin\ReviewInvoice;
 use Application\Actions\Admin\Api\Supplies\CreateSupplier;
 use Application\Actions\Admin\Api\Supplies\DeleteSupplier;
 use Application\Actions\Admin\Api\Supplies\UpdateSupplier;
 use Application\Actions\Admin\Api\Supplies\Input\SupplierInput;
 use Domain\Entities\Supplier;
 use Domain\Entities\Supply;
+use Domain\Repositories\SuppliersRepository;
+use Slim\Psr7\Factory\ServerRequestFactory;
+use Slim\Psr7\Response as SlimResponse;
+use Slim\Views\Twig;
 use Tests\Support\ApiTestCase;
 
 final class SuppliersApiTest extends ApiTestCase
@@ -105,9 +110,98 @@ final class SuppliersApiTest extends ApiTestCase
         $this->assertSame([2, 7], $parsed['data']['deliveryDays']);
         $this->assertNull($parsed['data']['contactPerson']);
         $this->assertNull($parsed['data']['note']);
-        $this->assertEqualsCanonicalizing(['name' => 'A', 'deliveryDays' => [2, 7], 'contactPerson' => null, 'note' => null], $parsed['data']);
+        $this->assertEqualsCanonicalizing(['name' => 'A', 'deliveryDays' => [2, 7], 'contactPerson' => null, 'note' => null, 'isActive' => true], $parsed['data']);
         // An update carries only the keys present.
         $this->assertSame([], SupplierInput::parse([], false)['data']);
+    }
+
+    public function test_is_active_parses_defaults_and_round_trips(): void
+    {
+        // Absent on create → defaults true; absent on update → left out (unchanged).
+        $this->assertTrue(SupplierInput::parse(['name' => 'A'], true)['data']['isActive']);
+        $this->assertArrayNotHasKey('isActive', SupplierInput::parse(['name' => 'A'], false)['data']);
+
+        // Explicit bool / string / int all coerce the way the codebase parses booleans.
+        $this->assertFalse(SupplierInput::parse(['isActive' => false], false)['data']['isActive']);
+        $this->assertFalse(SupplierInput::parse(['isActive' => '0'], false)['data']['isActive']);
+        $this->assertTrue(SupplierInput::parse(['isActive' => 'true'], false)['data']['isActive']);
+        $this->assertTrue(SupplierInput::parse(['isActive' => 1], false)['data']['isActive']);
+
+        // Garbage is a field error, not a silent default.
+        $this->assertArrayHasKey('isActive', SupplierInput::parse(['isActive' => 'maybe'], false)['errors']);
+        $this->assertArrayHasKey('isActive', SupplierInput::parse(['isActive' => ''], false)['errors']);
+
+        // Create defaults active; the serializer emits the flag.
+        $active = $this->create(['name' => $this->unique('Active')]);
+        $this->assertTrue($active['isActive']);
+
+        // A create may ask for inactive.
+        $inactive = $this->create(['name' => $this->unique('Inactive'), 'isActive' => false]);
+        $this->assertFalse($inactive['isActive']);
+
+        // Update flips the flag both ways.
+        $this->assertTrue($this->json($this->update($inactive['id'], ['isActive' => true]))['supplier']['isActive']);
+        $this->assertFalse($this->json($this->update($active['id'], ['isActive' => false]))['supplier']['isActive']);
+
+        // An update that omits the flag leaves it unchanged.
+        $this->assertFalse($this->json($this->update($active['id'], ['note' => 'x']))['supplier']['isActive']);
+    }
+
+    public function test_find_active_returns_only_active_name_sorted(): void
+    {
+        $repo = $this->container->get(SuppliersRepository::class);
+
+        $alpha = SupplyEntitiesTest::makeSupplier($this->em, $this->unique('AAA active'));
+        $zeta = SupplyEntitiesTest::makeSupplier($this->em, $this->unique('ZZZ active'));
+        $dead = SupplyEntitiesTest::makeSupplier($this->em, $this->unique('MMM inactive'));
+        $dead->setIsActive(false);
+        $this->em->flush();
+
+        $ids = array_map(fn(Supplier $s) => $s->getId(), $repo->findActive());
+
+        $this->assertContains($alpha->getId(), $ids);
+        $this->assertContains($zeta->getId(), $ids);
+        $this->assertNotContains($dead->getId(), $ids, 'inactive suppliers are not offered');
+
+        foreach ($repo->findActive() as $s) {
+            $this->assertTrue($s->getIsActive());
+        }
+
+        // name ASC: alpha comes before zeta (collation-independent across the live rows too).
+        $this->assertLessThan(
+            array_search($zeta->getId(), $ids, true),
+            array_search($alpha->getId(), $ids, true)
+        );
+    }
+
+    public function test_review_invoice_offers_only_active_suppliers(): void
+    {
+        $active = SupplyEntitiesTest::makeSupplier($this->em, $this->unique('Inv active'));
+        $inactive = SupplyEntitiesTest::makeSupplier($this->em, $this->unique('Inv inactive'));
+        $inactive->setIsActive(false);
+        $this->em->flush();
+
+        $_SESSION['invoice_scan'] = ['invoiceNumber' => 'INV-1'];
+
+        $captured = null;
+        $twig = $this->createMock(Twig::class);
+        $twig->method('render')->willReturnCallback(
+            function ($response, $template, $data) use (&$captured) {
+                $captured = $data;
+                return $response;
+            }
+        );
+
+        $action = new ReviewInvoice($this->container->get(SuppliersRepository::class), $twig);
+        $action(
+            (new ServerRequestFactory())->createServerRequest('GET', '/admin/invoices/review'),
+            new SlimResponse()
+        );
+
+        $this->assertNotNull($captured);
+        $ids = array_map(fn(Supplier $s) => $s->getId(), $captured['suppliers']);
+        $this->assertContains($active->getId(), $ids);
+        $this->assertNotContains($inactive->getId(), $ids);
     }
 
     public function test_duplicate_name_409(): void

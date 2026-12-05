@@ -24,7 +24,7 @@ final class ReviewInvoice
             return $response->withHeader('Location', '/admin/invoices/scan')->withStatus(302);
         }
 
-        $suppliers = $this->suppliersRepository->findBy([], ['name' => 'ASC']);
+        $suppliers = $this->suppliersRepository->findActive();
 
         return $this->twig->render($response, 'admin/review_invoice.twig', [
             'scan'      => $scan,

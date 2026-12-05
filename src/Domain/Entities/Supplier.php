@@ -40,6 +40,9 @@ class Supplier
     #[ORM\Column(name: 'note', type: 'string', length: 255, nullable: true)]
     private ?string $note = null;
 
+    #[ORM\Column(type: 'boolean', name: 'is_active')]
+    private bool $isActive = true;
+
     public function getId(): int
     {
         return $this->id;
@@ -125,5 +128,15 @@ class Supplier
     public function setNote(?string $note): void
     {
         $this->note = $note;
+    }
+
+    public function getIsActive(): bool
+    {
+        return $this->isActive;
+    }
+
+    public function setIsActive(bool $isActive): void
+    {
+        $this->isActive = $isActive;
     }
 }

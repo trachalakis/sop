@@ -19,6 +19,7 @@ final class SupplierSerializer
             'email' => $supplier->getEmail(),
             'deliveryDays' => $supplier->getDeliveryDays(),
             'note' => $supplier->getNote(),
+            'isActive' => $supplier->getIsActive(),
             'preferredCount' => $stats['preferred'],
             'backupCount' => $stats['backup'],
             'invoiceCount' => $stats['invoices'],

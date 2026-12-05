@@ -21,6 +21,12 @@ class SuppliersRepository extends EntityRepository
         $this->getEntityManager()->flush();
     }
 
+    /** @return Supplier[] active suppliers, name-sorted — the list to offer as a choice. */
+    public function findActive(): array
+    {
+        return $this->findBy(['isActive' => true], ['name' => 'ASC']);
+    }
+
     /** @return array<int, array{preferred:int, backup:int, invoices:int}> keyed by supplier id */
     public function statsByPreferred(): array
     {

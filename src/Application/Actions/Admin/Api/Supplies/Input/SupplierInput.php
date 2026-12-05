@@ -61,6 +61,17 @@ final class SupplierInput
                 $data['deliveryDays'] = $days;
             }
         }
+        if (array_key_exists('isActive', $body)) {
+            $raw = $body['isActive'];
+            $flag = is_bool($raw) ? $raw : (is_string($raw) || is_int($raw) ? filter_var($raw, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) : null);
+            if ($flag === null || $raw === '') {
+                $errors['isActive'] = 'Μη έγκυρη τιμή ενεργής κατάστασης';
+            } else {
+                $data['isActive'] = $flag;
+            }
+        } elseif ($create) {
+            $data['isActive'] = true;
+        }
         return ['data' => $data, 'errors' => $errors];
     }
 
@@ -84,6 +95,9 @@ final class SupplierInput
         }
         if (array_key_exists('note', $data)) {
             $supplier->setNote($data['note']);
+        }
+        if (array_key_exists('isActive', $data)) {
+            $supplier->setIsActive($data['isActive']);
         }
     }
 
