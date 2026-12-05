@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Application\Actions\Admin\Api\Timesheets;
 
+use Application\Actions\Admin\Api\Shared\EntryWriteHelpers;
 use Application\Actions\UsersApp\Api\HoursRefusal;
 use Application\Actions\UsersApp\Api\HoursSupport;
-use Application\Http\JsonResponse;
 use Closure;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -14,8 +14,6 @@ use Doctrine\ORM\EntityManager;
 use Domain\Entities\Scan;
 use Domain\Repositories\ScansRepository;
 use Domain\Repositories\UsersRepository;
-use Psr\Http\Message\ResponseInterface as Response;
-use Psr\Http\Message\ServerRequestInterface as Request;
 
 /**
  * The skeleton of the three Timesheets writes (add, edit, delete), so they cannot differ in the parts that matter:
@@ -33,6 +31,9 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  */
 abstract class TimesheetEntryAction
 {
+    // run(), idOf(), body() and notFound() - the generic lock-and-answer skeleton, shared with the Attendance writes.
+    use EntryWriteHelpers;
+
     /** @param Closure(): DateTimeImmutable|null $clock replaces the wall clock; tests only */
     public function __construct(
         protected EntityManager $em,
@@ -41,18 +42,6 @@ abstract class TimesheetEntryAction
         protected ListTimesheet $timesheet,
         private ?Closure $clock = null,
     ) {
-    }
-
-    /** Runs the write for $personId under the lock and answers it. $work returns the JSON answer. */
-    protected function run(Response $response, int $personId, Closure $work): Response
-    {
-        try {
-            $answer = HoursSupport::write($this->em, $personId, $work, $this->clock);
-        } catch (HoursRefusal $refusal) {
-            return JsonResponse::error($response, $refusal->status, $refusal->errorCode, $refusal->getMessage(), $refusal->fields);
-        }
-
-        return JsonResponse::ok($response, $answer);
     }
 
     /** @return array<string, mixed> the refreshed page for the person and the month the entry sits in */
@@ -64,28 +53,5 @@ abstract class TimesheetEntryAction
         }
 
         return $answer;
-    }
-
-    /** A positive id that fits an int4 column, or null (an id beyond it would reach Postgres as an error, not a miss). */
-    protected static function idOf(mixed $raw): ?int
-    {
-        $raw = (string) $raw;
-        if (preg_match('/\A[1-9]\d{0,9}\z/', $raw) !== 1 || (int) $raw > 2147483647) {
-            return null;
-        }
-
-        return (int) $raw;
-    }
-
-    protected static function notFound(Response $response, string $what): Response
-    {
-        return JsonResponse::error($response, 404, 'not_found', $what);
-    }
-
-    protected static function body(Request $request, Response $response): array|Response
-    {
-        $body = $request->getParsedBody();
-
-        return is_array($body) ? $body : JsonResponse::error($response, 400, 'bad_request', 'Αναμενόταν JSON σώμα');
     }
 }

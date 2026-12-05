@@ -34,6 +34,8 @@ use Application\Actions\Admin\Api\Printers\RetryJobs as ApiRetryPrinterJobs;
 use Application\Actions\Admin\Api\Printers\TestPrinter as ApiTestPrinter;
 use Application\Actions\Admin\Api\Printers\UpdatePrinter as ApiUpdatePrinter;
 use Application\Actions\Admin\Api\Reports\ListReport as ApiListReport;
+use Application\Actions\Admin\Api\Attendance\DeleteEntry as ApiDeleteAttendanceEntry;
+use Application\Actions\Admin\Api\Attendance\EditEntry as ApiEditAttendanceEntry;
 use Application\Actions\Admin\Api\Attendance\ListAttendance as ApiListAttendance;
 use Application\Actions\Admin\Api\Orders\ListData as ApiListOrders;
 use Application\Actions\Admin\Api\Orders\ShowOrder as ApiShowOrder;
@@ -256,9 +258,13 @@ return function (App $app, $container) {
         $group->put('/api/timesheets/entries/{scanId:[0-9]+}', ApiEditTimesheetEntry::class);
         $group->delete('/api/timesheets/entries/{scanId:[0-9]+}', ApiDeleteTimesheetEntry::class);
 
-        // JSON API — Attendance (the page at /admin/attendance; read only, so no X-Requested-With). Matched by the
-        // stored path `admin/api/attendance` (an unanchored regex).
+        // JSON API — Attendance (the page at /admin/attendance). Matched by the stored path `admin/api/attendance`
+        // (an unanchored regex), so the write routes that join this block need no permission row of their own.
         $group->get('/api/attendance', ApiListAttendance::class);
+        // Inline edit/delete of one recorded shift, answering the attendance DAY. Both take the shift's person's
+        // advisory lock (HoursSupport::write, via the Timesheets write core), the one the employee's clock toggle takes.
+        $group->put('/api/attendance/entries/{scanId:[0-9]+}', ApiEditAttendanceEntry::class);
+        $group->delete('/api/attendance/entries/{scanId:[0-9]+}', ApiDeleteAttendanceEntry::class);
         // JSON API — Orders (read only; the page at /admin/orders).
         $group->get('/api/orders', ApiListOrders::class);
         $group->get('/api/orders/{id:[0-9]+}', ApiShowOrder::class);

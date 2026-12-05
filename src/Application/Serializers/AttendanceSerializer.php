@@ -87,6 +87,16 @@ final class AttendanceSerializer
         return HoursSupport::athens($at)->format('H:i');
     }
 
+    /**
+     * The raw instant as Athens WALL time `YYYY-MM-DDTHH:MM:SS` with NO offset - what the edit dialog prefills from
+     * and posts back verbatim (the Timesheets edit dialog's rule: the manager's own browser zone must never move a
+     * payroll timestamp). It is the editable value behind the display-only `inAt`/`outAt` clocks.
+     */
+    public static function wall(DateTimeInterface $at): string
+    {
+        return HoursSupport::athens($at)->format('Y-m-d\TH:i:s');
+    }
+
     /** Checked out on a later Athens calendar day than the check-in (the client appends "+1"). */
     public static function pastMidnight(Scan $scan): bool
     {
@@ -152,6 +162,8 @@ final class AttendanceSerializer
                     'sub' => self::sub($role, $nth[spl_object_id($scan)], $perPerson[$id]),
                     'inAt' => self::clock($scan->getCheckIn()),
                     'outAt' => $out === null ? null : self::clock($out),
+                    'checkInAt' => self::wall($scan->getCheckIn()),
+                    'checkOutAt' => $out === null ? null : self::wall($out),
                     'pastMidnight' => self::pastMidnight($scan),
                     'minutes' => $rowMinutes,
                     'pay' => $rowPay === null ? null : HoursSerializer::money($rowPay),
