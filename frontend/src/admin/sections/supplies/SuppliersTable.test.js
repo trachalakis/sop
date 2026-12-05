@@ -4,9 +4,9 @@ import SuppliersTable from './SuppliersTable.vue'
 
 const supplier = (id, name, extra = {}) => ({ id, name, contactPerson: '', telephone: '', email: '', deliveryDays: [], note: '', ...extra })
 
-function mountTable(suppliers) {
+function mountTable(suppliers, showInactive = false) {
   return mount(SuppliersTable, {
-    props: { suppliers, supplies: [], groups: [], emptyText: 'Δεν υπάρχουν προμηθευτές ακόμη.' },
+    props: { suppliers, supplies: [], groups: [], emptyText: 'Δεν υπάρχουν προμηθευτές ακόμη.', showInactive },
   })
 }
 
@@ -22,26 +22,18 @@ describe('SuppliersTable', () => {
     expect(rowIds(w)).toEqual(['row-1', 'row-3'])
   })
 
-  it('offers a bottom toggle counting the inactive suppliers and reveals them when pressed', async () => {
+  it('shows inactive suppliers when showInactive is true', () => {
     const w = mountTable([
       supplier(1, 'Αλφα'),
       supplier(2, 'Βήτα', { isActive: false }),
       supplier(3, 'Γάμμα', { isActive: false }),
-    ])
-    const toggle = w.find('[data-test="toggle-inactive"]')
-    expect(toggle.exists()).toBe(true)
-    expect(w.find('.bo-people__more').exists()).toBe(true)
-    expect(toggle.text()).toBe('Εμφάνιση ανενεργών (2)')
-    expect(toggle.attributes('aria-pressed')).toBe('false')
-
-    await toggle.trigger('click')
+    ], true)
     expect(rowIds(w)).toEqual(['row-1', 'row-2', 'row-3'])
-    expect(toggle.text()).toBe('Απόκρυψη ανενεργών')
-    expect(toggle.attributes('aria-pressed')).toBe('true')
+    expect(w.find('[data-test="row-2"]').classes()).toContain('is-faded')
   })
 
-  it('shows no toggle when every supplier is active', () => {
-    const w = mountTable([supplier(1, 'Αλφα'), supplier(2, 'Βήτα', { isActive: true })])
+  it('renders no toggle itself (the parent owns it)', () => {
+    const w = mountTable([supplier(1, 'Αλφα'), supplier(2, 'Βήτα', { isActive: false })])
     expect(w.find('[data-test="toggle-inactive"]').exists()).toBe(false)
   })
 })

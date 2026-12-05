@@ -155,6 +155,21 @@ describe('SuppliesApp', () => {
     expect(gaia.find('[data-test="groups"]').text()).toBe('—')
   })
 
+  it('puts the show-inactive toggle below and outside the suppliers card, and it reveals inactive suppliers', async () => {
+    window.history.replaceState(null, '', '/admin/supplies?tab=suppliers')
+    const p = props()
+    p.data.suppliers[1].isActive = false
+    const w = mountApp(p)
+    expect(names(w)).toEqual(['Αγρός', 'Γαία'])
+    const toggle = w.find('[data-test="toggle-inactive"]')
+    expect(toggle.exists()).toBe(true)
+    expect(toggle.element.closest('.bo-card')).toBeNull()
+    expect(toggle.text()).toBe('Εμφάνιση ανενεργών (1)')
+    await toggle.trigger('click')
+    expect(names(w)).toEqual(['Αγρός', 'Βουνό', 'Γαία'])
+    expect(toggle.text()).toBe('Απόκρυψη ανενεργών')
+  })
+
   it('switching tabs clears the search so a supplies query does not pre-filter the suppliers', async () => {
     const w = mountApp()
     await w.find('[data-test="search"]').setValue('τυρ')

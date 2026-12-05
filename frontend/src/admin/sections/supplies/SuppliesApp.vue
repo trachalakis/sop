@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { BoHeader, BoTabs, BoToast, BoIcon } from '../../components/index.js'
 import { t, plural } from '../../lib/i18n.js'
 import { useToast } from '../../lib/toast.js'
@@ -39,6 +39,9 @@ const suppliesEmpty = computed(() => {
   if (searching.value) return t('supplies.list.emptySearch', { q: q.value.trim() })
   return currentGroup.value ? t('supplies.list.emptyCat', { cat: catName.value }) : t('supplies.list.emptyAll')
 })
+// Inactive suppliers are hidden until asked for; the toggle lives below the card, so the state lives here.
+const showInactive = ref(false)
+const inactiveCount = computed(() => visibleSuppliers.value.filter((s) => s.isActive === false).length)
 const suppliersTitle = computed(() => plural('supplies.summary.suppliers', visibleSuppliers.value.length))
 const suppliersEmpty = computed(() => (searching.value ? t('supplies.list.emptySearch', { q: q.value.trim() }) : t('supplies.list.emptySuppliers')))
 
@@ -103,16 +106,23 @@ async function removeGroup(id) {
       </section>
     </div>
 
-    <section v-else class="bo-card">
-      <div class="bo-toolbar">
-        <span class="bo-toolbar__title" data-test="list-title">{{ suppliersTitle }}</span>
-        <label class="bo-search">
-          <BoIcon name="search" :size="16" />
-          <input type="search" data-test="search" :value="q" :placeholder="t('supplies.list.searchSuppliers')" :aria-label="t('supplies.list.searchSuppliers')" @input="setSearch($event.target.value)" />
-        </label>
+    <div v-else class="bo-stack">
+      <section class="bo-card">
+        <div class="bo-toolbar">
+          <span class="bo-toolbar__title" data-test="list-title">{{ suppliersTitle }}</span>
+          <label class="bo-search">
+            <BoIcon name="search" :size="16" />
+            <input type="search" data-test="search" :value="q" :placeholder="t('supplies.list.searchSuppliers')" :aria-label="t('supplies.list.searchSuppliers')" @input="setSearch($event.target.value)" />
+          </label>
+        </div>
+        <SuppliersTable :suppliers="visibleSuppliers" :supplies="supplies" :groups="groups" :show-inactive="showInactive" :empty-text="suppliersEmpty" @open="openSupplierRow" />
+      </section>
+      <div v-if="inactiveCount > 0" class="bo-people__more">
+        <button type="button" class="bo-btn bo-btn--outline bo-btn--sm" data-test="toggle-inactive" :aria-pressed="showInactive ? 'true' : 'false'" @click="showInactive = !showInactive">
+          {{ showInactive ? t('supplies.suppliers.hideInactive') : t('supplies.suppliers.showInactive', { n: inactiveCount }) }}
+        </button>
       </div>
-      <SuppliersTable :suppliers="visibleSuppliers" :supplies="supplies" :groups="groups" :empty-text="suppliersEmpty" @open="openSupplierRow" />
-    </section>
+    </div>
   </div>
 
   <SupplyDrawer
