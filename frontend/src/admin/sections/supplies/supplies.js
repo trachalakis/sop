@@ -86,6 +86,11 @@ export function sortByName(list) {
   return [...list].sort((a, b) => a.name.localeCompare(b.name, 'el'))
 }
 
+/** Active suppliers first, inactive ones at the bottom; a stable sort keeps the incoming (name) order within each. */
+export function activeFirst(list) {
+  return [...list].sort((a, b) => (a.isActive === false ? 1 : 0) - (b.isActive === false ? 1 : 0))
+}
+
 /** "3,5" → 3.5, "" → 0, anything else that is not a non-negative number → null (the server answers 422). */
 function parseDecimal(text) {
   const s = String(text ?? '').trim()

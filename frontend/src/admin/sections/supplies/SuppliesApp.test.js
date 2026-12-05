@@ -166,7 +166,7 @@ describe('SuppliesApp', () => {
     expect(toggle.element.closest('.bo-card')).toBeNull()
     expect(toggle.text()).toBe('Εμφάνιση ανενεργών (1)')
     await toggle.trigger('click')
-    expect(names(w)).toEqual(['Αγρός', 'Βουνό', 'Γαία'])
+    expect(names(w)).toEqual(['Αγρός', 'Γαία', 'Βουνό']) // inactive Βουνό sinks to the bottom
     expect(toggle.text()).toBe('Απόκρυψη ανενεργών')
   })
 

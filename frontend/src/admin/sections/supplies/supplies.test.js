@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   defaultBase, unitLabel, groupName, supplierName, daysText, deliveryText, priceText, summaryText, searchSupplies, searchSuppliers,
-  supplierGroups, sortByName, supplyDraft, supplyInput, supplierDraft, supplierInput, offeredSuppliers,
+  supplierGroups, sortByName, activeFirst, supplyDraft, supplyInput, supplierDraft, supplierInput, offeredSuppliers,
 } from './supplies.js'
 
 const units = [{ id: 'kg', label: 'Κιλό' }, { id: 'liters', label: 'Λίτρο' }]
@@ -110,6 +110,19 @@ describe('sortByName', () => {
     const list = [{ name: 'Ψάρια' }, { name: 'Άλφα' }, { name: 'Βήτα' }]
     expect(sortByName(list).map((x) => x.name)).toEqual(['Άλφα', 'Βήτα', 'Ψάρια'])
     expect(list[0].name).toBe('Ψάρια')
+  })
+})
+
+describe('activeFirst', () => {
+  it('sinks inactive to the bottom, keeps incoming order within each group, and does not mutate', () => {
+    const list = [
+      { id: 1, name: 'Α', isActive: true },
+      { id: 2, name: 'Β', isActive: false },
+      { id: 3, name: 'Γ', isActive: true },
+      { id: 4, name: 'Δ', isActive: false },
+    ]
+    expect(activeFirst(list).map((x) => x.id)).toEqual([1, 3, 2, 4])
+    expect(list.map((x) => x.id)).toEqual([1, 2, 3, 4])
   })
 })
 

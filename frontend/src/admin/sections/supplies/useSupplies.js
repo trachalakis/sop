@@ -4,7 +4,7 @@ import { t } from '../../lib/i18n.js'
 import { useToast } from '../../lib/toast.js'
 import { useUrlState } from '../../lib/urlState.js'
 import { moveInList } from '../../lib/list.js'
-import { searchSupplies, searchSuppliers, sortByName, summaryText } from './supplies.js'
+import { activeFirst, searchSupplies, searchSuppliers, sortByName, summaryText } from './supplies.js'
 
 const BASE = '/admin/api'
 
@@ -57,7 +57,7 @@ export function useSupplies(props) {
     const group = currentGroup.value
     return group ? supplies.value.filter((s) => s.groupId === group.id) : supplies.value
   })
-  const visibleSuppliers = computed(() => searchSuppliers(suppliers.value, q.value))
+  const visibleSuppliers = computed(() => activeFirst(searchSuppliers(suppliers.value, q.value)))
   const openSupply = computed(() => (supplyId.value === null ? null : supplies.value.find((s) => s.id === supplyId.value) || null))
   const openSupplier = computed(() => (supplierId.value === null ? null : suppliers.value.find((s) => s.id === supplierId.value) || null))
   const countsByGroup = computed(() => {
