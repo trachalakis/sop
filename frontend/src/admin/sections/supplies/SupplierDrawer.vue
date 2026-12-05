@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { BoDrawer, BoField, BoConfirmInline, BoIcon } from '../../components/index.js'
+import { BoDrawer, BoField, BoToggleRow, BoConfirmInline, BoIcon } from '../../components/index.js'
 import { t, plural } from '../../lib/i18n.js'
 import DayChips from './DayChips.vue'
 import { supplierDraft, supplierInput } from './supplies.js'
@@ -108,6 +108,8 @@ async function remove() {
       <BoField :label="t('supplies.supplier.note')" :hint="t('supplies.supplier.noteHint')" :error="fieldErrors.note || ''" for="supplier-note">
         <input id="supplier-note" v-model="draft.note" class="bo-input" data-test="note" />
       </BoField>
+
+      <BoToggleRow v-model="draft.isActive" :title="t('supplies.supplier.active')" :description="t('supplies.supplier.activeHint')" data-test="active" />
 
       <p class="bo-field__hint" data-test="info">{{ info }}</p>
 

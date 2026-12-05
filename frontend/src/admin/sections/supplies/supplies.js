@@ -142,7 +142,7 @@ export function supplyInput(draft) {
 }
 
 export function supplierDraft(supplier) {
-  if (!supplier) return { id: null, name: '', contactPerson: '', telephone: '', email: '', deliveryDays: [], note: '' }
+  if (!supplier) return { id: null, name: '', contactPerson: '', telephone: '', email: '', deliveryDays: [], note: '', isActive: true }
   return {
     id: supplier.id,
     name: supplier.name,
@@ -151,6 +151,7 @@ export function supplierDraft(supplier) {
     email: supplier.email || '',
     deliveryDays: [...(supplier.deliveryDays || [])],
     note: supplier.note || '',
+    isActive: supplier.isActive !== false,
   }
 }
 
@@ -162,5 +163,16 @@ export function supplierInput(draft) {
     email: blankToNull(draft.email),
     deliveryDays: [...new Set(draft.deliveryDays)].sort((a, b) => a - b),
     note: blankToNull(draft.note),
+    isActive: draft.isActive,
   }
+}
+
+/**
+ * Suppliers offered as a choice: active ones, plus any currently selected (the preferred id or a backup) even if
+ * inactive — so an existing assignment to a now-inactive supplier stays visible and removable, and the current
+ * preferred is never silently hidden. A supplier with no `isActive` key counts as active.
+ */
+export function offeredSuppliers(suppliers, preferredId = null, backupIds = []) {
+  const kept = new Set([preferredId, ...(backupIds || [])].filter((id) => id !== null && id !== undefined))
+  return suppliers.filter((s) => s.isActive !== false || kept.has(s.id))
 }

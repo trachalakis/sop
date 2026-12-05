@@ -58,6 +58,34 @@ describe('SupplierPicker', () => {
     expect(w.emitted('update:preferredId')).toBeUndefined()
   })
 
+  it('does not offer an inactive supplier that is not selected', () => {
+    const withInactive = [three[0], { ...three[1], isActive: false }, three[2]]
+    const w = mountPicker({ suppliers: withInactive })
+    expect(w.findAll('.bo-supplier-card')).toHaveLength(2)
+    expect(w.find('[data-test="pick-2"]').exists()).toBe(false)
+    expect(w.find('[data-test="pick-1"]').exists()).toBe(true)
+    expect(w.find('[data-test="pick-3"]').exists()).toBe(true)
+  })
+
+  it('still shows an inactive supplier when it is the current preferred, and it can be deselected', async () => {
+    const withInactive = [three[0], { ...three[1], isActive: false }, three[2]]
+    const w = mountPicker({ suppliers: withInactive, preferredId: 2 })
+    expect(w.find('[data-test="pick-2"]').exists()).toBe(true)
+    expect(w.find('[data-test="pick-2"]').attributes('aria-checked')).toBe('true')
+    expect(w.find('[data-test="inactive-2"]').exists()).toBe(true)
+    await w.find('[data-test="pick-none"]').trigger('click')
+    expect(w.emitted('update:preferredId')[0]).toEqual([null])
+  })
+
+  it('still shows an inactive supplier when it is a current back-up, and it can be turned off', async () => {
+    const withInactive = [three[0], { ...three[1], isActive: false }, three[2]]
+    const w = mountPicker({ suppliers: withInactive, backupIds: [2] })
+    expect(w.find('[data-test="pick-2"]').exists()).toBe(true)
+    expect(w.find('[data-test="also-2"]').text()).toBe('Επίσης ✓')
+    await w.find('[data-test="also-2"]').trigger('click')
+    expect(w.emitted('update:backupIds')[0]).toEqual([[]])
+  })
+
   it('shows the filter only above eight suppliers and filters by name', async () => {
     expect(mountPicker().find('[data-test="pick-filter"]').exists()).toBe(false)
     const many = Array.from({ length: 9 }, (_, i) => supplier(i + 1, i === 4 ? 'Ψαράς' : `Προμηθευτής ${i + 1}`))

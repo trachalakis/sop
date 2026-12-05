@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   defaultBase, unitLabel, groupName, supplierName, daysText, deliveryText, priceText, summaryText, searchSupplies, searchSuppliers,
-  supplierGroups, sortByName, supplyDraft, supplyInput, supplierDraft, supplierInput,
+  supplierGroups, sortByName, supplyDraft, supplyInput, supplierDraft, supplierInput, offeredSuppliers,
 } from './supplies.js'
 
 const units = [{ id: 'kg', label: 'Κιλό' }, { id: 'liters', label: 'Λίτρο' }]
@@ -186,23 +186,46 @@ describe('supply draft and input', () => {
 })
 
 describe('supplier draft and input', () => {
-  it('supplierDraft(null) is blank', () => {
-    expect(supplierDraft(null)).toEqual({ id: null, name: '', contactPerson: '', telephone: '', email: '', deliveryDays: [], note: '' })
+  it('supplierDraft(null) is blank and active', () => {
+    expect(supplierDraft(null)).toEqual({ id: null, name: '', contactPerson: '', telephone: '', email: '', deliveryDays: [], note: '', isActive: true })
   })
 
   it('round trips a supplier with sorted unique days', () => {
     const draft = supplierDraft({ ...suppliers[0], deliveryDays: [5, 1, 3, 3], note: 'Ελάχιστη €80' })
     expect(draft.deliveryDays).toEqual([5, 1, 3, 3])
     expect(supplierInput(draft)).toEqual({
-      name: 'Αλφα Ψαράδικο', contactPerson: 'Μανώλης', telephone: '2821000000', email: 'a@b.gr', deliveryDays: [1, 3, 5], note: 'Ελάχιστη €80',
+      name: 'Αλφα Ψαράδικο', contactPerson: 'Μανώλης', telephone: '2821000000', email: 'a@b.gr', deliveryDays: [1, 3, 5], note: 'Ελάχιστη €80', isActive: true,
     })
   })
 
   it('supplierInput trims and turns blank optional texts into null; nulls in the draft become blanks', () => {
     const draft = supplierDraft(suppliers[1])
-    expect(draft).toEqual({ id: 20, name: 'Βήτα Λαχανικά', contactPerson: '', telephone: '', email: '', deliveryDays: [], note: '' })
+    expect(draft).toEqual({ id: 20, name: 'Βήτα Λαχανικά', contactPerson: '', telephone: '', email: '', deliveryDays: [], note: '', isActive: true })
     expect(supplierInput({ ...draft, name: ' Βήτα ', email: ' x@y.gr ' })).toEqual({
-      name: 'Βήτα', contactPerson: null, telephone: null, email: 'x@y.gr', deliveryDays: [], note: null,
+      name: 'Βήτα', contactPerson: null, telephone: null, email: 'x@y.gr', deliveryDays: [], note: null, isActive: true,
     })
+  })
+
+  it('supplierDraft reflects a stored inactive flag and supplierInput carries it', () => {
+    const draft = supplierDraft({ ...suppliers[0], isActive: false })
+    expect(draft.isActive).toBe(false)
+    expect(supplierInput(draft).isActive).toBe(false)
+  })
+})
+
+describe('offeredSuppliers', () => {
+  const list = [
+    { id: 1, name: 'Αλφα', isActive: true },
+    { id: 2, name: 'Βήτα', isActive: false },
+    { id: 3, name: 'Γάμμα' },
+  ]
+
+  it('offers active (and keyless) suppliers, dropping the unselected inactive ones', () => {
+    expect(offeredSuppliers(list).map((s) => s.id)).toEqual([1, 3])
+  })
+
+  it('keeps an inactive supplier that is the current preferred or a current back-up', () => {
+    expect(offeredSuppliers(list, 2).map((s) => s.id)).toEqual([1, 2, 3])
+    expect(offeredSuppliers(list, null, [2]).map((s) => s.id)).toEqual([1, 2, 3])
   })
 })

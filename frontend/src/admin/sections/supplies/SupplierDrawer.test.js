@@ -39,8 +39,29 @@ describe('SupplierDrawer', () => {
     await flushPromises()
     const [body, id] = onSave.mock.calls[0]
     expect(id).toBeNull()
-    expect(body).toEqual({ name: 'Γαία', contactPerson: 'Νίκος', telephone: '2310 1', email: 'g@g.gr', deliveryDays: [1, 5], note: null })
+    expect(body).toEqual({ name: 'Γαία', contactPerson: 'Νίκος', telephone: '2310 1', email: 'g@g.gr', deliveryDays: [1, 5], note: null, isActive: true })
     expect(w.emitted('close')).toHaveLength(1)
+  })
+
+  it('defaults a new supplier to active and lets it be turned off before saving', async () => {
+    const { w, onSave } = mountDrawer()
+    const toggle = w.find('[data-test="active"]')
+    expect(toggle.exists()).toBe(true)
+    expect(toggle.attributes('aria-checked')).toBe('true')
+    await w.find('[data-test="company"]').setValue('Γαία')
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-checked')).toBe('false')
+    await w.find('[data-test="save"]').trigger('click')
+    await flushPromises()
+    expect(onSave.mock.calls[0][0].isActive).toBe(false)
+  })
+
+  it('reflects an inactive supplier and saves the flag it carries', async () => {
+    const { w, onSave } = mountDrawer({ supplier: { ...existing, isActive: false } })
+    expect(w.find('[data-test="active"]').attributes('aria-checked')).toBe('false')
+    await w.find('[data-test="save"]').trigger('click')
+    await flushPromises()
+    expect(onSave.mock.calls[0][0].isActive).toBe(false)
   })
 
   it('shows an existing supplier with its counts and saves with its id', async () => {
@@ -56,7 +77,7 @@ describe('SupplierDrawer', () => {
     await flushPromises()
     const [body, id] = onSave.mock.calls[0]
     expect(id).toBe(4)
-    expect(body).toEqual({ name: 'Αλφα Ψαράδικο', contactPerson: 'Μανώλης', telephone: '2821000000', email: 'a@b.gr', deliveryDays: [1], note: null })
+    expect(body).toEqual({ name: 'Αλφα Ψαράδικο', contactPerson: 'Μανώλης', telephone: '2821000000', email: 'a@b.gr', deliveryDays: [1], note: null, isActive: true })
   })
 
   it('uses singular wording when a count is 1', async () => {
