@@ -148,7 +148,7 @@ final class AttendanceSerializer
      *
      * @param Scan[] $scans
      * @return array{
-     *     rows: list<array>, onShiftNow: list<array>, totals: array, summary: array, banner: ?array, flaggedCount: int
+     *     rows: list<array>, totals: array, summary: array{people: int, shifts: int, minutes: int, pay: float, onNow: int}, banner: ?array, flaggedCount: int
      * }
      */
     public static function build(array $scans, DateTimeInterface $now): array
@@ -218,17 +218,10 @@ final class AttendanceSerializer
         usort($items, static fn(array $a, array $b): int => [$a['rank'], $a['in'], $a['id']] <=> [$b['rank'], $b['in'], $b['id']]);
         $rows = array_column($items, 'row');
 
-        $onShiftNow = [];
+        $onNow = 0;
         foreach ($rows as $row) {
             if ($row['status'] === self::STATUS_ON_SHIFT) {
-                $onShiftNow[] = [
-                    'scanId' => $row['scanId'],
-                    'name' => $row['name'],
-                    'initials' => $row['initials'],
-                    'role' => $row['role'],
-                    'inAt' => $row['inAt'],
-                    'minutes' => $row['minutes'],
-                ];
+                $onNow++;
             }
         }
 
@@ -243,7 +236,6 @@ final class AttendanceSerializer
 
         return [
             'rows' => $rows,
-            'onShiftNow' => $onShiftNow,
             'totals' => [
                 'people' => $people,
                 'shifts' => count($rows),
@@ -252,7 +244,7 @@ final class AttendanceSerializer
                 'openCount' => $open,
                 'missingCount' => count($missing),
             ],
-            'summary' => ['people' => $people, 'shifts' => count($rows), 'minutes' => $minutes, 'pay' => $money],
+            'summary' => ['people' => $people, 'shifts' => count($rows), 'minutes' => $minutes, 'pay' => $money, 'onNow' => $onNow],
             'banner' => $missing === [] ? null : ['missing' => $missing],
             'flaggedCount' => $flaggedCount,
         ];

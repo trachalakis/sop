@@ -53,11 +53,7 @@ export function payload(over = {}) {
   return {
     day: { key: '2026-11-05', label: 'Πέμπτη 5 Νοεμβρίου 2026', today: true, hasPrev: true, hasNext: false, min: '2026-10-20', max: '2026-11-05' },
     serverNow: SERVER_NOW,
-    summary: { people: 4, shifts: 5, minutes: 1863, pay: 228.84 },
-    onShiftNow: [
-      { scanId: 1, name: 'Ελένη Μαρινάκη', initials: 'ΕΜ', role: 'Κουζίνα', inAt: '10:02', minutes: 698 },
-      { scanId: 5, name: 'Μαρία Παπαδάκη', initials: 'ΜΠ', role: 'Σερβιτόρος', inAt: '18:40', minutes: 180 },
-    ],
+    summary: { people: 4, shifts: 5, minutes: 1863, pay: 228.84, onNow: 2 },
     rows,
     totals: { people: 4, shifts: 5, minutes: 1863, pay: 228.84, openCount: 2, missingCount: 0 },
     flaggedCount: 2,
@@ -71,8 +67,7 @@ export function pastPayload(over = {}) {
   return {
     day: { key: '2026-11-04', label: 'Τετάρτη 4 Νοεμβρίου 2026', today: false, hasPrev: true, hasNext: true, min: '2026-10-20', max: '2026-11-05' },
     serverNow: SERVER_NOW,
-    summary: { people: 2, shifts: 2, minutes: 612, pay: 86.7 },
-    onShiftNow: [],
+    summary: { people: 2, shifts: 2, minutes: 612, pay: 86.7, onNow: 0 },
     rows: [
       row({ scanId: 8, name: 'Κώστας Αντωνίου', initials: 'ΚΑ', role: 'Σερβιτόρος', sub: 'Σερβιτόρος', inAt: '17:02', outAt: null, checkInAt: '2026-11-04T17:02:00', checkOutAt: null, minutes: null, pay: null, rate: 6.5, status: 'no_checkout' }),
       row({ scanId: 7, name: 'Ελένη Μαρινάκη', inAt: '10:05', outAt: '20:17', checkInAt: '2026-11-04T10:05:00', checkOutAt: '2026-11-04T20:17:00', minutes: 612, pay: 86.7, status: 'finished' }),
@@ -86,8 +81,7 @@ export function pastPayload(over = {}) {
 
 export function emptyPayload(over = {}) {
   return payload({
-    summary: { people: 0, shifts: 0, minutes: 0, pay: 0 },
-    onShiftNow: [],
+    summary: { people: 0, shifts: 0, minutes: 0, pay: 0, onNow: 0 },
     rows: [],
     totals: { people: 0, shifts: 0, minutes: 0, pay: 0, openCount: 0, missingCount: 0 },
     flaggedCount: 0,

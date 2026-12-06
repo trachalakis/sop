@@ -20,7 +20,7 @@ const BASE = '/admin/api/attendance'
 function host(p = payload()) {
   let m
   const Comp = defineComponent({
-    props: { day: Object, serverNow: String, summary: Object, onShiftNow: Array, rows: Array, totals: Object, banner: Object },
+    props: { day: Object, serverNow: String, summary: Object, rows: Array, totals: Object, banner: Object },
     setup(props) { m = useAttendance(props); return () => h('div') },
   })
   const w = mount(Comp, { props: p })

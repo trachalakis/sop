@@ -62,7 +62,7 @@ final class AttendancePageTest extends DatabaseTestCase
         $this->assertStringContainsString('id="bo-app"', $html);
         $this->assertStringContainsString('bo-sidebar', $html);
         $this->assertMatchesRegularExpression('#<script type="module" src="/assets/admin/dist/assets/sections/attendance-[^"]+\.js"#', $html);
-        $this->assertSame(['day', 'serverNow', 'summary', 'onShiftNow', 'rows', 'totals', 'flaggedCount', 'banner'], array_keys($props));
+        $this->assertSame(['day', 'serverNow', 'summary', 'rows', 'totals', 'flaggedCount', 'banner'], array_keys($props));
         $this->assertSame(HoursSupport::now()->format('Y-m-d'), $props['day']['key']);
     }
 

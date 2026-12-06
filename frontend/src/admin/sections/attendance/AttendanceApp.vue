@@ -6,7 +6,6 @@ import { duration, money } from './attendance.js'
 import DayBar from './DayBar.vue'
 import DayTable from './DayTable.vue'
 import EditDialog from './EditDialog.vue'
-import OnShiftStrip from './OnShiftStrip.vue'
 import { useAttendance } from './useAttendance.js'
 
 /**
@@ -25,7 +24,6 @@ const props = defineProps({
   day: { type: Object, required: true },
   serverNow: { type: String, default: null },
   summary: { type: Object, required: true },
-  onShiftNow: { type: Array, default: () => [] },
   rows: { type: Array, default: () => [] },
   totals: { type: Object, required: true },
   flaggedCount: { type: Number, default: 0 },
@@ -35,7 +33,6 @@ const props = defineProps({
 const { data: page, failed, stale, editing, goTo, reload, openEdit, closeDialog, editEntry, deleteEntry } = useAttendance(props)
 
 const day = computed(() => page.value.day)
-const onShift = computed(() => page.value.onShiftNow || [])
 const rows = computed(() => page.value.rows || [])
 const missing = computed(() => (page.value.banner && page.value.banner.missing) || [])
 // How many shift rows carry an unusual-shift flag today (the payload's own count). Mirrors Timesheets' "needs a look".
@@ -59,7 +56,7 @@ async function confirmDelete() {
 const summary = computed(() => {
   const s = page.value.summary
   const lead = day.value.today
-    ? (onShift.value.length ? plural('attendance.summary.onNow', onShift.value.length) : t('attendance.summary.nobodyNow'))
+    ? (s.onNow ? plural('attendance.summary.onNow', s.onNow) : t('attendance.summary.nobodyNow'))
     : plural('attendance.summary.people', s.people)
   return [lead, plural('attendance.summary.shifts', s.shifts), duration(s.minutes), money(s.pay)].join(' · ')
 })
@@ -83,7 +80,6 @@ const timesheetsHref = computed(() => `/admin/timesheets?month=${day.value.key.s
     </div>
     <div v-else-if="stale" class="bo-at-notice" role="status" data-test="stale">{{ t('attendance.stale') }}</div>
 
-    <OnShiftStrip :people="onShift" />
 
     <div v-if="missing.length" class="bo-at-banner" role="status" data-test="banner">
       <BoIcon name="info" />

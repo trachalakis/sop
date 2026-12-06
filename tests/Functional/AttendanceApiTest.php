@@ -115,7 +115,7 @@ final class AttendanceApiTest extends DatabaseTestCase
 
         $this->assertSame(['people' => 1, 'shifts' => 1, 'minutes' => 270, 'pay' => 33.75, 'openCount' => 0, 'missingCount' => 0], $payload['totals']);
         $this->assertNull($payload['banner']);
-        $this->assertSame([], $payload['onShiftNow']);
+        $this->assertSame(0, $payload['summary']['onNow']);
 
         // The same shift on the Timesheets page says the same money: the two screens price a shift identically.
         $timesheet = $this->container->get(ListTimesheet::class)->payload($a->getId(), '2019-03', $this->now());
@@ -154,12 +154,9 @@ final class AttendanceApiTest extends DatabaseTestCase
 
         // Running first although it checked in AFTER the finished one.
         $this->assertSame([$running->getId(), $finished->getId()], array_column($payload['rows'], 'scanId'));
-        $this->assertSame(
-            [['scanId' => $running->getId(), 'name' => 'Rita Running', 'initials' => 'RR', 'role' => '', 'inAt' => '10:07', 'minutes' => 113]],
-            $payload['onShiftNow']
-        );
+        $this->assertSame(1, $payload['summary']['onNow']);
         $this->assertSame(['people' => 2, 'shifts' => 2, 'minutes' => 233, 'pay' => 40.6, 'openCount' => 1, 'missingCount' => 0], $payload['totals']);
-        $this->assertSame(['people' => 2, 'shifts' => 2, 'minutes' => 233, 'pay' => 40.6], $payload['summary']);
+        $this->assertSame(['people' => 2, 'shifts' => 2, 'minutes' => 233, 'pay' => 40.6, 'onNow' => 1], $payload['summary']);
         $this->assertNull($payload['banner'], 'a running shift is not a forgotten one');
         $this->assertTrue($payload['day']['today']);
     }
@@ -179,7 +176,7 @@ final class AttendanceApiTest extends DatabaseTestCase
         $this->assertSame(5.0, $b['rows'][0]['pay']);
         $this->assertSame(180, $c['rows'][0]['minutes']);
         $this->assertSame(30.0, $c['rows'][0]['pay']);
-        $this->assertSame($scan->getId(), $c['onShiftNow'][0]['scanId']);
+        $this->assertSame(1, $c['summary']['onNow']);
     }
 
     public function test_a_running_shift_with_no_rate_shows_its_hours_and_zero_euro(): void
@@ -219,9 +216,9 @@ final class AttendanceApiTest extends DatabaseTestCase
         // Missing sorts first although it checked in later.
         $this->assertSame([$forgot->getId(), $done->getId()], array_column($payload['rows'], 'scanId'));
         $this->assertSame(['people' => 2, 'shifts' => 2, 'minutes' => 120, 'pay' => 20.0, 'openCount' => 0, 'missingCount' => 1], $payload['totals']);
-        $this->assertSame(['people' => 2, 'shifts' => 2, 'minutes' => 120, 'pay' => 20.0], $payload['summary']);
+        $this->assertSame(['people' => 2, 'shifts' => 2, 'minutes' => 120, 'pay' => 20.0, 'onNow' => 0], $payload['summary']);
         $this->assertSame([['scanId' => $forgot->getId(), 'name' => 'Chara Forgot', 'inAt' => '17:30']], $payload['banner']['missing']);
-        $this->assertSame([], $payload['onShiftNow'], 'on a past day nobody is on shift now');
+        $this->assertSame(0, $payload['summary']['onNow']);
         $this->assertFalse($payload['day']['today']);
     }
 
@@ -235,7 +232,7 @@ final class AttendanceApiTest extends DatabaseTestCase
 
         $payload = $this->payload(self::TODAY);
 
-        $this->assertSame([$running->getId()], array_column($payload['onShiftNow'], 'scanId'));
+        $this->assertSame(1, $payload['summary']['onNow']);
         $this->assertSame([$running->getId()], array_column($payload['rows'], 'scanId'), 'the forgotten shift sits on its own day');
         $this->assertNull($payload['banner'], 'today shows no banner for a past day\'s shift');
         $this->assertSame(1, $payload['totals']['openCount']);
@@ -302,7 +299,7 @@ final class AttendanceApiTest extends DatabaseTestCase
         $this->assertSame([1, 1, null, ''], [$rows[$solo->getId()]['shiftIndex'], $rows[$solo->getId()]['shiftsForPerson'], $rows[$solo->getId()]['dayPay'], $rows[$solo->getId()]['sub']]);
 
         // Derived by hand: 240 + 270 + 60 = 570 minutes; 32.00 + 38.25 + 6.00 = 76.25.
-        $this->assertSame(['people' => 2, 'shifts' => 3, 'minutes' => 570, 'pay' => 76.25], $payload['summary']);
+        $this->assertSame(['people' => 2, 'shifts' => 3, 'minutes' => 570, 'pay' => 76.25, 'onNow' => 0], $payload['summary']);
         $this->assertSame(2, $payload['totals']['people'], 'distinct persons, not rows');
         $this->assertSame(3, $payload['totals']['shifts']);
     }
@@ -539,10 +536,10 @@ final class AttendanceApiTest extends DatabaseTestCase
         $payload = $this->payload('2019-03-11');
 
         $this->assertSame([], $payload['rows']);
-        $this->assertSame([], $payload['onShiftNow']);
+        $this->assertSame(0, $payload['summary']['onNow']);
         $this->assertNull($payload['banner']);
         $this->assertSame(['people' => 0, 'shifts' => 0, 'minutes' => 0, 'pay' => 0.0, 'openCount' => 0, 'missingCount' => 0], $payload['totals']);
-        $this->assertSame(['people' => 0, 'shifts' => 0, 'minutes' => 0, 'pay' => 0.0], $payload['summary']);
+        $this->assertSame(['people' => 0, 'shifts' => 0, 'minutes' => 0, 'pay' => 0.0, 'onNow' => 0], $payload['summary']);
     }
 
     // ---------------------------------------------------------------- the clock
@@ -559,7 +556,7 @@ final class AttendanceApiTest extends DatabaseTestCase
 
         $this->assertSame('2019-03-14T12:00:41+02:00', $athens['serverNow']);
         $this->assertSame($athens, $utc);
-        $this->assertSame(['day', 'serverNow', 'summary', 'onShiftNow', 'rows', 'totals', 'flaggedCount', 'banner'], array_keys($athens));
+        $this->assertSame(['day', 'serverNow', 'summary', 'rows', 'totals', 'flaggedCount', 'banner'], array_keys($athens));
     }
 
     public function test_the_action_answers_json_and_a_bad_day_is_not_a_422(): void
@@ -571,7 +568,7 @@ final class AttendanceApiTest extends DatabaseTestCase
             $this->assertSame(200, $response->getStatusCode(), json_encode($query));
             $body = json_decode((string) $response->getBody(), true);
             $this->assertMatchesRegularExpression('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/', $body['serverNow']);
-            $this->assertSame(['day', 'serverNow', 'summary', 'onShiftNow', 'rows', 'totals', 'flaggedCount', 'banner'], array_keys($body));
+            $this->assertSame(['day', 'serverNow', 'summary', 'rows', 'totals', 'flaggedCount', 'banner'], array_keys($body));
         }
     }
 

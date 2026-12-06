@@ -48,8 +48,7 @@ describe('AttendanceApp', () => {
 
     it('says so when nobody is on shift, and counts a single person and shift in the singular', () => {
       const one = payload({
-        summary: { people: 1, shifts: 1, minutes: 60, pay: 8.5 },
-        onShiftNow: [],
+        summary: { people: 1, shifts: 1, minutes: 60, pay: 8.5, onNow: 0 },
       })
       expect(mountApp(one).find('.bo-header__summary').text()).toBe('Κανείς δεν είναι σε βάρδια τώρα · 1 βάρδια · 1ω 00λ · €8,50')
     })
@@ -58,9 +57,8 @@ describe('AttendanceApp', () => {
       expect(mountApp(pastPayload()).find('.bo-header__summary').text()).toBe('2 άτομα · 2 βάρδιες · 10ω 12λ · €86,70')
     })
 
-    it('draws the strip, the table and the footnote with its link to Staff', () => {
+    it('draws the table and the footnote with its link to Staff', () => {
       const w = mountApp()
-      expect(w.find('[data-test="on-shift-strip"]').exists()).toBe(true)
       expect(names(w)).toHaveLength(5)
       expect(w.find('[data-test="staff-link"]').attributes('href')).toBe('/admin/staff')
     })
@@ -76,7 +74,6 @@ describe('AttendanceApp', () => {
     it('shows the empty state for a day nobody worked', () => {
       const w = mountApp(emptyPayload())
       expect(w.find('[data-test="empty"]').exists()).toBe(true)
-      expect(w.find('[data-test="on-shift-strip"]').exists()).toBe(false)
     })
 
     it('never says payslip', () => {
@@ -192,16 +189,14 @@ describe('AttendanceApp', () => {
 
       const next = payload()
       next.rows = [next.rows[0]]
-      next.onShiftNow = [{ ...next.onShiftNow[0], minutes: 713 }]
       next.rows[0] = { ...next.rows[0], minutes: 713, pay: 101.0 }
-      next.summary = { people: 1, shifts: 1, minutes: 713, pay: 101 }
+      next.summary = { people: 1, shifts: 1, minutes: 713, pay: 101, onNow: 1 }
       next.totals = { ...next.totals, people: 1, shifts: 1, minutes: 713, pay: 101, openCount: 1 }
       api.get.mockResolvedValue(next)
       await advance(1_000)
       expect(api.get).toHaveBeenCalledTimes(1)
       expect(api.get).toHaveBeenCalledWith(BASE)
       expect(names(w)).toEqual(['Ελένη Μαρινάκη'])
-      expect(w.find('[data-test="since"]').text()).toBe('Από τις 10:02 · 11ω 53λ μέχρι τώρα')
       expect(w.find('.bo-header__summary').text()).toBe('1 άτομο σε βάρδια τώρα · 1 βάρδια · 11ω 53λ · €101,00')
 
       await advance(15_000)
@@ -263,7 +258,6 @@ describe('AttendanceApp', () => {
       slow.resolve(payload())
       await flushPromises()
       expect(w.find('[data-test="label"]').text()).toBe('Τετάρτη 4 Νοεμβρίου 2026')
-      expect(w.find('[data-test="on-shift-strip"]').exists()).toBe(false)
     })
 
     it('does not stack a second poll on one that has not answered', async () => {
