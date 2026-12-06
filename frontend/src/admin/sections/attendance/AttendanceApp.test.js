@@ -65,6 +65,14 @@ describe('AttendanceApp', () => {
       expect(w.find('[data-test="staff-link"]').attributes('href')).toBe('/admin/staff')
     })
 
+    it('shows the day\'s flagged-count note only when something is flagged', () => {
+      const w = mountApp()
+      expect(w.find('[data-test="flag-note"]').exists()).toBe(true)
+      expect(w.find('[data-test="flag-note"]').text()).toBe('2 βάρδιες θέλουν έλεγχο')
+      expect(mountApp(payload({ flaggedCount: 1 })).find('[data-test="flag-note"]').text()).toBe('1 βάρδια θέλει έλεγχο')
+      expect(mountApp(pastPayload()).find('[data-test="flag-note"]').exists()).toBe(false)
+    })
+
     it('shows the empty state for a day nobody worked', () => {
       const w = mountApp(emptyPayload())
       expect(w.find('[data-test="empty"]').exists()).toBe(true)

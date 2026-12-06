@@ -27,6 +27,41 @@ final class AttendanceSerializer
     public const STATUS_NO_CHECKOUT = 'no_checkout';
     public const STATUS_FINISHED = 'finished';
 
+    /** Attendance's own flag, orthogonal to the shift's own one: the person worked more than one shift that day. */
+    public const FLAG_MULTIPLE = 'multiple';
+
+    /**
+     * The shift's own flags, the Timesheets rule unchanged ({@see TimesheetSerializer::flagOf()}) but only the ones
+     * Attendance surfaces as a row chip: `no_checkout` is dropped (it is already the row's STATUS and the banner) and
+     * null (a clean row, or one on shift now) carries nothing.
+     */
+    private const SHIFT_FLAGS = [
+        TimesheetSerializer::FLAG_OVER_12H,
+        TimesheetSerializer::FLAG_UNDER_1H,
+        TimesheetSerializer::FLAG_WRONG,
+        TimesheetSerializer::FLAG_NO_RATE,
+    ];
+
+    /**
+     * A shift's flags, in display order: its own Timesheets flag first (when it is one Attendance shows), then
+     * `multiple` for every shift of a person who worked two or more that day. Either can be absent; both can be present.
+     *
+     * @return list<string>
+     */
+    public static function flagsOf(Scan $scan, DateTimeInterface $now, int $shiftsForPerson): array
+    {
+        $flags = [];
+        $own = TimesheetSerializer::flagOf($scan, $now);
+        if (in_array($own, self::SHIFT_FLAGS, true)) {
+            $flags[] = $own;
+        }
+        if ($shiftsForPerson >= 2) {
+            $flags[] = self::FLAG_MULTIPLE;
+        }
+
+        return $flags;
+    }
+
     public static function statusOf(Scan $scan, DateTimeInterface $now): string
     {
         if ($scan->getCheckOut() !== null) {
@@ -113,7 +148,7 @@ final class AttendanceSerializer
      *
      * @param Scan[] $scans
      * @return array{
-     *     rows: list<array>, onShiftNow: list<array>, totals: array, summary: array, banner: ?array
+     *     rows: list<array>, onShiftNow: list<array>, totals: array, summary: array, banner: ?array, flaggedCount: int
      * }
      */
     public static function build(array $scans, DateTimeInterface $now): array
@@ -144,6 +179,7 @@ final class AttendanceSerializer
             $role = TimesheetSerializer::roleOf($scan->getUser());
             $name = $scan->getUser()->getFullName();
             $out = $scan->getCheckOut();
+            $flags = self::flagsOf($scan, $now, $perPerson[$id]);
 
             if ($status === self::STATUS_ON_SHIFT) {
                 $open++;
@@ -172,6 +208,7 @@ final class AttendanceSerializer
                     'status' => $status,
                     'shiftIndex' => $nth[spl_object_id($scan)],
                     'shiftsForPerson' => $perPerson[$id],
+                    'flags' => $flags,
                 ],
                 'in' => $scan->getCheckIn()->getTimestamp(),
                 'id' => $scan->getId(),
@@ -197,6 +234,12 @@ final class AttendanceSerializer
 
         $people = count($perPerson);
         $money = HoursSerializer::money($pay);
+        $flaggedCount = 0;
+        foreach ($rows as $row) {
+            if ($row['flags'] !== []) {
+                $flaggedCount++;
+            }
+        }
 
         return [
             'rows' => $rows,
@@ -211,6 +254,7 @@ final class AttendanceSerializer
             ],
             'summary' => ['people' => $people, 'shifts' => count($rows), 'minutes' => $minutes, 'pay' => $money],
             'banner' => $missing === [] ? null : ['missing' => $missing],
+            'flaggedCount' => $flaggedCount,
         ];
     }
 

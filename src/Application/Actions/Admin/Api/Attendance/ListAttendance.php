@@ -54,7 +54,7 @@ final class ListAttendance
      * @param DateTimeInterface|null $now the request's one clock; tests (and callers that hold it) pass it
      * @return array{
      *     day: array, serverNow: string, summary: array, onShiftNow: list<array>, rows: list<array>,
-     *     totals: array, banner: ?array
+     *     totals: array, flaggedCount: int, banner: ?array
      * }
      */
     public function payload(?string $day, ?DateTimeInterface $now = null): array
@@ -82,6 +82,7 @@ final class ListAttendance
             'onShiftNow' => $built['onShiftNow'],
             'rows' => $built['rows'],
             'totals' => $built['totals'],
+            'flaggedCount' => $built['flaggedCount'],
             'banner' => $built['banner'],
         ];
     }

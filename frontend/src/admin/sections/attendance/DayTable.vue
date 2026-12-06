@@ -1,7 +1,18 @@
 <script setup>
-import { BoIcon } from '../../components/index.js'
+import { BoChip, BoIcon } from '../../components/index.js'
 import { t, plural } from '../../lib/i18n.js'
 import { duration, money } from './attendance.js'
+
+// The row's unusual-shift chips. The four shift flags reuse the Timesheets wording (so the two screens read alike);
+// `multiple` is Attendance's own. The copy is the payload's flag string resolved to a label — no threshold is re-decided here.
+const FLAG_COPY = {
+  over12: 'timesheets.flag.over12',
+  under1: 'timesheets.flag.under1',
+  wrong: 'timesheets.flag.wrong',
+  no_rate: 'timesheets.flag.noRate',
+  multiple: 'attendance.flag.multiple',
+}
+const flagText = (flag) => t(FLAG_COPY[flag] || `attendance.flag.${flag}`)
 
 /**
  * The day, one row per shift. Presentational: every figure and every status is the payload's. The rows arrive in the
@@ -62,6 +73,9 @@ function totalNote() {
           <span class="bo-at-pay__rate" data-test="rate">{{ rate(r) }}</span>
         </span>
         <span class="bo-at-cell bo-at-cell--chip bo-at-chipcell">
+          <span v-if="r.flags.length" class="bo-at-flags" data-test="flags">
+            <BoChip v-for="f in r.flags" :key="f" tone="amber" data-test="flag">{{ flagText(f) }}</BoChip>
+          </span>
           <span class="bo-at-chip" :class="statusClass(r)" data-test="chip"><span class="bo-at-chip__dot" />{{ t(`attendance.status.${r.status}`) }}</span>
           <span class="bo-at-actions">
             <button type="button" class="bo-btn bo-btn--outline bo-btn--icon bo-at-action" data-test="edit" :aria-label="t('attendance.table.edit', { name: r.name, time: r.inAt })" :title="t('attendance.table.edit', { name: r.name, time: r.inAt })" @click="emit('edit', r.scanId)"><BoIcon name="pencil" :size="15" /></button>

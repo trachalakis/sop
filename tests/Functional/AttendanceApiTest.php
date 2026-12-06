@@ -358,6 +358,106 @@ final class AttendanceApiTest extends DatabaseTestCase
         $this->assertSame(2, $payload['totals']['shifts']);
     }
 
+    // ---------------------------------------------------------------- unusual-shift flags (spec 2026-12-06)
+
+    public function test_a_shift_over_twelve_hours_is_flagged_over12(): void
+    {
+        $this->anchor();
+        $u = $this->user('Long Day', 10.0);
+        $scan = $this->scan($u, self::YESTERDAY . ' 08:00', self::YESTERDAY . ' 21:00', 10.0);   // 780 min > 720
+
+        $row = $this->rowsById($this->payload(self::YESTERDAY))[$scan->getId()];
+        $this->assertSame(['over12'], $row['flags']);
+    }
+
+    public function test_a_shift_under_one_hour_is_flagged_under1(): void
+    {
+        $this->anchor();
+        $u = $this->user('Quick One', 10.0);
+        $scan = $this->scan($u, self::YESTERDAY . ' 10:00', self::YESTERDAY . ' 10:30', 10.0);   // 30 min < 60
+
+        $row = $this->rowsById($this->payload(self::YESTERDAY))[$scan->getId()];
+        $this->assertSame(['under1'], $row['flags']);
+    }
+
+    public function test_an_inverted_or_future_ending_shift_is_flagged_wrong(): void
+    {
+        $this->anchor();
+        $a = $this->user('Inverted Person', 10.0);
+        $inverted = $this->scan($a, self::TODAY . ' 09:00', self::TODAY . ' 08:00', 10.0);       // ends before it starts
+        $b = $this->user('Future Person', 10.0);
+        $future = $this->scan($b, self::TODAY . ' 11:00', self::TODAY . ' 13:00', 10.0);          // ends after NOW
+
+        $rows = $this->rowsById($this->payload(self::TODAY));
+        $this->assertSame(['wrong'], $rows[$inverted->getId()]['flags']);
+        $this->assertSame(['wrong'], $rows[$future->getId()]['flags']);
+    }
+
+    public function test_a_real_span_with_zero_or_null_rate_is_flagged_no_rate(): void
+    {
+        $this->anchor();
+        $u = $this->user('Zero Rate', 11.0);
+        $zero = $this->scan($u, self::YESTERDAY . ' 10:00', self::YESTERDAY . ' 12:00', 0.0);
+        $v = $this->user('Null Rate', 11.0);
+        $null = $this->scan($v, self::YESTERDAY . ' 10:00', self::YESTERDAY . ' 11:00', 5.0);
+        $this->em->getConnection()->executeStatement('UPDATE scans SET hourly_rate = NULL WHERE id = ?', [$null->getId()]);
+
+        $rows = $this->rowsById($this->payload(self::YESTERDAY));
+        $this->assertSame(['no_rate'], $rows[$zero->getId()]['flags']);
+        $this->assertSame(['no_rate'], $rows[$null->getId()]['flags']);
+    }
+
+    public function test_an_on_shift_now_row_carries_no_flag(): void
+    {
+        $this->anchor();
+        $u = $this->user('Runner', 10.0);
+        $scan = $this->scan($u, self::TODAY . ' 10:00', null, 10.0);
+
+        $row = $this->rowsById($this->payload(self::TODAY))[$scan->getId()];
+        $this->assertSame('on_shift', $row['status']);
+        $this->assertSame([], $row['flags'], 'a shift on now is never flagged');
+    }
+
+    public function test_an_open_past_day_row_is_a_no_checkout_status_with_no_row_flag(): void
+    {
+        $this->anchor();
+        $u = $this->user('Forgot', 10.0);
+        $scan = $this->scan($u, self::YESTERDAY . ' 17:30', null, 10.0);
+
+        $row = $this->rowsById($this->payload(self::YESTERDAY))[$scan->getId()];
+        $this->assertSame('no_checkout', $row['status']);
+        $this->assertSame([], $row['flags'], 'no_checkout is the status and the banner, not a row chip');
+    }
+
+    public function test_every_row_of_a_person_with_two_shifts_carries_multiple_and_stacks_with_a_shift_flag(): void
+    {
+        $this->anchor();
+        $m = $this->user('Maria Split', 10.0);
+        $long = $this->scan($m, self::YESTERDAY . ' 06:00', self::YESTERDAY . ' 19:00', 10.0);    // 780 min -> over12
+        $normal = $this->scan($m, self::YESTERDAY . ' 20:00', self::YESTERDAY . ' 22:00', 10.0);  // 120 min, clean
+
+        $rows = $this->rowsById($this->payload(self::YESTERDAY));
+        $this->assertSame(['over12', 'multiple'], $rows[$long->getId()]['flags'], 'the shift flag first, then multiple');
+        $this->assertSame(['multiple'], $rows[$normal->getId()]['flags']);
+    }
+
+    public function test_the_flagged_count_is_the_number_of_rows_with_a_non_empty_flags_list(): void
+    {
+        $this->anchor();
+        $m = $this->user('Maria Split', 10.0);
+        $this->scan($m, self::YESTERDAY . ' 06:00', self::YESTERDAY . ' 19:00', 10.0);            // over12 + multiple
+        $this->scan($m, self::YESTERDAY . ' 20:00', self::YESTERDAY . ' 22:00', 10.0);            // multiple
+        $clean = $this->user('Clean Solo', 10.0);
+        $this->scan($clean, self::YESTERDAY . ' 10:00', self::YESTERDAY . ' 14:00', 10.0);        // clean
+        $quick = $this->user('Quick Solo', 10.0);
+        $this->scan($quick, self::YESTERDAY . ' 10:00', self::YESTERDAY . ' 10:20', 10.0);        // under1
+
+        $payload = $this->payload(self::YESTERDAY);
+        $flagged = count(array_filter($payload['rows'], static fn(array $r): bool => $r['flags'] !== []));
+        $this->assertSame(3, $flagged, 'two split rows plus the under-an-hour one; the clean solo is not flagged');
+        $this->assertSame($flagged, $payload['flaggedCount']);
+    }
+
     // ---------------------------------------------------------------- people, roles
 
     public function test_the_role_is_the_persons_current_one_and_none_means_no_sub_role(): void
@@ -459,7 +559,7 @@ final class AttendanceApiTest extends DatabaseTestCase
 
         $this->assertSame('2019-03-14T12:00:41+02:00', $athens['serverNow']);
         $this->assertSame($athens, $utc);
-        $this->assertSame(['day', 'serverNow', 'summary', 'onShiftNow', 'rows', 'totals', 'banner'], array_keys($athens));
+        $this->assertSame(['day', 'serverNow', 'summary', 'onShiftNow', 'rows', 'totals', 'flaggedCount', 'banner'], array_keys($athens));
     }
 
     public function test_the_action_answers_json_and_a_bad_day_is_not_a_422(): void
@@ -471,7 +571,7 @@ final class AttendanceApiTest extends DatabaseTestCase
             $this->assertSame(200, $response->getStatusCode(), json_encode($query));
             $body = json_decode((string) $response->getBody(), true);
             $this->assertMatchesRegularExpression('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/', $body['serverNow']);
-            $this->assertSame(['day', 'serverNow', 'summary', 'onShiftNow', 'rows', 'totals', 'banner'], array_keys($body));
+            $this->assertSame(['day', 'serverNow', 'summary', 'onShiftNow', 'rows', 'totals', 'flaggedCount', 'banner'], array_keys($body));
         }
     }
 

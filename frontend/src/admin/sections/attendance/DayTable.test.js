@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import DayTable from './DayTable.vue'
-import { emptyPayload, payload, pastPayload } from './fixtures.js'
+import { emptyPayload, payload, pastPayload, row } from './fixtures.js'
 
 const mountTable = (p = payload()) => mount(DayTable, { props: { rows: p.rows, totals: p.totals } })
 const rows = (w) => w.findAll('[data-test="row"]')
 const cell = (row, name) => row.find(`[data-test="${name}"]`).text()
+const flags = (r) => r.findAll('[data-test="flag"]').map((c) => c.text())
 
 describe('DayTable', () => {
   it('prints one row per shift, in the order the payload gives', () => {
@@ -104,6 +105,34 @@ describe('DayTable', () => {
     const first = rows(w)[0]
     expect(first.find('[data-test="edit"]').attributes('aria-label')).toBe('Επεξεργασία · Ελένη Μαρινάκη 10:02')
     expect(first.find('[data-test="delete"]').attributes('aria-label')).toBe('Διαγραφή · Ελένη Μαρινάκη 10:02')
+  })
+
+  it('renders one amber chip per flag in the row, with the shared Timesheets copy', () => {
+    const p = payload({
+      rows: [
+        row({ scanId: 1, flags: ['over12', 'multiple'] }),
+        row({ scanId: 2, name: 'Clean Person', flags: [] }),
+        row({ scanId: 3, name: 'Low Rate', flags: ['no_rate'] }),
+      ],
+    })
+    const w = mountTable(p)
+    expect(flags(rows(w)[0])).toEqual(['Πάνω από 12ω', 'Πολλαπλές βάρδιες'])
+    expect(rows(w)[0].findAll('[data-test="flag"]')[0].classes()).toContain('bo-chip--amber')
+    expect(flags(rows(w)[2])).toEqual(['Χωρίς ωρομίσθιο'])
+  })
+
+  it('shows no flag chip on a clean row', () => {
+    const w = mountTable()
+    // The live payload's first row (Ελένη, on shift) is clean; the split rows carry «Πολλαπλές βάρδιες».
+    expect(flags(rows(w)[0])).toEqual([])
+    expect(flags(rows(w)[1])).toEqual(['Πολλαπλές βάρδιες'])
+  })
+
+  it('reads each flag label off the payload string: under1 and wrong too', () => {
+    const p = payload({ rows: [row({ scanId: 1, flags: ['under1'] }), row({ scanId: 2, flags: ['wrong'] })] })
+    const w = mountTable(p)
+    expect(flags(rows(w)[0])).toEqual(['Κάτω από 1ω'])
+    expect(flags(rows(w)[1])).toEqual(['Λάθος καταγραφή'])
   })
 
   it('emits the row\'s scan id, and nothing else, when a control is used', async () => {

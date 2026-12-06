@@ -1083,6 +1083,7 @@
 .bo-at-banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: 14px; background: var(--bo-amber-bg); border: 1px solid var(--bo-amber); color: var(--bo-amber-text); }
 .bo-at-banner__text { flex: 1; min-width: 240px; font-size: 14px; font-weight: 500; }
 .bo-at-banner__link { flex: none; font-size: 14px; font-weight: 700; color: var(--bo-amber-text); }
+.bo-at-flagnote { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 700; color: var(--bo-amber-text); }
 
 /* The day: one grid shared by the head, every row and the totals, so the columns line up. */
 .bo-at-table { overflow: hidden; background: var(--bo-surface); border: 1px solid var(--bo-border); border-radius: var(--bo-radius-card); }
@@ -1103,7 +1104,8 @@
 .bo-at-figure.is-none { color: var(--bo-muted); }
 .bo-at-pay { display: flex; flex-direction: column; gap: 1px; }
 .bo-at-pay__rate { font-size: 11px; color: var(--bo-muted); }
-.bo-at-chipcell { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.bo-at-chipcell { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.bo-at-flags { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .bo-at-actions { display: inline-flex; gap: 6px; flex: none; }
 .bo-at-action { width: 32px; height: 32px; }
 .bo-at-chip { height: 26px; padding: 0 10px; border-radius: 13px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--bo-chip); color: var(--bo-ink-3); }

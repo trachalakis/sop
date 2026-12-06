@@ -22,6 +22,7 @@ export const row = (over = {}) => ({
   status: 'on_shift',
   shiftIndex: 1,
   shiftsForPerson: 1,
+  flags: [],
   ...over,
 })
 
@@ -31,12 +32,12 @@ export function payload(over = {}) {
     row({ scanId: 1 }),
     row({
       scanId: 5, name: 'Μαρία Παπαδάκη', initials: 'ΜΠ', role: 'Σερβιτόρος', sub: 'Σερβιτόρος · δεύτερη βάρδια', inAt: '18:40',
-      checkInAt: '2026-11-05T18:40:00', minutes: 180, pay: 19.5, rate: 6.5, dayPay: 50.38, shiftIndex: 2, shiftsForPerson: 2,
+      checkInAt: '2026-11-05T18:40:00', minutes: 180, pay: 19.5, rate: 6.5, dayPay: 50.38, shiftIndex: 2, shiftsForPerson: 2, flags: ['multiple'],
     }),
     row({
       scanId: 4, name: 'Μαρία Παπαδάκη', initials: 'ΜΠ', role: 'Σερβιτόρος', sub: 'Σερβιτόρος · πρώτη βάρδια', inAt: '11:25', outAt: '16:10',
       checkInAt: '2026-11-05T11:25:00', checkOutAt: '2026-11-05T16:10:00',
-      minutes: 285, pay: 30.88, rate: 6.5, dayPay: 50.38, status: 'finished', shiftIndex: 1, shiftsForPerson: 2,
+      minutes: 285, pay: 30.88, rate: 6.5, dayPay: 50.38, status: 'finished', shiftIndex: 1, shiftsForPerson: 2, flags: ['multiple'],
     }),
     row({
       scanId: 2, name: 'Κώστας Αντωνίου', initials: 'ΚΑ', role: 'Σερβιτόρος', sub: 'Σερβιτόρος', inAt: '11:30', outAt: '15:40',
@@ -59,6 +60,7 @@ export function payload(over = {}) {
     ],
     rows,
     totals: { people: 4, shifts: 5, minutes: 1863, pay: 228.84, openCount: 2, missingCount: 0 },
+    flaggedCount: 2,
     banner: null,
     ...over,
   }
@@ -76,6 +78,7 @@ export function pastPayload(over = {}) {
       row({ scanId: 7, name: 'Ελένη Μαρινάκη', inAt: '10:05', outAt: '20:17', checkInAt: '2026-11-04T10:05:00', checkOutAt: '2026-11-04T20:17:00', minutes: 612, pay: 86.7, status: 'finished' }),
     ],
     totals: { people: 2, shifts: 2, minutes: 612, pay: 86.7, openCount: 0, missingCount: 1 },
+    flaggedCount: 0,
     banner: { missing: [{ scanId: 8, name: 'Κώστας Αντωνίου', inAt: '17:02' }] },
     ...over,
   }
@@ -87,6 +90,7 @@ export function emptyPayload(over = {}) {
     onShiftNow: [],
     rows: [],
     totals: { people: 0, shifts: 0, minutes: 0, pay: 0, openCount: 0, missingCount: 0 },
+    flaggedCount: 0,
     banner: null,
     ...over,
   })

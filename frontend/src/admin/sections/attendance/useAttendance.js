@@ -5,7 +5,7 @@ import { useToast } from '../../lib/toast.js'
 import { useUrlState } from '../../lib/urlState.js'
 import { BASE, DAY, POLL_MS } from './attendance.js'
 
-const FIELDS = ['day', 'serverNow', 'summary', 'onShiftNow', 'rows', 'totals', 'banner']
+const FIELDS = ['day', 'serverNow', 'summary', 'onShiftNow', 'rows', 'totals', 'flaggedCount', 'banner']
 // A refusal the edit dialog shows beside what it refused (the overlap, the 16-hour rule): not a toast, which would say it twice.
 const EXPECTED = new Set([409, 422])
 

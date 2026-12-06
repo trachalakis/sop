@@ -28,6 +28,7 @@ const props = defineProps({
   onShiftNow: { type: Array, default: () => [] },
   rows: { type: Array, default: () => [] },
   totals: { type: Object, required: true },
+  flaggedCount: { type: Number, default: 0 },
   banner: { type: Object, default: null },
 })
 
@@ -37,6 +38,8 @@ const day = computed(() => page.value.day)
 const onShift = computed(() => page.value.onShiftNow || [])
 const rows = computed(() => page.value.rows || [])
 const missing = computed(() => (page.value.banner && page.value.banner.missing) || [])
+// How many shift rows carry an unusual-shift flag today (the payload's own count). Mirrors Timesheets' "needs a look".
+const flaggedCount = computed(() => page.value.flaggedCount || 0)
 
 // The row-level delete: a scan id waiting for the confirmation, and whether the delete is in flight.
 const deleting = ref(null)
@@ -89,6 +92,11 @@ const timesheetsHref = computed(() => `/admin/timesheets?month=${day.value.key.s
       </span>
       <a class="bo-at-banner__link" :href="timesheetsHref" data-test="banner-link">{{ t('attendance.banner.link') }}</a>
     </div>
+
+    <p v-if="flaggedCount > 0" class="bo-at-flagnote" role="status" data-test="flag-note">
+      <BoIcon name="info" />
+      <span>{{ plural('attendance.flagged', flaggedCount) }}</span>
+    </p>
 
     <DayTable :rows="rows" :totals="page.totals" @edit="openEdit" @delete="askDelete" />
 

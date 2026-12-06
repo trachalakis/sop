@@ -1171,6 +1171,11 @@ export default {
       delete: 'Διαγραφή · {name} {time}',
     },
     status: { on_shift: 'Στη βάρδια', no_checkout: 'Χωρίς αποχώρηση', finished: 'Ολοκληρώθηκε' },
+    // The row's unusual-shift chips. over12/under1/wrong/noRate reuse the Timesheets wording (`timesheets.flag.*`);
+    // `multiple` is Attendance's own (a person with two or more shifts that day). The count note mirrors Timesheets'
+    // "needs a look" and shows only when something is flagged.
+    flag: { multiple: 'Πολλαπλές βάρδιες' },
+    flagged: { one: '{n} βάρδια θέλει έλεγχο', other: '{n} βάρδιες θέλουν έλεγχο' },
     // The inline edit dialog and the row's delete confirmation. An edit replaces the two times only and is not audited;
     // a delete is permanent. The field, preview and refusal wording is shared with the Timesheets edit dialog
     // (`timesheets.edit.*`); only what differs for a one-day correction lives here.
