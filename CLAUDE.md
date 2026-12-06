@@ -132,7 +132,14 @@ Output goes to `public/assets/admin/dist/` (gitignored). Twig reads the manifest
   `Api\Attendance\ListAttendance::payload(?day, ?now)` — the one builder the page props and every poll answer; a
   bad/future/pre-history `day` opens **today**, never 422. `AttendanceSerializer` owns the row/status/running math
   and reuses the `Scan` **snapshot** pay (`HoursSerializer`), so a shift prices **identically to Timesheets** (a
-  test cross-checks the same scan). Three statuses (reusing `TimesheetSerializer::isOnShift`): closed → `finished`;
+  test cross-checks the same scan). Each row also carries **unusual-shift `flags`** (2026-12-06, spec
+  `2026-12-06-attendance-unusual-flags-design`): `AttendanceSerializer::flagsOf()` reuses
+  `TimesheetSerializer::flagOf` for the per-shift cases (`over12`/`under1`/`wrong`/`no_rate`; `no_checkout`/null
+  dropped — `no_checkout` is the status/banner) and adds **`multiple`** for every row of a person with ≥2 shifts
+  that day (a row can carry both, e.g. `['over12','multiple']`); the payload's top-level `flaggedCount` counts the
+  non-empty-`flags` rows, and `DayTable` shows an amber chip per flag (reusing the `timesheets.flag.*` copy +
+  `attendance.flag.multiple`) with a "needs a look" note when `>0`. Three statuses (reusing
+  `TimesheetSerializer::isOnShift`): closed → `finished`;
   open & today → `on_shift` (minutes accrue to `serverNow`); open & a **past** day → `no_checkout` (€0, excluded
   from the totals and `dayPay`, named in the banner). A shift's **day is its check-in** Athens day
   (`ScansRepository::scansCheckedInOnDay`, `[midnight,+1d)` `DATETIMETZ` binds; a past-midnight checkout shows "+1"
