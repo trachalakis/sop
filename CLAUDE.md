@@ -115,8 +115,20 @@ Output goes to `public/assets/admin/dist/` (gitignored). Twig reads the manifest
   roleless on this install, so the page is **webmaster-only until the Staff matrix grants both**.
 - Who's working (Attendance) page: `/admin/attendance?day=YYYY-MM-DD` is the Vue section
   `frontend/src/admin/sections/attendance/` (action `Admin\Attendance`, props = the read payload) — the
-  **read-only** inverse of Timesheets: **one day × everyone** over `scans`, **no writes** (corrections are made on
-  Timesheets, which it links to). **Read** `GET /admin/api/attendance?day=` is built by
+  inverse of Timesheets: **one day × everyone** over `scans`. It is mostly read, but a shift can be **edited or
+  deleted inline** (2026-12-05, spec `2026-12-05-attendance-edit-delete-design`): `PUT`/`DELETE
+  /admin/api/attendance/entries/{scanId}` (`Api\Attendance\EditEntry`/`DeleteEntry`) reuse the Timesheets write
+  core — the same `HoursSupport::write` advisory lock (keyed on the shift's **person**, so a manager's edit and
+  the employee's live clock serialise) and `TimesheetWriter` rules (>16h → 422, overlap → 409, roll-forward),
+  **hard delete, not audited** — but answer `ListAttendance::payload($viewedDay)` for the day on screen; the
+  generic lock/plumbing is the shared `Api\Shared\EntryWriteHelpers` trait (Timesheets behaviour unchanged).
+  There is **no add** here (adding stays on Timesheets, which it still links to) and **no migration / permission
+  row** (the unanchored `admin/api/attendance` grant covers `/entries/{id}`; a write now needs
+  `X-Requested-With`, which the admin `api` lib sends — so the old "read only, no X-Requested-With" no longer
+  holds). The front end gains row-level edit/delete (`DayTable` emits to `AttendanceApp`), an `EditDialog.vue`
+  modelled on the Timesheets one (Athens wall time, **no client clock**, >16h disables Save, 409/422 inline; rows
+  carry `checkInAt`/`checkOutAt` for prefill), and `useAttendance` writes that carry the viewed day, apply the
+  refreshed payload, bump the poll `seq`, and re-read on a 404. **Read** `GET /admin/api/attendance?day=` is built by
   `Api\Attendance\ListAttendance::payload(?day, ?now)` — the one builder the page props and every poll answer; a
   bad/future/pre-history `day` opens **today**, never 422. `AttendanceSerializer` owns the row/status/running math
   and reuses the `Scan` **snapshot** pay (`HoursSerializer`), so a shift prices **identically to Timesheets** (a
