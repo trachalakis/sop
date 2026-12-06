@@ -1,11 +1,13 @@
 <script setup>
+import { BoIcon } from '../../components/index.js'
 import { t, plural } from '../../lib/i18n.js'
 import { duration, money } from './attendance.js'
 
 /**
- * The day, one row per shift. Presentational and read-only: every figure and every status is the payload's. The rows
- * arrive in the server's order (on shift, then forgotten, then finished, each by check-in); nothing here sorts,
- * sums, or decides a status. A forgotten shift (`no_checkout`) has no hours and no pay, and shows a dash for both.
+ * The day, one row per shift. Presentational: every figure and every status is the payload's. The rows arrive in the
+ * server's order (on shift, then forgotten, then finished, each by check-in); nothing here sorts, sums, or decides a
+ * status. A forgotten shift (`no_checkout`) has no hours and no pay, and shows a dash for both. Each row offers two
+ * controls — Edit and Delete — which only EMIT the row's `scanId` up; the page opens the dialog and runs the write.
  * Under the phone breakpoint each row is a card (the CSS does it; the cells carry `data-label`).
  */
 const props = defineProps({
@@ -14,6 +16,7 @@ const props = defineProps({
   /** `totals` of the payload: `{people, shifts, minutes, pay, openCount, missingCount}`. */
   totals: { type: Object, required: true },
 })
+const emit = defineEmits(['edit', 'delete'])
 
 const STATUS_CLASS = { on_shift: 'is-running', no_checkout: 'is-missing', finished: 'is-finished' }
 const statusClass = (r) => STATUS_CLASS[r.status] || 'is-finished'
@@ -60,6 +63,10 @@ function totalNote() {
         </span>
         <span class="bo-at-cell bo-at-cell--chip bo-at-chipcell">
           <span class="bo-at-chip" :class="statusClass(r)" data-test="chip"><span class="bo-at-chip__dot" />{{ t(`attendance.status.${r.status}`) }}</span>
+          <span class="bo-at-actions">
+            <button type="button" class="bo-btn bo-btn--outline bo-btn--icon bo-at-action" data-test="edit" :aria-label="t('attendance.table.edit', { name: r.name, time: r.inAt })" :title="t('attendance.table.edit', { name: r.name, time: r.inAt })" @click="emit('edit', r.scanId)"><BoIcon name="pencil" :size="15" /></button>
+            <button type="button" class="bo-btn bo-btn--outline bo-btn--icon bo-at-action" data-test="delete" :aria-label="t('attendance.table.delete', { name: r.name, time: r.inAt })" :title="t('attendance.table.delete', { name: r.name, time: r.inAt })" @click="emit('delete', r.scanId)"><BoIcon name="trash" :size="15" /></button>
+          </span>
         </span>
       </div>
 

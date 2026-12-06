@@ -1,11 +1,13 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { api } from '../../lib/api.js'
-import { errorMessage } from '../../lib/errors.js'
+import { errorMessage, refusalMessage } from '../../lib/errors.js'
 import { useToast } from '../../lib/toast.js'
 import { useUrlState } from '../../lib/urlState.js'
 import { BASE, DAY, POLL_MS } from './attendance.js'
 
 const FIELDS = ['day', 'serverNow', 'summary', 'onShiftNow', 'rows', 'totals', 'banner']
+// A refusal the edit dialog shows beside what it refused (the overlap, the 16-hour rule): not a toast, which would say it twice.
+const EXPECTED = new Set([409, 422])
 
 /** What the page holds of an answer: the payload and nothing else. */
 function payloadOf(source) {
@@ -42,6 +44,8 @@ export function useAttendance(props) {
   const loading = ref(false)
   const failed = ref(false)
   const stale = ref(false)
+  // The scan id of the row whose edit dialog is open, or null. A row-level delete keeps its own confirm state in the page.
+  const editing = ref(null)
 
   const dayKey = computed({
     get: () => (DAY.test(url.day.value || '') ? url.day.value : null),
@@ -120,6 +124,44 @@ export function useAttendance(props) {
     load()
   }
 
+  // ---- edits ----
+  //
+  // Correcting a shift from this page writes with the Timesheets core (the same person lock, the same validation), but
+  // the answer is the ATTENDANCE day the page is viewing, not a month, so it is applied just like a poll's: the whole
+  // payload wholesale, `seq` bumped so a slow poll already out can not put the pre-write figures back.
+
+  const openEdit = (scanId) => { editing.value = scanId }
+  const closeDialog = () => { editing.value = null }
+
+  /** The day on screen (what the figures are for), sent with every write so the server answers the same day. */
+  const viewedDay = () => (data.value.day && data.value.day.key) || null
+
+  function refusal(e) {
+    const status = e && e.status
+    if (!EXPECTED.has(status)) show(errorMessage(e))
+    // The row is gone (a race with the employee's own clock): close the dialog and read the day again.
+    if (status === 404) { editing.value = null; load() }
+    return { ok: false, status: status || 0, fields: e && e.fields && typeof e.fields === 'object' ? e.fields : {}, message: refusalMessage(e) }
+  }
+
+  /** One door for both writes: the answer is the refreshed day, applied wholesale, and it wins any poll in flight. */
+  async function write(call) {
+    let answer
+    try {
+      answer = await call()
+    } catch (e) {
+      return refusal(e)
+    }
+    if (!answer || !answer.day || !Array.isArray(answer.rows)) return refusal(null) // a 2xx we cannot read
+    seq++
+    loading.value = false
+    apply(answer)
+    return { ok: true }
+  }
+
+  const editEntry = (scanId, body) => write(() => api.put(`${BASE}/entries/${scanId}`, { ...body, day: viewedDay() }))
+  const deleteEntry = (scanId) => write(() => api.delete(`${BASE}/entries/${scanId}?day=${viewedDay()}`))
+
   function start() {
     stop()
     timer = setInterval(poll, POLL_MS)
@@ -133,5 +175,5 @@ export function useAttendance(props) {
   onMounted(() => watch(isToday, (today) => (today ? start() : stop()), { immediate: true }))
   onBeforeUnmount(stop)
 
-  return { data, loading, failed, stale, goTo, reload, poll }
+  return { data, loading, failed, stale, editing, goTo, reload, poll, openEdit, closeDialog, editEntry, deleteEntry }
 }

@@ -28,6 +28,8 @@ describe('AttendanceApp', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     api.get.mockReset()
+    api.put.mockReset()
+    api.delete.mockReset()
     window.history.replaceState(null, '', '/admin/attendance')
     useToast().message.value = ''
   })
@@ -74,12 +76,71 @@ describe('AttendanceApp', () => {
       expect(mountApp(pastPayload()).text()).not.toMatch(/payslip/i)
     })
 
-    it('offers no way to change a shift: no edit, add or delete control anywhere', () => {
+    it('offers an edit and a delete control per row, and no add control', () => {
       const w = mountApp(pastPayload())
-      const labels = w.findAll('button').map((b) => b.attributes('data-test'))
-      expect(labels.every((l) => ['prev', 'next', 'to-today'].includes(l))).toBe(true)
-      expect(api.post).not.toHaveBeenCalled()
+      expect(w.findAll('[data-test="row"] [data-test="edit"]')).toHaveLength(2)
+      expect(w.findAll('[data-test="row"] [data-test="delete"]')).toHaveLength(2)
+      expect(w.find('[data-test="add"]').exists()).toBe(false)
+    })
+
+    it('writes nothing until a control is used, not on first paint nor on a poll', async () => {
+      mountApp()
+      api.get.mockResolvedValue(payload())
+      await advance(15_000)
       expect(api.put).not.toHaveBeenCalled()
+      expect(api.delete).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('editing a shift', () => {
+    const rowEl = (w, i) => w.findAll('[data-test="row"]')[i]
+
+    // The dialog's fields share data-test names (`in`/`out`) with the table cells, so read them inside the drawer.
+    const dlg = (w, k) => w.find(`.bo-drawer [data-test="${k}"]`)
+
+    it('opens the edit dialog on a row\'s pencil, prefilled from the row\'s raw check-in/out', async () => {
+      const w = mountApp()
+      await rowEl(w, 3).find('[data-test="edit"]').trigger('click') // scanId 2, 11:30 → 15:40
+      expect(dlg(w, 'date').element.value).toBe('2026-11-05')
+      expect(dlg(w, 'in').element.value).toBe('11:30')
+      expect(dlg(w, 'out').element.value).toBe('15:40')
+    })
+
+    it('saves an edit carrying the viewed day, applies the refreshed answer, and closes', async () => {
+      const w = mountApp()
+      const fresh = payload()
+      fresh.rows = [fresh.rows[0]]
+      api.put.mockResolvedValue({ ...fresh, result: 'edited' })
+      await rowEl(w, 3).find('[data-test="edit"]').trigger('click')
+      await dlg(w, 'out').setValue('16:00')
+      await dlg(w, 'out').trigger('change')
+      await dlg(w, 'save').trigger('click')
+      await flushPromises()
+      expect(api.put).toHaveBeenCalledWith('/admin/api/attendance/entries/2', { checkIn: '2026-11-05T11:30:00', checkOut: '2026-11-05T16:00:00', day: '2026-11-05' })
+      expect(w.find('.bo-drawer').exists()).toBe(false) // the dialog closed
+      expect(names(w)).toEqual(['Ελένη Μαρινάκη'])
+    })
+
+    it('asks before deleting, then hard-deletes carrying the viewed day', async () => {
+      const w = mountApp(pastPayload())
+      const fresh = pastPayload()
+      fresh.rows = [fresh.rows[1]]
+      api.delete.mockResolvedValue({ ...fresh, result: 'deleted' })
+      await rowEl(w, 0).find('[data-test="delete"]').trigger('click') // scanId 8 on 2026-11-04
+      expect(api.delete).not.toHaveBeenCalled()
+      expect(w.find('[data-test="delete-confirm"]').exists()).toBe(true)
+      await w.find('[data-test="confirm-delete"]').trigger('click')
+      await flushPromises()
+      expect(api.delete).toHaveBeenCalledWith('/admin/api/attendance/entries/8?day=2026-11-04')
+      expect(w.find('[data-test="delete-confirm"]').exists()).toBe(false)
+      expect(names(w)).toEqual(['Ελένη Μαρινάκη'])
+    })
+
+    it('a confirm that is kept writes nothing', async () => {
+      const w = mountApp(pastPayload())
+      await rowEl(w, 0).find('[data-test="delete"]').trigger('click')
+      await w.find('[data-test="confirm-keep"]').trigger('click')
+      expect(w.find('[data-test="delete-confirm"]').exists()).toBe(false)
       expect(api.delete).not.toHaveBeenCalled()
     })
   })

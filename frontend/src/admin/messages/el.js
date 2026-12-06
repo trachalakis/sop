@@ -1167,8 +1167,23 @@ export default {
       rateDay: '{rate}/ώρα · {total} σήμερα',
       emptyTitle: 'Κανείς δεν έκανε προσέλευση',
       emptyBody: 'Δεν καταγράφηκε καμία βάρδια αυτή την ημέρα.',
+      edit: 'Επεξεργασία · {name} {time}',
+      delete: 'Διαγραφή · {name} {time}',
     },
     status: { on_shift: 'Στη βάρδια', no_checkout: 'Χωρίς αποχώρηση', finished: 'Ολοκληρώθηκε' },
+    // The inline edit dialog and the row's delete confirmation. An edit replaces the two times only and is not audited;
+    // a delete is permanent. The field, preview and refusal wording is shared with the Timesheets edit dialog
+    // (`timesheets.edit.*`); only what differs for a one-day correction lives here.
+    edit: {
+      titleNoDate: 'Εγγραφή βάρδιας',
+      saveEdit: 'Αποθήκευση αλλαγών',
+      hint: 'Οι παλιές ώρες αντικαθίστανται.',
+      delete: 'Διαγραφή βάρδιας',
+      confirmTitle: 'Διαγραφή αυτής της βάρδιας;',
+      confirmHint: 'Οι ώρες και η αμοιβή της αφαιρούνται και η διαγραφή δεν αναιρείται. Οι άλλες βάρδιες της ημέρας μένουν.',
+      confirm: 'Ναι, διαγραφή',
+      keep: 'Να μείνει',
+    },
     total: {
       open: { one: 'περιλαμβάνει {n} ανοιχτή βάρδια', other: 'περιλαμβάνει {n} ανοιχτές βάρδιες' },
       missing: { one: '{n} βάρδια χωρίς αποχώρηση δεν μετράει', other: '{n} βάρδιες χωρίς αποχώρηση δεν μετράνε' },

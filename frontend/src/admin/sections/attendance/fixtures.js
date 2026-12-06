@@ -11,6 +11,9 @@ export const row = (over = {}) => ({
   sub: 'Κουζίνα',
   inAt: '10:02',
   outAt: null,
+  // The raw Athens wall time the edit dialog prefills from ('YYYY-MM-DDTHH:MM:SS', no offset); `checkOutAt` null when open.
+  checkInAt: '2026-11-05T10:02:00',
+  checkOutAt: null,
   pastMidnight: false,
   minutes: 698,
   pay: 98.88,
@@ -28,18 +31,21 @@ export function payload(over = {}) {
     row({ scanId: 1 }),
     row({
       scanId: 5, name: 'Μαρία Παπαδάκη', initials: 'ΜΠ', role: 'Σερβιτόρος', sub: 'Σερβιτόρος · δεύτερη βάρδια', inAt: '18:40',
-      minutes: 180, pay: 19.5, rate: 6.5, dayPay: 50.38, shiftIndex: 2, shiftsForPerson: 2,
+      checkInAt: '2026-11-05T18:40:00', minutes: 180, pay: 19.5, rate: 6.5, dayPay: 50.38, shiftIndex: 2, shiftsForPerson: 2,
     }),
     row({
       scanId: 4, name: 'Μαρία Παπαδάκη', initials: 'ΜΠ', role: 'Σερβιτόρος', sub: 'Σερβιτόρος · πρώτη βάρδια', inAt: '11:25', outAt: '16:10',
+      checkInAt: '2026-11-05T11:25:00', checkOutAt: '2026-11-05T16:10:00',
       minutes: 285, pay: 30.88, rate: 6.5, dayPay: 50.38, status: 'finished', shiftIndex: 1, shiftsForPerson: 2,
     }),
     row({
       scanId: 2, name: 'Κώστας Αντωνίου', initials: 'ΚΑ', role: 'Σερβιτόρος', sub: 'Σερβιτόρος', inAt: '11:30', outAt: '15:40',
+      checkInAt: '2026-11-05T11:30:00', checkOutAt: '2026-11-05T15:40:00',
       minutes: 250, pay: 27.08, rate: 6.5, status: 'finished',
     }),
     row({
       scanId: 3, name: 'Νίκος Τζανάκης', initials: 'ΝΤ', role: 'Μπαρ', sub: 'Μπαρ', inAt: '17:05', outAt: '00:35', pastMidnight: true,
+      checkInAt: '2026-11-05T17:05:00', checkOutAt: '2026-11-06T00:35:00',
       minutes: 450, pay: 52.5, rate: 7, status: 'finished',
     }),
   ]
@@ -66,8 +72,8 @@ export function pastPayload(over = {}) {
     summary: { people: 2, shifts: 2, minutes: 612, pay: 86.7 },
     onShiftNow: [],
     rows: [
-      row({ scanId: 8, name: 'Κώστας Αντωνίου', initials: 'ΚΑ', role: 'Σερβιτόρος', sub: 'Σερβιτόρος', inAt: '17:02', outAt: null, minutes: null, pay: null, rate: 6.5, status: 'no_checkout' }),
-      row({ scanId: 7, name: 'Ελένη Μαρινάκη', inAt: '10:05', outAt: '20:17', minutes: 612, pay: 86.7, status: 'finished' }),
+      row({ scanId: 8, name: 'Κώστας Αντωνίου', initials: 'ΚΑ', role: 'Σερβιτόρος', sub: 'Σερβιτόρος', inAt: '17:02', outAt: null, checkInAt: '2026-11-04T17:02:00', checkOutAt: null, minutes: null, pay: null, rate: 6.5, status: 'no_checkout' }),
+      row({ scanId: 7, name: 'Ελένη Μαρινάκη', inAt: '10:05', outAt: '20:17', checkInAt: '2026-11-04T10:05:00', checkOutAt: '2026-11-04T20:17:00', minutes: 612, pay: 86.7, status: 'finished' }),
     ],
     totals: { people: 2, shifts: 2, minutes: 612, pay: 86.7, openCount: 0, missingCount: 1 },
     banner: { missing: [{ scanId: 8, name: 'Κώστας Αντωνίου', inAt: '17:02' }] },

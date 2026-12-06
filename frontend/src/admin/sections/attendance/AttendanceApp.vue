@@ -1,10 +1,11 @@
 <script setup>
-import { computed } from 'vue'
-import { BoHeader, BoIcon, BoToast } from '../../components/index.js'
+import { computed, ref } from 'vue'
+import { BoHeader, BoIcon, BoModal, BoToast } from '../../components/index.js'
 import { plural, t } from '../../lib/i18n.js'
 import { duration, money } from './attendance.js'
 import DayBar from './DayBar.vue'
 import DayTable from './DayTable.vue'
+import EditDialog from './EditDialog.vue'
 import OnShiftStrip from './OnShiftStrip.vue'
 import { useAttendance } from './useAttendance.js'
 
@@ -17,6 +18,8 @@ import { useAttendance } from './useAttendance.js'
  *    Timesheets (the correction of a forgotten check-out). Nothing on this page writes.
  *  - TIME is the payload's: hours are the server's `minutes`, the clock note is `serverNow`, and "today" is
  *    `day.today`. A manager's phone in another timezone, or with a wrong clock, shows the same figures.
+ *  - A shift can be CORRECTED in place: a row's pencil opens `EditDialog`, its bin asks a confirmation and deletes.
+ *    Both only carry the row's `scanId`; `useAttendance` owns the writes (which refresh the day and outrun any poll).
  */
 const props = defineProps({
   day: { type: Object, required: true },
@@ -28,12 +31,27 @@ const props = defineProps({
   banner: { type: Object, default: null },
 })
 
-const { data: page, failed, stale, goTo, reload } = useAttendance(props)
+const { data: page, failed, stale, editing, goTo, reload, openEdit, closeDialog, editEntry, deleteEntry } = useAttendance(props)
 
 const day = computed(() => page.value.day)
 const onShift = computed(() => page.value.onShiftNow || [])
 const rows = computed(() => page.value.rows || [])
 const missing = computed(() => (page.value.banner && page.value.banner.missing) || [])
+
+// The row-level delete: a scan id waiting for the confirmation, and whether the delete is in flight.
+const deleting = ref(null)
+const deleteBusy = ref(false)
+const askDelete = (scanId) => { deleting.value = scanId }
+async function confirmDelete() {
+  if (deleteBusy.value) return
+  deleteBusy.value = true
+  try {
+    await deleteEntry(deleting.value)
+  } finally {
+    deleteBusy.value = false
+    deleting.value = null
+  }
+}
 
 const summary = computed(() => {
   const s = page.value.summary
@@ -72,13 +90,31 @@ const timesheetsHref = computed(() => `/admin/timesheets?month=${day.value.key.s
       <a class="bo-at-banner__link" :href="timesheetsHref" data-test="banner-link">{{ t('attendance.banner.link') }}</a>
     </div>
 
-    <DayTable :rows="rows" :totals="page.totals" />
+    <DayTable :rows="rows" :totals="page.totals" @edit="openEdit" @delete="askDelete" />
 
     <p class="bo-at-foot">
       <span>{{ t('attendance.foot') }}</span>
       <a class="bo-at-foot__link" href="/admin/staff" data-test="staff-link">{{ t('attendance.staff') }}</a>
     </p>
   </div>
+
+  <EditDialog
+    v-if="editing !== null"
+    :key="editing"
+    :rows="rows"
+    :scan-id="editing"
+    :server-now="page.serverNow"
+    :submit="(body) => editEntry(editing, body)"
+    @close="closeDialog"
+  />
+
+  <BoModal v-if="deleting !== null" open :title="t('attendance.edit.confirmTitle')" data-test="delete-confirm" @close="deleting = null">
+    <p class="bo-at-confirm__hint">{{ t('attendance.edit.confirmHint') }}</p>
+    <template #actions>
+      <button type="button" class="bo-btn bo-btn--outline" :disabled="deleteBusy" data-test="confirm-keep" @click="deleting = null">{{ t('attendance.edit.keep') }}</button>
+      <button type="button" class="bo-btn bo-btn--danger" :disabled="deleteBusy" data-test="confirm-delete" @click="confirmDelete">{{ t('attendance.edit.confirm') }}</button>
+    </template>
+  </BoModal>
 
   <BoToast />
 </template>

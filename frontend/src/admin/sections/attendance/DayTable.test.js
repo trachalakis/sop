@@ -97,9 +97,20 @@ describe('DayTable', () => {
     expect(w.find('[data-test="total-label"]').exists()).toBe(false)
   })
 
-  it('has no control that edits a row', () => {
+  it('gives every shift row an edit and a delete control, labelled with the person and time', () => {
     const w = mountTable()
-    expect(w.findAll('button')).toHaveLength(0)
-    expect(w.findAll('input')).toHaveLength(0)
+    expect(w.findAll('[data-test="edit"]')).toHaveLength(5)
+    expect(w.findAll('[data-test="delete"]')).toHaveLength(5)
+    const first = rows(w)[0]
+    expect(first.find('[data-test="edit"]').attributes('aria-label')).toBe('Επεξεργασία · Ελένη Μαρινάκη 10:02')
+    expect(first.find('[data-test="delete"]').attributes('aria-label')).toBe('Διαγραφή · Ελένη Μαρινάκη 10:02')
+  })
+
+  it('emits the row\'s scan id, and nothing else, when a control is used', async () => {
+    const w = mountTable()
+    await rows(w)[3].find('[data-test="edit"]').trigger('click')
+    await rows(w)[4].find('[data-test="delete"]').trigger('click')
+    expect(w.emitted('edit')).toEqual([[2]])
+    expect(w.emitted('delete')).toEqual([[3]])
   })
 })

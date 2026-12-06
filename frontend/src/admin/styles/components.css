@@ -1087,7 +1087,7 @@
 /* The day: one grid shared by the head, every row and the totals, so the columns line up. */
 .bo-at-table { overflow: hidden; background: var(--bo-surface); border: 1px solid var(--bo-border); border-radius: var(--bo-radius-card); }
 .bo-at-scroll { overflow-x: auto; }
-.bo-at-grid { min-width: 780px; display: grid; grid-template-columns: minmax(185px, 1.4fr) 105px 105px 95px 125px minmax(135px, 0.8fr); gap: 10px; align-items: center; padding: 9px 18px; }
+.bo-at-grid { min-width: 860px; display: grid; grid-template-columns: minmax(185px, 1.4fr) 105px 105px 95px 125px minmax(205px, 0.9fr); gap: 10px; align-items: center; padding: 9px 18px; }
 .bo-at-grid--head { padding: 11px 18px; background: var(--bo-bg); font-size: 12px; font-weight: 700; color: var(--bo-ink-3); text-transform: uppercase; letter-spacing: 0.4px; }
 .bo-at-grid__note { text-align: right; }
 .bo-at-row { min-height: 56px; border-top: 1px solid var(--bo-divider); background: var(--bo-surface); }
@@ -1103,7 +1103,9 @@
 .bo-at-figure.is-none { color: var(--bo-muted); }
 .bo-at-pay { display: flex; flex-direction: column; gap: 1px; }
 .bo-at-pay__rate { font-size: 11px; color: var(--bo-muted); }
-.bo-at-chipcell { display: flex; justify-content: flex-end; }
+.bo-at-chipcell { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.bo-at-actions { display: inline-flex; gap: 6px; flex: none; }
+.bo-at-action { width: 32px; height: 32px; }
 .bo-at-chip { height: 26px; padding: 0 10px; border-radius: 13px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--bo-chip); color: var(--bo-ink-3); }
 .bo-at-chip__dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .bo-at-chip.is-running { background: var(--bo-accent-bg); color: var(--bo-accent-dark); }
@@ -1116,6 +1118,7 @@
 .bo-at-total__hours { font-size: 15px; font-weight: 700; }
 .bo-at-total__pay { font-family: var(--bo-font-title); font-size: 19px; font-weight: 700; }
 .bo-at-total__note { font-size: 13px; color: var(--bo-ink-3); }
+.bo-at-confirm__hint { margin: 0; font-size: 14px; line-height: 1.5; color: var(--bo-ink-3); }
 .bo-at-foot { margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; line-height: 1.4; color: var(--bo-ink-3); }
 .bo-at-foot__link { font-weight: 700; }
 
