@@ -48,7 +48,7 @@ const orderQuery = (id) => `{
   }
 }`
 const LANGUAGES_QUERY = '{ languages { id, name, isoCode, isDefault } }'
-export const PRINTERS_QUERY = '{ printers { id, name, printerAddress, isReceiptPrinter, isActive } }'
+export const PRINTERS_QUERY = '{ printers { id, name, printerAddress, isReceiptPrinter, isUtilityPrinter, isActive } }'
 
 /** Drop lines with quantity 0 (fully cancelled) so they never reach the composer. */
 export function withoutZeroLines(order) {

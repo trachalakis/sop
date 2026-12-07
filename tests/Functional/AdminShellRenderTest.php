@@ -39,7 +39,7 @@ final class AdminShellRenderTest extends TestCase
     }
 
     /**
-     * The specimen is `skeleton.twig` itself, the base every remaining legacy page extends (`predict.twig`, `scans.twig`,
+     * The specimen is `skeleton.twig` itself, the base every remaining legacy page extends (`scans.twig`,
      * `invoices.twig` and the rest), rendered bare. It used to be `print_jobs.twig`, and before that `printers.twig`; each
      * was replaced in place by a Vue page and deleted, and a test is the wrong reason to keep a dead file alive. The base
      * outlives any one page, so this should not have to move again until the last legacy page does.

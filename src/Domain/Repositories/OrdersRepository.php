@@ -12,27 +12,6 @@ use Doctrine\DBAL\ParameterType;
 
 class OrdersRepository extends EntityRepository
 {
-	public function findByDate(\Datetime $date)
-	{
-		$start = new \Datetime($date->format('Y-m-d') . ' 5:00:00 AM');
-		$end = (clone $start)->add(new \DateInterval('PT23H'));
-
-		$qb = $this->getEntityManager()->createQueryBuilder();
-        $qb->select('o')
-            ->from('Domain\Entities\Order', 'o')
-            ->andWhere('o.cancelledAt IS NULL')
-            ->andWhere(
-                $qb->expr()->andX(
-                    $qb->expr()->gte('o.createdAt', ':start'),
-                    $qb->expr()->lt('o.createdAt', ':end')
-                )
-            )
-            ->setParameter(':start', $start, Types::DATE_MUTABLE)
-            ->setParameter(':end', $end, Types::DATE_MUTABLE);
-
-        return $qb->getQuery()->getResult();
-	}
-
 	public function getNextTicketNumber(\DateTimeImmutable $now): int
 	{
 		// Day runs from 05:00 to 04:59 next day — same boundary used elsewhere

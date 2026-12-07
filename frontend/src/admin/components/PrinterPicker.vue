@@ -1,16 +1,18 @@
 <script setup>
 import { ref, watch } from 'vue'
-import { BoModal } from '../../components/index.js'
-import { t } from '../../lib/i18n.js'
+import BoModal from './BoModal.vue'
+import { t } from '../lib/i18n.js'
 
 /**
- * Which printer prints the report. Presentational: the page fetches the active printers and decides what happens on
- * `choose`. `loading`/`error` are the page's states of that fetch.
+ * Which printer prints a thermal document (Reports, Forecast). Presentational: the page fetches the printers it offers
+ * and decides what happens on `choose`. `loading`/`error` are the page's states of that fetch; `hint` says what will be
+ * printed (Reports' sentence when omitted).
  */
 const props = defineProps({
   printers: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
   error: { type: Boolean, default: false },
+  hint: { type: String, default: '' },
 })
 const emit = defineEmits(['choose', 'close'])
 
@@ -32,10 +34,10 @@ function submit() {
     <p v-else-if="error" role="alert" data-test="error">{{ t('reports.printer.loadFailed') }}</p>
     <p v-else-if="!printers.length" data-test="empty">{{ t('reports.printer.none') }}</p>
     <template v-else>
-      <p>{{ t('reports.printer.hint') }}</p>
+      <p data-test="hint">{{ hint || t('reports.printer.hint') }}</p>
       <div role="radiogroup" :aria-label="t('reports.printer.aria')">
         <label v-for="p in printers" :key="p.id" class="bo-rep-printer" data-test="printer">
-          <input v-model="selected" type="radio" name="report-printer" :value="p.id" />
+          <input v-model="selected" type="radio" name="thermal-printer" :value="p.id" />
           <span>{{ p.name }}</span>
         </label>
       </div>

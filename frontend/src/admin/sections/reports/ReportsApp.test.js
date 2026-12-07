@@ -20,7 +20,7 @@ import WaiterTable from './WaiterTable.vue'
 import CancellationList from './CancellationList.vue'
 import OpenTables from './OpenTables.vue'
 import WaiterDetail from './WaiterDetail.vue'
-import PrinterPicker from './PrinterPicker.vue'
+import PrinterPicker from '../../components/PrinterPicker.vue'
 import { printReport } from './reportTicket.js'
 
 // ---- fixtures -------------------------------------------------------------------------------------------------------

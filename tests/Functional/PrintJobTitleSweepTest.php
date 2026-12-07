@@ -29,7 +29,6 @@ final class PrintJobTitleSweepTest extends TestCase
 
     /** file (under src/templates) => how many `print-jobs/create` POSTs it makes. */
     private const CALLERS = [
-        'admin/predict.twig' => 1,
         'admin/print_recipe.twig' => 1,
         'admin/view_order.twig' => 1,
         'orders_app/create_order.twig' => 1,

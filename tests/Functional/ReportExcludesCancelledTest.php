@@ -11,12 +11,12 @@ use Application\Services\TakeOutOrderFactory;
 use DateTimeImmutable;
 use DateTimeZone;
 use Domain\Entities\Order;
-use Domain\Repositories\OrdersRepository;
 use Tests\Support\DatabaseTestCase;
 
 /**
  * Task 2 of the Take-away redesign: a cancelled order (`cancelled_at` set) is not a sale, in the new report
- * service (every query that selects orders) and in the legacy one the `/admin/report` page and Predict still use.
+ * service (every query that selects orders) and in the legacy one the Dashboard still uses (the
+ * forecast's own reads are covered by `ForecastReadsTest`).
  *
  * Seeded in 2037 (an empty window on this install) through the real take-out factory and then dated by hand, so the
  * assertions are literals: sibling 1 x 6.5, cancelled 4 x 6.5 = 26.
@@ -103,19 +103,5 @@ final class ReportExcludesCancelledTest extends DatabaseTestCase
 
         $this->assertEqualsWithDelta($sibling->getPrice(), $report['sales'], self::EPSILON);
         $this->assertEqualsWithDelta($sibling->getPrice(), $report['salesTakeAway'], self::EPSILON);
-    }
-
-    public function test_the_repository_that_feeds_predict_does_not_return_it(): void
-    {
-        [$sibling, $cancelled] = $this->seedPair();
-        $this->em->clear();
-
-        $ids = array_map(
-            fn (Order $o) => $o->getId(),
-            $this->container->get(OrdersRepository::class)->findByDate(new \DateTime('2037-05-05'))
-        );
-
-        $this->assertContains($sibling->getId(), $ids);
-        $this->assertNotContains($cancelled->getId(), $ids);
     }
 }

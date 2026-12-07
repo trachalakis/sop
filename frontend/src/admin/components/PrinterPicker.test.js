@@ -32,6 +32,14 @@ describe('PrinterPicker', () => {
     expect(w.emitted('choose')[0][0]).toEqual(printers[1])
   })
 
+  it("says what it prints: the page's hint, else the report sentence", () => {
+    mountIt({ hint: 'Η πρόβλεψη' })
+    expect($('[data-test="hint"]').textContent).toBe('Η πρόβλεψη')
+    w.unmount()
+    mountIt()
+    expect($('[data-test="hint"]').textContent).toContain('αναφορά')
+  })
+
   it('closes on Cancel and on Escape', () => {
     mountIt()
     $('[data-test="cancel"]').click()
