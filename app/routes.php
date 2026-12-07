@@ -39,6 +39,8 @@ use Application\Actions\Admin\Api\Attendance\EditEntry as ApiEditAttendanceEntry
 use Application\Actions\Admin\Api\Attendance\ListAttendance as ApiListAttendance;
 use Application\Actions\Admin\Api\Orders\ListData as ApiListOrders;
 use Application\Actions\Admin\Api\Orders\ShowOrder as ApiShowOrder;
+use Application\Actions\Admin\Api\ShoppingLists\ListData as ApiListShoppingLists;
+use Application\Actions\Admin\Api\ShoppingLists\ShowList as ApiShowShoppingList;
 use Application\Actions\Admin\Api\Rota\CopyWeek as ApiCopyRotaWeek;
 use Application\Actions\Admin\Api\Rota\CreateShift as ApiCreateRotaShift;
 use Application\Actions\Admin\Api\Rota\DeleteShift as ApiDeleteRotaShift;
@@ -101,6 +103,7 @@ use Application\Actions\Admin\GraphQl;
 use Application\Actions\Admin\Homepage as AdminHomepage;
 use Application\Actions\Admin\Api\Dashboard\ListData as ApiDashboardListData;
 use Application\Actions\Admin\Orders as AdminOrders;
+use Application\Actions\Admin\ShoppingLists as AdminShoppingLists;
 use Application\Actions\Admin\Languages;
 use Application\Actions\Admin\Menus as AdminMenus;
 use Application\Actions\Admin\MenuItemStatistics;
@@ -202,6 +205,9 @@ return function (App $app, $container) {
         $group->get('/orders', AdminOrders::class);
         $group->get('/orders/view', ViewOrder::class);
 
+        // Shopping Lists (read only; the office's historical view over the buying app's lists).
+        $group->get('/shopping-lists', AdminShoppingLists::class);
+
         $group->get('/tables', Tables::class);
         // JSON API — Tables (fixed sub-paths before {id} patterns)
         $group->get('/api/tables', ApiListTables::class);
@@ -268,6 +274,10 @@ return function (App $app, $container) {
         // JSON API — Orders (read only; the page at /admin/orders).
         $group->get('/api/orders', ApiListOrders::class);
         $group->get('/api/orders/{id:[0-9]+}', ApiShowOrder::class);
+
+        // JSON API — Shopping Lists (read only; the page at /admin/shopping-lists).
+        $group->get('/api/shopping-lists', ApiListShoppingLists::class);
+        $group->get('/api/shopping-lists/{id:[0-9]+}', ApiShowShoppingList::class);
 
         // JSON API — Rota (the page at /admin/rota). Matched by the stored path `admin/api/rota` (an unanchored
         // regex), so the write routes that join this block need no permission row of their own.
