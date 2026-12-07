@@ -17,6 +17,7 @@ use Application\Services\LogThrottle;
 use Domain\Entities\Printer;
 use Domain\Entities\PrintJob;
 use Domain\Entities\RotaShift;
+use Domain\Entities\ForecastExcludedDay;
 use Domain\Entities\Scan;
 use Domain\Entities\Recipe;
 use Domain\Entities\ShoppingList;
@@ -47,6 +48,7 @@ use Domain\Repositories\ShoppingListsRepository;
 use Domain\Repositories\SuppliesRepository;
 use Domain\Repositories\SupplyPriceHistoryRepository;
 use Domain\Repositories\RotaShiftsRepository;
+use Domain\Repositories\ForecastExcludedDaysRepository;
 use Domain\Repositories\ScansRepository;
 use Domain\Repositories\UsersRepository;
 use Domain\Repositories\OrderEntryCancellationsRepository;
@@ -257,6 +259,11 @@ return function (ContainerBuilder $containerBuilder) {
             $em = $c->get(EntityManager::class);
 
             return $em->getRepository(RotaShift::class);
+        },
+        ForecastExcludedDaysRepository::class => function (ContainerInterface $c) {
+            $em = $c->get(EntityManager::class);
+
+            return $em->getRepository(ForecastExcludedDay::class);
         },
         ScansRepository::class => function (ContainerInterface $c) {
             $em = $c->get(EntityManager::class);

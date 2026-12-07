@@ -41,6 +41,9 @@ use Application\Actions\Admin\Api\Orders\ListData as ApiListOrders;
 use Application\Actions\Admin\Api\Orders\ShowOrder as ApiShowOrder;
 use Application\Actions\Admin\Api\ShoppingLists\ListData as ApiListShoppingLists;
 use Application\Actions\Admin\Api\ShoppingLists\ShowList as ApiShowShoppingList;
+use Application\Actions\Admin\Api\Predict\ExcludeDay as ApiExcludePredictDay;
+use Application\Actions\Admin\Api\Predict\IncludeDay as ApiIncludePredictDay;
+use Application\Actions\Admin\Api\Predict\ListData as ApiListPredict;
 use Application\Actions\Admin\Api\Rota\CopyWeek as ApiCopyRotaWeek;
 use Application\Actions\Admin\Api\Rota\CreateShift as ApiCreateRotaShift;
 use Application\Actions\Admin\Api\Rota\DeleteShift as ApiDeleteRotaShift;
@@ -286,6 +289,12 @@ return function (App $app, $container) {
         $group->put('/api/rota/shifts/{id:[0-9]+}', ApiUpdateRotaShift::class);
         $group->delete('/api/rota/shifts/{id:[0-9]+}', ApiDeleteRotaShift::class);
         $group->post('/api/rota/copy-week', ApiCopyRotaWeek::class);
+
+        // JSON API — Forecast (the page at /admin/predict). Matched by the stored path `admin/api/predict` (an
+        // unanchored regex), so the exclusion writes need no permission row of their own.
+        $group->get('/api/predict', ApiListPredict::class);
+        $group->put('/api/predict/excluded/{day:\d{4}-\d{2}-\d{2}}', ApiExcludePredictDay::class);
+        $group->delete('/api/predict/excluded/{day:\d{4}-\d{2}-\d{2}}', ApiIncludePredictDay::class);
 
         // JSON API — Printers. The write paths are matched by the same stored permission path as the read one
         // (`admin/api/printers` is an unanchored regex), so they need no permission row of their own.
