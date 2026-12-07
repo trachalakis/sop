@@ -68,7 +68,7 @@ final class ReportsPageTest extends DatabaseTestCase
         $this->assertDoesNotMatchRegularExpression('#href="/admin/report"[^>]*aria-current="page"#', $html);
     }
 
-    public function test_the_menus_are_every_menu_with_a_numeric_id(): void
+    public function test_the_menus_are_the_active_ones_with_a_numeric_id(): void
     {
         $a = MenuEntitiesTest::makeMenu($this->em, 'A ' . bin2hex(random_bytes(3)));
         $b = MenuEntitiesTest::makeMenu($this->em, 'B ' . bin2hex(random_bytes(3)));
@@ -78,9 +78,10 @@ final class ReportsPageTest extends DatabaseTestCase
         [, $props] = $this->render();
 
         $byId = array_column($props['menus'], 'name', 'id');
-        // An archived menu still has orders, so it stays a filter; the id is an int, because the chip compares with `===`.
+        // Only active menus are offered; an inactive one is not a choice (its orders stay in the all-menus totals).
+        // The id is an int, because the chip compares with `===`.
         $this->assertSame($a->getName(), $byId[$a->getId()] ?? null);
-        $this->assertSame($b->getName(), $byId[$b->getId()] ?? null);
+        $this->assertNull($byId[$b->getId()] ?? null);
         foreach ($props['menus'] as $menu) {
             $this->assertSame(['id', 'name'], array_keys($menu));
             $this->assertIsInt($menu['id']);

@@ -99,8 +99,10 @@ final class Reports
     }
 
     /**
-     * Every menu, including an archived one: it can still have orders, and a filter that cannot be chosen hides
-     * them. The id is an int, because the chip group compares it with `===`.
+     * Only the ACTIVE menus: the filter offers the menus a report can still be narrowed to. An inactive menu's
+     * orders stay in the all-menus totals, and a hand-typed `?menu=<its id>` still filters by it (the id exists,
+     * so {@see ReportScope} keeps it), but it is not listed as a choice. The id is an int, because the chip group
+     * compares it with `===`.
      *
      * @return list<array{id: int, name: string}>
      */
@@ -108,7 +110,7 @@ final class Reports
     {
         return array_map(
             static fn(array $row): array => ['id' => (int) $row['id'], 'name' => (string) $row['name']],
-            $this->connection->fetchAllAssociative('SELECT id, name FROM menus ORDER BY id')
+            $this->connection->fetchAllAssociative('SELECT id, name FROM menus WHERE is_active = true ORDER BY id')
         );
     }
 }
