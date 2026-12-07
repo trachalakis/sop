@@ -330,8 +330,8 @@ final class ForecastModelTest extends TestCase
         // Each B day's own tuned forecast is the default's (see above): −1…−7 → 100,104,105,100,100,110,100
         // against actuals 100,80,100,120,100,90,110.
         // missPct: 0, 24/80 = 30, 5/100 = 5, 20/120 = 16.67, 0, 20/90 = 22.22, 10/110 = 9.09.
-        // Mean = (0 + 30 + 5 + 16.667 + 0 + 22.222 + 9.091)/7 = 82.980/7 = 11.85 → 11.9.
-        // Baseline (8, 0, 0): Base 100 for every B day → 0, 25, 0, 16.67, 0, 11.11, 9.09 → 61.869/7 = 8.84 → 8.8.
+        // Summary = Σ|miss| ÷ Σ actual = (0 + 24 + 5 + 20 + 0 + 20 + 10)/700 = 79/700 = 11.29 → 11.3.
+        // Baseline (8, 0, 0): Base 100 for every B day → misses 0, 20, 0, 20, 0, 10, 10 = 60/700 = 8.57 → 8.6.
         $a = self::model(self::abSeries())->accuracy();
 
         self::assertSame(array_map(self::d(...), range(-1, -7)), array_column($a['days'], 'day'));
@@ -340,8 +340,8 @@ final class ForecastModelTest extends TestCase
             self::assertEqualsWithDelta($expected, $a['days'][$i]['forecast'], 1e-9);
         }
         self::assertSame([0.0, 30.0, 5.0, 16.7, 0.0, 22.2, 9.1], array_column($a['days'], 'missPct'));
-        self::assertSame(11.9, $a['missPct']);
-        self::assertSame(8.8, $a['baselineMissPct']);
+        self::assertSame(11.3, $a['missPct']);
+        self::assertSame(8.6, $a['baselineMissPct']);
     }
 
     public function testAccuracyWithNoDaysIsNull(): void

@@ -136,8 +136,9 @@ final class ForecastModel
     {
         $baseline = ['weeks' => 8, 'trendDays' => 0, 'reservationWeight' => 0.0];
         $rows = [];
-        $misses = [];
-        $baselineMisses = [];
+        $missSum = 0.0;
+        $baselineMissSum = 0.0;
+        $actualSum = 0;
         for ($p = $this->today - 1; $p >= $this->today - self::TUNING_DAYS; $p--) {
             if (!isset($this->usable[$p])) {
                 continue;
@@ -147,16 +148,22 @@ final class ForecastModel
                 continue;
             }
             $actual = $this->usable[$p];
-            $miss = self::relativeMiss($f, $actual) * 100;
-            $misses[] = $miss;
-            $baselineMisses[] = self::relativeMiss((float) $this->replay($baseline, $p), $actual) * 100;
-            $rows[] = ['day' => self::toDay($p), 'forecast' => $f, 'actual' => $actual, 'missPct' => round($miss, 1)];
+            $missSum += abs($f - $actual);
+            $baselineMissSum += abs((float) $this->replay($baseline, $p) - $actual);
+            $actualSum += $actual;
+            $rows[] = [
+                'day' => self::toDay($p),
+                'forecast' => $f,
+                'actual' => $actual,
+                'missPct' => round(self::relativeMiss($f, $actual) * 100, 1),
+            ];
         }
 
+        // The summary is Σ|miss| ÷ Σ actual (not a mean of the per-day percentages, which a quiet day would dominate).
         return [
             'days' => $rows,
-            'missPct' => $misses === [] ? null : round(array_sum($misses) / count($misses), 1),
-            'baselineMissPct' => $baselineMisses === [] ? null : round(array_sum($baselineMisses) / count($baselineMisses), 1),
+            'missPct' => $actualSum > 0 ? round($missSum / $actualSum * 100, 1) : null,
+            'baselineMissPct' => $actualSum > 0 ? round($baselineMissSum / $actualSum * 100, 1) : null,
         ];
     }
 
