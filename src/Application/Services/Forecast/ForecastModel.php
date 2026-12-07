@@ -56,6 +56,11 @@ final class ForecastModel
      *        that day's 05:00 start to the booking's created_at (negative = made before the day began)
      * @param string $today 'Y-m-d' current trading day
      * @param int    $liveOffset seconds from today's 05:00 start to serverNow
+     * @param bool   $selfTuning OFF by default, by measurement (2026-12-07): with bookings as known at noon, picking
+     *        the best of the 33 candidates over the last 28 days scored 16.1% against the fixed DEFAULT_SETTINGS'
+     *        15.1% on the 2025 season and 12.9–13.6% against 13.8% on 2024 -- the candidates are too close, so the
+     *        pick is mostly noise. The trend term is the part that learns from recent forecast-vs-actual. The
+     *        mechanism stays, tested, for a re-test once more seasons exist.
      */
     public function __construct(
         array $days,
@@ -63,6 +68,7 @@ final class ForecastModel
         array $bookings,
         string $today,
         private readonly int $liveOffset,
+        private readonly bool $selfTuning = false,
     ) {
         $this->today = self::toInt($today);
         $out = [];
@@ -319,6 +325,9 @@ final class ForecastModel
     {
         if (isset($this->tuneMemo[$asOf])) {
             return $this->tuneMemo[$asOf];
+        }
+        if (!$this->selfTuning) {
+            return $this->tuneMemo[$asOf] = self::DEFAULT_SETTINGS;
         }
         $days = $this->forecastableDays($asOf, self::TUNING_DAYS);
         if (count($days) < self::TUNING_MIN_DAYS) {

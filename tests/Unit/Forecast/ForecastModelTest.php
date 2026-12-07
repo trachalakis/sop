@@ -45,9 +45,20 @@ final class ForecastModelTest extends TestCase
         return $out;
     }
 
+    /** Self-tuning is ON here (the production default is off) so the tuning rules stay pinned. */
     private static function model(array $days, array $excluded = [], array $bookings = [], int $live = self::LIVE): ForecastModel
     {
-        return new ForecastModel($days, array_map(self::d(...), $excluded), $bookings, self::TODAY, $live);
+        return new ForecastModel($days, array_map(self::d(...), $excluded), $bookings, self::TODAY, $live, true);
+    }
+
+    public function testSelfTuningIsOffByDefaultAndTheDefaultSettingsAreUsed(): void
+    {
+        // The same series on which the tuner picks (3, 0, 0.0) -- see the range test below.
+        $tuned = self::model(self::abSeries())->forecast(self::TODAY);
+        $fixed = (new ForecastModel(self::abSeries(), [], [], self::TODAY, self::LIVE))->forecast(self::TODAY);
+
+        self::assertSame(['weeks' => 3, 'trendDays' => 0, 'reservationWeight' => 0.0], $tuned['settings']);
+        self::assertSame(ForecastModel::DEFAULT_SETTINGS, $fixed['settings']);
     }
 
     /** Every day from $from to $to (inclusive) at $covers covers, 20 orders. */

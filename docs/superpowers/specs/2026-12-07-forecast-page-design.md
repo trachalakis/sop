@@ -70,7 +70,14 @@ Input: a per-trading-day series `{day → covers, orders, booked}`, the excluded
 - **covers** = `max(0, Base × Trend + reservations term)`; **factor** = covers ÷ Base covers (1 when Base is 0).
 - **Sales, take-away sales, each item's count and weight** = their own Base(K) × **factor** (so trend and
   bookings reach the items consistently). Items/sections unseen on a base day contribute 0 for that day.
-- **Self-tuning:** candidates `K ∈ {3,4,6,8} × T ∈ {0,5,7,14} × a ∈ {0,0.5}` (32). For asOf, replay each
+- **Self-tuning — built, but OFF (owner's decision 2026-12-07, by measurement).** Validating the finished model
+  with bookings as known at noon (the table above used final bookings): fixed `(8, 7, 0.5)` scored **15.1%** on
+  2025 and **13.8%** on 2024; self-tuning scored 16.1% and 12.9–13.6%. No variant (28/56-day window, 6 or 33
+  candidates, a 5–10% switching margin) beat the fixed settings in both seasons — the candidates are too close,
+  so the pick is noise. `ForecastModel` therefore takes `selfTuning = false` and uses `DEFAULT_SETTINGS`; the
+  trend term is the part that learns from recent forecast-vs-actual. The mechanism below stays in the code, unit
+  tested, for a re-test with more seasons. The range held the actual on 83% of 2025 days (target 80%).
+- **Self-tuning (the disabled mechanism):** candidates `K ∈ {3,4,6,8} × T ∈ {0,5,7,14} × a ∈ {0,0.5}` (32). For asOf, replay each
   candidate's covers forecast for every usable day in the 28 calendar days before asOf (each replay with its own
   asOf = that day) and pick the lowest Σ|forecast − actual|. Fewer than 7 such days → default `(8, 7, 0.5)`. Ties
   → the default first, then candidate order. The choice is made per asOf, so a past day's forecast uses the
