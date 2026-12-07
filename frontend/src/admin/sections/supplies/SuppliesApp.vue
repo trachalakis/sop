@@ -41,6 +41,8 @@ const suppliesEmpty = computed(() => {
 })
 // Inactive suppliers are hidden until asked for; the toggle lives below the card, so the state lives here.
 const showInactive = ref(false)
+const showInactiveSupplies = ref(false)
+const inactiveSuppliesCount = computed(() => visibleSupplies.value.filter((s) => s.isActive === false).length)
 const inactiveCount = computed(() => visibleSuppliers.value.filter((s) => s.isActive === false).length)
 const suppliersTitle = computed(() => plural('supplies.summary.suppliers', visibleSuppliers.value.length))
 const suppliersEmpty = computed(() => (searching.value ? t('supplies.list.emptySearch', { q: q.value.trim() }) : t('supplies.list.emptySuppliers')))
@@ -94,6 +96,7 @@ async function removeGroup(id) {
     <div v-if="tab === 'supplies'" class="bo-page--pane">
       <CategoryPane :groups="sortedGroups" :counts="countsByGroup" :total="supplies.length" :selected-id="selectedGroupId" :busy="busy" :on-rename="renameGroup" @select="selectCat" @move="moveGroup" @add="addGroup" @delete="removeGroup" />
 
+      <div class="bo-stack">
       <section class="bo-card">
         <div class="bo-toolbar">
           <span class="bo-toolbar__title" data-test="list-title">{{ suppliesTitle }}</span>
@@ -102,8 +105,14 @@ async function removeGroup(id) {
             <input type="search" data-test="search" :value="q" :placeholder="t('supplies.list.search')" :aria-label="t('supplies.list.search')" @input="setSearch($event.target.value)" />
           </label>
         </div>
-        <SuppliesTable :supplies="visibleSupplies" :groups="groups" :suppliers="suppliers" :units="units" :searching="searching" :empty-text="suppliesEmpty" @open="openSupplyRow" />
+        <SuppliesTable :supplies="visibleSupplies" :groups="groups" :suppliers="suppliers" :units="units" :searching="searching" :show-inactive="showInactiveSupplies" :empty-text="suppliesEmpty" @open="openSupplyRow" />
       </section>
+      <div v-if="inactiveSuppliesCount > 0" class="bo-people__more">
+        <button type="button" class="bo-btn bo-btn--outline bo-btn--sm" data-test="toggle-inactive-supplies" :aria-pressed="showInactiveSupplies ? 'true' : 'false'" @click="showInactiveSupplies = !showInactiveSupplies">
+          {{ showInactiveSupplies ? t('supplies.supplies.hideInactive') : t('supplies.supplies.showInactive', { n: inactiveSuppliesCount }) }}
+        </button>
+      </div>
+      </div>
     </div>
 
     <div v-else class="bo-stack">

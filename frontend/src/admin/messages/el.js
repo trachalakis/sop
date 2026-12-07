@@ -285,6 +285,9 @@ export default {
     suppliers: {
       showInactive: 'Εμφάνιση ανενεργών ({n})', hideInactive: 'Απόκρυψη ανενεργών',
     },
+    supplies: {
+      showInactive: 'Εμφάνιση ανενεργών ({n})', hideInactive: 'Απόκρυψη ανενεργών',
+    },
   },
   recipes: {
     title: 'Συνταγές',

@@ -53,9 +53,9 @@ export function useSupplies(props) {
   const sortedGroups = computed(() => byPosition(groups.value))
   const currentGroup = computed(() => groups.value.find((g) => g.id === catId.value) || null)
   const visibleSupplies = computed(() => {
-    if (q.value.trim() !== '') return searchSupplies(supplies.value, q.value, { groups: groups.value, suppliers: suppliers.value })
+    if (q.value.trim() !== '') return activeFirst(searchSupplies(supplies.value, q.value, { groups: groups.value, suppliers: suppliers.value }))
     const group = currentGroup.value
-    return group ? supplies.value.filter((s) => s.groupId === group.id) : supplies.value
+    return activeFirst(group ? supplies.value.filter((s) => s.groupId === group.id) : supplies.value)
   })
   const visibleSuppliers = computed(() => activeFirst(searchSuppliers(suppliers.value, q.value)))
   const openSupply = computed(() => (supplyId.value === null ? null : supplies.value.find((s) => s.id === supplyId.value) || null))

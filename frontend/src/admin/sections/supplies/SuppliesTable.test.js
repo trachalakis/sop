@@ -19,4 +19,13 @@ describe('SuppliesTable', () => {
     expect(w.find('[data-test="row-1"] [data-test="unit"]').text()).toContain('Τελάρο')
     expect(w.find('[data-test="row-2"] [data-test="missing-base"]').exists()).toBe(false)
   })
+
+  it('hides inactive supplies unless showInactive is set', () => {
+    const list = [supply({ id: 1 }), supply({ id: 2, name: 'Παλιό', isActive: false })]
+    const hidden = mountTable(list)
+    expect(hidden.find('[data-test="row-1"]').exists()).toBe(true)
+    expect(hidden.find('[data-test="row-2"]').exists()).toBe(false)
+    const shown = mount(SuppliesTable, { props: { supplies: list, groups: [], suppliers: [], units, emptyText: '—', showInactive: true } })
+    expect(shown.find('[data-test="row-2"]').exists()).toBe(true)
+  })
 })

@@ -82,12 +82,13 @@ describe('SuppliesApp', () => {
     expect(w.find('[data-test="list-title"]').text()).toBe('Όλες οι προμήθειες · 4')
     expect(w.find('[data-test="add-supply"]').text()).toBe('Προσθήκη προμήθειας')
     expect(w.find('[data-test="add-supplier"]').exists()).toBe(false)
-    expect(names(w)).toEqual(['Αγγούρια', 'Γάλα', 'Ντομάτες', 'Τυρί φέτα'])
+    expect(names(w)).toEqual(['Γάλα', 'Ντομάτες', 'Τυρί φέτα']) // inactive Αγγούρια hidden by default
   })
 
-  it('renders every supply cell: category, unit, preferred supplier, price, back-ups, faded when inactive', () => {
+  it('renders every supply cell: category, unit, preferred supplier, price, back-ups, faded when inactive', async () => {
     const w = mountApp()
-    const [cucumbers, milk, tomatoes] = rows(w)
+    await w.find('[data-test="toggle-inactive-supplies"]').trigger('click')
+    const [milk, tomatoes, , cucumbers] = rows(w)
     expect(tomatoes.find('[data-test="sub"]').text()).toBe('Κρήτης')
     expect(tomatoes.find('[data-test="cat"]').text()).toBe('Λαχανικά')
     expect(tomatoes.find('[data-test="unit"]').text()).toBe('Κιλό')
@@ -182,7 +183,22 @@ describe('SuppliesApp', () => {
     expect(params()).toEqual({ tab: 'suppliers' })
     await w.findAll('.bo-tab')[0].trigger('click')
     expect(w.find('[data-test="search"]').element.value).toBe('')
-    expect(names(w)).toHaveLength(4)
+    expect(names(w)).toHaveLength(3)
+  })
+
+  it('hides inactive supplies by default; the toggle sits outside the card, reveals them with the count, inactive at the bottom', async () => {
+    const w = mountApp()
+    expect(names(w)).toEqual(['Γάλα', 'Ντομάτες', 'Τυρί φέτα'])
+    const toggle = w.find('[data-test="toggle-inactive-supplies"]')
+    expect(toggle.exists()).toBe(true)
+    expect(w.find('[data-test="toggle-inactive"]').exists()).toBe(false)
+    expect(toggle.element.closest('.bo-card')).toBeNull()
+    expect(toggle.text()).toBe('Εμφάνιση ανενεργών (1)')
+    await toggle.trigger('click')
+    expect(names(w)).toEqual(['Γάλα', 'Ντομάτες', 'Τυρί φέτα', 'Αγγούρια'])
+    expect(toggle.text()).toBe('Απόκρυψη ανενεργών')
+    await toggle.trigger('click')
+    expect(names(w)).toEqual(['Γάλα', 'Ντομάτες', 'Τυρί φέτα'])
   })
 
   it('opens the supply drawer from ?supply= with the supply name', () => {
@@ -195,7 +211,7 @@ describe('SuppliesApp', () => {
 
   it('saving from the drawer replaces the row, closes the drawer and toasts', async () => {
     const w = mountApp()
-    await rows(w)[2].find('[data-test="name"]').trigger('click')
+    await rows(w)[1].find('[data-test="name"]').trigger('click')
     expect(params()).toEqual({ supply: '1' })
     await w.find('.bo-drawer [data-test="name"]').setValue('Ντομάτες βιολογικές')
     api.put.mockResolvedValueOnce({ supply: supply({ name: 'Ντομάτες βιολογικές' }) })
@@ -204,7 +220,7 @@ describe('SuppliesApp', () => {
     expect(api.put).toHaveBeenCalledTimes(1)
     expect(api.put.mock.calls[0][0]).toBe('/admin/api/supplies/1')
     expect(api.put.mock.calls[0][1]).toMatchObject({ name: 'Ντομάτες βιολογικές', groupId: 1, unit: 'kg', price: 1.5, supplierId: 1, backupSupplierIds: [3] })
-    expect(names(w)).toEqual(['Αγγούρια', 'Γάλα', 'Ντομάτες βιολογικές', 'Τυρί φέτα'])
+    expect(names(w)).toEqual(['Γάλα', 'Ντομάτες βιολογικές', 'Τυρί φέτα'])
     expect(w.find('.bo-drawer').exists()).toBe(false)
     expect(params()).toEqual({})
     expect(w.find('.bo-toast').text()).toBe('Αποθηκεύτηκε · Ντομάτες βιολογικές')
@@ -279,7 +295,7 @@ describe('SuppliesApp', () => {
     expect(w.find('.bo-toast').text()).toBe('Διαγράφηκε · Αγρός')
     await w.findAll('.bo-tab')[0].trigger('click')
     const byName = Object.fromEntries(rows(w).map((r) => [r.find('[data-test="name"]').text(), r.find('[data-test="preferred"]').text()]))
-    expect(byName).toEqual({ Αγγούρια: 'Χωρίς προμηθευτή', Γάλα: 'Χωρίς προμηθευτή', Ντομάτες: 'Χωρίς προμηθευτή', 'Τυρί φέτα': 'Βουνό' })
+    expect(byName).toEqual({ Γάλα: 'Χωρίς προμηθευτή', Ντομάτες: 'Χωρίς προμηθευτή', 'Τυρί φέτα': 'Βουνό' })
   })
 
   it('shows a category rename conflict inline in the pane', async () => {
@@ -369,7 +385,7 @@ describe('SuppliesApp', () => {
   it('an unknown ?cat= shows every supply and adds into the first category', async () => {
     window.history.replaceState(null, '', '/admin/supplies?cat=99')
     const w = mountApp()
-    expect(names(w)).toHaveLength(4)
+    expect(names(w)).toHaveLength(3)
     expect(w.find('[data-test="cat-all"]').classes()).toContain('is-selected')
     await w.find('[data-test="add-supply"]').trigger('click')
     expect(w.find('.bo-drawer select[data-test="group"]').element.value).toBe('1')

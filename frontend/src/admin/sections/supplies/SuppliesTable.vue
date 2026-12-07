@@ -1,9 +1,11 @@
 <script setup>
+import { computed } from 'vue'
 import { BoChip, BoEmpty, BoIcon } from '../../components/index.js'
 import { t } from '../../lib/i18n.js'
 import { groupName, supplierName, unitLabel, priceText } from './supplies.js'
 
-defineProps({
+const props = defineProps({
+  showInactive: { type: Boolean, default: false },
   supplies: { type: Array, required: true },
   groups: { type: Array, required: true },
   suppliers: { type: Array, required: true },
@@ -12,6 +14,7 @@ defineProps({
   emptyText: { type: String, required: true },
 })
 const emit = defineEmits(['open'])
+const visibleRows = computed(() => (props.showInactive ? props.supplies : props.supplies.filter((s) => s.isActive !== false)))
 
 /** "Ανενεργή" first, then the note, or the category name when search results mix categories. */
 function subline(supply, groups, searching) {
@@ -42,8 +45,8 @@ const hasSupplier = (supply) => supply.supplierId !== null && supply.supplierId 
         <span class="bo-col-hide-narrow">{{ t('supplies.list.columns.also') }}</span>
         <span></span>
       </div>
-      <BoEmpty v-if="supplies.length === 0">{{ emptyText }}</BoEmpty>
-      <div v-for="supply in supplies" :key="supply.id" class="bo-table__row" :class="{ 'is-faded': !supply.isActive }" :data-test="`row-${supply.id}`">
+      <BoEmpty v-if="visibleRows.length === 0">{{ emptyText }}</BoEmpty>
+      <div v-for="supply in visibleRows" :key="supply.id" class="bo-table__row" :class="{ 'is-faded': !supply.isActive }" :data-test="`row-${supply.id}`">
         <span class="bo-stack" style="gap: 2px; min-width: 0">
           <button type="button" class="bo-table__name bo-link-btn" data-test="name" @click="emit('open', supply.id)">{{ supply.name }}</button>
           <span v-if="subline(supply, groups, searching)" class="bo-table__sub bo-table__sub--wrap" data-test="sub">{{ subline(supply, groups, searching) }}</span>
