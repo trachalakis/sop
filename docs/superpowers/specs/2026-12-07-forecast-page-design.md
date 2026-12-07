@@ -28,7 +28,7 @@ Per-item counts miss by ~40% even with the best model, so items need a range mor
   forecast-vs-actual for past days and "based on these days"; self-tuning settings; manual "exclude this day";
   reservations shown always and applied to today/tomorrow; print kept; Greek; tested.
 - **Non-goals:** ingredient needs / shopping-list pre-fill (parked); a stored log of forecasts as issued; machine
-  learning; weather/holiday inputs; "same weeks last year" blending (one season of data — unmeasurable); the old
+  learning; weather/holiday inputs; "same weeks last year" / seasonal-shape blending (the DB holds three seasons, 2023–2025, so it is testable — the owner chose to ship without it; a later seasonal candidate for the self-tuner is the natural follow-up); the old
   page's total weight, food cost, plates and drinks figures (dropped: food cost has no recipes behind it).
 - **Anti-goals:** a past day's forecast that peeks at that day or anything after it; a second definition of the
   trading day or of money (reuse `ReportPeriod` / `ReportSql`); a client clock.
@@ -39,8 +39,9 @@ Per-item counts miss by ~40% even with the best model, so items need a range mor
 2. **Self-tuning by walk-forward selection** (chosen) — the same formula, but its three settings are re-picked
    from the last 28 trading days on every read. Stateless: everything is recomputed from order history, so there
    is nothing to train, store or reset. 14.0%.
-3. **Stored forecast log + learned model** — needs a snapshot job (the app has no scheduler) and overfits one
-   season. Rejected.
+3. **Stored forecast log + learned model** — needs a snapshot job (the app has no scheduler); a learned
+   model on ~3 seasons (~570 days) mostly lacks the inputs that explain the remaining error (weather, holidays,
+   events). Rejected for now.
 
 ## The model (`Application\Services\Forecast\ForecastModel` — pure, no DB, unit-tested)
 
