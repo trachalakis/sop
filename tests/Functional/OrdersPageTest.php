@@ -69,8 +69,8 @@ final class OrdersPageTest extends DatabaseTestCase
         $dash = strpos($html, 'href="/admin/"');
         $orders = strpos($html, 'href="/admin/orders"');
         $menus = strpos($html, 'href="/admin/menus"');
-        $more = strpos($html, 'Περισσότερα');
-        $this->assertTrue($dash < $orders && $orders < $menus && $orders < $more, 'Dashboard, Orders, Menus, then the More group');
+        // The "Περισσότερα" group label was removed from the sidebar on 2026-12-08 (be1febc); the order still holds.
+        $this->assertTrue($dash < $orders && $orders < $menus, 'Dashboard, Orders, then Menus');
     }
 
     public function test_routes(): void
