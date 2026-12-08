@@ -86,7 +86,9 @@ final class MoveLineTest extends DatabaseTestCase
 
         $this->assertSame(200, $status);
         $this->assertSame([$keep => true], $this->ticks($source->getId()), 'the source is settled now (total 5.00, paid 5.00)');
-        $this->assertSame([$other => false, $go => false], $this->ticks($target->getId()), 'the tick that was earned on the source does not follow the line');
+        $expected = [$other => false, $go => false];
+        ksort($expected);   // ticks() answers in id order
+        $this->assertSame($expected, $this->ticks($target->getId()), 'the tick that was earned on the source does not follow the line');
     }
 
     public function test_a_partial_move_splits_the_line_copies_extras_and_writes_no_cancellations(): void
