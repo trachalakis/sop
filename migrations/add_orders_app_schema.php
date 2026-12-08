@@ -29,13 +29,13 @@ declare(strict_types=1);
 
 $hasColumn = function (string $table, string $column) use ($pdo): bool {
     $stmt = $pdo->prepare(
-        "SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ? AND column_name = ?"
+        'SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ? AND column_name = ?'
     );
     $stmt->execute([$table, $column]);
 
     return (bool) $stmt->fetchColumn();
 };
-$hasTable = fn (string $table): bool => (bool) $pdo->query("SELECT to_regclass('public.{$table}') IS NOT NULL")->fetchColumn();
+$hasTable = fn (string $table): bool => (bool) $pdo->query("SELECT to_regclass('{$table}') IS NOT NULL")->fetchColumn();
 
 $columns = [
     ['order_entries', 'is_held', 'BOOLEAN NOT NULL DEFAULT false'],
