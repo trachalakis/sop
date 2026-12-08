@@ -2,8 +2,9 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { t, plural } from '../../lib/i18n.js'
 import { familyColor, familyLabel, money, timeLabel } from './labels.js'
+import { parseEuros } from './money.js'
 import {
-  MAX_QUANTITY, REASON_KEYS, REASON_MAX, confirmLabel, discountLimit, isValid, moveAmount, nextFamily, parseCents, reasonText, summary,
+  MAX_QUANTITY, REASON_KEYS, REASON_MAX, confirmLabel, discountLimit, isValid, moveAmount, nextFamily, reasonText, summary,
 } from './change.js'
 
 // Change a sent item (ChangeItem: a bottom sheet on the phone; ChangeItemWeb: a centred dialog on the tablet). Mode
@@ -107,7 +108,7 @@ async function confirm() {
 // ── discount ───────────────────────────────────────────────────────────────────────────────────────────────────
 const limit = computed(() => (line.value ? discountLimit(line.value) : 0))
 const amountText = ref('')
-const cents = computed(() => parseCents(amountText.value))
+const cents = computed(() => parseEuros(amountText.value))
 const amountOk = computed(() => cents.value !== null && cents.value > 0 && cents.value <= limit.value)
 const discountState = computed(() => {
   if (!line.value) return ''

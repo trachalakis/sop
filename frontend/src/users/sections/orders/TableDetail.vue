@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import GuestCounters from './GuestCounters.vue'
 import PrintFailures from './PrintFailures.vue'
 import { t, plural } from '../../lib/i18n.js'
@@ -14,6 +14,7 @@ const props = defineProps({
   wide: { type: Boolean, default: false },
   busy: { type: Boolean, default: false },
   printFailures: { type: Array, default: () => [] }, // tickets that did not reach the print queue, each with retry()
+  closeTable: { type: Function, default: null }, // () → {ok, message}: shown once nothing is owed (seated-and-left too)
 })
 const emit = defineEmits(['back', 'view', 'move-table', 'fire', 'change-line', 'guests', 'reprint', 'dismiss-failure'])
 
@@ -84,6 +85,21 @@ function paymentSub(p) {
   return parts.join(' · ')
 }
 const methodLabel = (m) => t(`orders.detail.method.${m}`)
+
+const closing = ref(false)
+const closeError = ref('')
+async function close() {
+  if (!props.closeTable || closing.value) return
+  closing.value = true
+  closeError.value = ''
+  try {
+    const out = await props.closeTable()
+    if (out && !out.ok && out.message) closeError.value = out.message
+  } finally {
+    closing.value = false
+  }
+}
+watch(() => o.value.due > 0, (owed) => { if (owed) closeError.value = '' })
 </script>
 
 <template>
@@ -191,6 +207,12 @@ const methodLabel = (m) => t(`orders.detail.method.${m}`)
             <strong>{{ money(p.amount) }}</strong>
           </div>
         </div>
+        <template v-if="closeTable && order.due <= 0">
+          <button type="button" class="ord-secondary ord-detail__close" :disabled="closing" data-testid="close-table" @click="close">
+            {{ closing ? t('orders.close.busy') : t('orders.close.action') }}
+          </button>
+          <p v-if="closeError" class="ord-ci__error" role="alert" data-testid="close-error">{{ closeError }}</p>
+        </template>
       </section>
 
       <section class="ord-card ord-card--guests" :aria-label="t('orders.guests.title')">

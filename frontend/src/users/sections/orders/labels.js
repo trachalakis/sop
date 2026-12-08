@@ -51,3 +51,12 @@ export function percent(part, total) {
 /** The design's family colours (A ink, B blue, C orange, …), by family number so a family keeps its colour. */
 export const FAMILY_COLORS = Object.freeze(['#17191C', '#1F4E8C', '#C2641B', '#4A3478', '#0E7C7B', '#9C3D24', '#5B5E63'])
 export const familyColor = (n) => FAMILY_COLORS[((Number(n) || 1) - 1) % FAMILY_COLORS.length]
+
+/**
+ * The site's name: the second half of the skeleton's «<page> | <site>» title (the props do not carry it). '' when the
+ * title has no « | » or there is no document.
+ */
+export function siteNameOf(title = typeof document === 'undefined' ? '' : document.title) {
+  const parts = String(title || '').split(' | ')
+  return parts.length > 1 ? parts[parts.length - 1].trim() : ''
+}

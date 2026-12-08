@@ -5,8 +5,9 @@ vi.mock('../../lib/api.js', () => ({ api: { get: vi.fn(), post: vi.fn(), put: vi
 
 import { api } from '../../lib/api.js'
 import { PRINT_JOBS_URL } from '../../lib/ticketPrint.js'
-import { useOrdersPrint } from './useOrdersPrint.js'
-import { boardFixture, orderFixture, line } from './fixtures.js'
+import { useOrdersPrint, pickBillPrinter, rememberBillPrinter, receiptPrinters } from './useOrdersPrint.js'
+import { ticketsFor } from './billTicket.js'
+import { boardFixture, orderFixture, twoFamilyOrder, line } from './fixtures.js'
 
 let draw
 function installGlobals() {
@@ -164,5 +165,92 @@ describe('useOrdersPrint.printLineUnits', () => {
     const out = await p.printLineUnits(2, 1)
     expect(out).toEqual({ queued: 1, failed: 1 })
     expect(p.failures.value.map((f) => f.printerName)).toEqual(['Κουζίνα'])
+  })
+})
+
+describe('useOrdersPrint.printBill', () => {
+  function drawableCanvas() {
+    HTMLCanvasElement.prototype.getContext = vi.fn(function () {
+      return {
+        canvas: this,
+        measureText: (x) => ({ width: String(x).length * 12 }),
+        fillText: vi.fn(), fillRect: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(),
+      }
+    })
+  }
+  beforeEach(drawableCanvas)
+
+  it('queues every ticket × copies to the chosen printer by NAME, titled «Λογαριασμός · Τραπέζι <t>» (+ family)', async () => {
+    const order = ref(twoFamilyOrder())
+    const { printBill } = useOrdersPrint(board(), order)
+    const models = ticketsFor(order.value, { mode: 'family', familyNs: [1, 2] })
+    const r = await printBill(models, { printerId: 2, copies: 2 })
+    expect(r).toEqual({ queued: 4, failed: 0 })
+    expect(jobs().map((j) => [j.printer, j.title, j.xml])).toEqual([
+      ['Receipts', 'Λογαριασμός · Τραπέζι 5 · Οικογένεια A', '<epos/>'],
+      ['Receipts', 'Λογαριασμός · Τραπέζι 5 · Οικογένεια A', '<epos/>'],
+      ['Receipts', 'Λογαριασμός · Τραπέζι 5 · Οικογένεια B', '<epos/>'],
+      ['Receipts', 'Λογαριασμός · Τραπέζι 5 · Οικογένεια B', '<epos/>'],
+    ])
+    await printBill(ticketsFor(order.value, { mode: 'one' }), { printerId: 2 })
+    expect(jobs()[4].title).toBe('Λογαριασμός · Τραπέζι 5')
+  })
+
+  it('onFirstQueued runs exactly once per call', async () => {
+    const order = ref(twoFamilyOrder())
+    const { printBill } = useOrdersPrint(board(), order)
+    const stamp = vi.fn(async () => ({ ok: true }))
+    await printBill(ticketsFor(order.value, { mode: 'family', familyNs: [1, 2] }), { printerId: 2, copies: 3, onFirstQueued: stamp })
+    expect(jobs()).toHaveLength(6)
+    expect(stamp).toHaveBeenCalledTimes(1)
+  })
+
+  it('a refused ticket lands in failures; its retry queues it and only then fires onFirstQueued', async () => {
+    api.post.mockRejectedValue(new Error('down'))
+    const order = ref(twoFamilyOrder())
+    const { printBill, failures } = useOrdersPrint(board(), order)
+    const stamp = vi.fn()
+    const r = await printBill(ticketsFor(order.value, { mode: 'one' }), { printerId: 2, onFirstQueued: stamp })
+    expect(r).toEqual({ queued: 0, failed: 1 })
+    expect(stamp).not.toHaveBeenCalled()
+    expect(failures.value).toHaveLength(1)
+    expect(failures.value[0].printerName).toBe('Receipts')
+    api.post.mockResolvedValue({ id: 2 })
+    expect(await failures.value[0].retry()).toBe(true)
+    expect(stamp).toHaveBeenCalledTimes(1)
+    expect(failures.value).toHaveLength(0)
+  })
+
+  it('an unknown printer or nothing to print queues nothing', async () => {
+    const order = ref(twoFamilyOrder())
+    const { printBill } = useOrdersPrint(board(), order)
+    expect(await printBill(ticketsFor(order.value, { mode: 'one' }), { printerId: 99 })).toEqual({ queued: 0, failed: 0 })
+    expect(await printBill([], { printerId: 2 })).toEqual({ queued: 0, failed: 0 })
+    expect(jobs()).toHaveLength(0)
+  })
+})
+
+describe('bill printer choice', () => {
+  const printers = [{ id: 2, name: 'Receipts', isReceiptPrinter: true }, { id: 4, name: 'Ταμείο', isReceiptPrinter: true }]
+  afterEach(() => { vi.restoreAllMocks(); window.localStorage.clear() })
+
+  it('receiptPrinters keeps the receipt printers only', () => {
+    expect(receiptPrinters(boardFixture()).map((p) => p.name)).toEqual(['Receipts'])
+  })
+
+  it('the remembered printer when it is still listed, else the first, else null', () => {
+    expect(pickBillPrinter(printers).id).toBe(2)
+    rememberBillPrinter(4)
+    expect(pickBillPrinter(printers).id).toBe(4)
+    rememberBillPrinter(77)
+    expect(pickBillPrinter(printers).id).toBe(2)
+    expect(pickBillPrinter([])).toBeNull()
+  })
+
+  it('storage that throws is the first printer, never an error', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+    expect(() => rememberBillPrinter(4)).not.toThrow()
+    expect(pickBillPrinter(printers).id).toBe(2)
   })
 })

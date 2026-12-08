@@ -1,6 +1,8 @@
 import { ref, unref } from 'vue'
-import { loadComposer, composeFor, queueTicket } from '../../lib/ticketPrint.js'
+import { loadComposer, composeFor, queueTicket, ticketContext, eposXml } from '../../lib/ticketPrint.js'
 import { t } from '../../lib/i18n.js'
+import { drawBill } from './billTicket.js'
+import { siteNameOf } from './labels.js'
 
 // Kitchen tickets of the waiter Orders app. Each ticket is composed in the browser by the production
 // `receipt-canvas.js` (`drawReceiptOnCanvas`, whose own routing rule decides what each printer gets) and queued with
@@ -44,6 +46,11 @@ export function useOrdersPrint(board, order) {
 
   async function attempt(job) {
     await loadComposer()
+    if (job.compose) {
+      await queueTicket({ printer: job.printer.name, xml: job.compose(), title: job.title })
+      if (job.onQueued) job.onQueued()
+      return true
+    }
     const { xml } = composeFor(job.printer, job.entries, job.header, job.helpers)
     if (xml === null) return false
     await queueTicket({ printer: job.printer.name, xml, title: job.title })
@@ -150,5 +157,87 @@ export function useOrdersPrint(board, order) {
     return printRound(roundId, ids, 'REPRINT')
   }
 
-  return { printRound, printLineUnits, reprintRound, failures, dismiss }
+  /**
+   * Queue bill tickets (`billTicket.ticketsFor` models), each `copies` times, to the printer `printerId` of the board.
+   * Each ticket is drawn by `drawBill` and wrapped by `eposXml`; title «Λογαριασμός · Τραπέζι <t>» (+ « · <family>»).
+   * `onFirstQueued` runs ONCE, when the first ticket of this call reaches the queue — also when that happens through a
+   * failure's retry. Resolves `{queued, failed}`; never rejects (an unknown printer is `{queued: 0, failed: 0}`).
+   */
+  async function printBill(models, { printerId, copies = 1, onFirstQueued = null } = {}) {
+    const o = unref(order)
+    const b = unref(board)
+    const p = b && (b.printers || []).find((x) => x.id === printerId)
+    if (!o || !p || !models || !models.length) return { queued: 0, failed: 0 }
+    const printer = { id: p.id, name: p.name, isReceiptPrinter: Boolean(p.isReceiptPrinter) }
+    const n = Math.max(1, Math.min(3, Math.trunc(Number(copies) || 1)))
+    const siteName = siteNameOf()
+    let fired = false
+    const onQueued = () => {
+      if (fired) return
+      fired = true
+      if (onFirstQueued) {
+        try {
+          const r = onFirstQueued()
+          if (r && typeof r.catch === 'function') r.catch(() => {})
+        } catch {
+          // the bill is queued; a failed stamp is not the waiter's problem here
+        }
+      }
+    }
+    let queued = 0
+    let failed = 0
+    for (const model of models) {
+      const title = model.familyLabel
+        ? t('orders.bill.jobTitleFamily', { table: o.table.name, label: t('orders.ticket.family', { label: model.familyLabel }) })
+        : t('orders.bill.jobTitle', { table: o.table.name })
+      for (let c = 0; c < n; c++) {
+        const job = {
+          printer,
+          title,
+          onQueued,
+          compose() {
+            const ctx = ticketContext()
+            const height = drawBill(ctx, model, { siteName })
+            return eposXml(ctx, height)
+          },
+        }
+        try {
+          await attempt(job)
+          queued++
+        } catch {
+          failed++
+          fail(job)
+        }
+      }
+    }
+    return { queued, failed }
+  }
+
+  return { printRound, printLineUnits, reprintRound, printBill, failures, dismiss }
+}
+
+const PRINTER_KEY = 'sop.orders.billPrinter'
+
+/** The board's active receipt (bill) printers. */
+export const receiptPrinters = (board) => ((board && board.printers) || []).filter((p) => p.isReceiptPrinter)
+
+/** The bill printer this device last used, if it is still a receipt printer; else the first one; else null. */
+export function pickBillPrinter(printers) {
+  let remembered = null
+  try {
+    remembered = window.localStorage.getItem(PRINTER_KEY)
+  } catch {
+    remembered = null
+  }
+  const found = remembered != null ? printers.find((p) => String(p.id) === remembered) : null
+  return found || printers[0] || null
+}
+
+/** Remember the bill printer on this device (silently nothing where storage is unavailable). */
+export function rememberBillPrinter(id) {
+  try {
+    window.localStorage.setItem(PRINTER_KEY, String(id))
+  } catch {
+    // private mode / blocked storage: the first printer is the default next time
+  }
 }

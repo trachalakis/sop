@@ -11,9 +11,11 @@ vi.mock('../../lib/api.js', () => {
 const printRound = vi.fn(async () => ({ queued: 1, failed: 0 }))
 const reprintRound = vi.fn(async () => ({ queued: 1, failed: 0 }))
 const printLineUnits = vi.fn(async () => ({ queued: 1, failed: 0 }))
-vi.mock('./useOrdersPrint.js', async () => {
+const printBill = vi.fn(async () => ({ queued: 1, failed: 0 }))
+vi.mock('./useOrdersPrint.js', async (importOriginal) => {
   const { ref } = await import('vue')
-  return { useOrdersPrint: () => ({ printRound, reprintRound, printLineUnits, failures: ref([]), dismiss: vi.fn() }) }
+  const real = await importOriginal()
+  return { ...real, useOrdersPrint: () => ({ printRound, reprintRound, printLineUnits, printBill, failures: ref([]), dismiss: vi.fn() }) }
 })
 
 import { api } from '../../lib/api.js'
@@ -304,5 +306,96 @@ describe('OrdersApp: change a line, move the table', () => {
     expect(tid(w, 'mt-done-title').text()).toBe('Μεταφέρθηκε στο τραπέζι 1')
     await tid(w, 'mt-done-button').trigger('click')
     expect(tid(w, 'move-table-sheet').exists()).toBe(false)
+  })
+})
+
+describe('OrdersApp: payment, bill, closing', () => {
+  const openTable = async (w) => {
+    await w.findAll('[data-testid="tile"]')[2].trigger('click')
+    await flushPromises()
+  }
+
+  it('phone: Take payment and Print bill open their screens full screen; back returns to the table', async () => {
+    const w = open()
+    await openTable(w)
+    await tid(w, 'take-payment').trigger('click')
+    expect(tid(w, 'payment-view').exists()).toBe(true)
+    expect(tid(w, 'detail').exists()).toBe(false)
+    await tid(w, 'pay-back').trigger('click')
+    expect(tid(w, 'detail').exists()).toBe(true)
+    await tid(w, 'print-bill').trigger('click')
+    expect(tid(w, 'print-bill').exists()).toBe(true)
+    await tid(w, 'bill-back').trigger('click')
+    expect(tid(w, 'detail').exists()).toBe(true)
+  })
+
+  it('tablet: payment opens as a dialog over the board, with the idle hint in its panel', async () => {
+    width = 1280
+    const w = open()
+    await openTable(w)
+    await w.find('.ord-aside [data-testid="take-payment"]').trigger('click')
+    expect(w.find('.ord-dialog--view [role="dialog"] [data-testid="payment-view"]').exists()).toBe(true)
+    expect(tid(w, 'pay-idle').exists()).toBe(true)
+    expect(w.findAll('[data-testid="tile"]').length).toBeGreaterThan(0)
+  })
+
+  it('closing a paid-up table from the table screen: one POST, back to the board, ONE toast', async () => {
+    const settled = orderFixture({ paid: 8400, due: 0, heldCount: 0 })
+    api.get.mockImplementation((url) => Promise.resolve(url.endsWith('/data') ? boardFixture() : settled))
+    api.post.mockResolvedValue({ ...settled, status: 'closed', closed: true })
+    const w = open()
+    await openTable(w)
+    await tid(w, 'close-table').trigger('click')
+    await flushPromises()
+    expect(api.post).toHaveBeenCalledWith('/orders-app/api/orders/7/close', undefined)
+    expect(tid(w, 'detail').exists()).toBe(false)
+    expect(api.post).toHaveBeenCalledTimes(1)
+    expect(w.findAll('[data-testid="toast"]')).toHaveLength(1)
+    expect(tid(w, 'toast').text()).toBe('Το τραπέζι 7 έκλεισε')
+    expect(tid(w, 'toast').classes()).toContain('ord-toast--info') // ours — not the "closed elsewhere" one
+  })
+
+  it('a held refusal is said inline on the table screen, from the server\'s count', async () => {
+    const settled = orderFixture({ paid: 8400, due: 0 })
+    api.get.mockImplementation((url) => Promise.resolve(url.endsWith('/data') ? boardFixture() : settled))
+    api.post.mockRejectedValue(Object.assign(new Error('Υπάρχουν γραμμές σε αναμονή'), { status: 409, code: 'held', fields: { held: 4 } }))
+    const w = open()
+    await openTable(w)
+    await tid(w, 'close-table').trigger('click')
+    await flushPromises()
+    expect(tid(w, 'close-error').text()).toBe('Υπάρχουν 4 είδη σε αναμονή — στείλτε τα ή ακυρώστε τα πριν κλείσετε το τραπέζι.')
+    expect(tid(w, 'detail').exists()).toBe(true)
+  })
+
+  it('a due refusal re-reads the order and says what is owed', async () => {
+    const settled = orderFixture({ paid: 8400, due: 0 })
+    api.get.mockImplementation((url) => Promise.resolve(url.endsWith('/data') ? boardFixture() : settled))
+    api.post.mockRejectedValue(Object.assign(new Error('Το τραπέζι έχει υπόλοιπο'), { status: 409, code: 'due', fields: { due: 250 } }))
+    const w = open()
+    await openTable(w)
+    const reads = api.get.mock.calls.length
+    await tid(w, 'close-table').trigger('click')
+    await flushPromises()
+    expect(tid(w, 'close-error').text().replace(/ /g, ' ')).toBe('Μένουν 2,50 € να πληρωθούν — το τραπέζι δεν μπορεί να κλείσει ακόμα.')
+    expect(api.get.mock.calls.slice(reads).some(([url]) => url === '/orders-app/api/orders/7')).toBe(true)
+  })
+
+  it('closed on another device: the poll\'s re-read says so → back to the board with a toast', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      const w = open()
+      await openTable(w)
+      await tid(w, 'take-payment').trigger('click')
+      api.get.mockImplementation((url) => Promise.resolve(url.endsWith('/data') ? boardFixture() : orderFixture({ status: 'closed' })))
+      vi.advanceTimersByTime(15000)
+      await flushPromises()
+      expect(tid(w, 'payment-view').exists()).toBe(false)
+      expect(tid(w, 'detail').exists()).toBe(false)
+      expect(tid(w, 'toast').text()).toBe('Το τραπέζι 7 έκλεισε')
+      expect(tid(w, 'toast').classes()).toContain('ord-toast--error')
+      expect(new URL(window.location.href).searchParams.get('order')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

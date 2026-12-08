@@ -4,15 +4,16 @@ import Board from './Board.vue'
 import MenuView from './MenuView.vue'
 import OpenTable from './OpenTable.vue'
 import TableDetail from './TableDetail.vue'
-import PendingView from './PendingView.vue'
+import PaymentView from './PaymentView.vue'
+import PrintBill from './PrintBill.vue'
 import ChangeItem from './ChangeItem.vue'
 import MoveTable from './MoveTable.vue'
 import { useOrders, BASE } from './useOrders.js'
 import { useOrdersPrint } from './useOrdersPrint.js'
 import { api } from '../../lib/api.js'
-import { timeLabel } from './labels.js'
+import { money, siteNameOf, timeLabel } from './labels.js'
 import { useBreakpoint } from '../take-out/useBreakpoint.js'
-import { t } from '../../lib/i18n.js'
+import { t, plural } from '../../lib/i18n.js'
 import './orders.css'
 
 // The payload of GET /orders-app/api/data, spread by main.js as props.
@@ -56,11 +57,7 @@ onBeforeUnmount(() => {
 })
 
 /** The site's name is the second half of the skeleton's «<page> | <site>» title; the props do not carry it. */
-const siteName = (() => {
-  if (typeof document === 'undefined') return ''
-  const parts = document.title.split(' | ')
-  return parts.length > 1 ? parts[parts.length - 1].trim() : ''
-})()
+const siteName = siteNameOf()
 const userName = computed(() => (board.value.user && board.value.user.name) || '')
 const initials = computed(() => userName.value.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase())
 
@@ -193,6 +190,51 @@ function onSheetToast({ text, tone }) {
 function onExtra({ lineId, quantity }) {
   printer.printLineUnits(lineId, quantity, 'EXTRA')
 }
+
+// ── close the table (payment screen, its done state, and the table screen once nothing is owed) ─────────────────
+/** The order this device is closing right now: its `status: 'closed'` answer is ours, not "closed elsewhere". */
+let closingId = null
+/**
+ * POST …/close. On success: back to the board with a toast. A refusal is returned as `{ok:false, message}` for the
+ * caller to show inline (`held` / `due` — the latter also re-reads); a vanished table is toasted.
+ */
+async function closeTable() {
+  if (!order.value) return { ok: false, message: '' }
+  const id = order.value.id
+  const name = order.value.table.name
+  closingId = id
+  let out
+  try {
+    out = await app.write('post', `/orders/${id}/close`)
+    if (out.ok) app.closeOrder() // before `closingId` is cleared, so the status watch below never sees our own close
+  } finally {
+    closingId = null
+  }
+  if (out.ok) {
+    showToast(t('orders.close.done', { name }), 'info')
+    return { ok: true }
+  }
+  const fields = out.fields || {}
+  if (out.status === 409 && out.code === 'held') return { ok: false, message: plural('orders.close.held', Number(fields.held) || 0) }
+  if (out.status === 409 && out.code === 'due') {
+    app.refresh()
+    return { ok: false, message: t('orders.close.due', { amount: money(Number(fields.due) || 0) }) }
+  }
+  if (out.status === 404 || (out.status === 409 && out.code === 'closed')) {
+    showToast(out.message)
+    return { ok: false, message: '' }
+  }
+  return { ok: false, message: out.message }
+}
+
+// The open order closed (or was cancelled) on another device: the poll's re-read says so; leave to the board.
+watch(() => (order.value ? `${order.value.id}:${order.value.status || 'open'}` : null), () => {
+  const o = order.value
+  if (!o || !o.status || o.status === 'open' || o.id === closingId) return
+  const name = o.table.name
+  app.closeOrder()
+  showToast(t('orders.close.elsewhere', { name }))
+})
 </script>
 
 <template>
@@ -231,9 +273,6 @@ function onExtra({ lineId, quantity }) {
         @reload-menu="loadMenu"
         @dismiss-failure="printer.dismiss"
       />
-      <main v-else-if="view" class="ord-main ord-main--view">
-        <PendingView :view="view" :table-name="order ? order.table.name : ''" @back="app.setView(null)" />
-      </main>
       <template v-else>
         <main class="ord-main">
           <Board :board="board" :wide="true" :selected-id="selectedId" @open="openTile" @new="opening = true" />
@@ -245,6 +284,7 @@ function onExtra({ lineId, quantity }) {
             :wide="true"
             :busy="busy"
             :print-failures="printFailures"
+            :close-table="closeTable"
             @view="app.setView"
             @guests="setGuests"
             @fire="onFire"
@@ -256,6 +296,46 @@ function onExtra({ lineId, quantity }) {
           <p v-else class="ord-aside__empty" data-testid="aside-empty">{{ t('orders.board.pickTable') }}</p>
         </aside>
       </template>
+
+      <div v-if="order && (view === 'pay' || view === 'bill')" class="ord-dialog ord-dialog--view">
+        <div class="ord-dialog__scrim" aria-hidden="true" />
+        <div
+          class="ord-dialog__box ord-dialog__box--view"
+          :class="view === 'bill' ? 'ord-dialog__box--bill' : 'ord-dialog__box--pay'"
+          role="dialog"
+          aria-modal="true"
+          :aria-labelledby="view === 'pay' ? 'ord-pv-title' : 'ord-pb-title'"
+        >
+          <PaymentView
+            v-if="view === 'pay'"
+            :key="`pay-${order.id}`"
+            :order="order"
+            :board="board"
+            :wide="true"
+            :write="app.write"
+            :print-bill="printer.printBill"
+            :close-table="closeTable"
+            :print-failures="printFailures"
+            @back="app.setView(null)"
+            @toast="onSheetToast"
+            @refresh="app.refresh()"
+            @dismiss-failure="printer.dismiss"
+          />
+          <PrintBill
+            v-else
+            :key="`bill-${order.id}`"
+            :order="order"
+            :board="board"
+            :wide="true"
+            :write="app.write"
+            :print-bill="printer.printBill"
+            :print-failures="printFailures"
+            @back="app.setView(null)"
+            @view="app.setView"
+            @dismiss-failure="printer.dismiss"
+          />
+        </div>
+      </div>
 
       <div v-if="opening" class="ord-dialog">
         <div class="ord-dialog__scrim" aria-hidden="true" @click="opening = false" />
@@ -283,12 +363,38 @@ function onExtra({ lineId, quantity }) {
         @reload-menu="loadMenu"
         @dismiss-failure="printer.dismiss"
       />
-      <PendingView v-else-if="order && view" :view="view" :table-name="order.table.name" @back="app.setView(null)" />
+      <PaymentView
+        v-else-if="order && view === 'pay'"
+        :key="`pay-${order.id}`"
+        :order="order"
+        :board="board"
+        :write="app.write"
+        :print-bill="printer.printBill"
+        :close-table="closeTable"
+        :print-failures="printFailures"
+        @back="app.setView(null)"
+        @toast="onSheetToast"
+        @refresh="app.refresh()"
+        @dismiss-failure="printer.dismiss"
+      />
+      <PrintBill
+        v-else-if="order && view === 'bill'"
+        :key="`bill-${order.id}`"
+        :order="order"
+        :board="board"
+        :write="app.write"
+        :print-bill="printer.printBill"
+        :print-failures="printFailures"
+        @back="app.setView(null)"
+        @view="app.setView"
+        @dismiss-failure="printer.dismiss"
+      />
       <TableDetail
         v-else-if="order"
         :order="order"
         :busy="busy"
         :print-failures="printFailures"
+        :close-table="closeTable"
         @back="app.closeOrder()"
         @view="app.setView"
         @guests="setGuests"

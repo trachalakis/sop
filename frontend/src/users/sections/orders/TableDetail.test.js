@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, flushPromises } from '@vue/test-utils'
 import TableDetail from './TableDetail.vue'
 import { orderFixture, line, iso } from './fixtures.js'
 
@@ -137,5 +137,24 @@ describe('TableDetail', () => {
     await w.findAll('[data-testid="reprint"]')[0].trigger('click')
     expect(w.emitted('reprint')[0]).toEqual([31])
     expect(tid(open(), 'print-failures').exists()).toBe(false)
+  })
+})
+
+describe('TableDetail: close the table', () => {
+  it('a Close table action appears only once nothing is owed (an empty table too)', () => {
+    const closeTable = vi.fn()
+    expect(tid(open(orderFixture(), { closeTable }), 'close-table').exists()).toBe(false)
+    expect(tid(open(orderFixture({ paid: 8400, due: 0 }), { closeTable }), 'close-table').text()).toBe('Κλείσιμο τραπεζιού')
+    expect(tid(open(orderFixture({ total: 0, paid: 0, due: 0, rounds: [], payments: [] }), { closeTable }), 'close-table').exists()).toBe(true)
+    expect(tid(open(orderFixture({ paid: 8400, due: 0 })), 'close-table').exists()).toBe(false) // nothing wired
+  })
+
+  it('calls the close and shows a refusal inline', async () => {
+    const closeTable = vi.fn(async () => ({ ok: false, message: 'Υπάρχει 1 είδος σε αναμονή — στείλτε το ή ακυρώστε το πριν κλείσετε το τραπέζι.' }))
+    const w = open(orderFixture({ paid: 8400, due: 0 }), { closeTable })
+    await tid(w, 'close-table').trigger('click')
+    await flushPromises()
+    expect(closeTable).toHaveBeenCalledTimes(1)
+    expect(tid(w, 'close-error').text()).toBe('Υπάρχει 1 είδος σε αναμονή — στείλτε το ή ακυρώστε το πριν κλείσετε το τραπέζι.')
   })
 })

@@ -50,14 +50,6 @@ export function confirmLabel({ sent, quantity, reason, otherText = '', held = fa
   return t('orders.change.confirm')
 }
 
-/** "2,50", "2.50", "2,5", "2" → integer cents; anything else (empty, negative, 3 decimals, letters) → null. */
-export function parseCents(text) {
-  const s = String(text ?? '').trim()
-  const m = /^(\d{1,6})(?:[.,](\d{1,2}))?$/.exec(s)
-  if (!m) return null
-  return Number(m[1]) * 100 + Number((m[2] || '').padEnd(2, '0'))
-}
-
 /** The line's undiscounted total in cents: what the server allows as the largest discount. */
 export const discountLimit = (line) => (line.total || 0) + (line.discount || 0)
 

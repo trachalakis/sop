@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  REASON_KEYS, confirmLabel, discountLimit, isValid, moveAmount, nextFamily, parseCents, reasonText, summary,
+  REASON_KEYS, confirmLabel, discountLimit, isValid, moveAmount, nextFamily, reasonText, summary,
 } from './change.js'
 import { line } from './fixtures.js'
 
@@ -72,16 +72,6 @@ describe('change helpers', () => {
     ])
     expect(reasonText('other', '  σπασμένο πιάτο ')).toBe('σπασμένο πιάτο')
     expect(reasonText(null)).toBe('')
-  })
-
-  it('parseCents accepts comma and dot, returns integer cents', () => {
-    expect(parseCents('2,50')).toBe(250)
-    expect(parseCents('2.50')).toBe(250)
-    expect(parseCents('2,5')).toBe(250)
-    expect(parseCents('2')).toBe(200)
-    expect(parseCents(' 0,10 ')).toBe(10)
-    expect(parseCents('0.07')).toBe(7)
-    for (const bad of ['', '-1', '2,555', 'abc', '2,', ',5', '1e3']) expect(parseCents(bad)).toBeNull()
   })
 
   it('discountLimit is the undiscounted line total', () => {

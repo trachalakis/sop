@@ -91,6 +91,7 @@ export function orderFixture(overrides = {}) {
     children: 2,
     seatedAt: iso(20, 5),
     state: 'ordered',
+    status: 'open',
     waiter: 'Μαρία Παπαδάκη',
     reservation: null,
     total: 8400,
@@ -178,4 +179,52 @@ export function menuFixture() {
       },
     ],
   }
+}
+
+/**
+ * Table 5, two families: A (2650, paid in full by its own card + cash) and B (1400, nothing paid). A's wine was ordered
+ * in two rounds at the same price (so it merges to 3× on a bill), its water is on the house (0) and its salad was
+ * cancelled (quantity 0) — neither belongs on a bill.
+ */
+export function twoFamilyOrder(overrides = {}) {
+  return orderFixture({
+    id: 5,
+    table: { id: 105, name: '5' },
+    adults: 3,
+    children: 1,
+    state: 'ordered',
+    total: 4050,
+    paid: 2650,
+    due: 1400,
+    heldCount: 0,
+    itemCount: 8,
+    families: [
+      { n: 1, label: 'A', total: 2650, paid: 2650, due: 0, itemCount: 5 },
+      { n: 2, label: 'B', total: 1400, paid: 0, due: 1400, itemCount: 3 },
+    ],
+    rounds: [
+      {
+        id: 51, number: 1, sentAt: iso(20, 10), by: 'Μαρία', note: '',
+        lines: [
+          line(11, 'Κοτόπουλο σχάρας', { itemId: 601, unit: 1300, total: 1300, family: 1 }),
+          line(12, 'Κρασί χύμα', { itemId: 701, unit: 450, total: 450, family: 1, isDrink: true }),
+          line(13, 'Νερό 1L', { itemId: 702, unit: 200, total: 0, family: 1, onTheHouse: true, discount: 200 }),
+          line(14, 'Σαλάτα', { itemId: 502, quantity: 0, unit: 750, total: 0, family: 1, cancelled: [{ count: 1, reason: 'Λάθος', by: 'Μαρία', at: iso(20, 20) }] }),
+          line(15, 'Ψωμί & ντιπ', { itemId: 501, quantity: 2, unit: 450, total: 900, family: 2 }),
+        ],
+      },
+      {
+        id: 52, number: 2, sentAt: iso(20, 40), by: 'Μαρία', note: '',
+        lines: [
+          line(16, 'Κρασί χύμα', { itemId: 701, quantity: 2, unit: 450, total: 900, family: 1, isDrink: true }),
+          line(17, 'Γλυκό ημέρας', { itemId: 801, unit: 500, total: 500, family: 2 }),
+        ],
+      },
+    ],
+    payments: [
+      { id: 71, amount: 2000, method: 'card', family: 1, shareIndex: null, shareCount: null, by: 'Μαρία', at: iso(21, 4) },
+      { id: 72, amount: 650, method: 'cash', family: 1, shareIndex: null, shareCount: null, by: 'Μαρία', at: iso(21, 6) },
+    ],
+    ...overrides,
+  })
 }
