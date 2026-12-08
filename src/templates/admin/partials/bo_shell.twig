@@ -57,11 +57,7 @@
         {{ nav.link(activeNavLink, 'printJobs', '/admin/print-jobs', 'Ουρά εκτύπωσης'|_, true, null, printQueueBadge is defined ? printQueueBadge : null) }}
         {{ nav.link(activeNavLink, 'reports', '/admin/reports', 'Αναφορές'|_, false, icons.reports) }}
         {{ nav.link(activeNavLink, 'languages', '/admin/languages', 'Γλώσσες'|_, false, icons.languages) }}
-
-        <div class="bo-sidebar__group">{{ 'Περισσότερα'|_ }}</div>
-        {{ nav.link(activeNavLink, 'shopping-lists', '/admin/shopping-lists', 'Λίστες αγορών'|_, false, icons.shoppingLists) }}
-        {{ nav.link(activeNavLink, 'invoices', '/admin/invoices', 'Τιμολόγια'|_, true) }}
-        {{ nav.link(activeNavLink, 'supply-aliases', '/admin/supply-aliases', 'Ψευδώνυμα προμηθειών'|_, true) }}
+        {{ nav.link(activeNavLink, 'shopping-lists', '/admin/shopping-lists', 'Λίστες αγορών'|_, false, icons.shoppingLists) }}      
         {{ nav.link(activeNavLink, 'predict', '/admin/predict', 'Πρόβλεψη'|_, true) }}
     </nav>
 
