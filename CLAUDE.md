@@ -309,6 +309,15 @@ ddev exec php migrations/add_forecast_excluded_days.php          # BEFORE the co
 ddev exec php migrations/add_api_permissions_for_predict.php     # inserts /admin/predict and admin/api/predict; roleless on this install → webmaster-only until the Staff matrix grants both
 ```
 
+Waiter Orders app (2026-12-08) — each supports `--dry-run` and is idempotent. **Close every open table before
+deploying** (a table left open from the legacy page would read its ticked lines as owed again; the first script
+prints the count):
+
+```bash
+ddev exec php migrations/add_orders_app_schema.php              # BEFORE the code: the entities map the new columns and order_payments (additive, nothing backfilled)
+ddev exec php migrations/restrict_orders_app_to_waiters.php     # AFTER the code: sets the /orders-app/* row to `waiter` alone (was employee,terminal) and warns if nobody active holds the role
+```
+
 Shared helpers: `migrations/lib/migration_bootstrap.php` (env, PDO, `--dry-run`) and `migrations/lib/permission_roles.php` (the roles-allowed-on-a-path rule, which mirrors `Middleware\Authorization`'s unanchored regex and is unit-tested against it).
 
 ## Printers and the print queue
@@ -600,6 +609,94 @@ take-out Vue code still sends a `title` through `printEntries`.
 `Date.now()`, which the no-client-clock rule bans; the spec left barcode optional) — reinstate deliberately if scanners are
 used on the tablet. `markPaid` swallows a failed re-read, so a just-paid order can linger ~15 s and be re-tapped
 (`Payment`/`UpdateOrder` have no already-paid/status guard — pre-existing; re-pay is idempotent).
+
+## Waiter Orders app (redesign, 2026-12-08)
+
+`/orders-app/` is the waiters' table-service app, rebuilt as one responsive Vue section
+`frontend/src/users/sections/orders/` (phone + tablet, breakpoint 900px) on `users_app/app_skeleton.twig` (which loads
+the design's Google fonts **for this section only**), over a JSON API in `Application\Actions\OrdersApp\Api\`. Spec
+`docs/superpowers/specs/2026-12-08-waiter-orders-app-design.md`; design `design/orders-app-design/`. **Access is the
+`waiter` role only** (`migrations/restrict_orders_app_to_waiters.php` REPLACES the `/orders-app/*` row's
+`employee,terminal`; webmaster bypasses) — each waiter signs in as themselves; `Login` lands a `terminal` user on
+`/take-out/` and a waiter-without-`employee` on `/orders-app/`. **The iOS app is out of scope and must not be used on
+the same table** (owner decision): its GraphQL mutations (`createOrder`/`updateOrder`/`processPayment`) are untouched,
+pay by ticking lines, take no table lock and know nothing of payments by amount.
+
+**The legacy pages are gone** (2026-12-08): `src/templates/orders_app/*`, `OrdersApp\{CreateOrder,UpdateOrder,
+OrderPayment,PrintOrderReceipt,TransferOrderEntry,CatchOfTheDay}` and their routes. That supersedes older notes in
+this file: the per-item floor-query sweep is now **2 templates** (`users_app/create_order.twig`,
+`admin/view_order.twig`) plus the two take-out JS sites (`FloorQueries::LIVE` = 3, `DEAD` = 1);
+`PrintJobTitleSweepTest` lists no `orders_app` caller and its mention-only list is empty; the dead
+catch-of-the-day page and its pinning tests are deleted. The new app reads **no GraphQL** — its menu is
+`GET /orders-app/api/menu`.
+
+**Schema** (`migrations/add_orders_app_schema.php`, additive, BEFORE the code): `order_entries.is_held`,
+`order_entry_groups.user_id` + `client_key` (unique), `order_entry_cancellations.user_id`, `orders.bill_printed_at`,
+and **`order_payments`** (`OrderPayment`: amount/method `cash|card|other`/family/share index+count+base/tendered/user/
+`voided_at`; NUMERIC columns exposed as integer cents). Note the install's schema is named `db`, not `public`.
+
+**Course numbers are replaced by hold and fire** (owner decision). Nobody picks a course: a line this app writes
+stores `timing` **6 for a drink, 1 otherwise** (so tickets still separate drinks and `view_order.twig`, which hides 0,
+shows everything). `is_held` lines are on the bill but on no kitchen ticket until fired.
+
+**Read**: `GET api/data` → `BoardData::payload(?now)` (page props + ~15 s poll): one tile per **open order**
+(`status='OPEN'`, table not null, not cancelled; state `seated|ordered|attention`, overlays `held` (units),
+`partPaid`, `paidUp`), `freeTables` with reservation `candidates` + `nextBooking`, permission-filtered `nav`, active
+`printers`. `GET api/orders/{id}` → `OrderData::payload()` (rounds oldest first — legacy lines without a round sit in
+a pseudo-round `number` 0 — lines, `families`, `payments`, `split`, `total/paid/due` in **integer cents**, `status`
+`open|closed|cancelled`). `GET api/menu` → `MenuData` (the menu named **"Default"**; an item's real option groups,
+then one optional loose-extras group `id:"extras"` with choice ids `"x<extraId>"`).
+
+**Money has one owner: the pure `Application\Services\Orders\OrderMoney`** (integer cents; line total =
+`OrderEntry::getPrice()`, never a second formula). `due = total − paid` (may be negative — no refunds; an over-paid
+table still closes). Family dues: payments naming a family count for it; table/share payments and any family
+over-payment form a pool applied to families in number order, so **Σ familyDue = max(0, due)**. `paidLineIds` (a line
+is ticked iff its family's due is 0, all lines at due ≤ 0) and the active even `split` come from it and nowhere else.
+
+**Write — one door, `OrderWriter::write(orderId, $work, ?otherOrderId)`**: transaction, `FOR UPDATE` on the order(s)
+lower id first, 404 / **409 `closed`** unless OPEN, one Athens `$now`, `$work` returns a refusal **value before
+mutating** (the EM is cleared on a refusal), then **`is_paid` is recomputed for every line from `OrderMoney` on every
+write** (so Reports' and the back-office Orders page's "paid" — which read `is_paid` — stay right with no code change
+there), and `respond()` answers `OrderData` + extra keys. Routes (`/orders-app/api/…`):
+- `POST orders` (`OpenTable`; `pg_advisory_xact_lock(20261208, tableId)`, **409 `taken`**; optional `reservationId`).
+- `PUT orders/{id}/guests`.
+- `POST orders/{id}/rounds` (`SendRound` + `Services\Orders\RoundBuilder`): **idempotent on `clientKey`** (a replay
+  creates nothing and answers the same `roundId`/`printLineIds`); item must be active, in stock and on the Default
+  menu; **choice ids are resolved and priced on the server**; `kg` items need `weight` 50–20000 g; tracked stock
+  decremented (not refused); clears `bill_printed_at`.
+- `POST orders/{id}/fire` (`{lineIds}`|`{all:true}`; answers every requested id now not held, so a replay still prints).
+- `PUT lines/{id}/quantity` (`{quantity, expected, reason?}`; `expected` mismatch → 409 `changed`; down = **one
+  `OrderEntryCancellation` row per unit** with reason + user, stock restored; up answers `printLineId/printQuantity`
+  when not held; **any quantity change resets the discount**; a line at 0 stays, un-held).
+- `PUT lines/{id}/discount` (cents ≤ the undiscounted line, or `onTheHouse`), `PUT lines/{id}/family`.
+- `POST lines/{id}/move` (target = another **open order** only; whole line re-parents into a transfer round, family 1;
+  a partial move splits and is refused for a discounted line; cancellation rows travel with a whole line).
+- `POST orders/{id}/move` (free table only, both table locks; a linked booking's `tables` is rewritten).
+- `POST orders/{id}/payments` (`{amount, method, family? | share?{index,count}, tendered?, expectedDue}`; a share is
+  paid whole and the **server fixes the split base** = due at the first share; a share against a moved total is 422),
+  `DELETE payments/{id}` (void, open orders only), `POST orders/{id}/close` (409 `due` / `held`; → `PAID` + `paid_at`
+  + all ticked; **an order with no line at all is `Order::cancel()`led** so it never counts as a €0 table),
+  `POST orders/{id}/bill-printed` (the `attention` state = bill printed and due > 0).
+
+**Reservation link** (`ReservationLink`): a booking is a candidate for table T when it `occupies()`, no order holds
+it, its start is within ±60 min of now, and it names T **or names no table**. Opening with it links
+`order.reservation`, marks it `arrived`, gives a table-less booking the table. Nothing in the Reservations app shows
+the link yet.
+
+**Front end**: `useOrders` (board + open order, poll with request token, `write()` never throws), `?order=&view=`
+(`menu|pay|bill`); the draft round is pure `draft.js`, persisted per order in `sessionStorage` with its `clientKey`
+(`draftStore.js`); a send that gets no answer locks the draft until a retry (same key → replay). Sheets:
+`ChangeItem` (quantity/cancel reason, discount, family chips, move), `MoveTable`, `PaymentView`/`PaySheet` (by
+family / whole table / even split, cash tender presets, receipt or none, void a payment, close), `PrintBill`.
+**No client clock** (structural test); copy in `messages/el.js` `orders`. **Printing** is browser-composed and queued
+through `/admin/print-jobs/create` (never "printed", never throws; failures list with retry):
+`users/lib/ticketPrint.js` (loader/canvas/ePOS/POST, shared with take-away) + `useOrdersPrint` — kitchen tickets via
+the unchanged `receipt-canvas.js` per active printer (labels `''`/`EXTRA`/`FIRE`/`REPRINT`; a receipt printer also
+gets a copy, the composer's rule), and the bill via the section's own `billTicket.js` (one ticket or per family,
+payments shown, «Δεν αποτελεί απόδειξη», no logo) on a receipt printer remembered in `localStorage`.
+**Dropped from the drawings**: Undo, "Served", rooms/seats, Invoice receipts, free tables as item-move targets.
+**Added beyond them**: change a sent line's family, void a payment, reprint a round, a grams field for `kg` items,
+discounts in the change sheet.
 
 ## Architecture
 
