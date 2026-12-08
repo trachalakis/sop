@@ -162,6 +162,10 @@ use Application\Actions\OrdersApp\Api\SetDiscount as OrdersApiSetDiscount;
 use Application\Actions\OrdersApp\Api\SetFamily as OrdersApiSetFamily;
 use Application\Actions\OrdersApp\Api\MoveLine as OrdersApiMoveLine;
 use Application\Actions\OrdersApp\Api\MoveTable as OrdersApiMoveTable;
+use Application\Actions\OrdersApp\Api\TakePayment as OrdersApiTakePayment;
+use Application\Actions\OrdersApp\Api\VoidPayment as OrdersApiVoidPayment;
+use Application\Actions\OrdersApp\Api\CloseOrder as OrdersApiCloseOrder;
+use Application\Actions\OrdersApp\Api\BillPrinted as OrdersApiBillPrinted;
 use Application\Actions\TakeOutApp\Homepage as TakeOutAppHomepage;
 use Application\Actions\TakeOutApp\Api\ListData as TakeOutAppListData;
 use Application\Actions\TakeOutApp\CreateOrder as TakeOutAppCreateOrder;
@@ -441,6 +445,10 @@ return function (App $app, $container) {
         $group->put('/api/lines/{id:[0-9]+}/family', OrdersApiSetFamily::class);
         $group->post('/api/lines/{id:[0-9]+}/move', OrdersApiMoveLine::class);
         $group->post('/api/orders/{id:[0-9]+}/move', OrdersApiMoveTable::class);
+        $group->post('/api/orders/{id:[0-9]+}/payments', OrdersApiTakePayment::class);
+        $group->delete('/api/payments/{id:[0-9]+}', OrdersApiVoidPayment::class);
+        $group->post('/api/orders/{id:[0-9]+}/close', OrdersApiCloseOrder::class);
+        $group->post('/api/orders/{id:[0-9]+}/bill-printed', OrdersApiBillPrinted::class);
     })
     ->add(new Authorization($container->get(UserPermissionsRepository::class)))
     ->add(new Authentication());

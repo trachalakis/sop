@@ -75,7 +75,7 @@ final class OpenTableTest extends DatabaseTestCase
 
         $this->assertSame(201, $status);
         $this->assertSame(
-            ['serverNow', 'id', 'table', 'adults', 'children', 'seatedAt', 'state', 'waiter', 'reservation', 'total', 'paid', 'due', 'heldCount', 'itemCount', 'nextRound', 'billPrintedAt', 'families', 'split', 'rounds', 'payments'],
+            ['serverNow', 'id', 'table', 'adults', 'children', 'seatedAt', 'state', 'status', 'waiter', 'reservation', 'total', 'paid', 'due', 'heldCount', 'itemCount', 'nextRound', 'billPrintedAt', 'families', 'split', 'rounds', 'payments'],
             array_keys($body),
         );
         $this->assertSame(['id' => $table->getId(), 'name' => $table->getName()], $body['table']);

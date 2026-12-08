@@ -41,7 +41,7 @@ final class OrderDataTest extends DatabaseTestCase
         $p = $this->payload($order->getId());
 
         $this->assertSame([
-            'serverNow', 'id', 'table', 'adults', 'children', 'seatedAt', 'state', 'waiter', 'reservation', 'total', 'paid', 'due',
+            'serverNow', 'id', 'table', 'adults', 'children', 'seatedAt', 'state', 'status', 'waiter', 'reservation', 'total', 'paid', 'due',
             'heldCount', 'itemCount', 'nextRound', 'billPrintedAt', 'families', 'split', 'rounds', 'payments',
         ], array_keys($p));
         $this->assertSame($order->getId(), $p['id']);
@@ -53,6 +53,7 @@ final class OrderDataTest extends DatabaseTestCase
         $this->assertNull($p['reservation']);
         $this->assertNull($p['billPrintedAt']);
         $this->assertSame('ordered', $p['state']);
+        $this->assertSame('open', $p['status']);
     }
 
     public function test_figures_equal_get_price_in_cents(): void

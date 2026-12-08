@@ -118,6 +118,7 @@ final class OrderData
             'children' => $order->getMinors(),
             'seatedAt' => HoursSupport::iso($order->getCreatedAt()),
             'state' => $summary['state'],
+            'status' => $order->getCancelledAt() !== null || $order->getStatus() === 'CANCELLED' ? 'cancelled' : ($order->getStatus() === 'OPEN' ? 'open' : 'closed'),
             'waiter' => $order->getWaiter()?->getFullName(),
             'reservation' => $reservation === null ? null : [
                 'id' => $reservation->getId(),
