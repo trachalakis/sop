@@ -41,10 +41,13 @@ final class Login
                         return $response->withHeader('Location', '/admin/')->withStatus(302);
                     }
                     if (in_array('terminal', $roleNames)) {
-                        return $response->withHeader('Location', '/orders-app/')->withStatus(302);
+                        return $response->withHeader('Location', '/take-out/')->withStatus(302);
                     }
                     if (in_array('employee', $roleNames)) {
                         return $response->withHeader('Location', '/users-app/')->withStatus(302);
+                    }
+                    if (in_array('waiter', $roleNames)) {
+                        return $response->withHeader('Location', '/orders-app/')->withStatus(302);
                     }
                 }
             }

@@ -150,6 +150,11 @@ use Application\Actions\OrdersApp\OrderPayment;
 use Application\Actions\OrdersApp\PrintOrderReceipt;
 use Application\Actions\OrdersApp\UpdateOrder;
 use Application\Actions\OrdersApp\TransferOrderEntry;
+use Application\Actions\OrdersApp\Api\BoardData as OrdersApiBoardData;
+use Application\Actions\OrdersApp\Api\ShowOrder as OrdersApiShowOrder;
+use Application\Actions\OrdersApp\Api\ShowMenu as OrdersApiShowMenu;
+use Application\Actions\OrdersApp\Api\OpenTable as OrdersApiOpenTable;
+use Application\Actions\OrdersApp\Api\SetGuests as OrdersApiSetGuests;
 use Application\Actions\TakeOutApp\Homepage as TakeOutAppHomepage;
 use Application\Actions\TakeOutApp\Api\ListData as TakeOutAppListData;
 use Application\Actions\TakeOutApp\CreateOrder as TakeOutAppCreateOrder;
@@ -417,6 +422,11 @@ return function (App $app, $container) {
         $group->get('/catch-of-the-day', CatchOfTheDay::class);
         $group->map(['GET', 'POST'], '/update', UpdateOrder::class);
         $group->post('/transfer-entry', TransferOrderEntry::class);
+        $group->get('/api/data', OrdersApiBoardData::class);
+        $group->get('/api/orders/{id:[0-9]+}', OrdersApiShowOrder::class);
+        $group->get('/api/menu', OrdersApiShowMenu::class);
+        $group->post('/api/orders', OrdersApiOpenTable::class);
+        $group->put('/api/orders/{id:[0-9]+}/guests', OrdersApiSetGuests::class);
     })
     ->add(new Authorization($container->get(UserPermissionsRepository::class)))
     ->add(new Authentication());

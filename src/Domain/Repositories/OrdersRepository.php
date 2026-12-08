@@ -49,6 +49,41 @@ class OrdersRepository extends EntityRepository
 			->getResult();
 	}
 
+	/**
+	 * The orders the waiter board draws: OPEN, on a table, not cancelled, by table position then id. Their lines, the
+	 * lines' extras and the payments are loaded in three queries so figuring a tile costs nothing more.
+	 *
+	 * @return Order[]
+	 */
+	public function findOpenTableOrders(): array
+	{
+		$em = $this->getEntityManager();
+		$orders = $em->createQuery(
+			'SELECT o, e FROM Domain\\Entities\\Order o JOIN o.table t LEFT JOIN o.orderEntries e '
+			. "WHERE o.status = 'OPEN' AND o.cancelledAt IS NULL ORDER BY t.position ASC, o.id ASC, e.id ASC"
+		)->getResult();
+		if ($orders === []) {
+			return [];
+		}
+		// Tables are primed on their own: Table maps no `orders` inverse side, so it cannot ride a fetch join.
+		$em->createQuery('SELECT t FROM Domain\\Entities\\Table t WHERE t.id IN (SELECT IDENTITY(o2.table) FROM Domain\\Entities\\Order o2 WHERE o2 IN (:orders))')
+			->setParameter('orders', $orders)->getResult();
+		$em->createQuery('SELECT e, x FROM Domain\\Entities\\OrderEntry e LEFT JOIN e.orderEntryExtras x WHERE e.order IN (:orders)')
+			->setParameter('orders', $orders)->getResult();
+		$em->createQuery('SELECT o, p FROM Domain\\Entities\\Order o LEFT JOIN o.payments p WHERE o IN (:orders)')
+			->setParameter('orders', $orders)->getResult();
+
+		return $orders;
+	}
+
+	/** The open (not cancelled) order on a table, if any. */
+	public function findOpenOrderOnTable(int $tableId): ?Order
+	{
+		return $this->getEntityManager()->createQuery(
+			"SELECT o FROM Domain\\Entities\\Order o WHERE o.table = :table AND o.status = 'OPEN' AND o.cancelledAt IS NULL ORDER BY o.id ASC"
+		)->setParameter('table', $tableId)->setMaxResults(1)->getOneOrNullResult();
+	}
+
 	public function findActiveTakeOutOrders(): array
 	{
 		return $this->getEntityManager()->createQueryBuilder()
