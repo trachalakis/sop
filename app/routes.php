@@ -157,6 +157,11 @@ use Application\Actions\OrdersApp\Api\OpenTable as OrdersApiOpenTable;
 use Application\Actions\OrdersApp\Api\SetGuests as OrdersApiSetGuests;
 use Application\Actions\OrdersApp\Api\SendRound as OrdersApiSendRound;
 use Application\Actions\OrdersApp\Api\FireLines as OrdersApiFireLines;
+use Application\Actions\OrdersApp\Api\ChangeQuantity as OrdersApiChangeQuantity;
+use Application\Actions\OrdersApp\Api\SetDiscount as OrdersApiSetDiscount;
+use Application\Actions\OrdersApp\Api\SetFamily as OrdersApiSetFamily;
+use Application\Actions\OrdersApp\Api\MoveLine as OrdersApiMoveLine;
+use Application\Actions\OrdersApp\Api\MoveTable as OrdersApiMoveTable;
 use Application\Actions\TakeOutApp\Homepage as TakeOutAppHomepage;
 use Application\Actions\TakeOutApp\Api\ListData as TakeOutAppListData;
 use Application\Actions\TakeOutApp\CreateOrder as TakeOutAppCreateOrder;
@@ -431,6 +436,11 @@ return function (App $app, $container) {
         $group->put('/api/orders/{id:[0-9]+}/guests', OrdersApiSetGuests::class);
         $group->post('/api/orders/{id:[0-9]+}/rounds', OrdersApiSendRound::class);
         $group->post('/api/orders/{id:[0-9]+}/fire', OrdersApiFireLines::class);
+        $group->put('/api/lines/{id:[0-9]+}/quantity', OrdersApiChangeQuantity::class);
+        $group->put('/api/lines/{id:[0-9]+}/discount', OrdersApiSetDiscount::class);
+        $group->put('/api/lines/{id:[0-9]+}/family', OrdersApiSetFamily::class);
+        $group->post('/api/lines/{id:[0-9]+}/move', OrdersApiMoveLine::class);
+        $group->post('/api/orders/{id:[0-9]+}/move', OrdersApiMoveTable::class);
     })
     ->add(new Authorization($container->get(UserPermissionsRepository::class)))
     ->add(new Authentication());

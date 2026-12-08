@@ -226,7 +226,7 @@ final class RoundBuilder
     }
 
     /** Add to an entity's collection, which is a plain array on an object created in this request. */
-    private static function append(object $owner, string $property, object $child): void
+    public static function append(object $owner, string $property, object $child): void
     {
         $get = 'get' . $property;
         $set = 'set' . $property;
@@ -236,6 +236,25 @@ final class RoundBuilder
             $owner->$set($collection);
         } else {
             $collection->add($child);
+        }
+    }
+
+    /**
+     * Take a child out of an entity's collection in memory ONLY. The collections are `orphanRemoval`, so
+     * `PersistentCollection::removeElement()` would schedule the row for deletion; a moved line must live on, and the
+     * owning side (`order_id`) is what the database reads. Arrays (objects built in this request) are filtered.
+     */
+    public static function detach(object $owner, string $property, object $child): void
+    {
+        $get = 'get' . $property;
+        $set = 'set' . $property;
+        $collection = $owner->$get();
+        if (is_array($collection)) {
+            $owner->$set(array_values(array_filter($collection, static fn($c): bool => $c !== $child)));
+        } elseif ($collection instanceof \Doctrine\ORM\PersistentCollection) {
+            $collection->unwrap()->removeElement($child);
+        } else {
+            $collection->removeElement($child);
         }
     }
 }
