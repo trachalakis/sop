@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import GuestCounters from './GuestCounters.vue'
+import PrintFailures from './PrintFailures.vue'
 import { t, plural } from '../../lib/i18n.js'
 import { elapsedLabel, familyLabel, money, percent, timeLabel } from './labels.js'
 
@@ -11,8 +12,9 @@ const props = defineProps({
   order: { type: Object, required: true },
   wide: { type: Boolean, default: false },
   busy: { type: Boolean, default: false },
+  printFailures: { type: Array, default: () => [] }, // tickets that did not reach the print queue, each with retry()
 })
-const emit = defineEmits(['back', 'view', 'move-table', 'fire', 'change-line', 'guests'])
+const emit = defineEmits(['back', 'view', 'move-table', 'fire', 'change-line', 'guests', 'reprint', 'dismiss-failure'])
 
 const o = computed(() => props.order)
 const tableName = computed(() => t('orders.table', { name: o.value.table.name }))
@@ -115,6 +117,7 @@ const methodLabel = (m) => t(`orders.detail.method.${m}`)
     </header>
 
     <div class="ord-detail__body">
+      <PrintFailures v-if="printFailures.length" :failures="printFailures" @dismiss="emit('dismiss-failure', $event)" />
       <section class="ord-card" :aria-label="t('orders.detail.order')">
         <div class="ord-card__head">
           <component :is="wide ? 'h3' : 'h2'">{{ t('orders.detail.order') }}</component>
@@ -137,7 +140,12 @@ const methodLabel = (m) => t(`orders.detail.method.${m}`)
         <div v-for="r in order.rounds" :key="r.id" class="ord-round" data-testid="round">
           <div v-if="r.number > 0" class="ord-round__head">
             <span class="ord-round__title">{{ t('orders.detail.round', { n: r.number }) }}</span>
-            <span class="ord-round__time">{{ roundTime(r) }}</span>
+            <span class="ord-round__right">
+              <span class="ord-round__time">{{ roundTime(r) }}</span>
+              <button type="button" class="ord-reprint" :aria-label="t('orders.print.reprint', { n: r.number })" data-testid="reprint" @click="emit('reprint', r.id)">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5" /><rect x="3" y="8" width="18" height="9" rx="2" /><path d="M7 14h10v7H7z" /></svg>
+              </button>
+            </span>
           </div>
           <p v-if="r.note" class="ord-round__note" data-testid="round-note">{{ r.note }}</p>
           <div v-for="ln in r.lines" :key="ln.id" class="ord-line" :class="{ 'ord-line--off': ln.quantity === 0 }" data-testid="line">

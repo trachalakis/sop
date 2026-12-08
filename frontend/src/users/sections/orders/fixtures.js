@@ -129,3 +129,53 @@ export function orderFixture(overrides = {}) {
     ...overrides,
   }
 }
+
+// GET /orders-app/api/menu (MenuData::payload): money in cents; `max` is the group's limit (the server fills an
+// unlimited group with its choice count); the loose-extras group has id "extras" and choice ids "x<extraId>".
+export function menuItem(id, name, extra = {}) {
+  return { id, name, description: '', price: 900, priceUnit: 'item', outOfStock: false, isDrink: false, menuPosition: 1, printerIds: [1], optionGroups: [], ...extra }
+}
+
+export function menuFixture() {
+  return {
+    sections: [
+      {
+        id: 10,
+        name: 'Ορεκτικά',
+        items: [
+          menuItem(501, 'Ψωμί & ντιπ', { price: 450, description: 'Ζυμωτό, ταραμάς' }),
+          menuItem(502, 'Σαλάτα', {
+            price: 750,
+            optionGroups: [{ id: 'extras', title: 'Extras', required: false, max: 2, choices: [{ id: 'x7', name: 'Χωρίς κρεμμύδι', price: 0 }, { id: 'x8', name: 'Φέτα', price: 150 }] }],
+          }),
+          menuItem(503, 'Καλαμαράκια', { price: 950, outOfStock: true }),
+        ],
+      },
+      {
+        id: 11,
+        name: 'Σχάρα',
+        items: [
+          menuItem(601, 'Μπιφτέκι', {
+            price: 1250,
+            description: 'Με πατάτες',
+            optionGroups: [
+              { id: 4, title: 'Ψήσιμο', required: true, max: 1, choices: [{ id: 41, name: 'Μέτριο', price: 0 }, { id: 42, name: 'Καλοψημένο', price: 0 }] },
+              { id: 5, title: 'Συνοδευτικό', required: true, max: 2, choices: [{ id: 51, name: 'Πατάτες', price: 0 }, { id: 52, name: 'Ρύζι', price: 0 }, { id: 53, name: 'Σαλάτα', price: 100 }] },
+              { id: 6, title: 'Έξτρα', required: false, max: 1, choices: [{ id: 61, name: 'Τυρί', price: 100 }, { id: 62, name: 'Μπέικον', price: 150 }] },
+            ],
+          }),
+          menuItem(602, 'Τσιπούρα', {
+            price: 3000,
+            priceUnit: 'kg',
+            optionGroups: [{ id: 7, title: 'Σάλτσα', required: false, max: 3, choices: [{ id: 71, name: 'Λαδολέμονο', price: 0 }, { id: 72, name: 'Σκορδαλιά', price: 150 }] }],
+          }),
+        ],
+      },
+      {
+        id: 12,
+        name: 'Ποτά',
+        items: [menuItem(701, 'Κρασί χύμα', { price: 450, isDrink: true, printerIds: [3] })],
+      },
+    ],
+  }
+}

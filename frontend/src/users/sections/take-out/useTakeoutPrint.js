@@ -1,53 +1,8 @@
-import { api } from '../../lib/api.js'
+import { loadComposer, composeFor, queueTicket } from '../../lib/ticketPrint.js'
 import { t } from '../../lib/i18n.js'
 
-/** The queue's create endpoint, the floor's write path; the same one every print in the system goes through. */
-export const PRINT_JOBS_URL = '/admin/print-jobs/create'
+export { PRINT_JOBS_URL, COMPOSER_SCRIPTS } from '../../lib/ticketPrint.js'
 export const GRAPHQL_URL = '/admin/graph-ql'
-/** The 576 px ticket width every thermal printer here is fed. */
-const WIDTH = 576
-/** `drawReceiptOnCanvas` clears and paints 5000 px; the canvas has to be at least that tall. */
-const CANVAS_HEIGHT = 5000
-
-/**
- * The two scripts the floor's tickets are composed with: the Epson ePOS SDK, then `receipt-canvas.js`, whose global
- * `drawReceiptOnCanvas()` lays out a take-away ticket (header `TAKE AWAY` / `#N`, notes, lines, receipt total). Loaded
- * ON DEMAND, here only: a tablet that never prints should not pay for 250 KB of SDK.
- */
-export const COMPOSER_SCRIPTS = Object.freeze(['/assets/js/epos-2.24.0.js', '/assets/js/receipt-canvas.js'])
-
-/** Each script's load, kept so a second print does not append a second copy of either. */
-const loading = new Map()
-
-function loadScript(src) {
-  if (!loading.has(src)) {
-    loading.set(
-      src,
-      new Promise((resolve, reject) => {
-        const element = document.createElement('script')
-        element.src = src
-        element.addEventListener('load', () => resolve())
-        element.addEventListener('error', () => {
-          loading.delete(src) // forgotten, so a later attempt can try again
-          reject(new Error(`Could not load ${src}`))
-        })
-        document.head.appendChild(element)
-      })
-    )
-  }
-  return loading.get(src)
-}
-
-const composerReady = () => Boolean(window.epson && typeof window.drawReceiptOnCanvas === 'function')
-
-/** Load the SDK and the receipt canvas script if the page has not already (sequentially: the second uses the first). */
-async function loadComposer() {
-  for (const src of COMPOSER_SCRIPTS) {
-    if (composerReady()) break
-    await loadScript(src)
-  }
-  if (!composerReady()) throw new Error('The receipt composer did not load')
-}
 
 /** A GraphQL request: the endpoint reads the RAW body as the query, so it cannot go through the JSON `api` client. */
 async function graphql(query, { cached = false } = {}) {
@@ -128,18 +83,6 @@ export function useTakeoutPrint() {
     return printersPromise
   }
 
-  let canvas = null
-  function context() {
-    if (!canvas) {
-      canvas = document.createElement('canvas')
-      canvas.width = WIDTH
-      canvas.height = CANVAS_HEIGHT
-    }
-    const ctx = canvas.getContext('2d')
-    if (!ctx) throw new Error('This browser has no 2D canvas, so no print document can be composed')
-    return ctx
-  }
-
   /**
    * @param entries order lines as the canvas expects: `{timing, quantity, weight, notes, menuItemPrice,
    *   menuItem: {price, menuPosition, translations, printers: [{id}]}, orderEntryExtras: [{name, price}]}`.
@@ -168,17 +111,11 @@ export function useTakeoutPrint() {
 
     let queued = 0
     for (const printer of selected) {
-      const ctx = context()
-      const { orderEntriesCount, canvasHeight } = window.drawReceiptOnCanvas(ctx, printer, entries, header, helpers)
-      if (orderEntriesCount === 0) continue
-      const builder = new window.epson.ePOSBuilder()
-      builder.addImage(ctx, 0, 0, WIDTH, canvasHeight, builder.COLOR_1, builder.MODE_MONO)
-      builder.addFeedLine(5)
-      builder.addCut(builder.CUT_FEED)
-      const xml = builder.toString()
+      const { xml } = composeFor(printer, entries, header, helpers)
+      if (xml === null) continue
       const copies = printer.isReceiptPrinter && !markAsPaid && !reprint ? 2 : 1
       for (let i = 0; i < copies; i++) {
-        await api.post(PRINT_JOBS_URL, { printer: printer.name, xml, title })
+        await queueTicket({ printer: printer.name, xml, title })
         queued++
       }
     }

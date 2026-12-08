@@ -8,9 +8,16 @@ vi.mock('../../lib/api.js', () => {
   return { ApiError: MockApiError, api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }
 })
 
+const printRound = vi.fn(async () => ({ queued: 1, failed: 0 }))
+const reprintRound = vi.fn(async () => ({ queued: 1, failed: 0 }))
+vi.mock('./useOrdersPrint.js', async () => {
+  const { ref } = await import('vue')
+  return { useOrdersPrint: () => ({ printRound, reprintRound, failures: ref([]), dismiss: vi.fn() }) }
+})
+
 import { api } from '../../lib/api.js'
 import OrdersApp from './OrdersApp.vue'
-import { boardFixture, orderFixture } from './fixtures.js'
+import { boardFixture, orderFixture, menuFixture, line } from './fixtures.js'
 
 let width
 let mounted
@@ -27,7 +34,9 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/orders-app/')
   document.title = 'Παραγγελίες | Ταβέρνα Δοκιμή'
   api.get.mockReset(); api.post.mockReset(); api.put.mockReset()
-  api.get.mockImplementation((url) => Promise.resolve(url.endsWith('/data') ? boardFixture() : orderFixture()))
+  api.get.mockImplementation((url) => Promise.resolve(url.endsWith('/data') ? boardFixture() : url.endsWith('/menu') ? menuFixture() : orderFixture()))
+  printRound.mockClear(); reprintRound.mockClear()
+  window.sessionStorage.clear()
   width = 390
   installMatchMedia()
 })
@@ -52,14 +61,89 @@ describe('OrdersApp: phone', () => {
     expect(tid(w, 'detail').exists()).toBe(false)
   })
 
-  it('Add items opens the menu placeholder', async () => {
+  it('Add items opens the menu (read afresh); back returns to the table', async () => {
     const w = open()
     await w.findAll('[data-testid="tile"]')[2].trigger('click')
     await flushPromises()
     await tid(w, 'add-items').trigger('click')
-    expect(tid(w, 'pending-view').attributes('data-view')).toBe('menu')
-    await tid(w, 'pending-back').trigger('click')
+    await flushPromises()
+    expect(api.get).toHaveBeenCalledWith('/orders-app/api/menu')
+    expect(tid(w, 'menu-view').exists()).toBe(true)
+    expect(w.findAll('[data-testid="menu-item"]').length).toBeGreaterThan(0)
+    await tid(w, 'menu-back').trigger('click')
     expect(tid(w, 'detail').exists()).toBe(true)
+  })
+
+  it('send a round: POST …/rounds, then the round\'s lines are queued (EXTRA after round 1)', async () => {
+    const o = orderFixture({ nextRound: 4 })
+    o.rounds = [...o.rounds, { id: 33, number: 3, sentAt: o.serverNow, by: 'Μαρία', note: '', lines: [line(90, 'Ψωμί & ντιπ')] }]
+    api.post.mockResolvedValue({ ...o, roundId: 33, printLineIds: [90] })
+    const w = open()
+    await w.findAll('[data-testid="tile"]')[2].trigger('click')
+    await flushPromises()
+    await tid(w, 'add-items').trigger('click')
+    await flushPromises()
+    await w.findAll('[data-testid="item-tap"]')[0].trigger('click')
+    await tid(w, 'to-review').trigger('click')
+    await tid(w, 'send').trigger('click')
+    await flushPromises()
+    expect(api.post.mock.calls[0][0]).toBe('/orders-app/api/orders/7/rounds')
+    expect(printRound).toHaveBeenCalledWith(33, [90], 'EXTRA')
+    expect(tid(w, 'sent-title').text()).toBe('Ο γύρος 3 στάλθηκε')
+  })
+
+  it('round 1 prints with an empty label', async () => {
+    const o = orderFixture({ nextRound: 2, rounds: [{ id: 50, number: 1, sentAt: '2026-12-08T21:15:00+02:00', by: null, note: '', lines: [line(90, 'Ψωμί & ντιπ')] }] })
+    api.post.mockResolvedValue({ ...o, roundId: 50, printLineIds: [90] })
+    api.get.mockImplementation((url) => Promise.resolve(url.endsWith('/data') ? boardFixture() : url.endsWith('/menu') ? menuFixture() : orderFixture({ rounds: [], nextRound: 1 })))
+    const w = open()
+    await w.findAll('[data-testid="tile"]')[2].trigger('click')
+    await flushPromises()
+    await tid(w, 'add-items').trigger('click')
+    await flushPromises()
+    await w.findAll('[data-testid="item-tap"]')[0].trigger('click')
+    await tid(w, 'to-review').trigger('click')
+    await tid(w, 'send').trigger('click')
+    await flushPromises()
+    expect(printRound).toHaveBeenCalledWith(50, [90], '')
+  })
+
+  it('Fire: POST …/fire with the line ids, prints printLineIds labelled FIRE, toasts the time from serverNow', async () => {
+    const fired = orderFixture()
+    fired.rounds[1].lines[3] = { ...fired.rounds[1].lines[3], held: false }
+    api.post.mockResolvedValue({ ...fired, printLineIds: [8] })
+    const w = open()
+    await w.findAll('[data-testid="tile"]')[2].trigger('click')
+    await flushPromises()
+    await w.findAll('[data-testid="fire"]')[1].trigger('click')
+    await flushPromises()
+    expect(api.post).toHaveBeenCalledWith('/orders-app/api/orders/7/fire', { lineIds: [8] })
+    expect(printRound).toHaveBeenCalledWith(32, [8], 'FIRE')
+    expect(tid(w, 'toast').text()).toBe('21:15 · 2× Παγωτό, δύο μπάλες στάλθηκαν στην κουζίνα')
+  })
+
+  it('a refused fire shows the server sentence and prints nothing', async () => {
+    const { ApiError } = await import('../../lib/api.js')
+    api.post.mockRejectedValue(new ApiError(422, 'validation', 'Η γραμμή δεν ανήκει στην παραγγελία'))
+    const w = open()
+    await w.findAll('[data-testid="tile"]')[2].trigger('click')
+    await flushPromises()
+    await tid(w, 'fire-all').trigger('click')
+    await flushPromises()
+    expect(tid(w, 'toast').text()).toBe('Η γραμμή δεν ανήκει στην παραγγελία')
+    expect(printRound).not.toHaveBeenCalled()
+  })
+
+  it('each numbered round has a reprint button', async () => {
+    const w = open()
+    await w.findAll('[data-testid="tile"]')[2].trigger('click')
+    await flushPromises()
+    const buttons = w.findAll('[data-testid="reprint"]')
+    expect(buttons.map((b) => b.attributes('aria-label'))).toEqual(['Επανεκτύπωση γύρου 1', 'Επανεκτύπωση γύρου 2'])
+    await buttons[1].trigger('click')
+    await flushPromises()
+    expect(reprintRound).toHaveBeenCalledWith(32)
+    expect(tid(w, 'toast').text()).toBe('Ο γύρος 2 μπήκε ξανά στην ουρά εκτύπωσης')
   })
 
   it('open a table and add items: creates, opens the order on the menu view', async () => {
@@ -70,7 +154,7 @@ describe('OrdersApp: phone', () => {
     await tid(w, 'go').trigger('click')
     await flushPromises()
     expect(api.post).toHaveBeenCalledWith('/orders-app/api/orders', { tableId: 1, adults: 2, children: 0 })
-    expect(tid(w, 'pending-view').attributes('data-view')).toBe('menu')
+    expect(tid(w, 'menu-view').exists()).toBe(true)
     expect(window.location.search).toBe('?order=40&view=menu')
   })
 

@@ -1,10 +1,14 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Board from './Board.vue'
+import MenuView from './MenuView.vue'
 import OpenTable from './OpenTable.vue'
 import TableDetail from './TableDetail.vue'
 import PendingView from './PendingView.vue'
-import { useOrders } from './useOrders.js'
+import { useOrders, BASE } from './useOrders.js'
+import { useOrdersPrint } from './useOrdersPrint.js'
+import { api } from '../../lib/api.js'
+import { timeLabel } from './labels.js'
 import { useBreakpoint } from '../take-out/useBreakpoint.js'
 import { t } from '../../lib/i18n.js'
 import './orders.css'
@@ -87,8 +91,81 @@ async function setGuests(next) {
   }
 }
 
-// Wired by later tasks: fire (Task 5), change a line and move a table (Task 7).
-function onFire() {}
+// ── kitchen tickets ─────────────────────────────────────────────────────────────────────────────────────────────
+const printer = useOrdersPrint(board, order)
+const printFailures = printer.failures
+/** The last round's print: `{pending, queued, failed}` for the sent view. */
+const printState = ref(null)
+
+// ── the menu (re-read every time the menu view opens: stock changes; the last one shows meanwhile) ──────────────
+const menu = ref(null)
+const menuLoading = ref(false)
+const menuError = ref(false)
+let menuToken = 0
+async function loadMenu() {
+  const mine = ++menuToken
+  menuLoading.value = true
+  menuError.value = false
+  try {
+    const data = await api.get(`${BASE}/menu`)
+    if (mine !== menuToken) return
+    menu.value = data
+  } catch {
+    if (mine === menuToken) menuError.value = true
+  } finally {
+    if (mine === menuToken) menuLoading.value = false
+  }
+}
+watch(view, (v) => { if (v === 'menu') loadMenu() }, { immediate: true })
+
+/** POST …/rounds; on success queue the round's non-held lines (label '' for round 1, EXTRA after). */
+async function sendRound(body) {
+  if (!order.value) return { ok: false, status: 404, code: 'not_found', message: '', fields: {} }
+  const out = await app.write('post', `/orders/${order.value.id}/rounds`, body)
+  if (!out.ok) {
+    if (out.status === 404 || (out.status === 409 && out.code === 'closed')) showToast(out.message)
+    return out
+  }
+  const data = out.data
+  const round = (data.rounds || []).find((r) => r.id === data.roundId)
+  const label = round && round.number > 1 ? 'EXTRA' : ''
+  printState.value = { pending: true, queued: 0, failed: 0 }
+  printer.printRound(data.roundId, data.printLineIds || [], label).then((r) => { printState.value = { pending: false, ...r } })
+  return out
+}
+
+/** Fire held lines (one, or every held one), then queue what was fired, labelled FIRE. */
+async function onFire(lineIds) {
+  if (!order.value || busy.value) return
+  busy.value = true
+  try {
+    const out = await app.write('post', `/orders/${order.value.id}/fire`, { lineIds })
+    if (!out.ok) {
+      showToast(out.message)
+      return
+    }
+    const ids = out.data.printLineIds || []
+    const all = (out.data.rounds || []).flatMap((r) => r.lines.map((l) => ({ l, r })))
+    const fired = all.filter((x) => ids.includes(x.l.id))
+    if (fired.length) {
+      printer.printRound(fired[0].r.id, ids, 'FIRE')
+      const list = fired.map((x) => `${x.l.quantity}× ${x.l.name}`).join(', ')
+      showToast(t('orders.fire.toast', { time: timeLabel(out.data.serverNow), list }), 'info')
+    }
+  } finally {
+    busy.value = false
+  }
+}
+
+async function onReprint(roundId) {
+  const round = order.value && order.value.rounds.find((r) => r.id === roundId)
+  if (!round) return
+  const r = await printer.reprintRound(roundId)
+  if (r.queued > 0) showToast(t('orders.print.reprinted', { n: round.number }), 'info')
+  else if (r.failed === 0) showToast(t('orders.print.reprintNone', { n: round.number }))
+}
+
+// Wired by a later task: change a line and move a table (Task 7).
 function onChangeLine() {}
 function onMoveTable() {}
 </script>
@@ -113,7 +190,23 @@ function onMoveTable() {}
         </div>
       </nav>
 
-      <main v-if="view" class="ord-main ord-main--view">
+      <MenuView
+        v-if="view === 'menu' && order"
+        :key="`menu-${order.id}`"
+        :order="order"
+        :menu="menu"
+        :menu-loading="menuLoading"
+        :menu-error="menuError"
+        :send="sendRound"
+        :wide="true"
+        :print-state="printState"
+        :print-failures="printFailures"
+        @back="app.setView(null)"
+        @tables="app.closeOrder()"
+        @reload-menu="loadMenu"
+        @dismiss-failure="printer.dismiss"
+      />
+      <main v-else-if="view" class="ord-main ord-main--view">
         <PendingView :view="view" :table-name="order ? order.table.name : ''" @back="app.setView(null)" />
       </main>
       <template v-else>
@@ -126,9 +219,12 @@ function onMoveTable() {}
             :order="order"
             :wide="true"
             :busy="busy"
+            :print-failures="printFailures"
             @view="app.setView"
             @guests="setGuests"
             @fire="onFire"
+            @reprint="onReprint"
+            @dismiss-failure="printer.dismiss"
             @change-line="onChangeLine"
             @move-table="onMoveTable"
           />
@@ -147,15 +243,33 @@ function onMoveTable() {}
     <!-- ── phone: one screen at a time ────────────────────────────────────────────────────────────────────── -->
     <template v-else>
       <OpenTable v-if="opening" :free-tables="board.freeTables" :waiter="userName" :submit="submitOpen" @back="opening = false" />
+      <MenuView
+        v-else-if="order && view === 'menu'"
+        :key="`menu-${order.id}`"
+        :order="order"
+        :menu="menu"
+        :menu-loading="menuLoading"
+        :menu-error="menuError"
+        :send="sendRound"
+        :print-state="printState"
+        :print-failures="printFailures"
+        @back="app.setView(null)"
+        @tables="app.closeOrder()"
+        @reload-menu="loadMenu"
+        @dismiss-failure="printer.dismiss"
+      />
       <PendingView v-else-if="order && view" :view="view" :table-name="order.table.name" @back="app.setView(null)" />
       <TableDetail
         v-else-if="order"
         :order="order"
         :busy="busy"
+        :print-failures="printFailures"
         @back="app.closeOrder()"
         @view="app.setView"
         @guests="setGuests"
         @fire="onFire"
+        @reprint="onReprint"
+        @dismiss-failure="printer.dismiss"
         @change-line="onChangeLine"
         @move-table="onMoveTable"
       />

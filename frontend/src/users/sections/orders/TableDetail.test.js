@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import TableDetail from './TableDetail.vue'
 import { orderFixture, line, iso } from './fixtures.js'
@@ -123,5 +123,18 @@ describe('TableDetail', () => {
     const chips = w.findAll('.ord-chip').map((c) => c.text())
     expect(chips).toEqual(['Παρήγγειλαν', 'Πληρώθηκε μέρος', '4 είδη σε αναμονή'])
     expect(tid(w, 'back').exists()).toBe(false)
+  })
+
+  it('lists the tickets that did not reach the queue; Print again retries that one; reprint emits the round', async () => {
+    const retry = vi.fn()
+    const w = open(orderFixture(), { printFailures: [{ id: 1, printerName: 'Κουζίνα', busy: false, retry }] })
+    expect(tid(w, 'print-failures').text()).toContain('Εκτυπωτής Κουζίνα')
+    await tid(w, 'print-again').trigger('click')
+    expect(retry).toHaveBeenCalledTimes(1)
+    await tid(w, 'print-dismiss').trigger('click')
+    expect(w.emitted('dismiss-failure')[0]).toEqual([1])
+    await w.findAll('[data-testid="reprint"]')[0].trigger('click')
+    expect(w.emitted('reprint')[0]).toEqual([31])
+    expect(tid(open(), 'print-failures').exists()).toBe(false)
   })
 })
