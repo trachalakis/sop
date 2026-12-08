@@ -31,6 +31,15 @@ class OrderEntryGroup
     #[ORM\JoinColumn(name: 'order_id', referencedColumnName: 'id')]
     private Order $order;
 
+    /** Who sent the round. */
+    #[ORM\ManyToOne(targetEntity: User::class)]
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
+    private ?User $user = null;
+
+    /** Client-generated key that makes a re-sent round a no-op. */
+    #[ORM\Column(type: 'string', name: 'client_key', length: 36, nullable: true, unique: true)]
+    private ?string $clientKey = null;
+
     public function getId(): int
     {
         return $this->id;
@@ -54,6 +63,26 @@ class OrderEntryGroup
     public function getOrder(): Order
     {
         return $this->order;
+    }
+
+    public function getUser(): ?User
+    {
+        return $this->user;
+    }
+
+    public function setUser(?User $user): void
+    {
+        $this->user = $user;
+    }
+
+    public function getClientKey(): ?string
+    {
+        return $this->clientKey;
+    }
+
+    public function setClientKey(?string $clientKey): void
+    {
+        $this->clientKey = $clientKey;
     }
 
     public function setCreatedAt(DateTimeImmutable $createdAt): void

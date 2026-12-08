@@ -9,6 +9,8 @@ use Domain\Entities\Reservation;
 use Domain\Entities\Table;
 use Domain\Entities\User;
 use Domain\Repositories\OrdersRepository;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: OrdersRepository::class)]
@@ -53,6 +55,15 @@ class Order
     #[ORM\Column(type: 'datetimetz_immutable', name: 'cancelled_at', nullable: true)]
     private ?DateTimeImmutable $cancelledAt = null;
 
+    /** Stamped when the bill is queued: the table "wants the bill" until paid or re-ordered. */
+    #[ORM\Column(type: 'datetimetz_immutable', name: 'bill_printed_at', nullable: true)]
+    private ?DateTimeImmutable $billPrintedAt = null;
+
+    /** @var Collection<int, OrderPayment> */
+    #[ORM\OneToMany(targetEntity: OrderPayment::class, mappedBy: 'order', cascade: ['persist'])]
+    #[ORM\OrderBy(['id' => 'ASC'])]
+    private $payments;
+
     #[ORM\OneToOne(targetEntity: Reservation::class)]
     #[ORM\JoinColumn(name: 'reservation_id', referencedColumnName: 'id')]
     private ?Reservation $reservation;
@@ -70,6 +81,11 @@ class Order
 
     #[ORM\Column(type: 'string', name: 'uuid')]
     private string $uuid;
+
+    public function __construct()
+    {
+        $this->payments = new ArrayCollection();
+    }
 
     public function getId(): int
     {
@@ -284,6 +300,27 @@ class Order
     {
         $this->status = 'CANCELLED';
         $this->cancelledAt = $now;
+    }
+
+    public function getBillPrintedAt(): ?DateTimeImmutable
+    {
+        return $this->billPrintedAt;
+    }
+
+    public function setBillPrintedAt(?DateTimeImmutable $billPrintedAt): void
+    {
+        $this->billPrintedAt = $billPrintedAt;
+    }
+
+    /** @return Collection<int, OrderPayment> every payment taken, voided ones included, oldest first */
+    public function getPayments(): Collection
+    {
+        return $this->payments;
+    }
+
+    public function addPayment(OrderPayment $payment): void
+    {
+        $this->payments->add($payment);
     }
 
     public function setReservation(?Reservation $reservation): void

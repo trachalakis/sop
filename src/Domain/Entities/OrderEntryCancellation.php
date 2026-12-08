@@ -28,6 +28,11 @@ class OrderEntryCancellation
     #[ORM\JoinColumn(name: 'order_entry_id', referencedColumnName: 'id')]
     private OrderEntry $orderEntry;
 
+    /** Who cancelled the unit. */
+    #[ORM\ManyToOne(targetEntity: User::class)]
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
+    private ?User $user = null;
+
     public function getId(): int
     {
         return $this->id;
@@ -46,6 +51,16 @@ class OrderEntryCancellation
     public function getOrderEntry(): OrderEntry
     {
         return $this->orderEntry;
+    }
+
+    public function getUser(): ?User
+    {
+        return $this->user;
+    }
+
+    public function setUser(?User $user): void
+    {
+        $this->user = $user;
     }
 
     public function setCancellationReason(string $cancellationReason): void

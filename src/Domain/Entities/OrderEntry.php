@@ -32,6 +32,10 @@ class OrderEntry
     #[ORM\Column(type: 'boolean', name: 'is_paid')]
     private bool $isPaid;
 
+    /** On the bill but held back from the kitchen until fired. */
+    #[ORM\Column(type: 'boolean', name: 'is_held', options: ['default' => false])]
+    private bool $isHeld = false;
+
     #[ORM\OneToOne(targetEntity: MenuItem::class)]
     #[ORM\JoinColumn(name: 'menu_item_id', referencedColumnName: 'id')]
     private MenuItem $menuItem;
@@ -180,6 +184,16 @@ class OrderEntry
     public function setFamily(int $family): void
     {
     	$this->family = $family;
+    }
+
+    public function isHeld(): bool
+    {
+        return $this->isHeld;
+    }
+
+    public function setHeld(bool $isHeld): void
+    {
+        $this->isHeld = $isHeld;
     }
 
     public function setIsPaid(bool $isPaid): void
