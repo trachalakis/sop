@@ -1,7 +1,7 @@
 /* The waiter Orders app (design/orders-app-design: OrdersHome, TablesWeb, OpenTable, TableDetail). Every value is the
    screen files' own inline style; the phone is one screen at a time, the tablet (the JS `wide` breakpoint, 900px) is
-   the side nav + board + the selected table's panel; Payment / PrintBill open over it as a dialog. Like the other users-app sections no web font is loaded, so the
-   design's stacks fall back to system-ui. */
+   the side nav + board + the selected table's panel; Payment / PrintBill open over it as a dialog. The design's typefaces are loaded by
+   users_app/app_skeleton.twig for this section only; the stacks fall back to system-ui until they arrive. */
 :root {
   --ord-accent: #1E6B4E;
   --ord-accent-dark: #14503A;
