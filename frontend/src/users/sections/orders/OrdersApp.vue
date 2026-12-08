@@ -5,6 +5,8 @@ import MenuView from './MenuView.vue'
 import OpenTable from './OpenTable.vue'
 import TableDetail from './TableDetail.vue'
 import PendingView from './PendingView.vue'
+import ChangeItem from './ChangeItem.vue'
+import MoveTable from './MoveTable.vue'
 import { useOrders, BASE } from './useOrders.js'
 import { useOrdersPrint } from './useOrdersPrint.js'
 import { api } from '../../lib/api.js'
@@ -39,7 +41,9 @@ function showToast(text, tone = 'error') {
 }
 
 function onKey(event) {
-  if (event.key === 'Escape' && opening.value) opening.value = false
+  if (event.key !== 'Escape') return
+  if (sheet.value) sheet.value = null
+  else if (opening.value) opening.value = false
 }
 onMounted(() => {
   app.start()
@@ -165,9 +169,30 @@ async function onReprint(roundId) {
   else if (r.failed === 0) showToast(t('orders.print.reprintNone', { n: round.number }))
 }
 
-// Wired by a later task: change a line and move a table (Task 7).
-function onChangeLine() {}
-function onMoveTable() {}
+// ── change a sent line / move the table: one sheet at a time, over the table screen or the tablet's panel ───────
+/** null | { kind: 'change', lineId, round: {number, sentAt} } | { kind: 'moveTable' } */
+const sheet = ref(null)
+function onChangeLine(ln, round) {
+  if (!order.value || !ln) return
+  sheet.value = { kind: 'change', lineId: ln.id, round: round || null }
+}
+function onMoveTable() {
+  if (!order.value) return
+  sheet.value = { kind: 'moveTable' }
+}
+function closeSheet() {
+  sheet.value = null
+}
+// closing the order (or opening another one, or a view) closes the sheet over it
+watch([selectedId, view], ([id, v], [was]) => { if (id === null || id !== was || v) sheet.value = null })
+
+function onSheetToast({ text, tone }) {
+  if (text) showToast(text, tone || 'error')
+}
+/** Units a quantity change added to a line that is not held: a kitchen ticket of just those, labelled EXTRA. */
+function onExtra({ lineId, quantity }) {
+  printer.printLineUnits(lineId, quantity, 'EXTRA')
+}
 </script>
 
 <template>
@@ -285,6 +310,32 @@ function onMoveTable() {}
         </nav>
       </template>
     </template>
+
+    <ChangeItem
+      v-if="sheet && sheet.kind === 'change' && order"
+      :key="`ci-${sheet.lineId}`"
+      :order="order"
+      :line-id="sheet.lineId"
+      :round="sheet.round"
+      :board="board"
+      :wide="wide"
+      :write="app.write"
+      @close="closeSheet"
+      @toast="onSheetToast"
+      @extra="onExtra"
+      @refresh="app.refresh()"
+    />
+    <MoveTable
+      v-if="sheet && sheet.kind === 'moveTable' && order"
+      :key="`mt-${order.id}`"
+      :order="order"
+      :board="board"
+      :wide="wide"
+      :write="app.write"
+      @close="closeSheet"
+      @toast="onSheetToast"
+      @refresh="app.refresh()"
+    />
 
     <p v-if="app.stale.value" class="ord-stale" role="status" data-testid="stale">{{ t('orders.stale') }}</p>
     <div v-if="toast" class="ord-toast" :class="`ord-toast--${toast.tone}`" role="status" data-testid="toast">{{ toast.text }}</div>

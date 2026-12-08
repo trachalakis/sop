@@ -66,10 +66,11 @@ describe('TableDetail', () => {
     expect(lines(w)[5].find('[data-testid="discount"]').text()).toBe('κέρασμα')
   })
 
-  it('the pencil emits change-line with the line', async () => {
+  it('the pencil emits change-line with the line and its round', async () => {
     const w = open()
     await lines(w)[0].find('[data-testid="change-line"]').trigger('click')
     expect(w.emitted('change-line')[0][0].id).toBe(1)
+    expect(w.emitted('change-line')[0][1]).toEqual({ id: 31, number: 1, sentAt: '2026-12-08T20:12:00+02:00' })
   })
 
   it('round headers and the round note; a number-0 round has no header', () => {

@@ -11,7 +11,7 @@ const sources = readdirSync(here).filter((f) => /\.(js|vue)$/.test(f) && !/\.tes
 
 describe('orders section: no client clock', () => {
   it('has sources to check', () => {
-    expect(sources).toEqual(expect.arrayContaining(['useOrders.js', 'labels.js', 'OrdersApp.vue', 'Board.vue', 'TableTile.vue', 'OpenTable.vue', 'TableDetail.vue', 'draft.js', 'draftStore.js', 'MenuView.vue', 'OptionsSheet.vue', 'ReviewPanel.vue', 'useOrdersPrint.js']))
+    expect(sources).toEqual(expect.arrayContaining(['useOrders.js', 'labels.js', 'OrdersApp.vue', 'Board.vue', 'TableTile.vue', 'OpenTable.vue', 'TableDetail.vue', 'draft.js', 'draftStore.js', 'MenuView.vue', 'OptionsSheet.vue', 'ReviewPanel.vue', 'useOrdersPrint.js', 'ChangeItem.vue', 'MoveTable.vue', 'change.js']))
   })
 
   for (const file of sources) {

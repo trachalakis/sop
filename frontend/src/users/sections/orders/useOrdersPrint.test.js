@@ -132,3 +132,37 @@ describe('useOrdersPrint.reprintRound', () => {
     expect(draw.mock.calls[0][2].map((e) => e.quantity)).toEqual([2, 1, 1])
   })
 })
+
+describe('useOrdersPrint.printLineUnits', () => {
+  it('prints JUST the added units of the line, labelled EXTRA, under the line\'s own round', async () => {
+    const order = ref(orderFixture())
+    order.value.rounds[0].lines[0] = line(1, 'Ψωμί & ντιπ', { quantity: 5, total: 2250, unit: 450 })
+    const { printLineUnits } = useOrdersPrint(board(), order)
+    const out = await printLineUnits(1, 3, 'EXTRA')
+    const [, , entries, header] = draw.mock.calls[0]
+    expect(entries).toHaveLength(1)
+    expect(entries[0]).toMatchObject({ quantity: 3, totalCents: 1350, menuItemPrice: 4.5 })
+    expect(entries[0].menuItem.translations[0].name).toBe('Ψωμί & ντιπ')
+    expect(header).toMatchObject({ label: 'EXTRA', tableName: '7', notes: '' })
+    expect(jobs()[0].title).toBe('Κουζίνα · Τραπέζι 7 · γύρος 1')
+    expect(out).toEqual({ queued: 2, failed: 0 })
+  })
+
+  it('defaults to EXTRA; an unknown line or a non-positive count prints nothing', async () => {
+    const { printLineUnits } = useOrdersPrint(board(), ref(orderFixture()))
+    await printLineUnits(2, 1)
+    expect(draw.mock.calls[0][3].label).toBe('EXTRA')
+    draw.mockClear()
+    expect(await printLineUnits(999, 1)).toEqual({ queued: 0, failed: 0 })
+    expect(await printLineUnits(2, 0)).toEqual({ queued: 0, failed: 0 })
+    expect(draw).not.toHaveBeenCalled()
+  })
+
+  it('a failed queue lands in failures like any ticket', async () => {
+    api.post.mockImplementation((url, body) => (body.printer === 'Κουζίνα' ? Promise.reject(new Error('down')) : Promise.resolve({})))
+    const p = useOrdersPrint(board(), ref(orderFixture()))
+    const out = await p.printLineUnits(2, 1)
+    expect(out).toEqual({ queued: 1, failed: 1 })
+    expect(p.failures.value.map((f) => f.printerName)).toEqual(['Κουζίνα'])
+  })
+})

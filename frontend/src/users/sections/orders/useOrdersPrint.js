@@ -84,11 +84,30 @@ export function useOrdersPrint(board, order) {
    */
   async function printRound(roundId, lineIds, label = '') {
     const o = unref(order)
-    const b = unref(board)
-    if (!o || !b) return { queued: 0, failed: 0 }
+    if (!o) return { queued: 0, failed: 0 }
     const wanted = new Set(lineIds || [])
     const lines = o.rounds.flatMap((r) => r.lines).filter((l) => wanted.has(l.id) && l.quantity > 0)
-    if (!lines.length) return { queued: 0, failed: 0 }
+    return printLines(roundId, lines, label)
+  }
+
+  /**
+   * Queue a ticket of JUST `quantity` units of line `lineId` (the units a quantity change added to a line that is not
+   * held), labelled `label` ('EXTRA'), under the number of the line's own round. Resolves `{queued, failed}`.
+   */
+  function printLineUnits(lineId, quantity, label = 'EXTRA') {
+    const o = unref(order)
+    const round = o && o.rounds.find((r) => r.lines.some((l) => l.id === lineId))
+    const ln = round && round.lines.find((l) => l.id === lineId)
+    const n = Number(quantity)
+    if (!ln || !Number.isInteger(n) || n < 1) return Promise.resolve({ queued: 0, failed: 0 })
+    const unitTotal = ln.unit ?? 0
+    return printLines(round.id, [{ ...ln, quantity: n, total: unitTotal * n }], label)
+  }
+
+  async function printLines(roundId, lines, label) {
+    const o = unref(order)
+    const b = unref(board)
+    if (!o || !b || !lines.length) return { queued: 0, failed: 0 }
     const round = o.rounds.find((r) => r.id === roundId) || o.rounds.find((r) => r.lines.some((l) => l.id === lines[0].id))
     const number = round ? round.number : o.nextRound
     const entries = lines.map(entryOf)
@@ -131,5 +150,5 @@ export function useOrdersPrint(board, order) {
     return printRound(roundId, ids, 'REPRINT')
   }
 
-  return { printRound, reprintRound, failures, dismiss }
+  return { printRound, printLineUnits, reprintRound, failures, dismiss }
 }

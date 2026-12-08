@@ -10,9 +10,10 @@ vi.mock('../../lib/api.js', () => {
 
 const printRound = vi.fn(async () => ({ queued: 1, failed: 0 }))
 const reprintRound = vi.fn(async () => ({ queued: 1, failed: 0 }))
+const printLineUnits = vi.fn(async () => ({ queued: 1, failed: 0 }))
 vi.mock('./useOrdersPrint.js', async () => {
   const { ref } = await import('vue')
-  return { useOrdersPrint: () => ({ printRound, reprintRound, failures: ref([]), dismiss: vi.fn() }) }
+  return { useOrdersPrint: () => ({ printRound, reprintRound, printLineUnits, failures: ref([]), dismiss: vi.fn() }) }
 })
 
 import { api } from '../../lib/api.js'
@@ -35,7 +36,7 @@ beforeEach(() => {
   document.title = 'Παραγγελίες | Ταβέρνα Δοκιμή'
   api.get.mockReset(); api.post.mockReset(); api.put.mockReset()
   api.get.mockImplementation((url) => Promise.resolve(url.endsWith('/data') ? boardFixture() : url.endsWith('/menu') ? menuFixture() : orderFixture()))
-  printRound.mockClear(); reprintRound.mockClear()
+  printRound.mockClear(); reprintRound.mockClear(); printLineUnits.mockClear()
   window.sessionStorage.clear()
   width = 390
   installMatchMedia()
@@ -208,5 +209,100 @@ describe('OrdersApp: tablet', () => {
     expect(tid(w, 'open-dialog').attributes('role')).toBe('dialog')
     await tid(w, 'back').trigger('click')
     expect(tid(w, 'open-dialog').exists()).toBe(false)
+  })
+})
+
+describe('OrdersApp: change a line, move the table', () => {
+  const openTable = async (w) => {
+    await w.findAll('[data-testid="tile"]')[2].trigger('click')
+    await flushPromises()
+  }
+  const pencil = (w, i) => w.findAll('[data-testid="change-line"]')[i]
+
+  it('phone: the pencil opens the change sheet for that line; close shuts it', async () => {
+    const w = open()
+    await openTable(w)
+    await pencil(w, 1).trigger('click')
+    expect(tid(w, 'change-item').exists()).toBe(true)
+    expect(w.find('#ord-ci-title').text()).toBe('Σαλάτα')
+    await tid(w, 'ci-close').trigger('click')
+    expect(tid(w, 'change-item').exists()).toBe(false)
+    expect(tid(w, 'detail').exists()).toBe(true)
+  })
+
+  it('a quantity increase PUTs, toasts, closes, and prints the extra units labelled EXTRA', async () => {
+    const after = orderFixture()
+    after.rounds[0].lines[1] = { ...after.rounds[0].lines[1], quantity: 2, total: 1500 }
+    api.put.mockResolvedValue({ ...after, printLineId: 2, printQuantity: 1 })
+    const w = open()
+    await openTable(w)
+    await pencil(w, 1).trigger('click')
+    await tid(w, 'ci-more').trigger('click')
+    await tid(w, 'ci-confirm').trigger('click')
+    await flushPromises()
+    expect(api.put).toHaveBeenCalledWith('/orders-app/api/lines/2/quantity', { quantity: 2, expected: 1 })
+    expect(printLineUnits).toHaveBeenCalledWith(2, 1, 'EXTRA')
+    expect(tid(w, 'change-item').exists()).toBe(false)
+    expect(tid(w, 'toast').text()).toBe('1× Σαλάτα προστέθηκαν')
+  })
+
+  it('a 409 changed closes the sheet with the server sentence', async () => {
+    const { ApiError } = await import('../../lib/api.js')
+    api.put.mockRejectedValue(new ApiError(409, 'changed', 'Η γραμμή άλλαξε στο μεταξύ'))
+    const w = open()
+    await openTable(w)
+    await pencil(w, 1).trigger('click')
+    await tid(w, 'ci-more').trigger('click')
+    await tid(w, 'ci-confirm').trigger('click')
+    await flushPromises()
+    expect(tid(w, 'change-item').exists()).toBe(false)
+    expect(tid(w, 'toast').text()).toBe('Η γραμμή άλλαξε στο μεταξύ')
+  })
+
+  it('the table name opens Move table; closing the order closes it', async () => {
+    const w = open()
+    await openTable(w)
+    await tid(w, 'move-table').trigger('click')
+    expect(tid(w, 'move-table-sheet').exists()).toBe(true)
+    expect(tid(w, 'change-item').exists()).toBe(false)
+    await w.vm.$nextTick()
+    // Escape closes the sheet, not the table
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await w.vm.$nextTick()
+    expect(tid(w, 'move-table-sheet').exists()).toBe(false)
+    expect(tid(w, 'detail').exists()).toBe(true)
+    await tid(w, 'move-table').trigger('click')
+    await tid(w, 'back').trigger('click')
+    await flushPromises()
+    expect(tid(w, 'move-table-sheet').exists()).toBe(false)
+  })
+
+  it('only one sheet at a time', async () => {
+    width = 1280
+    const w = open()
+    await openTable(w)
+    await w.find('.ord-aside [data-testid="move-table"]').trigger('click')
+    await w.findAll('.ord-aside [data-testid="change-line"]')[0].trigger('click')
+    expect(tid(w, 'move-table-sheet').exists()).toBe(false)
+    expect(tid(w, 'change-item').exists()).toBe(true)
+  })
+
+  it('tablet: both open from the right-hand panel as centred dialogs; a move POSTs and shows the done state', async () => {
+    width = 1280
+    api.post.mockResolvedValue(orderFixture({ table: { id: 1, name: '1' } }))
+    const w = open()
+    await openTable(w)
+    await w.findAll('.ord-aside [data-testid="change-line"]')[0].trigger('click')
+    expect(w.find('.ord-ci--wide[data-testid="change-item"]').exists()).toBe(true)
+    await tid(w, 'ci-close').trigger('click')
+    await w.find('.ord-aside [data-testid="move-table"]').trigger('click')
+    expect(w.find('.ord-ci--wide[data-testid="move-table-sheet"]').exists()).toBe(true)
+    await w.findAll('[data-testid="mt-table"]')[0].trigger('click')
+    await tid(w, 'mt-go').trigger('click')
+    await flushPromises()
+    expect(api.post).toHaveBeenCalledWith('/orders-app/api/orders/7/move', { tableId: 1 })
+    expect(tid(w, 'mt-done-title').text()).toBe('Μεταφέρθηκε στο τραπέζι 1')
+    await tid(w, 'mt-done-button').trigger('click')
+    expect(tid(w, 'move-table-sheet').exists()).toBe(false)
   })
 })

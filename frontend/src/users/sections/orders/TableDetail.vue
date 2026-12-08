@@ -7,7 +7,8 @@ import { elapsedLabel, familyLabel, money, percent, timeLabel } from './labels.j
 
 // One table (screen 2 on the phone; the right-hand panel of TablesWeb on the tablet): the order by round, what is
 // held back from the kitchen, the payment so far and the live guest counters. Every action is an emitted event the
-// app wires: `view` (menu | pay | bill), `move-table`, `fire` (line ids), `change-line` (the line), `guests`.
+// app wires: `view` (menu | pay | bill), `move-table`, `fire` (line ids), `change-line` (the line, and its round's
+// `{id, number, sentAt}`), `guests`.
 const props = defineProps({
   order: { type: Object, required: true },
   wide: { type: Boolean, default: false },
@@ -167,7 +168,7 @@ const methodLabel = (m) => t(`orders.detail.method.${m}`)
               </span>
             </span>
             <span class="ord-line__total">{{ lineMoney(ln) }}</span>
-            <button v-if="ln.quantity > 0" type="button" class="ord-pencil" :aria-label="t('orders.detail.change', { name: ln.name })" data-testid="change-line" @click="emit('change-line', ln)">
+            <button v-if="ln.quantity > 0" type="button" class="ord-pencil" :aria-label="t('orders.detail.change', { name: ln.name })" data-testid="change-line" @click="emit('change-line', ln, { id: r.id, number: r.number, sentAt: r.sentAt })">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>
             </button>
             <span v-else class="ord-line__spacer" />
