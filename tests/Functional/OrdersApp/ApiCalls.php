@@ -62,6 +62,7 @@ trait ApiCalls
         foreach ($this->reload($orderId)->getOrderEntries() as $e) {
             $out[$e->getId()] = $e->getIsPaid();
         }
+        ksort($out);   // the collection has no ORDER BY; assertSame compares key order too
 
         return $out;
     }
