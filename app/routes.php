@@ -144,12 +144,6 @@ use Application\Actions\Admin\LinkInvoiceEntry;
 use Application\Actions\Admin\SupplyAliases;
 use Application\Actions\Admin\DeleteSupplyAlias;
 use Application\Actions\OrdersApp\Homepage as OrdersAppHomepage;
-use Application\Actions\OrdersApp\CatchOfTheDay;
-use Application\Actions\OrdersApp\CreateOrder;
-use Application\Actions\OrdersApp\OrderPayment;
-use Application\Actions\OrdersApp\PrintOrderReceipt;
-use Application\Actions\OrdersApp\UpdateOrder;
-use Application\Actions\OrdersApp\TransferOrderEntry;
 use Application\Actions\OrdersApp\Api\BoardData as OrdersApiBoardData;
 use Application\Actions\OrdersApp\Api\ShowOrder as OrdersApiShowOrder;
 use Application\Actions\OrdersApp\Api\ShowMenu as OrdersApiShowMenu;
@@ -427,12 +421,6 @@ return function (App $app, $container) {
 
     $app->group('/orders-app', function (RouteCollectorProxy $group) {
         $group->get('/', OrdersAppHomepage::class);
-        $group->map(['GET', 'POST'], '/create', CreateOrder::class);
-        $group->map(['GET', 'POST'], '/payment', OrderPayment::class);
-        $group->get('/print-receipt', PrintOrderReceipt::class);
-        $group->get('/catch-of-the-day', CatchOfTheDay::class);
-        $group->map(['GET', 'POST'], '/update', UpdateOrder::class);
-        $group->post('/transfer-entry', TransferOrderEntry::class);
         $group->get('/api/data', OrdersApiBoardData::class);
         $group->get('/api/orders/{id:[0-9]+}', OrdersApiShowOrder::class);
         $group->get('/api/menu', OrdersApiShowMenu::class);

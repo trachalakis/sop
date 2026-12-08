@@ -42,7 +42,7 @@ final class GraphQlQueryValidationTest extends TestCase
         );
     }
 
-    /** The six live and three dead routing queries: every document a floor template (or, for the take-away menu, a Vue source) sends per item. @return array<string, array{0: array{file: string, anchor: string, kind: string}}> */
+    /** The three live and one dead routing queries: every document a floor template (or, for the take-away menu, a Vue source) sends per item. @return array<string, array{0: array{file: string, anchor: string, kind: string}}> */
     public static function everySite(): array
     {
         $cases = [];
@@ -57,46 +57,6 @@ final class GraphQlQueryValidationTest extends TestCase
     public function test_the_document_a_template_sends_validates_against_the_live_schema(array $site): void
     {
         $this->assertSame([], $this->errorsOf(FloorQueries::document($site)), $site['file']);
-    }
-
-    /**
-     * `catch_of_the_day.twig`, pinned at what is still wrong with it rather than at clean.
-     *
-     * Spec 0.2 found `hasReceiptPrinter` and the fix here is that one word. This test found a second unknown field the
-     * spec did not know about: `isPricePerKg` is not on `MenuItem` (the column went with the move to `priceUnit`). So the
-     * document still cannot validate, and it is recorded rather than fixed because fixing it is a decision about a
-     * feature, not about routing: the page's own action (`OrdersApp\CatchOfTheDay`) calls
-     * `findBy(['isPricePerKg' => true])`, which Doctrine refuses (`UnrecognizedField`), so `/orders-app/catch-of-the-day`
-     * answers 500 before this document is ever sent, and its script still reads `printer.hasReceiptPrinter`. The screen
-     * is dead three ways over (the action, the document's `isPricePerKg`, the script's `hasReceiptPrinter`); this task removed the one the spec named.
-     *
-     * Pinned to the exact message so that whoever revives the page - fixing the action, the field and the script -
-     * has this test fail and turn it into the clean case above, instead of a list of "known" errors growing silently.
-     */
-    public function test_catch_of_the_day_has_exactly_one_error_left_and_it_is_not_the_one_the_spec_named(): void
-    {
-        $errors = $this->errorsOf(FloorQueries::document(FloorQueries::CATCH_OF_THE_DAY));
-
-        $this->assertSame(['Cannot query field "isPricePerKg" on type "MenuItem".'], $errors);
-
-        // The third defect is not in the document, so no validator sees it: the script still reads the printer's OLD field
-        // name, which is always undefined, so even with the action and the field fixed the page would find no printer
-        // address. A reviver must fix this read too (it is `isReceiptPrinter`); when they do, this assertion goes red and
-        // the whole trap becomes the clean case.
-        $this->assertStringContainsString('printer.hasReceiptPrinter', FloorQueries::source('orders_app/catch_of_the_day.twig'));
-    }
-
-    /**
-     * The control that gives the test above its meaning: the validator is wired to the real schema, so the one word
-     * that blanked a screen is reported by name. Without this, "no errors" could mean "validated nothing".
-     */
-    public function test_the_validator_rejects_the_field_that_blanked_catch_of_the_day(): void
-    {
-        $errors = $this->errorsOf('{ menuItems { id }, printers { id, hasReceiptPrinter } }');
-
-        $this->assertCount(1, $errors);
-        $this->assertStringContainsString('Cannot query field "hasReceiptPrinter" on type "Printer"', $errors[0]);
-        $this->assertStringContainsString('isReceiptPrinter', $errors[0], 'and it says what the field is called');
     }
 
     #[DataProvider('everySite')]
@@ -134,28 +94,12 @@ final class GraphQlQueryValidationTest extends TestCase
     }
 
     /**
-     * catch_of_the_day asks for the top-level printers list, which is NOT per item and must not be aliased: an
-     * alias there would make a list of printers out of `effectivePrinters`, which the Query type has no such field
-     * for. It is the neighbour that print_order_receipt.twig already spells correctly.
-     */
-    public function test_catch_of_the_day_asks_for_the_printers_list_and_not_an_alias_of_it(): void
-    {
-        $document = FloorQueries::document(FloorQueries::CATCH_OF_THE_DAY);
-
-        $this->assertStringContainsString('isReceiptPrinter', $document);
-        $this->assertStringNotContainsString('hasReceiptPrinter', $document);
-        $this->assertStringNotContainsString('effectivePrinters', $document);
-        $this->assertSame(1, preg_match_all('/(?<![\w:])printers\s*\{/', $document), 'one top-level printers selection');
-        $this->assertStringNotContainsString('printers:', $document, 'and it carries no alias');
-    }
-
-    /**
      * The tenth-query guard. Nothing else fails when someone adds a NEW per-item `printers { ... }` read that skips the
      * alias: inheriting items would print nothing on that path while every other test here stays green, because they
-     * all start from the nine sites FloorQueries lists (seven templates, plus menu.js and useTakeoutPrint.js). So this counts in the template FILES, not through the
+     * all start from the four sites FloorQueries lists (two templates, plus menu.js and useTakeoutPrint.js). So this counts in the template FILES, not through the
      * extractor, and therefore also sees a query the extractor has never heard of.
      *
-     * Two rules. `printers: effectivePrinters` occurs exactly as often as FloorQueries lists a site, per template file (seven in
+     * Two rules. `printers: effectivePrinters` occurs exactly as often as FloorQueries lists a site, per template file (two in
      * all; the other two sites are Vue sources). And every other `printers {` is a TOP-LEVEL list of devices, which is named here, per file: a top-level list
      * has no item to inherit for, and must not be aliased.
      */
@@ -164,10 +108,6 @@ final class GraphQlQueryValidationTest extends TestCase
         // Top-level `printers { ... }`: the list of devices the composer loops over. Not per item, never aliased.
         $topLevel = [
             'admin/view_order.twig' => 1,
-            'orders_app/catch_of_the_day.twig' => 1,
-            'orders_app/create_order.twig' => 1,
-            'orders_app/print_order_receipt.twig' => 1,
-            'orders_app/update_order.twig' => 1,
             'users_app/create_order.twig' => 1,
         ];
         $aliased = [];
@@ -204,7 +144,7 @@ final class GraphQlQueryValidationTest extends TestCase
             . 'category\'s printers print nowhere on that screen. If you added a query that routes paper: alias it, and add it to '
             . 'FloorQueries::LIVE so the other tests run it. If it is a top-level list of devices, name it in $topLevel here.';
         $this->assertSame($aliased, $foundAliased, 'the aliased reads in src/templates are not the ones FloorQueries lists.' . $advice);
-        $this->assertSame(7, array_sum($foundAliased), 'seven template sites; the other two, the take-away menu and order reads, are Vue sources');
+        $this->assertSame(2, array_sum($foundAliased), 'two template sites; the other two, the take-away menu and order reads, are Vue sources');
         $this->assertSame($topLevel, $foundOther, 'a `printers {` selection appeared (or vanished) that is not a known top-level list.' . $advice);
     }
 

@@ -15,9 +15,9 @@ use Tests\Support\DatabaseTestCase;
 /**
  * `/orders-app/` renders the users-app skeleton with the board payload as props, and the new API routes exist.
  *
- * The Vite entry for section `orders` is built in a later task, so the skeleton cannot render here yet (`vite_asset()`
- * throws on a missing entry). The page action is therefore checked against a Twig double that records what it was
- * asked to render, and the props are compared with {@see BoardData::payload()} / the routed `GET /api/data` answer.
+ * The page is checked twice: against a Twig double that records what it was asked to render, and rendered for real
+ * through the skeleton (needs a Vite build: cd frontend && npm run build). Props are compared with
+ * {@see BoardData::payload()} / the routed `GET /api/data` answer.
  */
 final class OrdersAppPageTest extends DatabaseTestCase
 {
@@ -95,17 +95,65 @@ final class OrdersAppPageTest extends DatabaseTestCase
         $this->assertSame('Wendy Waiter', $body['user']['name']);
     }
 
-    public function test_the_new_routes_are_registered_and_the_legacy_ones_remain_until_task_10(): void
+    public function test_the_new_routes_are_registered_and_the_legacy_ones_are_gone(): void
     {
         $routes = $this->routes();
 
         foreach ([
             'GET /orders-app/', 'GET /orders-app/api/data', 'GET /orders-app/api/orders/{id:[0-9]+}', 'GET /orders-app/api/menu',
             'POST /orders-app/api/orders', 'PUT /orders-app/api/orders/{id:[0-9]+}/guests',
-            'POST /orders-app/create', 'POST /orders-app/update', 'GET /orders-app/payment',
         ] as $route) {
             $this->assertContains($route, $routes, $route);
         }
+        $legacy = ['/create', '/payment', '/print-receipt', '/catch-of-the-day', '/update', '/transfer-entry'];
+        foreach ($routes as $route) {
+            foreach ($legacy as $path) {
+                $this->assertStringNotContainsString(' /orders-app' . $path, $route . ' ', 'legacy route still registered: ' . $route);
+            }
+        }
+    }
+
+    public function test_the_legacy_waiter_paths_no_longer_resolve(): void
+    {
+        $container = $GLOBALS['test_container'];
+        AppFactory::setContainer($container);
+        $app = AppFactory::create();
+        (require self::ROOT . 'app/routes.php')($app, $container);
+
+        foreach (['/create', '/payment', '/print-receipt', '/catch-of-the-day', '/update', '/transfer-entry'] as $path) {
+            foreach (['GET', 'POST'] as $method) {
+                try {
+                    $status = $app->handle((new ServerRequestFactory())->createServerRequest($method, '/orders-app' . $path))->getStatusCode();
+                } catch (\Slim\Exception\HttpNotFoundException | \Slim\Exception\HttpMethodNotAllowedException) {
+                    $status = 404;
+                }
+                $this->assertContains($status, [404, 405], $method . ' /orders-app' . $path);
+            }
+        }
+    }
+
+    public function test_the_real_page_renders_the_skeleton_the_section_script_and_the_board_payload(): void
+    {
+        $twig = $this->container->get(Twig::class);
+        $twig->offsetSet('siteName', 'Test Site');
+        $twig->offsetSet('currentUser', null);
+        $twig->offsetSet('menus', []);
+        $this->waiter('Wendy Waiter');
+        $this->openOrder($this->table(), [[$this->item(), 1, []]]);
+        $this->em->clear();
+
+        $response = $this->container->get(Homepage::class)((new ServerRequestFactory())->createServerRequest('GET', '/orders-app/'), new Response());
+        $html = (string) $response->getBody();
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertStringContainsString('id="users-app"', $html);
+        $this->assertMatchesRegularExpression('#<script type="module" src="/assets/admin/dist/assets/users/orders-[^"]+\.js"#', $html);
+        $this->assertStringNotContainsString('bo-sidebar', $html);
+        $this->assertSame(1, preg_match('/data-props="([^"]*)"/', $html, $m), 'the page carries its props');
+        $props = json_decode(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5), true);
+        $expected = $this->container->get(BoardData::class)->payload();
+        $this->assertSame(array_keys($expected), array_keys($props));
+        $this->assertSame($this->withoutClock($expected), $this->withoutClock($props));
     }
 
     public function test_the_routed_endpoints_answer_for_a_webmaster(): void

@@ -26,9 +26,6 @@ final class FloorQueries
 
     /** The per-item queries that route paper. `kind` is what the document is asked about: a menu or an order. */
     public const LIVE = [
-        'orders_app/create_order.twig' => ['file' => 'orders_app/create_order.twig', 'anchor' => 'menuSections (menu: "${this.menuName}")', 'kind' => 'menu'],
-        'orders_app/update_order.twig#menu' => ['file' => 'orders_app/update_order.twig', 'anchor' => 'menuSections (menu: "Default")', 'kind' => 'menu'],
-        'orders_app/update_order.twig#order' => ['file' => 'orders_app/update_order.twig', 'anchor' => 'order (id: ${id})', 'kind' => 'order'],
         'users_app/create_order.twig' => ['file' => 'users_app/create_order.twig', 'anchor' => 'menuSections (menu: "Stuff")', 'kind' => 'menu'],
         // The take-away new-order flow moved off its template into the Vue section; the query text now lives in menu.js
         // (a path relative to src/templates, like every other site here).
@@ -40,21 +37,13 @@ final class FloorQueries
 
     /** Requested and consumed by nothing that routes: aliased for consistency, and still has to be a valid document. */
     public const DEAD = [
-        'orders_app/print_order_receipt.twig' => ['file' => 'orders_app/print_order_receipt.twig', 'anchor' => 'order (id: ${id})', 'kind' => 'order'],
-        'orders_app/order_payment.twig' => ['file' => 'orders_app/order_payment.twig', 'anchor' => 'order (id: ${id})', 'kind' => 'order'],
         'admin/view_order.twig' => ['file' => 'admin/view_order.twig', 'anchor' => 'order (id: ${id})', 'kind' => 'order'],
     ];
-
-    /**
-     * The one query that is not about routing but was rejected whole: it asks for the top-level `printers` list
-     * (which must not be aliased) and for `menuItems`, which the same document loses when it is rejected.
-     */
-    public const CATCH_OF_THE_DAY = ['file' => 'orders_app/catch_of_the_day.twig', 'anchor' => 'menuItems {', 'kind' => 'none'];
 
     /** @return array<string, array{file: string, anchor: string, kind: string}> */
     public static function all(): array
     {
-        return self::LIVE + self::DEAD + ['orders_app/catch_of_the_day.twig' => self::CATCH_OF_THE_DAY];
+        return self::LIVE + self::DEAD;
     }
 
     /**

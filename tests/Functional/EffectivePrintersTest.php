@@ -304,7 +304,7 @@ final class EffectivePrintersTest extends DatabaseTestCase
     public function test_an_item_and_a_section_both_empty_prints_nowhere(): void
     {
         $w = $this->world();
-        $document = FloorQueries::document(FloorQueries::LIVE['orders_app/create_order.twig'], $w['name']);
+        $document = FloorQueries::document(FloorQueries::LIVE['users_app/create_order.twig'], $w['name']);
         $data = $this->gql($document);
         $got = $this->itemPrinters($data, array_keys($w['expected']));
 
@@ -337,7 +337,7 @@ final class EffectivePrintersTest extends DatabaseTestCase
         $this->em->flush();
         $known = [$onParked['inherits']->getId(), $onParked['overrides']->getId(), $onParked['blank']->getId()];
 
-        $data = $this->gql(FloorQueries::document(FloorQueries::LIVE['orders_app/create_order.twig'], $menu->getName()));
+        $data = $this->gql(FloorQueries::document(FloorQueries::LIVE['users_app/create_order.twig'], $menu->getName()));
         $got = $this->itemPrinters($data, $known);
 
         // The payload says: the inheriting items carry the parked printer.

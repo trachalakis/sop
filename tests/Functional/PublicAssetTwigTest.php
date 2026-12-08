@@ -12,7 +12,6 @@ final class PublicAssetTwigTest extends TestCase
 {
     private const BUILDER = '/assets/js/receipt-builder.js';
     private const PAGES = [
-        'src/templates/orders_app/print_order_receipt.twig',
         'src/templates/admin/view_order.twig',
     ];
 
@@ -32,7 +31,7 @@ final class PublicAssetTwigTest extends TestCase
         $this->assertSame(self::BUILDER . '?v=' . dechex($mtime), $rendered);
     }
 
-    public function test_both_bill_printing_pages_load_the_builder_through_asset(): void
+    public function test_the_bill_printing_page_loads_the_builder_through_asset(): void
     {
         foreach (self::PAGES as $page) {
             $source = (string) file_get_contents($this->root() . '/' . $page);

@@ -31,19 +31,17 @@ final class PrintJobTitleSweepTest extends TestCase
     private const CALLERS = [
         'admin/print_recipe.twig' => 1,
         'admin/view_order.twig' => 1,
-        'orders_app/create_order.twig' => 1,
-        'orders_app/print_order_receipt.twig' => 1,
-        'orders_app/update_order.twig' => 2,
         'users_app/create_order.twig' => 1,
     ];
 
     /**
-     * Files that name the endpoint without calling it. `orders_app/order_payment.twig` says in a comment that it does
-     * NOT print. If it ever starts to, move it to CALLERS and give it a title.
+     * Files that name the endpoint without calling it (say, in a comment that they do NOT print). Empty today: the one
+     * that was here, `orders_app/order_payment.twig`, went with the legacy waiter pages (2026-12-08). If a file ever
+     * starts to POST, move it to CALLERS and give it a title.
+     *
+     * @var string[]
      */
-    private const MENTIONS_ONLY = [
-        'orders_app/order_payment.twig',
-    ];
+    private const MENTIONS_ONLY = [];
 
     private const FIX = ' -- add `title: <human line>` to the body of every POST to /admin/print-jobs/create, built in the page\'s JS from its live values'
         . ' (e.g. `Λογαριασμός · Τραπέζι ${n}`), and list the file in PrintJobTitleSweepTest::CALLERS. A data string, not a `|_` literal.';
@@ -131,6 +129,9 @@ final class PrintJobTitleSweepTest extends TestCase
 
     public function test_the_mention_only_files_really_do_not_post(): void
     {
+        if (self::MENTIONS_ONLY === []) {
+            $this->expectNotToPerformAssertions();
+        }
         foreach (self::MENTIONS_ONLY as $file) {
             $this->assertSame(
                 [],
