@@ -24,10 +24,12 @@ const rowsOf = (lines) => lines.filter((l) => l.kind === 'row').map((l) => l.nam
 const fakeCtx = () => new Proxy({ measureText: () => ({ width: 10 }) }, { get: (o, k) => (k in o ? o[k] : () => {}), set: () => true })
 
 describe('reportLines', () => {
-  it('overview view uses the overview waiters and the five card figures', () => {
+  it('overview view uses the overview waiters and the six card figures', () => {
     const lines = reportLines(overview, t)
     expect(rowsOf(lines)).toEqual(['Νίκος'])
-    expect(lines.filter((l) => l.kind === 'stat')).toHaveLength(5)
+    const stats = lines.filter((l) => l.kind === 'stat')
+    expect(stats).toHaveLength(6)
+    expect(stats[2]).toMatchObject({ label: 'Πελάτες', value: '20' })
     expect(lines[0].text).toBe('ΑΝΑΦΟΡΑ')
     expect(lines[1].text).toBe('Τρί 20 Οκτ 2026')
   })

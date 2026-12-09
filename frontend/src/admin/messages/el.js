@@ -619,6 +619,7 @@ export default {
     kpi: {
       sales: 'Πωλήσεις',
       tables: 'Τραπέζια',
+      guests: 'Πελάτες',
       avgPerTable: 'Μέσος όρος ανά τραπέζι',
       perGuest: 'Πωλήσεις ανά πελάτη',
       cancelled: 'Ακυρώσεις μετά την αποστολή',
@@ -629,6 +630,8 @@ export default {
         // Sales are over every order, with a table or without: said, so that the card has a line when it has no comparison.
         sales: 'όλες οι παραγγελίες',
         tables: 'παραγγελίες με τραπέζι',
+        // Guests follow the covers rule, as the per-guest card and the hour grid do.
+        guests: 'σε τραπέζια με φαγητό',
         avgPerTable: { one: 'σε {tables} τραπέζι με παραγγελία', other: 'σε {tables} τραπέζια με παραγγελία' },
         perGuest: {
           one: '{guests} πελάτης σε τραπέζι με φαγητό · {perTable} ανά τραπέζι',

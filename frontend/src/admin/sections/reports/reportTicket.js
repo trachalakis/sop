@@ -40,6 +40,7 @@ export function reportLines(data, t, { menuName = '' } = {}) {
     lines.push(
       { kind: 'stat', label: t('reports.kpi.sales'), value: money(v('sales')) },
       { kind: 'stat', label: t('reports.kpi.tables'), value: count(v('tables')) },
+      { kind: 'stat', label: t('reports.kpi.guests'), value: count(v('guests')) },
       { kind: 'stat', label: t('reports.kpi.avgPerTable'), value: money(ratio(v('tableSales'), v('tables'))) },
       { kind: 'stat', label: t('reports.kpi.perGuest'), value: money(ratio(v('guestSales'), v('guests'))) },
       { kind: 'stat', label: t('reports.kpi.cancelled'), value: money(v('cancelledAmount')) },

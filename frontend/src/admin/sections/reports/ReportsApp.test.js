@@ -208,22 +208,25 @@ describe('ReportsApp', () => {
     expect(wrapper.find('.bo-rep-page').findAll(all)).toHaveLength(wrapper.findAll(all).length)
   })
 
-  it('composes five cards, each delta naming the period it compares with and each figure its own population', () => {
+  it('composes six cards, each delta naming the period it compares with and each figure its own population', () => {
     mountApp()
     const cards = wrapper.findAll('[data-test="kpi"]')
     expect(cards.map((c) => c.find('[data-test="label"]').text())).toEqual([
-      'Πωλήσεις', 'Τραπέζια', 'Μέσος όρος ανά τραπέζι', 'Πωλήσεις ανά πελάτη', 'Ακυρώσεις μετά την αποστολή',
+      'Πωλήσεις', 'Τραπέζια', 'Πελάτες', 'Μέσος όρος ανά τραπέζι', 'Πωλήσεις ανά πελάτη', 'Ακυρώσεις μετά την αποστολή',
     ])
-    expect(cards.map((c) => c.find('[data-test="value"]').text())).toEqual(['€4.111,70', '57', '€68,42', '€22,29', '€210,40'])
-    expect(cards.map((c) => c.find('[data-test="delta"]').text())).toEqual(['+17%', '+14%', '+4%', '+11%', '+110%'])
+    expect(cards.map((c) => c.find('[data-test="value"]').text())).toEqual(['€4.111,70', '57', '166', '€68,42', '€22,29', '€210,40'])
+    // Guests: 166 against 140 the comparison period, +19%.
+    expect(cards.map((c) => c.find('[data-test="delta"]').text())).toEqual(['+17%', '+14%', '+19%', '+4%', '+11%', '+110%'])
     for (const c of cards) expect(c.find('[data-test="vs"]').text()).toContain('έναντι της προηγούμενης Τρίτης')
     const vs = cards.map((c) => c.find('[data-test="vs"]').text())
     expect(vs[1]).toContain('παραγγελίες με τραπέζι')
-    expect(vs[2]).toContain('σε 57 τραπέζια με παραγγελία')
-    expect(vs[3]).toContain('166 πελάτες σε τραπέζια με φαγητό · 2,9 ανά τραπέζι')
-    expect(vs[4]).toContain('5,1% των πωλήσεων')
+    expect(vs[2]).toContain('σε τραπέζια με φαγητό')
+    expect(vs[3]).toContain('σε 57 τραπέζια με παραγγελία')
+    expect(vs[4]).toContain('166 πελάτες σε τραπέζια με φαγητό · 2,9 ανά τραπέζι')
+    expect(vs[5]).toContain('5,1% των πωλήσεων')
     // A rise in cancellations is bad news, and the tone says so.
-    expect(cards[4].find('[data-test="delta"]').classes().join(' ')).toMatch(/red/)
+    expect(cards[5].find('[data-test="delta"]').classes().join(' ')).toMatch(/red/)
+    expect(cards[2].find('[data-test="delta"]').classes().join(' ')).toMatch(/success/)
     expect(cards[0].find('[data-test="delta"]').classes().join(' ')).toMatch(/success/)
   })
 
@@ -236,7 +239,7 @@ describe('ReportsApp', () => {
   it('names no comparison where the answer has none, rather than a delta against nothing', () => {
     mountApp(overviewPayload({ kpis: Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, { value: v.value, comparison: null }])) }, { period: 'custom', comparisonLabel: '' }))
     const cards = wrapper.findAll('[data-test="kpi"]')
-    expect(cards.map((c) => c.find('[data-test="delta"]').text())).toEqual(Array(5).fill('χωρίς σύγκριση'))
+    expect(cards.map((c) => c.find('[data-test="delta"]').text())).toEqual(Array(6).fill('χωρίς σύγκριση'))
     // No comparison does not empty the line: every card names the population of its figure, the sales card too, so the row
     // is not four lines and a hole.
     expect(cards[0].find('[data-test="vs"]').text()).toBe('όλες οι παραγγελίες')
@@ -248,7 +251,7 @@ describe('ReportsApp', () => {
     // here, on purpose: with '' the two halves of the join coincide and the contradiction cannot show.
     const k = { ...kpis, sales: { value: 0, comparison: 100 }, cancelledAmount: { value: 42.5, comparison: 10 } }
     mountApp(overviewPayload({ kpis: k }))
-    const card = wrapper.findAll('[data-test="kpi"]')[4]
+    const card = wrapper.findAll('[data-test="kpi"]')[5]
     expect(card.find('[data-test="delta"]').text()).toBe('+325%')
     expect(card.find('[data-test="vs"]').text()).toBe('έναντι της προηγούμενης Τρίτης')
     expect(card.text()).not.toContain('χωρίς σύγκριση')
@@ -298,12 +301,12 @@ describe('ReportsApp', () => {
     expect(wrapper.find('[data-test="no-orders"]').text()).toBe('Καμία παραγγελία · Τρί 20 Οκτ 2026 · μέχρι τώρα')
   })
 
-  it('still draws the five KPI cards, at zero, beside the empty sentence: an empty period is a measurement', () => {
+  it('still draws the six KPI cards, at zero, beside the empty sentence: an empty period is a measurement', () => {
     mountApp(overviewPayload({ kpis: EMPTY_KPIS, hours: [], categories: [], waiters: [], cancellations: { rows: [], reasons: [], otherCount: 0, totalCount: 0 } }))
     expect(wrapper.find('[data-test="no-orders"]').exists()).toBe(true)
     const cards = wrapper.findAll('[data-test="kpi"]')
-    expect(cards).toHaveLength(5)
-    expect(cards.map((c) => c.find('[data-test="value"]').text())).toEqual(['€0,00', '0', '€0,00', '€0,00', '€0,00'])
+    expect(cards).toHaveLength(6)
+    expect(cards.map((c) => c.find('[data-test="value"]').text())).toEqual(['€0,00', '0', '0', '€0,00', '€0,00', '€0,00'])
     for (const c of [HourChart, CategoryBars, WaiterTable, CancellationList]) expect(wrapper.findComponent(c).exists(), c.__name).toBe(true)
   })
 

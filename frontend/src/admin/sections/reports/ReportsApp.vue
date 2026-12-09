@@ -130,6 +130,8 @@ const kpis = computed(() => {
   return [
     { label: t('reports.kpi.sales'), value: money(sales), delta: delta(sales, before('sales'), 'sales'), vs: vs(t('reports.kpi.sub.sales'), 'sales') },
     { label: t('reports.kpi.tables'), value: count(tables), delta: delta(tables, before('tables'), 'tables'), vs: vs(t('reports.kpi.sub.tables'), 'tables') },
+    // The same guests "sales per guest" divides by (the covers rule: tables with food), so the two cards agree.
+    { label: t('reports.kpi.guests'), value: count(guests), delta: delta(guests, before('guests'), 'guests'), vs: vs(t('reports.kpi.sub.guests'), 'guests') },
     {
       label: t('reports.kpi.avgPerTable'),
       value: money(perTable),
