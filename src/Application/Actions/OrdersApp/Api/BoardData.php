@@ -33,8 +33,8 @@ final class BoardData
 {
     /** key => [label, path]; each shown only when the user may open the path ({@see PermissionRule::openable()}). */
     private const NAV = [
-        'takeaway' => ['Take away', '/take-out/'],
         'home' => ['Αρχική', '/users-app/'],
+        'takeaway' => ['Take away', '/take-out/'],
         'reservations' => ['Κρατήσεις', '/reservations-app/'],
     ];
 
