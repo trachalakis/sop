@@ -210,35 +210,41 @@ final class OrderData
 
         $lines = [];
         foreach ($entries as $entry) {
-            $item = $entry->getMenuItem();
-            $options = [];
-            foreach ($entry->getOrderEntryExtras() as $extra) {
-                $options[] = $extra->getName();
-            }
-            $discount = (int) round($entry->getDiscount() * 100);
-
-            $lines[] = [
-                'id' => $entry->getId(),
-                'itemId' => $item->getId(),
-                'name' => MenuData::itemName($item, $language),
-                'quantity' => $entry->getQuantity(),
-                'total' => (int) round($entry->getPrice() * 100),
-                'unit' => self::unitCents($entry),
-                'held' => $entry->isHeld(),
-                'family' => $entry->getFamily(),
-                'note' => $entry->getNotes(),
-                'options' => $options,
-                'weight' => $entry->getWeight(),
-                'discount' => $discount,
-                'onTheHouse' => $entry->getDiscountReason() === 'ON_THE_HOUSE',
-                'isDrink' => $item->getIsDrink(),
-                'menuPosition' => $item->getMenuPosition(),
-                'printerIds' => array_map(static fn($p): int => $p->getId(), $item->getEffectivePrinters()),
-                'cancelled' => self::cancellations($entry),
-            ];
+            $lines[] = self::line($entry, $language);
         }
 
         return $lines;
+    }
+
+    /** One line as the screens draw it (the waiter's rounds and the staff-order answer share it). */
+    public static function line(OrderEntry $entry, $language): array
+    {
+        $item = $entry->getMenuItem();
+        $options = [];
+        foreach ($entry->getOrderEntryExtras() as $extra) {
+            $options[] = $extra->getName();
+        }
+        $discount = (int) round($entry->getDiscount() * 100);
+
+        return [
+            'id' => $entry->getId(),
+            'itemId' => $item->getId(),
+            'name' => MenuData::itemName($item, $language),
+            'quantity' => $entry->getQuantity(),
+            'total' => (int) round($entry->getPrice() * 100),
+            'unit' => self::unitCents($entry),
+            'held' => $entry->isHeld(),
+            'family' => $entry->getFamily(),
+            'note' => $entry->getNotes(),
+            'options' => $options,
+            'weight' => $entry->getWeight(),
+            'discount' => $discount,
+            'onTheHouse' => $entry->getDiscountReason() === 'ON_THE_HOUSE',
+            'isDrink' => $item->getIsDrink(),
+            'menuPosition' => $item->getMenuPosition(),
+            'printerIds' => array_map(static fn($p): int => $p->getId(), $item->getEffectivePrinters()),
+            'cancelled' => self::cancellations($entry),
+        ];
     }
 
     /**

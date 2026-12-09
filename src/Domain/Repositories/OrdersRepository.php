@@ -36,6 +36,29 @@ class OrdersRepository extends EntityRepository
 		return ($max === null ? 0 : (int) $max) + 1;
 	}
 
+	/**
+	 * One employee's own (staff) orders, cancelled ones left out, newest first, with their lines, options and items
+	 * fetched in the same query.
+	 *
+	 * @return list<Order>
+	 */
+	public function findStaffOrdersWithEntries(\Domain\Entities\User $employee): array
+	{
+		return $this->getEntityManager()->createQueryBuilder()
+			->select('o', 'e', 'x', 'i')
+			->from(Order::class, 'o')
+			->leftJoin('o.orderEntries', 'e')
+			->leftJoin('e.orderEntryExtras', 'x')
+			->leftJoin('e.menuItem', 'i')
+			->where('o.employee = :employee')
+			->andWhere('o.cancelledAt IS NULL')
+			->setParameter('employee', $employee)
+			->orderBy('o.createdAt', 'DESC')
+			->addOrderBy('o.id', 'DESC')
+			->getQuery()
+			->getResult();
+	}
+
 	public function findActiveTableOrders(): array
 	{
 		return $this->getEntityManager()->createQueryBuilder()

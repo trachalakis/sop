@@ -37,13 +37,13 @@ final class RoundBuilder
      * @param array<string, mixed> $body `{clientKey, note, lines}` already checked for shape by the action
      * @return array{refusal: array}|array{group: OrderEntryGroup}
      */
-    public function build(Order $order, array $body, User $user, DateTimeImmutable $now): array
+    public function build(Order $order, array $body, User $user, DateTimeImmutable $now, string $menuName = MenuData::MENU_NAME): array
     {
         $this->touchedStock = false;
         $errors = [];
         $specs = [];
         foreach (array_values($body['lines']) as $index => $line) {
-            $spec = is_array($line) ? $this->check($line, $errors, $index) : null;
+            $spec = is_array($line) ? $this->check($line, $errors, $index, $menuName) : null;
             if ($spec === null && !isset($errors['lines.' . $index])) {
                 $errors['lines.' . $index] = 'Μη έγκυρη γραμμή';
             }
@@ -104,12 +104,12 @@ final class RoundBuilder
     }
 
     /** @param array<string, string> $errors */
-    private function check(array $line, array &$errors, int $index): ?array
+    private function check(array $line, array &$errors, int $index, string $menuName): ?array
     {
         $key = 'lines.' . $index;
         $itemId = SetGuests::whole($line['itemId'] ?? null);
         $item = $itemId === null || $itemId < 1 || $itemId > 2147483647 ? null : $this->em->find(MenuItem::class, $itemId);
-        if ($item === null || !$this->orderable($item)) {
+        if ($item === null || !$this->orderable($item, $menuName)) {
             $errors[$key] = 'Το προϊόν δεν είναι διαθέσιμο';
 
             return null;
@@ -161,13 +161,13 @@ final class RoundBuilder
         return ['item' => $item, 'quantity' => $quantity, 'family' => $family, 'hold' => $hold, 'note' => $note, 'weight' => $weight, 'choices' => $choices];
     }
 
-    /** Active, in stock, and on the menu the app serves (an active section of "Default"). */
-    private function orderable(MenuItem $item): bool
+    /** Active, in stock, and on the menu the app serves (an active section of the menu named `$menuName`). */
+    private function orderable(MenuItem $item, string $menuName): bool
     {
         $section = $item->getMenuSection();
 
         return $item->getIsActive() && $item->getInStock()
-            && $section->getIsActive() && $section->getMenu()->getName() === MenuData::MENU_NAME;
+            && $section->getIsActive() && $section->getMenu()->getName() === $menuName;
     }
 
     /** @return list<array{name: string, price: int}>|null null with `$error` set */

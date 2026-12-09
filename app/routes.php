@@ -186,6 +186,9 @@ use Application\Actions\UsersApp\Hours as UsersAppHours;
 use Application\Actions\UsersApp\ScansRedirect as UsersAppScansRedirect;
 use Application\Actions\UsersApp\Orders as UsersAppOrders;
 use Application\Actions\UsersApp\CreateOrder as UsersAppCreateOrder;
+use Application\Actions\UsersApp\CreateOrderRedirect as UsersAppCreateOrderRedirect;
+use Application\Actions\UsersApp\Api\ListStaffOrders as ApiListStaffOrders;
+use Application\Actions\UsersApp\Api\CreateStaffOrder as ApiCreateStaffOrder;
 use Application\Actions\UsersApp\ViewOrder as UsersAppViewOrder;
 use Application\Actions\UsersApp\UpdatePin as UsersAppUpdatePin;
 use Application\Actions\UsersApp\Api\HomeData as ApiHomeData;
@@ -483,11 +486,14 @@ return function (App $app, $container) {
         $group->get('/scans', UsersAppScansRedirect::class);
         $group->get('/orders', UsersAppOrders::class);
         $group->get('/view-order', UsersAppViewOrder::class);
-        $group->map(['GET', 'POST'], '/create-order', UsersAppCreateOrder::class);
+        $group->get('/create-order', UsersAppCreateOrderRedirect::class);
+        $group->post('/create-order', UsersAppCreateOrder::class);
         $group->map(['GET', 'POST'], '/update-pin', UsersAppUpdatePin::class);
         $group->get('/api/home', ApiHomeData::class);
         $group->get('/api/hours', ApiListHours::class);
         $group->post('/api/hours/toggle', ApiToggleShift::class);
+        $group->get('/api/orders', ApiListStaffOrders::class);
+        $group->post('/api/orders', ApiCreateStaffOrder::class);
     })
     ->add(new Authorization($container->get(UserPermissionsRepository::class)))
     ->add(new Authentication());

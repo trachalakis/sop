@@ -38,9 +38,9 @@ final class MenuData
     }
 
     /** @return array{sections: list<array<string, mixed>>} */
-    public function payload(): array
+    public function payload(string $menuName = self::MENU_NAME): array
     {
-        $menu = $this->menus->findOneBy(['name' => self::MENU_NAME]);
+        $menu = $this->menus->findOneBy(['name' => $menuName]);
         if ($menu === null) {
             return ['sections' => []];
         }

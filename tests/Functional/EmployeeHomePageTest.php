@@ -160,15 +160,16 @@ final class EmployeeHomePageTest extends DatabaseTestCase
         }
     }
 
-    public function test_the_orders_and_create_order_pages_still_resolve_for_an_employee(): void
+    public function test_the_create_order_page_redirects_an_employee_to_my_orders(): void
     {
         $this->grantUsersAppToEmployee();
         $this->employee('Self Orders');
 
-        foreach (['/users-app/orders', '/users-app/create-order'] as $path) {
-            $response = $this->app()->handle((new ServerRequestFactory())->createServerRequest('GET', $path));
-            $this->assertSame(200, $response->getStatusCode(), $path);
-        }
+        // The real /users-app/orders render needs the staff-orders Vite entry (front-end task); its action is
+        // covered against a mocked Twig in StaffOrders\StaffOrdersPageTest.
+        $response = $this->app()->handle((new ServerRequestFactory())->createServerRequest('GET', '/users-app/create-order'));
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame('/users-app/orders', $response->getHeaderLine('Location'));
     }
 
     public function test_the_build_emits_the_users_home_entry_under_its_source_path(): void
