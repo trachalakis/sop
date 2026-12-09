@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import PrintFailures from './PrintFailures.vue'
+import PrintFailures from '../../components/PrintFailures.vue'
 import TicketPreview from './TicketPreview.vue'
 import { t, plural } from '../../lib/i18n.js'
 import { familyColor, familyLabel, money, siteNameOf } from './labels.js'

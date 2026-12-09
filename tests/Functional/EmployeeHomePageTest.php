@@ -160,13 +160,17 @@ final class EmployeeHomePageTest extends DatabaseTestCase
         }
     }
 
-    public function test_the_create_order_page_redirects_an_employee_to_my_orders(): void
+    public function test_my_orders_renders_for_an_employee_and_the_old_form_address_redirects_there(): void
     {
         $this->grantUsersAppToEmployee();
         $this->employee('Self Orders');
 
-        // The real /users-app/orders render needs the staff-orders Vite entry (front-end task); its action is
-        // covered against a mocked Twig in StaffOrders\StaffOrdersPageTest.
+        $page = $this->app()->handle((new ServerRequestFactory())->createServerRequest('GET', '/users-app/orders'));
+        $this->assertSame(200, $page->getStatusCode());
+        $html = (string) $page->getBody();
+        $this->assertStringContainsString('id="users-app"', $html);
+        $this->assertMatchesRegularExpression('#<script type="module" src="/assets/admin/dist/assets/users/staff-orders-[^"]+\.js"#', $html);
+
         $response = $this->app()->handle((new ServerRequestFactory())->createServerRequest('GET', '/users-app/create-order'));
         $this->assertSame(302, $response->getStatusCode());
         $this->assertSame('/users-app/orders', $response->getHeaderLine('Location'));

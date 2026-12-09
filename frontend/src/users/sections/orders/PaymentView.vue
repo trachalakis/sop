@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import PaySheet from './PaySheet.vue'
-import PrintFailures from './PrintFailures.vue'
+import PrintFailures from '../../components/PrintFailures.vue'
 import { t, plural } from '../../lib/i18n.js'
 import { familyColor, familyLabel, money, timeLabel } from './labels.js'
 import { shares as splitShares } from './money.js'

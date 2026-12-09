@@ -1,8 +1,9 @@
 <script setup>
-import { t } from '../../lib/i18n.js'
+import { t } from '../lib/i18n.js'
+import './printFailures.css'
 
 // The printers whose ticket did not reach the print queue, each with "Print again" (just that ticket). Shown on the
-// sent view and as a small banner on the table.
+// sent view and as a small banner on the table. Shared by the waiter Orders app and My orders.
 defineProps({
   failures: { type: Array, required: true }, // [{ id, printerName, busy, retry() }]
 })

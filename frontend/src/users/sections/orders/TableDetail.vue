@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import GuestCounters from './GuestCounters.vue'
-import PrintFailures from './PrintFailures.vue'
+import PrintFailures from '../../components/PrintFailures.vue'
 import { t, plural } from '../../lib/i18n.js'
 import { elapsedLabel, familyLabel, money, percent, timeLabel } from './labels.js'
 

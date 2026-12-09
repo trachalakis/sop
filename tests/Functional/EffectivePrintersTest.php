@@ -146,6 +146,25 @@ final class EffectivePrintersTest extends DatabaseTestCase
     }
 
     /**
+     * What a floor app that prints from a menu reads, for menu `$menu`: the live take-away menu query (a per-item
+     * `printers: effectivePrinters` read, `FloorQueries::TAKE_OUT_MENU`) plus the floor's own top-level device list,
+     * `PRINTERS_QUERY` from the same app's useTakeoutPrint.js (the `is_active`-filtered `printers` the composer is fed).
+     * Both documents are read out of the shipped source. (These tests ran the staff-meal form's query until that form
+     * was retired on 2026-12-09; its one document held both reads.)
+     *
+     * @return array{menuSections: array, printers: array}
+     */
+    private function floorMenu(string $menu): array
+    {
+        $data = $this->gql(FloorQueries::document(FloorQueries::LIVE[FloorQueries::TAKE_OUT_MENU], $menu));
+        $source = FloorQueries::source(FloorQueries::LIVE[FloorQueries::TAKE_OUT_ORDER]['file']);
+        $this->assertSame(1, preg_match("/const PRINTERS_QUERY = '([^']+)'/", $source, $m), 'useTakeoutPrint.js names its PRINTERS_QUERY');
+        $data['printers'] = $this->gql($m[1])['printers'];
+
+        return $data;
+    }
+
+    /**
      * The `printers` ids of every item in a payload, by item id, in whatever shape the document returns them (a
      * section's `menuItems`, or an order entry's `menuItem`): any object that has both an `id` and a `printers` list.
      * Each list is sorted, since a many-to-many has no order worth asserting. A top-level list of printers has `id` but
@@ -304,8 +323,7 @@ final class EffectivePrintersTest extends DatabaseTestCase
     public function test_an_item_and_a_section_both_empty_prints_nowhere(): void
     {
         $w = $this->world();
-        $document = FloorQueries::document(FloorQueries::LIVE['users_app/create_order.twig'], $w['name']);
-        $data = $this->gql($document);
+        $data = $this->floorMenu($w['name']);
         $got = $this->itemPrinters($data, array_keys($w['expected']));
 
         $this->assertSame([], $got[$w['bare']['inherits']->getId()]);
@@ -337,7 +355,7 @@ final class EffectivePrintersTest extends DatabaseTestCase
         $this->em->flush();
         $known = [$onParked['inherits']->getId(), $onParked['overrides']->getId(), $onParked['blank']->getId()];
 
-        $data = $this->gql(FloorQueries::document(FloorQueries::LIVE['users_app/create_order.twig'], $menu->getName()));
+        $data = $this->floorMenu($menu->getName());
         $got = $this->itemPrinters($data, $known);
 
         // The payload says: the inheriting items carry the parked printer.

@@ -23,7 +23,7 @@ use Ramsey\Uuid\Uuid;
  * `POST /users-app/api/orders` `{clientKey, note, lines:[{itemId, quantity, note, weight?, choiceIds}]}`: an employee
  * orders their own meal from the "Stuff" menu (spec 2026-12-09 staff orders).
  *
- * The stored order is what the legacy `UsersApp\CreateOrder` stored: no table, no waiter, `employee` = the session
+ * The stored order is what the legacy `UsersApp\CreateOrder` (retired with its form) stored: no table, no waiter, `employee` = the session
  * user, `status = CLOSED`, `paid_at = now`, a per-day ticket number, ONE round and lines at family 1. Lines are
  * stored `is_paid = false` (the legacy form never sent `markAsPaid`). Lines are validated and priced by
  * {@see RoundBuilder} against the Stuff menu; nothing priced comes from the body, and `hold` is not accepted.

@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { t, plural } from '../../lib/i18n.js'
-import PrintFailures from './PrintFailures.vue'
+import PrintFailures from '../../components/PrintFailures.vue'
 
 // "Round N sent" (MenuA's `sent` view; on the tablet it covers the review panel). The figures are the ANSWERED
 // round's; the print line says tickets were QUEUED, never printed.

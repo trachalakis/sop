@@ -1,0 +1,8 @@
+/* Shared by the waiter Orders app and My orders (moved out of sections/orders/orders.css); imported by PrintFailures.vue. */
+/* ── tickets that did not reach the queue ─────────────────────────────────────────────────────────────────── */
+.ord-printfail { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 14px; background: #F6E3DF; border: 1px solid #B4412C; color: #7E2A1B; font-size: 14px; text-align: left; width: 100%; }
+.ord-printfail > strong { font-weight: 700; }
+.ord-printfail__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ord-printfail__actions { display: flex; align-items: center; gap: 4px; }
+.ord-printfail__again { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1.5px solid #7E2A1B; background: #FFFFFF; color: #7E2A1B; font-size: 13px; font-weight: 700; }
+.ord-printfail__dismiss { width: 44px; height: 44px; border-radius: 22px; border: none; background: transparent; color: #7E2A1B; display: flex; align-items: center; justify-content: center; padding: 0; }

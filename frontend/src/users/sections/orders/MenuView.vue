@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import FamilyBar from './FamilyBar.vue'
-import OptionsSheet from './OptionsSheet.vue'
+import OptionsSheet from '../../components/OptionsSheet.vue'
 import ReviewPanel from './ReviewPanel.vue'
 import SentView from './SentView.vue'
 import { t, plural } from '../../lib/i18n.js'

@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import OptionsSheet from './OptionsSheet.vue'
-import { menuFixture } from './fixtures.js'
-import { indexMenu } from './draft.js'
+import { menuFixture } from '../sections/orders/fixtures.js'
+import { indexMenu } from '../lib/orderLines.js'
 
 const idx = indexMenu(menuFixture())
 const item = (id) => idx.get(id).item
@@ -101,5 +101,23 @@ describe('OptionsSheet', () => {
     expect(w.emitted('close')).toHaveLength(1)
     const many = open(502, { mode: 'edit', initial: { quantity: 99, hold: false, note: '', weight: null, choiceIds: [] } })
     expect(many.find('[data-testid="opt-more"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('My orders: its own kicker, no kitchen timing, and hold is always emitted false', async () => {
+    const w = mount(OptionsSheet, { props: { item: item(602), sectionName: 'Φαγητό', kicker: 'Φαγητό', timing: false } })
+    expect(tid(w, 'opt-kicker').text()).toBe('Φαγητό')
+    expect(tid(w, 'opt-timing').exists()).toBe(false)
+    expect(tid(w, 'opt-hold').exists()).toBe(false)
+    await tid(w, 'opt-weight').setValue('350')
+    await tid(w, 'opt-save').trigger('click')
+    expect(w.emitted('save')[0][0]).toEqual({ quantity: 1, hold: false, note: '', weight: 350, choiceIds: [] })
+    const edit = mount(OptionsSheet, { props: { item: item(602), kicker: 'Φαγητό', timing: false, mode: 'edit', initial: { quantity: 2, hold: true, note: '', weight: 400, choiceIds: [] } } })
+    expect(edit.find('[data-testid="opt-kicker"]').text()).toBe('Φαγητό')
+    await edit.find('[data-testid="opt-save"]').trigger('click')
+    expect(edit.emitted('save')[0][0].hold).toBe(false)
+  })
+
+  it('the waiter app still sees the timing control by default', () => {
+    expect(tid(open(601), 'opt-timing').exists()).toBe(true)
   })
 })

@@ -1,17 +1,24 @@
 <script setup>
 import { computed, nextTick, onMounted, ref } from 'vue'
-import { t } from '../../lib/i18n.js'
-import { familyLabel, money } from './labels.js'
-import { MAX_QUANTITY, NOTE_MAX, MIN_WEIGHT, MAX_WEIGHT, lineTotal, lineUnit, missingFor } from './draft.js'
+import { t } from '../lib/i18n.js'
+import { familyLabel, money } from '../lib/labels.js'
+import { MAX_QUANTITY, NOTE_MAX, MIN_WEIGHT, MAX_WEIGHT, lineTotal, lineUnit, missingFor } from '../lib/orderLines.js'
+import './optionsSheet.css'
 
 // The options sheet for one item (ItemOptions: a bottom sheet on the phone; ItemOptionsWeb: a centred dialog on the
 // tablet). Add mode saves a NEW line each time; edit mode saves over the line it was opened on. A `kg` item gains a
 // grams field, drawn like the note input. The preview total is the draft's display arithmetic; the server prices.
+// Shared by the waiter Orders app and My orders: My orders passes its own `kicker` (no round, no family) and
+// `timing: false`, which hides the "Kitchen timing" control (its lines are always sent now; `hold` is emitted false).
 const props = defineProps({
   item: { type: Object, required: true },
   sectionName: { type: String, default: '' },
-  round: { type: Number, required: true },
-  family: { type: Number, required: true },
+  round: { type: Number, default: 1 },
+  family: { type: Number, default: 1 },
+  /** Replaces the round/family kicker when set. */
+  kicker: { type: String, default: '' },
+  /** false hides the "Kitchen timing" (send now / hold) control. */
+  timing: { type: Boolean, default: true },
   mode: { type: String, default: 'add' }, // 'add' | 'edit'
   initial: { type: Object, default: null }, // { quantity, hold, note, weight, choiceIds }
   wide: { type: Boolean, default: false },
@@ -85,7 +92,7 @@ const saveLabel = computed(() => {
   return edit.value ? t('orders.options.save', { total: money(total.value) }) : t('orders.options.add', { n: qty.value, total: money(total.value) })
 })
 
-const kicker = computed(() => (edit.value
+const kickerText = computed(() => props.kicker || (edit.value
   ? t('orders.options.kickerEdit', { n: props.round, label: familyLabel(props.family) })
   : t('orders.options.kicker', { section: props.sectionName, n: props.round, label: familyLabel(props.family) })))
 const priceText = computed(() => (isKg.value ? t('orders.menu.perKg', { price: money(props.item.price) }) : money(props.item.price)))
@@ -95,7 +102,7 @@ function save() {
   if (missing.value) return
   emit('save', {
     quantity: qty.value,
-    hold: hold.value,
+    hold: props.timing ? hold.value : false,
     note: note.value.trim().slice(0, NOTE_MAX),
     weight: isKg.value ? weightValue.value : null,
     choiceIds: choiceIds.value,
@@ -114,7 +121,7 @@ onMounted(() => nextTick(() => closeBtn.value && closeBtn.value.focus && closeBt
         <div v-if="!wide" class="ord-sheet__grip" aria-hidden="true" />
         <div class="ord-sheet__headrow">
           <div class="ord-sheet__title">
-            <span class="ord-sheet__kicker" data-testid="opt-kicker">{{ kicker }}</span>
+            <span class="ord-sheet__kicker" data-testid="opt-kicker">{{ kickerText }}</span>
             <h2 id="ord-opt-title">{{ item.name }}</h2>
             <span class="ord-sheet__sub" data-testid="opt-sub">{{ sub }}</span>
           </div>
@@ -142,7 +149,7 @@ onMounted(() => nextTick(() => closeBtn.value && closeBtn.value.focus && closeBt
           <input v-model="weight" type="number" inputmode="numeric" :min="MIN_WEIGHT" :max="MAX_WEIGHT" step="1" required :placeholder="t('orders.options.weightPh')" data-testid="opt-weight">
         </label>
 
-        <fieldset class="ord-optgroup">
+        <fieldset v-if="timing" class="ord-optgroup" data-testid="opt-timing">
           <legend class="ord-optgroup__plain">{{ t('orders.options.timing') }}</legend>
           <div class="ord-seg">
             <button type="button" :class="{ 'ord-seg--on': !hold }" :aria-pressed="!hold ? 'true' : 'false'" data-testid="opt-now" @click="hold = false">{{ t('orders.options.now') }}</button>

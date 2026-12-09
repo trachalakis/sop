@@ -42,7 +42,7 @@ final class GraphQlQueryValidationTest extends TestCase
         );
     }
 
-    /** The three live and one dead routing queries: every document a floor template (or, for the take-away menu, a Vue source) sends per item. @return array<string, array{0: array{file: string, anchor: string, kind: string}}> */
+    /** The two live and one dead routing queries: every document a floor template (or, for the take-away reads, a Vue source) sends per item. @return array<string, array{0: array{file: string, anchor: string, kind: string}}> */
     public static function everySite(): array
     {
         $cases = [];
@@ -96,11 +96,12 @@ final class GraphQlQueryValidationTest extends TestCase
     /**
      * The tenth-query guard. Nothing else fails when someone adds a NEW per-item `printers { ... }` read that skips the
      * alias: inheriting items would print nothing on that path while every other test here stays green, because they
-     * all start from the four sites FloorQueries lists (two templates, plus menu.js and useTakeoutPrint.js). So this counts in the template FILES, not through the
+     * all start from the three sites FloorQueries lists (one template, plus menu.js and useTakeoutPrint.js). So this counts in the template FILES, not through the
      * extractor, and therefore also sees a query the extractor has never heard of.
      *
-     * Two rules. `printers: effectivePrinters` occurs exactly as often as FloorQueries lists a site, per template file (two in
-     * all; the other two sites are Vue sources). And every other `printers {` is a TOP-LEVEL list of devices, which is named here, per file: a top-level list
+     * Two rules. `printers: effectivePrinters` occurs exactly as often as FloorQueries lists a site, per template file (one in
+     * all, admin/view_order.twig, since the staff-meal form users_app/create_order.twig was retired on 2026-12-09; the other
+     * two sites are Vue sources). And every other `printers {` is a TOP-LEVEL list of devices, which is named here, per file: a top-level list
      * has no item to inherit for, and must not be aliased.
      */
     public function test_every_printers_selection_in_a_template_is_aliased_or_a_known_top_level_list(): void
@@ -108,7 +109,6 @@ final class GraphQlQueryValidationTest extends TestCase
         // Top-level `printers { ... }`: the list of devices the composer loops over. Not per item, never aliased.
         $topLevel = [
             'admin/view_order.twig' => 1,
-            'users_app/create_order.twig' => 1,
         ];
         $aliased = [];
         foreach (FloorQueries::LIVE + FloorQueries::DEAD as $site) {
@@ -144,7 +144,7 @@ final class GraphQlQueryValidationTest extends TestCase
             . 'category\'s printers print nowhere on that screen. If you added a query that routes paper: alias it, and add it to '
             . 'FloorQueries::LIVE so the other tests run it. If it is a top-level list of devices, name it in $topLevel here.';
         $this->assertSame($aliased, $foundAliased, 'the aliased reads in src/templates are not the ones FloorQueries lists.' . $advice);
-        $this->assertSame(2, array_sum($foundAliased), 'two template sites; the other two, the take-away menu and order reads, are Vue sources');
+        $this->assertSame(1, array_sum($foundAliased), 'one template site; the other two, the take-away menu and order reads, are Vue sources');
         $this->assertSame($topLevel, $foundOther, 'a `printers {` selection appeared (or vanished) that is not a known top-level list.' . $advice);
     }
 

@@ -24,9 +24,12 @@ final class FloorQueries
     public const TAKE_OUT_MENU = 'take_out_app/menu.js';
     public const TAKE_OUT_ORDER = 'take_out_app/useTakeoutPrint.js';
 
-    /** The per-item queries that route paper. `kind` is what the document is asked about: a menu or an order. */
+    /**
+     * The per-item queries that route paper. `kind` is what the document is asked about: a menu or an order. (The staff
+     * meal form, users_app/create_order.twig, was retired 2026-12-09: My orders reads its menu as JSON from
+     * `MenuData`, whose printers are `getEffectivePrinters()` and are covered by the staff-orders tests.)
+     */
     public const LIVE = [
-        'users_app/create_order.twig' => ['file' => 'users_app/create_order.twig', 'anchor' => 'menuSections (menu: "Stuff")', 'kind' => 'menu'],
         // The take-away new-order flow moved off its template into the Vue section; the query text now lives in menu.js
         // (a path relative to src/templates, like every other site here).
         self::TAKE_OUT_MENU => ['file' => '../../frontend/src/users/sections/take-out/menu.js', 'anchor' => 'menuSections(menu: "Take Out")', 'kind' => 'menu'],

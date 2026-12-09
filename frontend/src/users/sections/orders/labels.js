@@ -1,13 +1,11 @@
 import { t, plural } from '../../lib/i18n.js'
-import { euros, timeOf } from '../../lib/format.js'
+import { timeOf } from '../../lib/format.js'
+
+// money, familyLabel and siteNameOf live in lib/labels.js (shared with My orders); re-exported for this section.
+export { money, familyLabel, siteNameOf } from '../../lib/labels.js'
 
 // Pure labels of the Orders app. Every relative time is measured between two payload timestamps (an event and the
 // payload's `serverNow`), never against the device's clock; every clock time is formatted el-GR in Europe/Athens.
-
-/** 1 → 'A' … 26 → 'Z'; anything else is the number itself (the server's `OrderData::familyLabel`). */
-export function familyLabel(n) {
-  return Number.isInteger(n) && n >= 1 && n <= 26 ? String.fromCharCode(64 + n) : String(n)
-}
 
 /** Whole minutes from `iso` to `serverNowIso`, floored; never negative (a clock a second ahead is "just now"). */
 export function minutesBetween(iso, serverNowIso) {
@@ -39,9 +37,6 @@ export function agoLabel(iso, serverNowIso) {
 /** 'HH:MM' in Athens. */
 export const timeLabel = (iso) => timeOf(iso)
 
-/** Integer cents → «84,00 €». */
-export const money = (cents) => euros((cents || 0) / 100)
-
 /** paid as a whole percentage of total, 0–100. */
 export function percent(part, total) {
   if (!total || total <= 0) return 0
@@ -51,12 +46,3 @@ export function percent(part, total) {
 /** The design's family colours (A ink, B blue, C orange, …), by family number so a family keeps its colour. */
 export const FAMILY_COLORS = Object.freeze(['#17191C', '#1F4E8C', '#C2641B', '#4A3478', '#0E7C7B', '#9C3D24', '#5B5E63'])
 export const familyColor = (n) => FAMILY_COLORS[((Number(n) || 1) - 1) % FAMILY_COLORS.length]
-
-/**
- * The site's name: the second half of the skeleton's «<page> | <site>» title (the props do not carry it). '' when the
- * title has no « | » or there is no document.
- */
-export function siteNameOf(title = typeof document === 'undefined' ? '' : document.title) {
-  const parts = String(title || '').split(' | ')
-  return parts.length > 1 ? parts[parts.length - 1].trim() : ''
-}

@@ -3,38 +3,15 @@ import { loadComposer, composeFor, queueTicket, ticketContext, eposXml } from '.
 import { t } from '../../lib/i18n.js'
 import { drawBill } from './billTicket.js'
 import { siteNameOf } from './labels.js'
+import { ticketEntry, ticketHelpers } from '../../lib/kitchenTicket.js'
 
 // Kitchen tickets of the waiter Orders app. Each ticket is composed in the browser by the production
 // `receipt-canvas.js` (`drawReceiptOnCanvas`, whose own routing rule decides what each printer gets) and queued with
 // `POST /admin/print-jobs/create`. Nothing here throws and nothing claims paper came out: a printer whose ticket
 // could not be queued is listed in `failures`, each with a `retry()` that composes and queues just that ticket again.
 
-/** The order lines `ids` of the payload, shaped as receipt-canvas.js reads an entry. */
-function entryOf(line) {
-  return {
-    timing: line.isDrink ? 6 : 1,
-    quantity: line.quantity,
-    weight: line.weight ?? null,
-    notes: line.note || '',
-    family: line.family,
-    // a receipt printer prints only entries with menuItemPrice > 0; the bill carries the money, the ticket the dish
-    menuItemPrice: line.unit > 0 ? line.unit / 100 : 1,
-    menuItem: {
-      menuPosition: line.menuPosition ?? 0,
-      translations: [{ name: line.name, language: 'el' }],
-      printers: (line.printerIds || []).map((id) => ({ id })),
-    },
-    orderEntryExtras: (line.options || []).map((name) => ({ name })),
-    totalCents: line.total ?? 0,
-  }
-}
-
-const helpersFor = (order) => ({
-  hasManyFamilies: (order.families || []).length > 1,
-  // the composer asks for 'el' and 'en' (the latter only to spare "Bread" its tick boxes): the item's name for both
-  getTranslation: (menuItem) => ({ name: (menuItem.translations && menuItem.translations[0] && menuItem.translations[0].name) || '' }),
-  calculateOrderEntryPrice: (entry) => (entry.totalCents || 0) / 100,
-})
+const entryOf = (line) => ticketEntry(line)
+const helpersFor = (order) => ticketHelpers((order.families || []).length > 1)
 
 /**
  * @param board ref (or object) of the board payload — `printers`, `user.name`

@@ -27,11 +27,14 @@ final class PrintJobTitleSweepTest extends TestCase
 {
     private const ROOT = __DIR__ . '/../../src/templates/';
 
-    /** file (under src/templates) => how many `print-jobs/create` POSTs it makes. */
+    /**
+     * file (under src/templates) => how many `print-jobs/create` POSTs it makes. (`users_app/create_order.twig` left
+     * this list when the staff-meal form was retired, 2026-12-09: My orders queues its ticket from a Vue source, with a
+     * title, outside this template sweep.)
+     */
     private const CALLERS = [
         'admin/print_recipe.twig' => 1,
         'admin/view_order.twig' => 1,
-        'users_app/create_order.twig' => 1,
     ];
 
     /**
