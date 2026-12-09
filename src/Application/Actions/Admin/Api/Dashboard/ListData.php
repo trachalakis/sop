@@ -45,7 +45,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  *    over the scans checked in within the trading day (closed shifts only, as everywhere else), and
  *    `wageShareOfSales` = wage / sales, 0 when nothing sold.
  *
- * A period before the format cutoff, or an empty source, answers zeroes and empty lists, never an error: `overview()`
+ * An empty source (a day with no orders) answers zeroes and empty lists, never an error: `overview()`
  * and the other services already do. "Now" is built in Athens, since nothing sets PHP's default timezone.
  * `serverNow` is ISO 8601 with the offset; the client has no clock of its own.
  */

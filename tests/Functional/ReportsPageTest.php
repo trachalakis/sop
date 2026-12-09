@@ -19,8 +19,8 @@ use Tests\Support\QueryLog;
  * Requires a Vite build: cd frontend && npm run build
  *
  * The page SANITISES where the API refuses (spec 1.4): a stale bookmark opens on something rather than on a 422.
- * Every range asked for here is inside the 2026-02 gap the live install holds no orders in, or before the format
- * cutoff, so nothing depends on the clock or on what the install has sold.
+ * Every range asked for here is one the live install holds no orders in (the 2026-02 gap, or years before the first
+ * order), so nothing depends on the clock or on what the install has sold.
  */
 final class ReportsPageTest extends DatabaseTestCase
 {
