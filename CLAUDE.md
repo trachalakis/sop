@@ -318,6 +318,24 @@ ddev exec php migrations/add_orders_app_schema.php              # BEFORE the cod
 ddev exec php migrations/restrict_orders_app_to_waiters.php     # AFTER the code: sets the /orders-app/* row to `waiter` alone (was employee,terminal) and warns if nobody active holds the role
 ```
 
+2023 orders and the reporting cut-off (2026-12-09) — **there is no reporting cut-off any more**. The 2023 season
+(2023-05-05 → 2023-11-05) stored line money in `order_entries.price` with `menu_item_price = 0` and had no rounds;
+`migrations/convert_2023_orders_to_current_format.php` converts both in one transaction (prices via
+`migrations/lib/convert_old_prices.php`, one round per order dated at the order's `created_at` carrying the order's
+note, and the discount zeroed on two cancelled lines), verifies every line reproduces its stored total, is idempotent
+and supports `--dry-run`. With it run, **`ReportPeriod::FORMAT_CHANGED_AT`, `period.reportable`, `truncatedAt` and
+`formatChangedAt` were deleted** (owner: "there should not be any cutoffs") — every mention of them elsewhere in this
+file is historical. A period is simply its window: Reports compute any range (an empty one shows the ordinary
+"no orders" states), the back-office Orders page's `minDate` is the trading day of the earliest order
+(`OrdersRepository::earliestCreatedAt()`), the Forecast reads take their window as given (so viewing a 2024 date now
+uses 2023 history; today's forecast is unchanged), and `ExcludeDay` accepts any past day. The migrations keep their
+own `FORMAT_CHANGED_AT = '2024-01-01'`, which only selects the rows to convert.
+
+```bash
+ddev exec php migrations/convert_2023_orders_to_current_format.php --dry-run   # rehearse
+ddev exec php migrations/convert_2023_orders_to_current_format.php             # BEFORE deploying the code without the cut-off, or 2023 reads as roughly zero sales
+```
+
 Shared helpers: `migrations/lib/migration_bootstrap.php` (env, PDO, `--dry-run`) and `migrations/lib/permission_roles.php` (the roles-allowed-on-a-path rule, which mirrors `Middleware\Authorization`'s unanchored regex and is unit-tested against it).
 
 ## Printers and the print queue
