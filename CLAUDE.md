@@ -716,6 +716,45 @@ payments shown, «Δεν αποτελεί απόδειξη», no logo) on a rece
 **Added beyond them**: change a sent line's family, void a payment, reprint a round, a grams field for `kg` items,
 discounts in the change sheet.
 
+## My orders — staff meals (redesign, 2026-12-09)
+
+`/users-app/orders?tab=history&month=YYYY-MM` is the employee's own-meal page («Αυτοπαράδοση»), the Vue section
+`frontend/src/users/sections/staff-orders/` (action `UsersApp\Orders`, props = `Api\StaffOrdersData::payload()`;
+spec `docs/superpowers/specs/2026-12-09-staff-orders-design.md`, design `design/07-employee-apps/StaffOrders.dc.html`).
+Two tabs: **Order** (the menu named **"Stuff"**, tap to add, stepper, a kitchen note, Send) and **My orders** (this
+month and all-time tiles, then every month opening to its orders). **Left out by owner decision**: the regular price
+beside the staff price and any "saved" figure (no link exists between a staff item and a regular one), and any
+wording about pay deduction. **No schema or permission change** (`/users-app/*` covers it).
+
+**It reuses the waiter Orders app rather than copying it.** `MenuData::payload($menuName)` and
+`RoundBuilder::build(…, $menuName)` take the menu name (default `"Default"`, so the waiter app is unchanged; each
+refuses the other menu's items). Shared front-end pieces now live outside the sections:
+`users/components/OptionsSheet.vue` (props `kicker`, `timing` — `false` hides "Kitchen timing") and
+`PrintFailures.vue`, `users/lib/orderLines.js` (unit price, the 10-cent line rounding, `missingFor`), `labels.js`,
+`clientKey.js`, `kitchenTicket.js` (the `receipt-canvas.js` entry shape).
+
+**API** (session user only — no user parameter exists): `GET /users-app/api/orders` → `{serverNow, user, menu,
+printers, thisMonth{key,label,orders,total}, months[{key,label,orders,total,list[{id,day,time,items,total}]}],
+allTime{total,since}}` (cents; month = the order's **Athens calendar month**; cancelled orders excluded; via
+`OrdersRepository::findStaffOrdersWithEntries`). `POST /users-app/api/orders` `{clientKey, note, lines[{itemId,
+quantity, note, weight?, choiceIds}]}` → 201 (200 on a replay) with the payload + `order{id, ticketNumber, total,
+note, lines}`; a `hold` key is a 422; a `clientKey` used by someone else's order is 409 `conflict`. It takes
+`pg_advisory_xact_lock(20261209, 0)` so two simultaneous orders cannot share a ticket number, builds the order
+unpersisted and persists only after every line is accepted. **The stored order is the legacy one field for field**:
+`table = null`, `employee` = the user, `waiter = null`, `status = 'CLOSED'`, `paid_at = now`, a `ticket_number`,
+one round, family 1, lines `is_paid = false` (the legacy form never sent `markAsPaid`).
+
+**Front end**: `cart.js` (pure) + `cartStore.js` (sessionStorage with the `clientKey`); a send with no answer locks
+the cart until a retry replays the same key; the ticket is `receipt-canvas.js` with `label: 'ΑΥΤΟΠΑΡΑΔΟΣΗ'`,
+`employeeName`, the note and the total, one queued job per printer with lines, title `Αυτοπαράδοση · <name>`
+(one known difference from the legacy form: a 0-priced item still reaches the receipt printer). No client clock.
+`users_app/app_skeleton.twig` loads the design fonts for the `orders` and `staff-orders` sections only.
+
+**Retired**: `users_app/{orders,create_order,view_order}.twig`, `UsersApp\CreateOrder`, `UsersApp\ViewOrder`,
+`POST /users-app/create-order`, `/users-app/view-order`; `GET /users-app/create-order` 302s to the page. With
+`create_order.twig` gone the per-item floor-query sweep is **1 template** (`admin/view_order.twig`, dead) plus the two
+take-out JS sites, and `PrintJobTitleSweepTest`'s callers are `print_recipe.twig` and `admin/view_order.twig`.
+
 ## Architecture
 
 **Request lifecycle**: `public/index.php` → Slim Router → Middleware → Action `__invoke()` → Repository/Service → Doctrine ORM → PostgreSQL.
