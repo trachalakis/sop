@@ -15,8 +15,8 @@ use Doctrine\DBAL\Connection;
  * and reservation history, never a hydrated order.
  *
  * Every day key is an Athens trading day (05:00 rule, as {@see ReportPeriod::tradingDayOf()}); every order read drops
- * cancelled orders (`cancelled_at IS NULL`, the Reports rule) and money is {@see ReportSql}'s. History is floored at
- * {@see ReportPeriod::FORMAT_CHANGED_AT}: nothing earlier is ever returned.
+ * cancelled orders (`cancelled_at IS NULL`, the Reports rule) and money is {@see ReportSql}'s. There is no history
+ * floor (the reporting cut-off was removed 2026-12-09): a read covers exactly the window its caller asks for.
  *
  * The series reads (`dailySeries`, `bookings`) cover a window; the figure reads (`dayFigures`, `itemFigures`) take a
  * short explicit list of days -- the selected day's base days and the day itself -- since they are the expensive ones.
@@ -219,14 +219,13 @@ final class ForecastReads
     }
 
     /**
-     * The instants bounding trading days [from, to]: from's 05:00 to the day after to's 05:00, with `from` floored
-     * at the format change. [null, null] when the floored window is empty.
+     * The instants bounding trading days [from, to]: from's 05:00 to the day after to's 05:00. [null, null] when
+     * the window is empty (from after to).
      *
      * @return array{0:?string, 1:?string}
      */
     private static function window(string $from, string $to): array
     {
-        $from = max($from, ReportPeriod::FORMAT_CHANGED_AT);
         if ($from > $to) {
             return [null, null];
         }
@@ -242,8 +241,7 @@ final class ForecastReads
     {
         $days = array_values(array_unique(array_filter(
             $days,
-            static fn($d): bool => is_string($d) && preg_match(self::DAY_PATTERN, $d) === 1
-                && $d >= ReportPeriod::FORMAT_CHANGED_AT,
+            static fn($d): bool => is_string($d) && preg_match(self::DAY_PATTERN, $d) === 1,
         )));
         if ($days === []) {
             return null;

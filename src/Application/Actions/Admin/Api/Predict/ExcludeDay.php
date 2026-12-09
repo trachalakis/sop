@@ -15,8 +15,8 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 
 /**
  * `PUT /admin/api/predict/excluded/{day}` `{note?}`: stop a trading day counting as forecast history (upsert; a
- * second PUT replaces the note). Only a day **before today** and on/after {@see ReportPeriod::FORMAT_CHANGED_AT} can
- * be excluded -- today, a future day, a pre-floor day or a non-date answer 422. Answers
+ * second PUT replaces the note). Only a day **before today** can be excluded -- today, a future day or a non-date
+ * answer 422; any past day is accepted (there is no history floor since 2026-12-09). Answers
  * {@see ListData::payload()} for the date on screen (`?date=`).
  */
 final class ExcludeDay
@@ -40,9 +40,6 @@ final class ExcludeDay
         }
         if ($day >= $today) {
             return JsonResponse::error($response, 422, 'validation', 'Μόνο μια περασμένη ημέρα μπορεί να εξαιρεθεί', ['day' => 'not_past']);
-        }
-        if ($day < ReportPeriod::FORMAT_CHANGED_AT) {
-            return JsonResponse::error($response, 422, 'validation', 'Η ημέρα είναι πριν από το διαθέσιμο ιστορικό', ['day' => 'before_history']);
         }
 
         $body = $request->getParsedBody();

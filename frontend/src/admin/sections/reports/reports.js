@@ -163,13 +163,10 @@ export function shareWidth(part, whole) {
   return Math.min(100, Math.round((p / w) * 100)) + '%'
 }
 
-/** The period's own label, and from when it is measured if the range reaches before the format cutoff. */
+/** The period's own label. */
 export function periodLabel(period) {
   if (!period) return ''
-  const label = period.label || ''
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(period.truncatedAt || '')
-  if (!match) return label
-  return t('reports.period.truncated', { label, date: `${match[3]}/${match[2]}/${match[1]}` })
+  return period.label || ''
 }
 
 /** How long a table has been open: 34λ, 1ω 05λ, or, for an order left open since May, 159 ημ 17ω. */

@@ -89,13 +89,11 @@ final class ExclusionTest extends DatabaseTestCase
         $this->assertSame([], $this->rows());
     }
 
-    public function test_only_a_past_day_on_or_after_the_floor_can_be_excluded(): void
+    public function test_only_a_past_day_can_be_excluded(): void
     {
         $cases = [
             '2033-06-16' => 'not_past',        // today
             '2033-06-20' => 'not_past',        // the future
-            '2019-06-01' => 'before_history',  // before ReportPeriod::FORMAT_CHANGED_AT
-            '2023-12-31' => 'before_history',
             '2033-02-30' => 'invalid',
         ];
         foreach ($cases as $day => $reason) {
@@ -112,9 +110,15 @@ final class ExclusionTest extends DatabaseTestCase
         $this->assertSame(422, $status);
         $this->assertSame(['note' => 'too_long'], $body['error']['fields']);
 
-        [$status] = $this->send(ExcludeDay::class, 'PUT', '2024-01-01'); // the floor itself is allowed
-        $this->assertSame(200, $status);
-        $this->assertSame([['day' => '2024-01-01', 'note' => null]], $this->rows());
+        // There is no history floor (removed 2026-12-09): any past day, however old, can be excluded.
+        foreach (['2019-06-01', '2023-12-31', '2024-01-01'] as $day) {
+            [$status] = $this->send(ExcludeDay::class, 'PUT', $day);
+            $this->assertSame(200, $status, $day);
+        }
+        $this->assertSame(
+            [['day' => '2019-06-01', 'note' => null], ['day' => '2023-12-31', 'note' => null], ['day' => '2024-01-01', 'note' => null]],
+            $this->rows()
+        );
     }
 
     public function test_including_a_day_that_is_not_excluded_is_404(): void

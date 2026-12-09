@@ -13,7 +13,7 @@ import PrinterPicker from '../../components/PrinterPicker.vue'
 import { printReport } from './reportTicket.js'
 import WaiterDetail from './WaiterDetail.vue'
 import WaiterTable from './WaiterTable.vue'
-import { count, decimal, delta, money, periodLabel, sharePercent1, waiterName } from './reports.js'
+import { count, decimal, delta, money, periodLabel, sharePercent1 } from './reports.js'
 import { useReports } from './useReports.js'
 
 /**
@@ -21,11 +21,10 @@ import { useReports } from './useReports.js'
  * decided here is what none of them can know for themselves.
  *
  *  - WHAT IS ON SCREEN is `data`, never the state. After a failed fetch, or during a slow one, the tabs say one thing
- *    and the figures are another's, so the heading text, the hour note, the unreportable year and which view is drawn
- *    all come from the payload (`data.period`, and `data.overview` / `data.waiters`), and the tabs from the state.
- *  - A PERIOD BEFORE THE CUTOFF cannot be priced. The API answers it with zeroes by design, and every panel that draws
- *    zeroes would tell the owner their data is gone, so the figures are replaced by one sentence that says why. The
- *    live open tables are not a figure of the period and stay.
+ *    and the figures are another's, so the heading text, the hour note and which view is drawn all come from the
+ *    payload (`data.period`, and `data.overview` / `data.waiters`), and the tabs from the state.
+ *  - A PERIOD WITH NO ORDER in it says so above its (zero) figures. There is no reporting cut-off (removed
+ *    2026-12-09): every period is priced, however far back.
  *  - NOTHING SIGNALS A RETRY: clicking the tab that is already selected asks nothing, and a failure only toasts. So when
  *    the figures on screen are not the ones the state asks for (and nothing is pending) the page says so and carries a
  *    button that fetches again.
@@ -42,7 +41,6 @@ const props = defineProps({
 const { view, period, from, to, menuId, waiterId, query, data, loading, reload, pickWaiter } = useReports(props)
 
 const shown = computed(() => (data.value && data.value.period ? data.value.period : null))
-const reportable = computed(() => shown.value === null || shown.value.reportable !== false)
 const overview = computed(() => (data.value && data.value.overview) || null)
 const waiters = computed(() => (data.value && data.value.waiters) || null)
 
@@ -61,19 +59,6 @@ const menuText = computed(() => {
   const menu = props.menus.find((m) => m.id === id)
   return menu ? t('reports.menus.printed', { name: menu.name }) : ''
 })
-
-/** dd/mm/yyyy of the cutoff, for the note under a range that straddles it. */
-const cutoffDate = computed(() => {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec((shown.value && shown.value.formatChangedAt) || '')
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : ''
-})
-const truncatedNote = computed(() => (shown.value && shown.value.truncatedAt && cutoffDate.value ? t('reports.period.truncatedNote', { date: cutoffDate.value }) : ''))
-// The year the cutoff names. Without a cutoff in the payload the sentence is the one that names no year, never "( )".
-const cutoffYear = computed(() => {
-  const m = /^(\d{4})/.exec(String((shown.value && shown.value.formatChangedAt) || ''))
-  return m ? m[1] : ''
-})
-const unreportable = computed(() => (cutoffYear.value ? t('reports.empty.unreportable', { year: cutoffYear.value }) : t('reports.empty.unreportableNoYear')))
 
 /**
  * A day (or less) is a total per hour; anything longer is a per-day average. Read off the period on screen: the chart
@@ -173,20 +158,12 @@ const cancelSummary = computed(() => {
   })
 })
 
-// A period with no order in it says so, and names the period. (Not for a period before the cutoff: that one is not empty,
-// it is unpriced, and has its own sentence.)
+// A period with no order in it says so, and names the period.
 const noOrders = computed(() => {
   const o = overview.value
-  if (!o || !reportable.value) return false
+  if (!o) return false
   const k = o.kpis || {}
   return num(k.sales && k.sales.value) === 0 && num(k.tables && k.tables.value) === 0 && !(o.waiters || []).length && !(o.categories || []).length
-})
-
-// ---- the per-waiter view ----
-
-const selectedName = computed(() => {
-  const s = waiters.value && waiters.value.selected
-  return s ? waiterName(s.name, s.id) : ''
 })
 
 // ---- the hour chart's one interaction ----
@@ -267,8 +244,6 @@ async function onChoosePrinter(printer) {
   />
 
   <div class="bo-page bo-rep-page" :aria-busy="loading ? 'true' : 'false'">
-    <p v-if="truncatedNote" class="bo-rep-note" data-test="truncated">{{ truncatedNote }}</p>
-
     <div v-if="stale" class="bo-rep-banner" role="alert" data-test="stale">
       <span>{{ t('reports.failed') }}</span>
       <button type="button" class="bo-btn bo-btn--outline bo-btn--sm" data-test="retry" @click="reload">{{ t('reports.retry') }}</button>
@@ -277,25 +252,21 @@ async function onChoosePrinter(printer) {
 
     <!-- What is drawn follows the PAYLOAD, not the tab: while a view switch is in flight the old view stays, dimmed. -->
     <div v-if="overview" class="bo-rep-body" :class="{ 'is-loading': loading }" data-test="overview">
-      <BoEmpty v-if="!reportable" data-test="unreportable">{{ unreportable }}</BoEmpty>
-      <template v-else>
-        <BoEmpty v-if="noOrders" data-test="no-orders">{{ t('reports.empty.period', { period: shown.label }) }}</BoEmpty>
-        <KpiRow :kpis="kpis" :note="kpiNote" />
-        <HourChart
-          :buckets="overview.hours"
-          :note="hourNote"
-          :hovered="hovered"
-          :empty-label="t('reports.hours.empty')"
-          @update:hovered="hovered = $event"
-        />
-        <div class="bo-rep-pair">
-          <CategoryBars :rows="overview.categories" :title="t('reports.categories.title')" />
-          <WaiterTable :rows="overview.waiters" @open="pickWaiter" />
-        </div>
-      </template>
+      <BoEmpty v-if="noOrders" data-test="no-orders">{{ t('reports.empty.period', { period: shown.label }) }}</BoEmpty>
+      <KpiRow :kpis="kpis" :note="kpiNote" />
+      <HourChart
+        :buckets="overview.hours"
+        :note="hourNote"
+        :hovered="hovered"
+        :empty-label="t('reports.hours.empty')"
+        @update:hovered="hovered = $event"
+      />
+      <div class="bo-rep-pair">
+        <CategoryBars :rows="overview.categories" :title="t('reports.categories.title')" />
+        <WaiterTable :rows="overview.waiters" @open="pickWaiter" />
+      </div>
       <div class="bo-rep-pair">
         <CancellationList
-          v-if="reportable"
           :rows="overview.cancellations.rows"
           :reasons="overview.cancellations.reasons"
           :other-count="overview.cancellations.otherCount"
@@ -307,12 +278,7 @@ async function onChoosePrinter(printer) {
     </div>
 
     <div v-else-if="waiters" class="bo-rep-body" :class="{ 'is-loading': loading }" data-test="waiters">
-      <template v-if="!reportable">
-        <BoEmpty data-test="unreportable">{{ unreportable }}</BoEmpty>
-        <OpenTables v-if="waiters.selected" :data="waiters.selected.openTables" :waiter-name="selectedName" />
-      </template>
       <WaiterDetail
-        v-else
         :list="waiters.list"
         :selected="waiters.selected"
         :period-text="periodText"

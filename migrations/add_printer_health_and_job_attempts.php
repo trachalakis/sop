@@ -32,7 +32,7 @@ declare(strict_types=1);
 // Twin of `PrinterHealth::STRANDED_AFTER_SECONDS` (src/Domain/Services/PrinterHealth.php): two definitions of the one
 // age past which a pending job is treated as stranded, because this script is standalone, its bootstrap hands over
 // a bare PDO and no autoloader is loaded, so the constant is not reachable from here. Change one and go and change
-// the other. (Same resolution as `FORMAT_CHANGED_AT`, which lives in ReportPeriod and in a migration.)
+// the other.
 //
 // THIS is the unguarded half of that pair. A unit test asserts the value of the constant in PrinterHealth, so editing
 // that one and forgetting this file goes red; nothing tests this script, so editing this one alone ships green.

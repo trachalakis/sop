@@ -60,11 +60,17 @@ final class ForecastReadsTest extends DatabaseTestCase
         $this->assertSame(['2033-06-15' => ['covers' => 5, 'orders' => 5]], $this->reads->dailySeries('2033-06-15', '2033-06-15'));
     }
 
-    public function test_series_is_floored_at_the_format_change(): void
+    public function test_a_pre_2024_window_is_read_as_given(): void
     {
-        $this->assertSame([], $this->reads->dailySeries('2019-01-01', '2019-12-31'));
-        $this->assertSame([], $this->reads->bookings('2019-01-01', '2019-12-31'));
-        $this->assertSame([], $this->reads->dayFigures(['2019-06-01']));
+        // There is no history floor (removed 2026-12-09): a read covers exactly the window its caller asks for.
+        $food = $this->seed->item($this->seed->section('Old'), 'Gyros');
+        $this->seed->order('2019-06-01 20:00', true, 2, [[$food, 3, 5.0]]);
+
+        $this->assertSame(['2019-06-01' => ['covers' => 2, 'orders' => 1]], $this->reads->dailySeries('2019-01-01', '2019-12-31'));
+        $this->assertEquals(['2019-06-01' => ['sales' => 15.0, 'takeAway' => 0.0]], $this->reads->dayFigures(['2019-06-01']));
+        // A window with nothing in it is empty, not an error.
+        $this->assertSame([], $this->reads->dailySeries('2018-01-01', '2018-12-31'));
+        $this->assertSame([], $this->reads->dailySeries('2019-12-31', '2019-01-01'));
     }
 
     public function test_bookings_carry_covers_and_offsets_from_the_trading_day_start(): void

@@ -47,8 +47,6 @@ final class ReportPeriodTest extends TestCase
         );
         $this->assertSame('Τρίτη 20 Οκτ 2026 · μέχρι τώρα', $p->label);
         $this->assertSame('έναντι της προηγούμενης Τρίτης', $p->comparisonLabel);
-        $this->assertTrue($p->reportable);
-        $this->assertNull($p->truncatedAt);
     }
 
     public static function theHoursAroundTheDayOpening(): array
@@ -146,7 +144,6 @@ final class ReportPeriodTest extends TestCase
         );
         $this->assertSame('Δευτέρα 19 Οκτ 2026', $p->label);
         $this->assertSame('έναντι της Δευτέρας της προηγούμενης εβδομάδας', $p->comparisonLabel);
-        $this->assertTrue($p->reportable);
     }
 
     public function test_yesterday_at_one_in_the_morning_is_two_calendar_days_back(): void
@@ -379,7 +376,6 @@ final class ReportPeriodTest extends TestCase
 
         $this->assertSame(['2026-10-20 05:00', '2026-10-23 02:00'], [self::f($p->start), self::f($p->end)]);
         $this->assertSame('20 – 22 Οκτ 2026', $p->label);
-        $this->assertTrue($p->reportable);
     }
 
     public function test_custom_has_no_comparison_at_all(): void
@@ -660,102 +656,68 @@ final class ReportPeriodTest extends TestCase
         $this->assertSame(['2026-10-20 05:00', '2026-10-20 14:00', '2026-10-13 05:00', '2026-10-13 14:00'], self::window($p));
     }
 
-    // ------------------------------------------------- the price-format cutoff
+    // ------------------------------------------------- no cut-off (removed 2026-12-09)
 
-    public function test_the_cutoff_is_the_first_of_january_2024(): void
+    public function test_a_custom_range_far_in_the_past_is_its_whole_window_untruncated(): void
     {
-        $this->assertSame('2024-01-01', ReportPeriod::FORMAT_CHANGED_AT);
+        $p = ReportPeriod::for('custom', '2019-05-05', '2019-05-09', self::at('2026-10-27 12:00'));
+
+        $this->assertSame(['2019-05-05 05:00', '2019-05-10 02:00'], [self::f($p->start), self::f($p->end)]);
+        $this->assertSame('5 – 9 Μαΐ 2019', $p->label);
+        // The comparison rules are unchanged: a custom range has none, whenever it is.
+        $this->assertNull($p->comparisonStart);
+        $this->assertNull($p->comparisonEnd);
+        $this->assertSame('', $p->comparisonLabel);
     }
 
-    public function test_a_range_wholly_after_the_cutoff_is_reportable_and_untouched(): void
-    {
-        $p = ReportPeriod::for('custom', '2024-08-01', '2024-08-31', self::at('2026-10-27 12:00'));
-
-        $this->assertTrue($p->reportable);
-        $this->assertNull($p->truncatedAt);
-        $this->assertSame(['2024-08-01 05:00', '2024-09-01 02:00'], [self::f($p->start), self::f($p->end)]);
-    }
-
-    public function test_a_range_ending_before_the_cutoff_is_not_reportable(): void
-    {
-        $p = ReportPeriod::for('custom', '2023-08-01', '2023-08-31', self::at('2026-10-27 12:00'));
-
-        $this->assertFalse($p->reportable);
-        // It still says what was asked for, so the screen can show it, and it is not presented as truncated.
-        $this->assertSame('2023-08-01 05:00', self::f($p->start));
-        $this->assertNull($p->truncatedAt);
-    }
-
-    public function test_the_last_trading_day_that_ends_before_the_cutoff_is_not_reportable_but_the_next_one_is(): void
-    {
-        // 30 Dec ends at 02:00 on 31 Dec; 31 Dec ends at 02:00 on 1 Jan, two hours past the cutoff.
-        $before = ReportPeriod::for('custom', '2023-12-30', '2023-12-30', self::at('2026-10-27 12:00'));
-        $this->assertFalse($before->reportable);
-
-        $across = ReportPeriod::for('custom', '2023-12-31', '2023-12-31', self::at('2026-10-27 12:00'));
-        $this->assertTrue($across->reportable);
-        $this->assertSame('2024-01-01 00:00', self::f($across->start));
-        $this->assertSame('2024-01-01 02:00', self::f($across->end));
-    }
-
-    public function test_a_range_straddling_the_cutoff_reports_only_the_covered_part_and_says_where_it_was_cut(): void
+    public function test_a_range_across_new_year_2024_is_not_clipped(): void
     {
         $p = ReportPeriod::for('custom', '2023-12-20', '2024-01-10', self::at('2026-10-27 12:00'));
 
-        $this->assertTrue($p->reportable);
-        $this->assertSame('2024-01-01 00:00', self::f($p->start));
-        $this->assertSame('2024-01-01 00:00', self::f($p->truncatedAt));
-        $this->assertSame('2024-01-11 02:00', self::f($p->end));
-        // The label is what was asked for, not what is covered.
+        $this->assertSame(['2023-12-20 05:00', '2024-01-11 02:00'], [self::f($p->start), self::f($p->end)]);
         $this->assertSame('20 Δεκ 2023 – 10 Ιαν 2024', $p->label);
     }
 
-    public function test_a_range_ending_exactly_on_the_cutoff_covers_nothing(): void
+    public function test_a_range_in_2024_is_untouched(): void
     {
-        // Monday 2024-01-01 00:00: the trading day is Sunday the 31st, and the week runs to "now".
-        $at = ReportPeriod::for('week', null, null, self::at('2024-01-01 00:00'));
-        $this->assertFalse($at->reportable);
+        $p = ReportPeriod::for('custom', '2024-08-01', '2024-08-31', self::at('2026-10-27 12:00'));
 
-        $after = ReportPeriod::for('week', null, null, self::at('2024-01-01 00:01'));
-        $this->assertTrue($after->reportable);
-        $this->assertSame('2024-01-01 00:00', self::f($after->start));
-        $this->assertSame('2024-01-01 00:00', self::f($after->truncatedAt));
+        $this->assertSame(['2024-08-01 05:00', '2024-09-01 02:00'], [self::f($p->start), self::f($p->end)]);
     }
 
-    public function test_the_cutoff_is_midnight_in_the_timezone_of_now(): void
-    {
-        $athens = ReportPeriod::for('custom', '2023-12-31', '2023-12-31', self::at('2026-10-27 12:00'));
-        $utc = ReportPeriod::for('custom', '2023-12-31', '2023-12-31', self::at('2026-10-27 12:00', 'UTC'));
-
-        $this->assertSame(strtotime('2023-12-31 22:00:00 UTC'), $athens->truncatedAt->getTimestamp());
-        $this->assertSame(strtotime('2024-01-01 00:00:00 UTC'), $utc->truncatedAt->getTimestamp());
-    }
-
-    public function test_a_comparison_that_reaches_before_the_cutoff_is_dropped_whole_not_half_covered(): void
+    public function test_a_comparison_reaching_back_into_2023_is_kept(): void
     {
         // Tuesday 2024-01-02: the week started Monday the 1st, so last week is wholly December 2023.
         $week = ReportPeriod::for('week', null, null, self::at('2024-01-02 14:00'));
-        $this->assertSame('2024-01-01 05:00', self::f($week->start));
-        $this->assertNull($week->comparisonStart);
-        $this->assertNull($week->comparisonEnd);
-        $this->assertSame('', $week->comparisonLabel);
+        $this->assertSame(
+            ['2024-01-01 05:00', '2024-01-02 14:00', '2023-12-25 05:00', '2023-12-26 14:00'],
+            self::window($week),
+        );
+        $this->assertSame('έναντι της προηγούμενης εβδομάδας', $week->comparisonLabel);
 
         $today = ReportPeriod::for('today', null, null, self::at('2024-01-03 14:00'));
-        $this->assertNull($today->comparisonStart);
-        $this->assertSame('', $today->comparisonLabel);
+        $this->assertSame(
+            ['2024-01-03 05:00', '2024-01-03 14:00', '2023-12-27 05:00', '2023-12-27 14:00'],
+            self::window($today),
+        );
+        $this->assertSame('έναντι της προηγούμενης Τετάρτης', $today->comparisonLabel);
 
         $month = ReportPeriod::for('month', null, null, self::at('2024-01-15 14:00'));
-        $this->assertNull($month->comparisonStart);
-        $this->assertSame('', $month->comparisonLabel);
+        $this->assertSame(
+            ['2024-01-01 05:00', '2024-01-15 14:00', '2023-12-01 05:00', '2023-12-15 14:00'],
+            self::window($month),
+        );
+        $this->assertSame('έναντι των ίδιων ημερών του Δεκεμβρίου', $month->comparisonLabel);
     }
 
-    public function test_a_comparison_just_inside_the_cutoff_is_kept(): void
+    public function test_a_week_asked_at_midnight_on_new_year_2024_is_an_ordinary_window(): void
     {
-        $p = ReportPeriod::for('today', null, null, self::at('2024-01-08 14:00'));
+        // Monday 2024-01-01 00:00: the trading day is Sunday the 31st, so the week began Monday 2023-12-25.
+        $p = ReportPeriod::for('week', null, null, self::at('2024-01-01 00:00'));
 
-        $this->assertSame('2024-01-01 05:00', self::f($p->comparisonStart));
-        $this->assertSame('2024-01-01 14:00', self::f($p->comparisonEnd));
-        $this->assertSame('έναντι της προηγούμενης Δευτέρας', $p->comparisonLabel);
+        $this->assertSame('2023-12-25 05:00', self::f($p->start));
+        $this->assertSame('2024-01-01 00:00', self::f($p->end));
+        $this->assertSame('2023-12-18 05:00', self::f($p->comparisonStart));
     }
 
     // ------------------------------------------------------------- sanitise

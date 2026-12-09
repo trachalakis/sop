@@ -34,7 +34,7 @@ use Tests\Support\QueryLog;
  * passing with the WHERE clause deleted.
  *
  * The seeded orders are placed in a period of the test's own choosing -- `ReportPeriod::for()` takes "now" as an
- * argument, so a test can be a Tuesday in the middle of a reportable month and never depend on the clock.
+ * argument, so a test can be a Tuesday in the middle of an ordinary month and never depend on the clock.
  */
 final class ReportServiceTest extends DatabaseTestCase
 {
@@ -640,12 +640,12 @@ final class ReportServiceTest extends DatabaseTestCase
     /**
      * `orders.user_id` has **no foreign key** -- `fk_table` is the only one on the table -- so a waiter can be
      * deleted while their orders keep pointing at them. That is not a hypothetical: **14,812 orders carry
-     * `user_id = 54` and there is no `users` row 54**, 53 of them in the reportable era, and on the real trading
+     * `user_id = 54` and there is no `users` row 54**, 53 of them from 2024 on, and on the real trading
      * day 2024-05-17 that waiter is the biggest seller of the day.
      *
      * Reached by an inner join, those orders lose their row **and their money** from the panel while staying in
      * `kpis.sales`, which is indistinguishable from the legitimate "waiter sales do not sum to total sales"
-     * rule and is spec 0's first anti-goal: a figure that disagrees with `/admin/report` on a reportable day.
+     * rule and is spec 0's first anti-goal: a figure that disagrees with `/admin/report` on any day.
      * A deleted waiter is nameless; they are not nobody.
      */
     public function test_a_waiter_whose_user_row_was_deleted_keeps_their_row_and_their_money(): void
@@ -2245,46 +2245,40 @@ final class ReportServiceTest extends DatabaseTestCase
     }
 
     /**
-     * Orders before 2024 are in a price format `getPrice()` cannot read (spec 0.1.1), so an unreportable period
-     * answers zeroes without asking -- and the one panel that is **live** answers anyway, filtered to the waiter
-     * the screen is on, because an open table is owed money today whatever period the control is set to.
+     * A far-past period with no order in it goes through the ordinary queries (there is no cut-off since 2026-12-09)
+     * and answers a well-formed view: the selected waiter's zeroes, their name, and their live open tables, because
+     * an open table is owed money today whatever period the control is set to.
      */
-    public function test_an_unreportable_period_answers_zeroes_and_only_the_live_question(): void
+    public function test_an_empty_far_past_period_answers_the_selected_waiter_zeroes_and_their_live_tables(): void
     {
         $this->quietLiveOpenOrders();
         $maria = $this->waiter('Maria');
-        $this->seed(['at' => '2023-08-15 12:00', 'table' => true, 'adults' => 4, 'waiter' => $maria,
-            'lines' => [['unit' => 10.0]]]);
         $this->seed(['at' => '2026-02-17 12:00', 'status' => 'OPEN', 'table' => $this->newTable('Hers'),
             'adults' => 3, 'waiter' => $maria, 'lines' => [['unit' => 25.0]]]);
         // Somebody else's open table, so the live panel below is hers and not the house's.
         $this->seed(['at' => '2026-02-17 12:10', 'status' => 'OPEN', 'table' => $this->newTable('His'),
             'adults' => 2, 'waiter' => $this->waiter('Nikos'), 'lines' => [['unit' => 70.0]]]);
-        $period = ReportPeriod::for('custom', '2023-08-01', '2023-08-31', $this->now());
+        $period = ReportPeriod::for('custom', '2019-08-01', '2019-08-31', $this->now());
 
-        $log = new QueryLog($this->em);
-        $view = (new ReportService($log->em()->getConnection()))->waiters($period, null, $maria->getId());
+        $view = $this->waitersFor($period, $maria->getId());
 
-        $this->assertFalse($period->reportable);
         $this->assertSame([], $view['list']);
         $this->assertSame(['sales' => 0.0, 'tables' => 0, 'guests' => 0, 'cancelledAmount' => 0.0], $view['team']);
         $this->assertSame($maria->getFullName(), $view['selected']['name']);
         $this->assertSame(0.0, $view['selected']['kpis']['sales']['value']);
         $this->assertSame(0.0, $view['selected']['kpis']['sales']['team']);
-        $this->assertSame([], $view['selected']['hours']);
+        foreach ($view['selected']['hours'] as $bucket) {
+            $this->assertSame(0, $bucket['sales'] <=> 0, json_encode($bucket));
+        }
         $this->assertSame([], $view['selected']['categories']);
+        $this->assertSame([], $view['selected']['cancellations']['rows']);
         $this->assertSame(0, $view['selected']['pace']['tableMinutes']['sampleSize']);
-        // The live panel, and nothing else: the waiter's name and their open tables are the two questions.
         $this->assertSame(1, $view['selected']['openTables']['count']);
         $this->assertStringStartsWith('Hers', $view['selected']['openTables']['rows'][0]['table']);
         $this->assertEqualsWithDelta(25.0, $view['selected']['openTables']['total'], self::EPSILON);
-        $this->assertCount(2, $log->sql, 'the unreportable era was queried anyway: ' . $log->dump());
 
-        // With nobody selected there is not even a name to ask for.
-        $quiet = new QueryLog($this->em);
-        $none = (new ReportService($quiet->em()->getConnection()))->waiters($period, null, null);
-        $this->assertNull($none['selected']);
-        $this->assertCount(0, $quiet->sql, $quiet->dump());
+        // With nobody selected and nobody who sold, there is nobody to show.
+        $this->assertNull($this->waitersFor($period, null)['selected']);
     }
 
     /**
@@ -2329,62 +2323,109 @@ final class ReportServiceTest extends DatabaseTestCase
         );
     }
 
-    // ---------------------------------------------------------------- the format cutoff
+    // ---------------------------------------------------------------- no cut-off (removed 2026-12-09)
 
     /**
-     * Orders before 2024 are in a price format `getPrice()` cannot read (spec 0.1.1), so a period that ends
-     * before the cutoff answers zeroes and empty lists -- and answers them without asking the database, because
-     * there is no question to ask.
+     * A far-past period with no order in it is computed by the ordinary queries and answers a well-formed payload
+     * of zeroes and empty lists -- no division by zero, no `null` where a number belongs -- across every pass.
      */
-    public function test_a_period_before_the_price_format_cutoff_answers_zeroes_and_asks_only_the_live_question(): void
+    public function test_an_empty_far_past_period_answers_a_well_formed_zero_payload(): void
     {
-        $this->seed(['at' => '2023-08-15 12:00', 'table' => true, 'adults' => 4, 'lines' => [['unit' => 10.0]]]);
-        // The one question there is to ask: the open tables are live, so an unreportable period does not
-        // silence them.
         $this->quietLiveOpenOrders();
         $this->seed(['at' => '2026-02-17 12:00', 'status' => 'OPEN', 'table' => true, 'adults' => 3,
             'lines' => [['unit' => 10.0]]]);
 
         $log = new QueryLog($this->em);
         $service = new ReportService($log->em()->getConnection());
-        $period = ReportPeriod::for('custom', '2023-08-01', '2023-08-31', $this->now());
+        $period = ReportPeriod::for('custom', '2019-03-01', '2019-03-31', $this->now());
         $overview = $service->overview($period, null);
 
-        $this->assertFalse($period->reportable, 'ReportPeriod should refuse a range that ends before the cutoff');
-        $this->assertSame([], $overview['hours']);
+        foreach ($overview['hours'] as $bucket) {
+            $this->assertSame(0, $bucket['sales'] <=> 0, json_encode($bucket));
+        }
         $this->assertSame([], $overview['categories']);
         $this->assertSame([], $overview['waiters']);
-        $this->assertSame(
-            ['rows' => [], 'reasons' => [], 'otherCount' => 0],
-            $overview['cancellations']
-        );
+        $this->assertSame(['rows' => [], 'reasons' => [], 'otherCount' => 0], $overview['cancellations']);
         foreach ($overview['kpis'] as $name => $figure) {
             $this->assertSame(0, $figure['value'] <=> 0, sprintf('%s should be zero', $name));
             $this->assertNull($figure['comparison'], sprintf('%s should have nothing to compare with', $name));
         }
-        // Exactly one statement, and it is the live panel: nothing that measures the period was asked.
-        $this->assertCount(1, $log->sql, 'the unreportable era was queried anyway: ' . $log->dump());
+        // The live panel answers whatever the period.
         $this->assertSame(1, $overview['openTables']['count']);
         $this->assertSame(3, $overview['openTables']['guests']);
-        $this->assertStringContainsString("status = 'OPEN'", $log->sql[0]);
+        // The ordinary path ran: the same seven statements as any other period.
+        $this->assertCount(7, $log->sql, $log->dump());
 
-        // The same seeded order, in a reportable custom range, proves the zeroes above are the gate and not
-        // an empty database.
-        $reportable = ReportPeriod::for('custom', '2024-08-01', '2024-08-31', $this->now());
-        $this->assertTrue($reportable->reportable);
+        $this->assertSame([], $service->topItems($period));
+        $this->assertSame(['orders' => 0, 'atTable' => 0, 'takeAway' => 0], $service->orderCounts($period));
+        $this->assertSame([], iterator_to_array($service->orderRows($period), false));
+        $waiters = $service->waiters($period);
+        $this->assertSame([], $waiters['list']);
+        $this->assertNull($waiters['selected']);
+
+        // A dated period whose window and comparison both fall in the empty era: zero values and no comparison
+        // (the comparison day held no order), never a percentage of nothing.
+        $today = ReportPeriod::for('today', null, null, new DateTimeImmutable('2019-03-12 14:00', new DateTimeZone('Europe/Athens')));
+        $this->assertNotNull($today->comparisonStart);
+        foreach ($service->overview($today, null)['kpis'] as $name => $figure) {
+            $this->assertSame(0, $figure['value'] <=> 0, sprintf('%s should be zero', $name));
+            $this->assertNull($figure['comparison'], $name);
+        }
     }
 
-    /** A range that straddles the cutoff is reported from the cutoff on, which is what `truncatedAt` says. */
-    public function test_a_range_that_straddles_the_cutoff_reports_the_reportable_part(): void
+    /** An order from before 2024 is reported like any other: there is no era it cannot be priced in. */
+    public function test_an_order_before_2024_is_reported(): void
     {
+        $maria = $this->waiter('Maria');
+        $this->seed(['at' => '2019-08-15 12:00', 'table' => true, 'adults' => 4, 'waiter' => $maria,
+            'lines' => [['unit' => 10.0]]]);
+        $period = ReportPeriod::for('custom', '2019-08-01', '2019-08-31', $this->now());
+
+        $overview = $this->overviewFor($period);
+        $this->assertEqualsWithDelta(10.0, $overview['kpis']['sales']['value'], self::EPSILON);
+        $this->assertSame(1, $overview['kpis']['tables']['value']);
+        $this->assertSame(4, $overview['kpis']['guests']['value']);
+        $this->assertCount(1, $overview['waiters']);
+
+        $view = $this->waitersFor($period, null);
+        $this->assertSame($maria->getId(), $view['selected']['id']);
+        $this->assertEqualsWithDelta(10.0, $view['team']['sales'], self::EPSILON);
+
+        $rows = iterator_to_array((new ReportService($this->em->getConnection()))->orderRows($period), false);
+        $this->assertCount(1, $rows);
+        $this->assertEqualsWithDelta(10.0, $rows[0]['total'], self::EPSILON);
+    }
+
+    /** A range across new year 2024 is reported whole: nothing is clipped. */
+    public function test_a_range_across_new_year_2024_reports_both_sides(): void
+    {
+        // The live data has no order between 2023-11-06 and 2024-05-15 (the winter closure), so the two seeds are
+        // the whole range.
         $this->seed(['at' => '2023-12-20 12:00', 'lines' => [['unit' => 10.0]]]);
         $this->seed(['at' => '2024-01-05 12:00', 'lines' => [['unit' => 7.0]]]);
 
-        $period = ReportPeriod::for('custom', '2023-12-01', '2024-01-31', $this->now());
-        $overview = $this->overviewFor($period);
+        $overview = $this->overviewFor(ReportPeriod::for('custom', '2023-12-01', '2024-01-31', $this->now()));
 
-        $this->assertNotNull($period->truncatedAt);
-        $this->assertEqualsWithDelta(7.0, $overview['kpis']['sales']['value'], self::EPSILON);
+        $this->assertEqualsWithDelta(17.0, $overview['kpis']['sales']['value'], self::EPSILON);
+    }
+
+    /**
+     * The 2023 season, converted to the current price format by `migrations/convert_2023_orders_to_current_format.php`,
+     * reports real money. Skipped on a database that holds no July 2023 order; on one that does, a zero here means
+     * the conversion has not run.
+     */
+    public function test_the_converted_2023_season_reports_non_zero_sales(): void
+    {
+        $orders = (int) $this->em->getConnection()->fetchOne(
+            "SELECT count(*) FROM orders WHERE created_at >= '2023-07-01' AND created_at < '2023-08-01' AND cancelled_at IS NULL"
+        );
+        if ($orders === 0) {
+            $this->markTestSkipped('no July 2023 orders in this database');
+        }
+
+        $overview = $this->overviewFor(ReportPeriod::for('custom', '2023-07-01', '2023-07-31', $this->now()));
+
+        $this->assertGreaterThan(0.0, $overview['kpis']['sales']['value']);
     }
 
     // ---------------------------------------------------------------- cost
@@ -2498,9 +2539,9 @@ final class ReportServiceTest extends DatabaseTestCase
 
         $this->assertInstanceOf(ReportService::class, $service);
         $this->assertSame([], $service->overview(
-            ReportPeriod::for('custom', '2023-01-01', '2023-01-31', $this->now()),
+            ReportPeriod::for('custom', '2019-01-01', '2019-01-31', $this->now()),
             null
-        )['hours']);
+        )['categories']);
     }
 
     // ---------------------------------------------------------------- helpers

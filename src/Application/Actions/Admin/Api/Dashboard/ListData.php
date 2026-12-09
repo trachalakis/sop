@@ -31,7 +31,8 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  *  - `kpis.sales|guests` are `ReportService::overview()`'s, their `delta` the percent change against the same
  *    weekday last week to the same time of day (the overview's own `comparison`). **`perGuest` is derived**, not a
  *    new service figure: total sales / total guests, and its delta from the same two figures' comparisons. A delta
- *    is **absent** when the comparison is not reportable (null) or is zero (a percentage of nothing).
+ *    is **absent** when there is no comparison (null: the comparison day held no order) or it is zero (a percentage
+ *    of nothing).
  *  - `kpis.orders` is `ReportService::orderCounts()`; it takes no delta.
  *  - `chart` is the overview's per-hour sales, `total` their sum (so the bars add up to the figure beside them).
  *  - `topItems` is `ReportService::topItems()` (the five biggest by money).

@@ -413,8 +413,8 @@ final class ReportsApiTest extends ApiTestCase
 
     /**
      * Live: nothing about the period or the menu filter reaches it. The same four rows, with the same figures, in a
-     * range that holds orders, one that holds none, one before the pricing cutoff (which the service answers
-     * without asking anything of its own), a relative period, and under a menu that excludes everything else.
+     * range that holds orders, one that holds none, one far in the past, a relative period, and under a menu that
+     * excludes everything else.
      */
     public function test_the_open_tables_do_not_move_with_the_period_or_the_menu(): void
     {
@@ -437,7 +437,7 @@ final class ReportsApiTest extends ApiTestCase
 
         foreach ([
             'empty range' => ['period' => 'custom', 'from' => '2026-02-21', 'to' => '2026-02-22'],
-            'before the cutoff' => ['period' => 'custom', 'from' => '2023-08-01', 'to' => '2023-08-31'],
+            'far in the past' => ['period' => 'custom', 'from' => '2019-08-01', 'to' => '2019-08-31'],
             'yesterday' => ['period' => 'yesterday'],
             'a menu that excludes the rest' => self::RANGE + ['menu' => $otherMenu],
         ] as $label => $query) {
@@ -480,7 +480,7 @@ final class ReportsApiTest extends ApiTestCase
         $ids = static fn(array $b): array => array_column($b['rows'], 'id');
         foreach ([
             'empty range' => ['period' => 'custom', 'from' => '2026-02-21', 'to' => '2026-02-22'],
-            'before the cutoff' => ['period' => 'custom', 'from' => '2023-08-01', 'to' => '2023-08-31'],
+            'far in the past' => ['period' => 'custom', 'from' => '2019-08-01', 'to' => '2019-08-31'],
             'a menu that excludes the rest' => self::RANGE + ['menu' => $otherMenu],
         ] as $label => $query) {
             $again = $this->ok($query + ['view' => 'waiters', 'waiter' => (string) $f['maria']->getId()])['waiters']['selected']['openTables'];
@@ -500,55 +500,45 @@ final class ReportsApiTest extends ApiTestCase
         $this->assertSame('2026-02-18T02:00:00+02:00', $custom['end']);
         $this->assertNull($custom['comparisonStart'], 'a custom range has no comparison, and says so');
         $this->assertNull($custom['comparisonEnd']);
-        $this->assertNull($custom['truncatedAt']);
-        $this->assertTrue($custom['reportable']);
         $this->assertSame('16 – 17 Φεβ 2026', $custom['label']);
 
         $yesterday = $this->ok(['period' => 'yesterday'])['period'];
         $this->assertNotNull($yesterday['comparisonStart']);
         $this->assertNotSame('', $yesterday['comparisonLabel']);
 
+        // The period block is its window and its copy: no cut-off flag or date travels with it any more.
         $this->assertSame(
-            ['period', 'start', 'end', 'comparisonStart', 'comparisonEnd', 'label', 'comparisonLabel', 'truncatedAt',
-                'reportable', 'formatChangedAt'],
+            ['period', 'start', 'end', 'comparisonStart', 'comparisonEnd', 'label', 'comparisonLabel'],
             array_keys($custom)
         );
-
-        // The era boundary travels with every answer, including the unreportable one, because that is the answer
-        // whose copy has to name the year. `truncatedAt` is null there, so it could not have served.
-        $this->assertSame('2024-01-01', $custom['formatChangedAt']);
-        $before = $this->ok(['period' => 'custom', 'from' => '2023-05-05', 'to' => '2023-06-05'])['period'];
-        $this->assertFalse($before['reportable']);
-        $this->assertNull($before['truncatedAt']);
-        $this->assertSame('2024-01-01', $before['formatChangedAt']);
     }
 
-    public function test_a_range_reaching_before_the_cutoff_says_where_it_was_cut(): void
+    public function test_a_range_across_new_year_2024_is_its_whole_window(): void
     {
         $period = $this->ok(['period' => 'custom', 'from' => '2023-12-01', 'to' => '2024-01-31'])['period'];
 
-        $this->assertTrue($period['reportable']);
-        $this->assertSame('2024-01-01T00:00:00+02:00', $period['truncatedAt']);
-        $this->assertSame('2024-01-01T00:00:00+02:00', $period['start']);
+        $this->assertSame('2023-12-01T05:00:00+02:00', $period['start']);
+        $this->assertSame('2024-02-01T02:00:00+02:00', $period['end']);
     }
 
-    public function test_a_period_before_the_cutoff_is_200_and_empty_rather_than_a_404(): void
+    public function test_an_order_before_2024_is_reported_and_an_empty_far_past_period_is_200_and_zero(): void
     {
-        $this->seed('2023-08-15 12:00', 99.0, $this->waiter('Old'), true, 2);
-        $range = ['period' => 'custom', 'from' => '2023-08-01', 'to' => '2023-08-31'];
+        $this->seed('2019-08-15 12:00', 99.0, $this->waiter('Old'), true, 2);
 
-        $overview = $this->ok($range);
-        $this->assertFalse($overview['period']['reportable']);
-        $this->assertNull($overview['period']['truncatedAt']);
-        $this->assertSame(0.0, (float) $overview['overview']['kpis']['sales']['value']);
-        $this->assertSame([], $overview['overview']['hours']);
-        $this->assertSame([], $overview['overview']['categories']);
-        $this->assertSame([], $overview['overview']['waiters']);
-        $this->assertSame([], $overview['overview']['cancellations']['rows']);
-        $this->assertSame(0, $overview['overview']['cancellations']['totalCount']);
+        $overview = $this->ok(['period' => 'custom', 'from' => '2019-08-01', 'to' => '2019-08-31']);
+        $this->assertEqualsWithDelta(99.0, (float) $overview['overview']['kpis']['sales']['value'], 1e-9);
+        $this->assertCount(1, $overview['overview']['waiters']);
+
+        // A month of 2019 nobody seeded: a 200 with a well-formed payload of zeroes and empty lists, not a 404/500.
+        $range = ['period' => 'custom', 'from' => '2019-03-01', 'to' => '2019-03-31'];
+        $empty = $this->ok($range);
+        $this->assertSame(0.0, (float) $empty['overview']['kpis']['sales']['value']);
+        $this->assertSame([], $empty['overview']['categories']);
+        $this->assertSame([], $empty['overview']['waiters']);
+        $this->assertSame([], $empty['overview']['cancellations']['rows']);
+        $this->assertSame(0, $empty['overview']['cancellations']['totalCount']);
 
         $waiters = $this->ok($range + ['view' => 'waiters']);
-        $this->assertFalse($waiters['period']['reportable']);
         $this->assertSame([], $waiters['waiters']['list']);
         $this->assertNull($waiters['waiters']['selected']);
     }
@@ -556,11 +546,10 @@ final class ReportsApiTest extends ApiTestCase
     public function test_a_period_with_no_orders_is_zeroes_and_empty_lists_and_not_a_404(): void
     {
         $this->seed('2026-02-16 12:00', 10.0, $this->waiter('Maria'), true, 2);
-        // Four days after the seeded order: a reportable window that holds nothing.
+        // Four days after the seeded order: a window that holds nothing.
         $empty = ['period' => 'custom', 'from' => '2026-02-21', 'to' => '2026-02-22'];
 
         $overview = $this->ok($empty);
-        $this->assertTrue($overview['period']['reportable']);
         foreach (['sales', 'tableSales', 'tables', 'guestSales', 'guests', 'cancelledAmount'] as $kpi) {
             $this->assertSame(0.0, (float) $overview['overview']['kpis'][$kpi]['value'], $kpi);
         }

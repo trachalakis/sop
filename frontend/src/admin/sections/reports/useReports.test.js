@@ -14,7 +14,7 @@ import { useReports } from './useReports.js'
 
 // A payload carries a marker in its sales figure, so a test can tell WHICH answer is on screen.
 const payload = (marker, over = {}) => ({
-  period: { period: 'today', reportable: true },
+  period: { period: 'today' },
   filters: { view: 'overview' },
   overview: { sales: { value: marker, comparison: null } },
   ...over,
@@ -90,7 +90,7 @@ describe('useReports', () => {
   })
 
   it('fetches once per change, with the query the state spells, and puts the answer on screen', async () => {
-    api.get.mockResolvedValue(payload(200, { period: { period: 'month', reportable: true } }))
+    api.get.mockResolvedValue(payload(200, { period: { period: 'month' } }))
     const m = useReports(props())
     m.period.value = 'month'
     await settle()
@@ -307,7 +307,7 @@ describe('useReports', () => {
 
   it('leaving a period for an incomplete custom one and coming back is not skipped, and the old answer cannot land under the wrong tab', async () => {
     const month = deferred()
-    api.get.mockReturnValueOnce(month.promise).mockResolvedValueOnce(payload(222, { period: { period: 'month', reportable: true } }))
+    api.get.mockReturnValueOnce(month.promise).mockResolvedValueOnce(payload(222, { period: { period: 'month' } }))
     const m = useReports(props(payload(100)))
     m.period.value = 'month'
     await settle()
@@ -362,7 +362,7 @@ describe('useReports', () => {
 
   it('reads the menu back from the answer: an unknown id the server turned into "all menus" is no longer the state', async () => {
     window.history.replaceState(null, '', '/admin/reports?menu=999')
-    api.get.mockResolvedValue(payload(5, { period: { period: 'week', reportable: true }, filters: { view: 'overview', menu: null, waiter: null, from: null, to: null } }))
+    api.get.mockResolvedValue(payload(5, { period: { period: 'week' }, filters: { view: 'overview', menu: null, waiter: null, from: null, to: null } }))
     const m = useReports(props())
     m.period.value = 'week'
     await settle()
@@ -394,7 +394,7 @@ describe('useReports', () => {
 
   describe('reads the rest of the question back too, so the URL is the truth about the figures on screen', () => {
     const answerFor = (period, filters, over = {}) => payload(5, {
-      period: { period, reportable: true },
+      period: { period },
       filters: { view: 'overview', menu: null, waiter: null, from: null, to: null, ...filters },
       ...over,
     })

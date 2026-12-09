@@ -37,9 +37,6 @@ const PERIOD = {
   comparisonEnd: '2026-10-14T02:00:00+03:00',
   label: 'Τρί 20 Οκτ 2026 · μέχρι τώρα',
   comparisonLabel: 'έναντι της προηγούμενης Τρίτης',
-  truncatedAt: null,
-  reportable: true,
-  formatChangedAt: '2024-01-01',
 }
 const period = (over = {}) => ({ ...PERIOD, ...over })
 const WEEK = { period: 'week', start: '2026-10-19T05:00:00+03:00', end: '2026-10-26T02:00:00+03:00', label: 'Δευ 19 – Κυρ 25 Οκτ 2026', comparisonLabel: 'έναντι της προηγούμενης εβδομάδας' }
@@ -122,12 +119,12 @@ const waitersPayload = (waiterId = 12, per = {}, sel = selected) => ({
   waiters: { list: wlist, team: { sales: 4111.7, tables: 57, guests: 166, cancelledAmount: 210.4 }, selected: sel },
 })
 
-// A period before the cutoff, as the API answers it: zeroes everywhere except the live panel.
+// A far-past period with no order in it, as the API answers it: zeroes everywhere except the live panel.
 const EMPTY_KPIS = Object.fromEntries(Object.keys(kpis).map((k) => [k, { value: 0, comparison: null }]))
-const unreportablePayload = () => overviewPayload(
+const emptyOldPayload = () => overviewPayload(
   { kpis: EMPTY_KPIS, hours: [], categories: [], waiters: [], cancellations: { rows: [], reasons: [], otherCount: 0, totalCount: 0 } },
-  { period: 'custom', label: '5 – 9 Μαΐ 2023', comparisonLabel: '', reportable: false, formatChangedAt: '2024-01-01', truncatedAt: null },
-  { from: '2023-05-05', to: '2023-05-09' },
+  { period: 'custom', label: '5 – 9 Μαΐ 2019', comparisonLabel: '' },
+  { from: '2019-05-05', to: '2019-05-09' },
 )
 
 // ---- harness --------------------------------------------------------------------------------------------------------
@@ -290,20 +287,18 @@ describe('ReportsApp', () => {
     expect(wrapper.find('.bo-rep-cancels [data-test="summary"]').text()).toBe('3.001 είδη · €210,40')
   })
 
-  it('names a range that begins before the cutoff, from the payload', () => {
-    mountApp(overviewPayload({}, { period: 'custom', truncatedAt: '2024-01-01T00:00:00+02:00', label: '1 Δεκ 2023 – 31 Ιαν 2024' }))
-    expect(wrapper.find('[data-test="period-text"]').text()).toBe('1 Δεκ 2023 – 31 Ιαν 2024 · μετρά από 01/01/2024')
-    expect(wrapper.find('[data-test="truncated"]').text()).toContain('Τα στοιχεία πριν από 01/01/2024 δεν περιλαμβάνονται')
-    expect(wrapper.find('[data-test="truncated"]').classes()).not.toContain('bo-rep-note--pending')
+  it('names a range far in the past exactly as the payload labels it: there is no cut-off note', () => {
+    mountApp(overviewPayload({}, { period: 'custom', label: '1 Δεκ 2023 – 31 Ιαν 2024' }))
+    expect(wrapper.find('[data-test="period-text"]').text()).toBe('1 Δεκ 2023 – 31 Ιαν 2024')
+    expect(wrapper.find('[data-test="truncated"]').exists()).toBe(false)
   })
 
-  it('names the period, instead of drawing zeroes, when a reportable period has no order in it', () => {
+  it('names the period, instead of drawing zeroes, when a period has no order in it', () => {
     mountApp(overviewPayload({ kpis: EMPTY_KPIS, hours: [], categories: [], waiters: [], cancellations: { rows: [], reasons: [], otherCount: 0, totalCount: 0 } }))
     expect(wrapper.find('[data-test="no-orders"]').text()).toBe('Καμία παραγγελία · Τρί 20 Οκτ 2026 · μέχρι τώρα')
-    expect(wrapper.find('[data-test="unreportable"]').exists()).toBe(false)
   })
 
-  it('still draws the five KPI cards, at zero, beside the empty sentence: an empty period is a measurement, an unpriced one is not', () => {
+  it('still draws the five KPI cards, at zero, beside the empty sentence: an empty period is a measurement', () => {
     mountApp(overviewPayload({ kpis: EMPTY_KPIS, hours: [], categories: [], waiters: [], cancellations: { rows: [], reasons: [], otherCount: 0, totalCount: 0 } }))
     expect(wrapper.find('[data-test="no-orders"]').exists()).toBe(true)
     const cards = wrapper.findAll('[data-test="kpi"]')
@@ -314,73 +309,35 @@ describe('ReportsApp', () => {
 
   // ---- the obligation no component can meet for itself ----------------------------------------------------------------
 
-  describe('a period before the cutoff', () => {
-    it('says the era cannot be priced, with the year from the payload, and not that the data is gone', () => {
-      mountApp(unreportablePayload(), '/admin/reports?period=custom&from=2023-05-05&to=2023-05-09')
-      const sentence = wrapper.find('[data-test="unreportable"]').text()
-      expect(sentence).toContain('(2024)')
-      expect(sentence).toBe('Η περίοδος είναι πριν από την αλλαγή στη μορφή των παραγγελιών (2024) και δεν έχει αξιόπιστα στοιχεία. Δεν σημαίνει ότι δεν έγιναν παραγγελίες.')
-      // The three panels that would have said "no cancellations", "no sales by category" and "no sales by hour" are not
-      // there to say it, and neither are the cards that would print €0,00 as a measurement.
-      expect(text()).not.toContain('Καμία ακύρωση')
-      expect(text()).not.toContain('Δεν υπάρχουν πωλήσεις ανά κατηγορία')
-      expect(text()).not.toContain('Δεν υπάρχουν πωλήσεις ανά ώρα')
-      for (const c of [KpiRow, HourChart, CategoryBars, WaiterTable, CancellationList]) expect(wrapper.findComponent(c).exists(), c.__name).toBe(false)
-      expect(wrapper.find('[data-test="no-orders"]').exists()).toBe(false)
-    })
-
-    it('names no year, rather than "( )", when the payload has no cutoff to name', () => {
-      for (const missing of [undefined, null, '']) {
-        const data = unreportablePayload()
-        if (missing === undefined) delete data.period.formatChangedAt
-        else data.period.formatChangedAt = missing
-        mountApp(data, '/admin/reports?period=custom&from=2023-05-05&to=2023-05-09')
-        const sentence = wrapper.find('[data-test="unreportable"]').text()
-        expect(sentence, String(missing)).toBe('Η περίοδος είναι πριν από την αλλαγή στη μορφή των παραγγελιών και δεν έχει αξιόπιστα στοιχεία. Δεν σημαίνει ότι δεν έγιναν παραγγελίες.')
-        expect(sentence).not.toContain('( )')
-        wrapper.unmount()
-      }
+  describe('a far-past period with no order in it', () => {
+    it('names the period above zeroed figures, never an "unpriced era" sentence', () => {
+      mountApp(emptyOldPayload(), '/admin/reports?period=custom&from=2019-05-05&to=2019-05-09')
+      expect(wrapper.find('[data-test="no-orders"]').text()).toBe('Καμία παραγγελία · 5 – 9 Μαΐ 2019')
+      for (const c of [KpiRow, HourChart, CategoryBars, WaiterTable, CancellationList]) expect(wrapper.findComponent(c).exists(), c.__name).toBe(true)
     })
 
     it('keeps the live open tables, which are not a figure of the period', () => {
-      mountApp(unreportablePayload(), '/admin/reports?period=custom&from=2023-05-05&to=2023-05-09')
+      mountApp(emptyOldPayload(), '/admin/reports?period=custom&from=2019-05-05&to=2019-05-09')
       expect(wrapper.findComponent(OpenTables).exists()).toBe(true)
       expect(wrapper.findAll('.bo-rep-open [data-test="row"]')).toHaveLength(2)
     })
 
-    it('takes the year from the cutoff the payload names, so the copy cannot drift from the server', () => {
-      const data = unreportablePayload()
-      data.period.formatChangedAt = '2031-06-01'
-      mountApp(data, '/admin/reports?period=custom&from=2023-05-05&to=2023-05-09')
-      expect(wrapper.find('[data-test="unreportable"]').text()).toContain('(2031)')
-    })
-
-    it('says it in the per-waiter view too, and keeps that waiter\'s live tables', () => {
-      const data = waitersPayload(12, { period: 'custom', reportable: false, label: '5 – 9 Μαΐ 2023' })
+    it('draws the per-waiter view as for any period, with that waiter\'s live tables', () => {
+      const data = waitersPayload(12, { period: 'custom', label: '5 – 9 Μαΐ 2019' })
       data.waiters = { list: [], team: { sales: 0, tables: 0, guests: 0, cancelledAmount: 0 }, selected: { ...selected, hours: [], categories: [], cancellations: { rows: [], reasons: [], otherCount: 0, totalCount: 0 } } }
-      mountApp(data, '/admin/reports?view=waiters&waiter=12&period=custom&from=2023-05-05&to=2023-05-09')
-      expect(wrapper.find('[data-test="unreportable"]').text()).toContain('(2024)')
-      expect(wrapper.findComponent(WaiterDetail).exists()).toBe(false)
-      expect(text()).not.toContain('Δεν υπάρχουν πωλήσεις σερβιτόρων')
-      expect(wrapper.find('.bo-rep-open [data-test="live"]').text()).toBe('Μόνο Νίκος')
+      mountApp(data, '/admin/reports?view=waiters&waiter=12&period=custom&from=2019-05-05&to=2019-05-09')
+      expect(wrapper.findComponent(WaiterDetail).exists()).toBe(true)
     })
 
-    it('and a reportable period with empty panels says what those panels say, never the unreportable sentence', () => {
-      mountApp(overviewPayload({ kpis: { ...kpis }, hours: [], categories: [], waiters: [], cancellations: { rows: [], reasons: [], otherCount: 0, totalCount: 0 } }))
-      expect(wrapper.find('[data-test="unreportable"]').exists()).toBe(false)
-      expect(wrapper.find('.bo-rep-cancels [data-test="empty"]').text()).toBe('Καμία ακύρωση σε αυτή την περίοδο')
-      expect(wrapper.find('.bo-rep-cats [data-test="empty"]').text()).toBe('Δεν υπάρχουν πωλήσεις ανά κατηγορία')
-    })
-
-    it('gates on the answer, not on the tab: after a fetch for such a period lands, the sentence replaces the figures', async () => {
+    it('follows the answer, not the tab: after a fetch for such a period lands, the sentence names it', async () => {
       mountApp()
-      expect(wrapper.find('[data-test="unreportable"]').exists()).toBe(false)
-      api.get.mockResolvedValueOnce(unreportablePayload())
+      expect(wrapper.find('[data-test="no-orders"]').exists()).toBe(false)
+      api.get.mockResolvedValueOnce(emptyOldPayload())
       await wrapper.find('[data-test="custom"]').trigger('click')
-      wrapper.findComponent(PeriodBar).vm.$emit('update:range', { from: '2023-05-05', to: '2023-05-09' })
+      wrapper.findComponent(PeriodBar).vm.$emit('update:range', { from: '2019-05-05', to: '2019-05-09' })
       await flushPromises()
-      expect(wrapper.find('[data-test="unreportable"]').exists()).toBe(true)
-      expect(wrapper.findComponent(KpiRow).exists()).toBe(false)
+      expect(wrapper.find('[data-test="no-orders"]').text()).toBe('Καμία παραγγελία · 5 – 9 Μαΐ 2019')
+      expect(wrapper.findComponent(KpiRow).exists()).toBe(true)
     })
   })
 
@@ -543,7 +500,7 @@ describe('ReportsApp', () => {
       await tab('Χθες').trigger('click')
       expect(wrapper.find('[data-test="overview"]').classes()).toContain('is-loading')
       expect(wrapper.find('[data-test="loading"]').text()).toBe('Φόρτωση αναφοράς…')
-      // The one notice print hides by class: the truncation note shares `bo-rep-note` and must print.
+      // The one notice print hides by class.
       expect(wrapper.find('[data-test="loading"]').classes()).toContain('bo-rep-note--pending')
       expect(salesOn()).toBe('€4.111,70')
       // The tabs move at once; the heading text is still the figures' own.

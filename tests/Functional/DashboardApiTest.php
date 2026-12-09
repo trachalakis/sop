@@ -185,7 +185,12 @@ final class DashboardApiTest extends DatabaseTestCase
             $this->assertArrayNotHasKey('delta', $p['kpis'][$name], $name);
         }
         $this->assertSame(['value' => 0, 'atTable' => 0, 'takeAway' => 0], $p['kpis']['orders']);
-        $this->assertSame(['bars' => [], 'total' => 0], $p['chart']);
+        // An empty day is computed by the ordinary queries (no cut-off since 2026-12-09): the chart is its hours, every
+        // one at zero, exactly as for a closed day this season.
+        foreach ($p['chart']['bars'] as $bar) {
+            $this->assertEqualsWithDelta(0.0, $bar['money'], self::EPSILON, (string) $bar['hour']);
+        }
+        $this->assertEqualsWithDelta(0.0, $p['chart']['total'], self::EPSILON);
         $this->assertSame([], $p['topItems']);
         $this->assertSame(['count' => 0, 'guests' => 0, 'next' => null], $p['rightNow']['reservations']);
         $this->assertSame([], $p['staff']['names']);

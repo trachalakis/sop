@@ -21,8 +21,9 @@ use Throwable;
  * B13's period tokens are `today|yesterday|last7|last30|custom`; they are mapped onto {@see ReportPeriod} here (never
  * passed through its own `sanitise`). "Today" is the TRADING day (05:00 to 02:00 Athens), so at 02:30 it is still
  * yesterday's calendar date. The Last-30-days preset spans 30 trading days, but a custom range may reach back to the
- * reportable floor (`ReportPeriod::FORMAT_CHANGED_AT`, the earliest priceable day): `minDate = floor`, and a custom
- * range is clamped into [floor, today]. Anything unusable (garbled token, bad or reversed dates) opens today - never a 422.
+ * trading day of the earliest order in the database (today when there is none): `minDate = floor`, and a custom range
+ * is clamped into [floor, today]. There is no reporting cut-off (removed 2026-12-09). Anything unusable (garbled
+ * token, bad or reversed dates) opens today - never a 422.
  */
 final class ListData
 {
@@ -70,7 +71,7 @@ final class ListData
 
         $today = ReportPeriod::tradingDayOf($nowAthens)->format('Y-m-d');
         $min = self::shift($today, -(self::HISTORY_DAYS - 1)); // the Last-30-days preset start
-        $floor = ReportPeriod::FORMAT_CHANGED_AT;              // earliest reportable day — the custom-range floor (pick any date back to here)
+        $floor = $this->floor($nowAthens, $today);               // the custom-range floor (pick any date back to here)
 
         [$preset, $fromKey, $toKey] = $this->resolve($period, $from, $to, $today, $min, $floor);
         $window = $this->window($preset, $fromKey, $toKey, $nowAthens);
@@ -98,7 +99,6 @@ final class ListData
                 'maxDate' => $today,
                 'days' => $days,
                 'rangeLine' => $window->label,
-                'reportable' => $window->reportable,
                 'singleDay' => $fromKey === $toKey,
                 'toToday' => $toKey === $today,
             ],
@@ -126,6 +126,17 @@ final class ListData
             'limit' => self::LIMIT,
             'offset' => $offset,
         ];
+    }
+
+    /** The trading day of the earliest order in the database, never after today; today when there is no order. */
+    private function floor(DateTimeImmutable $nowAthens, string $today): string
+    {
+        $earliest = $this->orders->earliestCreatedAt();
+        if ($earliest === null) {
+            return $today;
+        }
+
+        return min($today, ReportPeriod::tradingDayOf($earliest->setTimezone($nowAthens->getTimezone()))->format('Y-m-d'));
     }
 
     /** @return array{0: string, 1: string, 2: string} preset, from, to (Y-m-d, inside [min, today]) */

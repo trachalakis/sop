@@ -220,6 +220,17 @@ class OrdersRepository extends EntityRepository
 		return $rows;
 	}
 
+	/**
+	 * When the first order in the database was created, or null when there is none. One index read
+	 * (`orders.created_at` is indexed); the back-office Orders page takes its custom-range floor from it.
+	 */
+	public function earliestCreatedAt(): ?\DateTimeImmutable
+	{
+		$value = $this->getEntityManager()->getConnection()->fetchOne('SELECT min(created_at) FROM orders');
+
+		return $value === null || $value === false ? null : new \DateTimeImmutable((string) $value);
+	}
+
 	/** An order with at least one unit: an order whose every line was cancelled down to quantity 0 is empty too. */
 	private function nonEmptyPredicate(string $orderAlias): string
 	{

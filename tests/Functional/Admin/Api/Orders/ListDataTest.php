@@ -55,6 +55,14 @@ final class ListDataTest extends DatabaseTestCase
         return $this->at('2040-06-15 ' . $time);
     }
 
+    /** The trading day of the earliest order in the database, as the builder computes its floor. */
+    private function earliestOrderDay(): string
+    {
+        $min = $this->em->getConnection()->fetchOne('SELECT min(created_at) FROM orders');
+
+        return \Application\Services\ReportPeriod::tradingDayOf((new DateTimeImmutable((string) $min))->setTimezone(new DateTimeZone(self::TZ)))->format('Y-m-d');
+    }
+
     private function seed(string $at, bool $table, float $unit, int $qty, bool $paid, int $adults = 0, ?int $ticket = null): Order
     {
         $order = new Order();
@@ -105,7 +113,7 @@ final class ListDataTest extends DatabaseTestCase
         $this->assertSame(['2040-05-17', '2040-06-15'], [$p('last30')['from'], $p('last30')['to']]);
         $c = $p('custom', '2040-06-10', '2040-06-12');
         $this->assertSame(['custom', '2040-06-10', '2040-06-12', 3, false, false], [$c['preset'], $c['from'], $c['to'], $c['days'], $c['singleDay'], $c['toToday']]);
-        $this->assertSame('2024-01-01', $c['minDate']); // the reportable floor, so dates well over a month ago are pickable
+        $this->assertSame($this->earliestOrderDay(), $c['minDate']); // the earliest order's day, so dates well over a month ago are pickable
         $this->assertSame('2040-06-15', $c['maxDate']);
         $this->assertTrue($p('today')['singleDay']);
         $this->assertTrue($p('today')['toToday']);
@@ -127,14 +135,44 @@ final class ListDataTest extends DatabaseTestCase
             $p = $this->data->payload($t, $f, $to, null, 0, $now)['period'];
             $this->assertSame(['today', '2040-06-15', '2040-06-15'], [$p['preset'], $p['from'], $p['to']]);
         }
-        // A custom start before the reportable floor clamps to the floor (not to the 30-day preset start).
+        // A custom start before the earliest order clamps to that order's day (not to the 30-day preset start).
         $p = $this->data->payload('custom', '2000-01-01', '2040-06-12', null, 0, $now)['period'];
-        $this->assertSame(['custom', '2024-01-01', '2040-06-12'], [$p['preset'], $p['from'], $p['to']]);
+        $this->assertSame(['custom', $this->earliestOrderDay(), '2040-06-12'], [$p['preset'], $p['from'], $p['to']]);
         $p = $this->data->payload('custom', '2040-06-10', '2099-01-01', null, 0, $now)['period'];
         $this->assertSame('2040-06-15', $p['to']);
         // A custom range more than a month ago is honoured as-is (within [floor, today]).
         $p = $this->data->payload('custom', '2040-03-01', '2040-03-31', null, 0, $now)['period'];
         $this->assertSame(['custom', '2040-03-01', '2040-03-31'], [$p['preset'], $p['from'], $p['to']]);
+    }
+
+    public function test_min_date_follows_the_earliest_order_in_the_database(): void
+    {
+        // 03:00 belongs to the previous trading day, so the floor is the 9th, not the 10th.
+        $this->seed('2019-03-10 03:00', true, 8.0, 1, true, 2);
+        $this->em->flush();
+        $now = $this->now();
+
+        $p = $this->data->payload('custom', '2000-01-01', '2019-03-31', null, 0, $now);
+        $this->assertSame('2019-03-09', $p['period']['minDate']);
+        $this->assertSame(['2019-03-09', '2019-03-31'], [$p['period']['from'], $p['period']['to']]);
+        // Nothing before 2024 is special: the old order is listed and counted like any other.
+        $this->assertSame(1, $p['kpis']['orders']);
+        $this->assertEqualsWithDelta(8.0, $p['kpis']['sales'], 1e-9);
+    }
+
+    public function test_min_date_is_today_when_there_is_no_order(): void
+    {
+        $orders = $this->createStub(\Domain\Repositories\OrdersRepository::class);
+        $orders->method('earliestCreatedAt')->willReturn(null);
+        $orders->method('summaryAggregate')->willReturn(['orders' => 0, 'paidCount' => 0, 'unpaidCount' => 0, 'voidedCount' => 0, 'sales' => 0.0, 'notPaid' => 0.0, 'tradingDays' => 0]);
+        $orders->method('kindCounts')->willReturn(['all' => 0, 'table' => 0, 'takeaway' => 0]);
+        $orders->method('summaryRows')->willReturn([]);
+
+        $p = (new ListData($orders))->payload('custom', '2040-01-01', '2040-06-12', null, 0, $this->now())['period'];
+
+        $this->assertSame('2040-06-15', $p['minDate']);
+        // A custom range is clamped into [minDate, today] as designed, so with no order it collapses onto today.
+        $this->assertSame(['custom', '2040-06-15', '2040-06-15'], [$p['preset'], $p['from'], $p['to']]);
     }
 
     public function test_kpis_kinds_and_rows(): void

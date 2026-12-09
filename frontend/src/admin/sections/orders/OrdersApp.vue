@@ -15,7 +15,6 @@ const props = defineProps({
 })
 const o = useOrders(props)
 const period = computed(() => o.data.value.period)
-const reportable = computed(() => period.value && period.value.reportable !== false)
 const kinds = computed(() => o.data.value.kinds || [])
 </script>
 
@@ -30,26 +29,23 @@ const kinds = computed(() => o.data.value.kinds || [])
       <PeriodBar :period="period" :preset="o.preset.value" @preset="o.setPreset" @from="o.setFrom" @to="o.setTo" />
     </header>
     <div class="ord-body">
-      <p v-if="!reportable" class="ord-note" data-test="unreportable">{{ t('orders.unreportable') }}</p>
-      <template v-else>
-        <KpiCards :kpis="o.data.value.kpis" :period="period" />
-        <div class="ord-card">
-          <div class="ord-cardhead">
-            <KindTabs :kinds="kinds" :kind="o.kind.value" @kind="o.setKind" />
-            <span class="ord-shown" data-test="shown">{{ shownNote(o.rows.value.length, o.data.value.total) }}</span>
-          </div>
-          <p v-if="o.failed.value" class="ord-note" role="alert" data-test="failed">{{ t('orders.failed') }}
-            <button type="button" class="bo-btn" @click="o.load()">{{ t('orders.retry') }}</button></p>
-          <OrdersTable v-if="o.rows.value.length" :rows="o.rows.value" :server-now="o.data.value.serverNow" @open="o.openOrder" />
-          <div v-else class="ord-empty" data-test="empty">
-            <span class="ord-strong">{{ emptyNote(o.kind.value) }}</span>
-          </div>
-          <div v-if="o.hasMore.value" class="ord-more">
-            <button type="button" class="bo-btn" data-test="more" :disabled="o.loading.value" @click="o.showMore()">
-              {{ moreLabel(o.data.value.total, o.rows.value.length, o.data.value.limit || undefined) }}</button>
-          </div>
+      <KpiCards :kpis="o.data.value.kpis" :period="period" />
+      <div class="ord-card">
+        <div class="ord-cardhead">
+          <KindTabs :kinds="kinds" :kind="o.kind.value" @kind="o.setKind" />
+          <span class="ord-shown" data-test="shown">{{ shownNote(o.rows.value.length, o.data.value.total) }}</span>
         </div>
-      </template>
+        <p v-if="o.failed.value" class="ord-note" role="alert" data-test="failed">{{ t('orders.failed') }}
+          <button type="button" class="bo-btn" @click="o.load()">{{ t('orders.retry') }}</button></p>
+        <OrdersTable v-if="o.rows.value.length" :rows="o.rows.value" :server-now="o.data.value.serverNow" @open="o.openOrder" />
+        <div v-else class="ord-empty" data-test="empty">
+          <span class="ord-strong">{{ emptyNote(o.kind.value) }}</span>
+        </div>
+        <div v-if="o.hasMore.value" class="ord-more">
+          <button type="button" class="bo-btn" data-test="more" :disabled="o.loading.value" @click="o.showMore()">
+            {{ moreLabel(o.data.value.total, o.rows.value.length, o.data.value.limit || undefined) }}</button>
+        </div>
+      </div>
       <div class="ord-foot"><span>{{ t('orders.foot') }}</span><a href="/admin/reports">{{ t('orders.reportsLink') }}</a></div>
     </div>
     <OrderDrawer v-if="o.orderId.value" :order-id="o.orderId.value" :order="o.drawer.value" :loading="o.drawerLoading.value"

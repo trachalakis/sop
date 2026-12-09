@@ -32,14 +32,6 @@ final class ReportPeriod
      */
     public const TIMEZONE = 'Europe/Athens';
 
-    /**
-     * Orders before this are in the old price format (spec 0.1.1) and cannot be reported.
-     *
-     * Twin of `FORMAT_CHANGED_AT` in migrations/convert_2023_order_entries_to_current_price_format.php, which is
-     * standalone and cannot load this class: the same date, written twice. Change one and go and change the other.
-     */
-    public const FORMAT_CHANGED_AT = '2024-01-01';
-
     public const PERIODS = ['today', 'yesterday', 'week', 'month', 'custom'];
 
     private const DAY_OPENS_AT_HOUR = 5;
@@ -71,8 +63,6 @@ final class ReportPeriod
         public readonly ?DateTimeImmutable $comparisonEnd,
         public readonly string $label,
         public readonly string $comparisonLabel,
-        public readonly ?DateTimeImmutable $truncatedAt,
-        public readonly bool $reportable,
     ) {
     }
 
@@ -144,22 +134,9 @@ final class ReportPeriod
                 $vs = '';
         }
 
-        // A comparison that reaches before the format change cannot be trusted either, and a half-covered
-        // one would compare unlike lengths: it is dropped whole.
-        $cutoff = new DateTimeImmutable(self::FORMAT_CHANGED_AT, $now->getTimezone());
-        if ($compStart !== null && $compStart < $cutoff) {
-            $compStart = $compEnd = null;
-            $vs = '';
-        }
-
-        $truncatedAt = null;
-        $reportable = $end > $cutoff;
-        if ($reportable && $start < $cutoff) {
-            $start = $cutoff;
-            $truncatedAt = $cutoff;
-        }
-
-        return new self($period, $start, $end, $compStart, $compEnd, $label, $vs, $truncatedAt, $reportable);
+        // There is no cut-off (removed 2026-12-09, once the 2023 orders were converted to the current price
+        // format): a period is its window, however far back, and its comparison is never dropped for reaching back.
+        return new self($period, $start, $end, $compStart, $compEnd, $label, $vs);
     }
 
     /** 05:00 of the trading day `$now` falls in. Decided on the wall-clock hour, exactly as Report does. */
@@ -186,10 +163,9 @@ final class ReportPeriod
     }
 
     /**
-     * The trading day (05:00) an instant falls in. The export's filename names a range's first day with this, from
-     * the **clipped** start: a range clipped to the format change starts at 00:00 on 2024-01-01, which is the tail
-     * of 2023-12-31's trading day, and a name that said "2024-01-01" would read backwards against a label whose
-     * last day is the 31st. A start is never after its end, so the day of one is never after the day of the other.
+     * The trading day (05:00) an instant falls in. The export's filename names a range's first day with this, so a
+     * start before 05:00 is named for the trading day it belongs to. A start is never after its end, so the day of
+     * one is never after the day of the other.
      */
     public static function tradingDayOf(DateTimeImmutable $instant): DateTimeImmutable
     {

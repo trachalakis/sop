@@ -579,9 +579,6 @@ export default {
       aria: 'Περίοδος',
       today: 'Σήμερα', yesterday: 'Χθες', week: 'Αυτή την εβδομάδα', month: 'Αυτόν τον μήνα', custom: 'Ημερομηνίες',
       from: 'Από', to: 'Έως', apply: 'Εφαρμογή',
-      // {label} is the API's own text for the period, {date} the day the measured part begins (dd/mm/yyyy).
-      truncated: '{label} · μετρά από {date}',
-      truncatedNote: 'Τα στοιχεία πριν από {date} δεν περιλαμβάνονται: οι παλιότερες παραγγελίες έχουν άλλη μορφή τιμών και δεν μπορούν να υπολογιστούν αξιόπιστα.',
     },
     menus: { aria: 'Μενού', all: 'Όλα τα μενού', printed: 'Μενού: {name}' },
     print: 'Εκτύπωση',
@@ -610,10 +607,6 @@ export default {
     retry: 'Δοκιμάστε ξανά',
     empty: {
       period: 'Καμία παραγγελία · {period}',
-      // A period before the cutoff answers zeroes by design, so "no orders" would be a lie about it. {year} is the
-      // year of the cutoff (ReportPeriod::FORMAT_CHANGED_AT), never written here, so the copy cannot drift from it.
-      unreportable: 'Η περίοδος είναι πριν από την αλλαγή στη μορφή των παραγγελιών ({year}) και δεν έχει αξιόπιστα στοιχεία. Δεν σημαίνει ότι δεν έγιναν παραγγελίες.',
-      unreportableNoYear: 'Η περίοδος είναι πριν από την αλλαγή στη μορφή των παραγγελιών και δεν έχει αξιόπιστα στοιχεία. Δεν σημαίνει ότι δεν έγιναν παραγγελίες.',
     },
     // What delta() answers when there is nothing to compare with: a custom range, or a period with no predecessor.
     delta: { none: 'χωρίς σύγκριση' },
@@ -1381,7 +1374,6 @@ export default {
       loading: 'Φόρτωση…',
       error: 'Δεν ήταν δυνατή η φόρτωση της παραγγελίας',
     },
-    unreportable: 'Η περίοδος είναι πριν από την αλλαγή στη μορφή των παραγγελιών και δεν έχει αξιόπιστα στοιχεία. Δεν σημαίνει ότι δεν έγιναν παραγγελίες.',
     reportsLink: 'Αναφορές πωλήσεων',
     empty: {
       all: 'Δεν καταγράφηκε καμία παραγγελία μεταξύ αυτών των ημερομηνιών.',

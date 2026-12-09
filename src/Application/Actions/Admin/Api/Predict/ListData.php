@@ -95,10 +95,7 @@ final class ListData
 
         // History: back from the earliest thing the model can be asked about, out to the latest day shown.
         $earliest = self::shift(min($monday, $today), -self::REPLAY_DEPTH_DAYS);
-        $from = max(
-            ReportPeriod::FORMAT_CHANGED_AT,
-            self::shift($earliest, -7 * (ForecastModel::LOOKBACK_WEEKS + self::MARGIN_WEEKS)),
-        );
+        $from = self::shift($earliest, -7 * (ForecastModel::LOOKBACK_WEEKS + self::MARGIN_WEEKS));
         $to = max($week[6], $today);
         $series = $this->reads->dailySeries($from, $to);
         $bookings = $this->reads->bookings($from, max($to, self::shift($today, 1)));

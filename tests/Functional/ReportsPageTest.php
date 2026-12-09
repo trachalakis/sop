@@ -126,7 +126,6 @@ final class ReportsPageTest extends DatabaseTestCase
             $this->assertSame($plain, $statements(['period' => $junk]), json_encode($junk));
             [, $props] = $this->render(['period' => $junk]);
             $this->assertSame('today', $props['data']['period']['period'], json_encode($junk));
-            $this->assertTrue($props['data']['period']['reportable'], json_encode($junk));
         }
 
         // An array where a string belongs is junk in every key, and none of them is a TypeError (the parser's own rule,
@@ -200,13 +199,16 @@ final class ReportsPageTest extends DatabaseTestCase
         }
     }
 
-    public function test_a_period_before_the_cutoff_renders_with_the_not_reportable_flag(): void
+    public function test_a_far_past_period_renders_as_itself_with_no_cut_off_fields(): void
     {
-        [, $props] = $this->render(['period' => 'custom', 'from' => '2023-05-05', 'to' => '2023-05-06']);
+        [, $props] = $this->render(['period' => 'custom', 'from' => '2019-05-05', 'to' => '2019-05-06']);
 
-        $this->assertFalse($props['data']['period']['reportable']);
-        $this->assertSame('2024-01-01', $props['data']['period']['formatChangedAt']);
         $this->assertSame('custom', $props['data']['period']['period']);
+        $this->assertSame('2019-05-05T05:00:00+03:00', $props['data']['period']['start']);
+        $this->assertSame(
+            ['period', 'start', 'end', 'comparisonStart', 'comparisonEnd', 'label', 'comparisonLabel'],
+            array_keys($props['data']['period'])
+        );
     }
 
     /** The menu is sanitised like the API sanitises it: an id no menu has is "all menus", and says so. */

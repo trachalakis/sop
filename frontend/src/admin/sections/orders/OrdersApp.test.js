@@ -10,7 +10,7 @@ const mk = (n, start = 1) => Array.from({ length: n }, (_, i) => ({
   id: start + i, no: `#${start + i}`, kind: 'table', where: 'Τραπέζι 1', waiter: 'Νίκος', items: 2, total: 10, status: 'paid',
   createdAt: '2026-10-31T20:00:00+02:00', tradingDay: '2026-10-31',
 }))
-const period = (o = {}) => ({ preset: 'today', from: '2026-10-31', to: '2026-10-31', minDate: '2026-01-01', maxDate: '2026-10-31', days: 1, singleDay: true, toToday: true, reportable: true, ...o })
+const period = (o = {}) => ({ preset: 'today', from: '2026-10-31', to: '2026-10-31', minDate: '2026-01-01', maxDate: '2026-10-31', days: 1, singleDay: true, toToday: true, ...o })
 const kpis = { orders: 90, sales: 900, paidCount: 90, averageOrder: 10, salesPerDay: null, unpaidCount: 0, notPaid: 0, voidedCount: 0, tradingDays: 1 }
 const props = (o = {}) => ({
   serverNow: '2026-10-31T21:30:00+02:00', period: period(), kinds: [{ key: 'all', count: 90 }, { key: 'table', count: 80 }, { key: 'takeaway', count: 10 }],
@@ -70,11 +70,6 @@ describe('OrdersApp', () => {
     await flushPromises()
     expect(api.get).toHaveBeenLastCalledWith('/admin/api/orders?offset=40')
     expect(w.findAll('[data-test="row"]')).toHaveLength(80)
-  })
-  it('a not-reportable period shows the notice, not zeroes', () => {
-    const w = mount(OrdersApp, { props: props({ period: period({ reportable: false }) }) })
-    expect(w.find('[data-test="unreportable"]').exists()).toBe(true)
-    expect(w.findAll('[data-test="kpi"]')).toHaveLength(0)
   })
   it('a row click opens the drawer and sets ?order=; close clears it', async () => {
     api.get.mockResolvedValue({ no: '#1', where: 'Τραπέζι 1', status: 'paid', waiter: 'Νίκος', opened: '2026-10-31T20:00:00+02:00', closed: '20:30', sizeLabel: 'Άτομα', sizeValue: '2', lines: [], total: '€10.00', history: [] })

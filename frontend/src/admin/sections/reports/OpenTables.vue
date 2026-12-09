@@ -6,7 +6,7 @@ import { count, elapsedText, money, waiterName as nameOf } from './reports.js'
 
 // The live panel: the tables with an order open RIGHT NOW. `data` is the API's `{count, total, guests, rows}`, each row
 // `{id, table, waiter, guests, minutes, total}`, oldest first, and this component formats it.
-//  - It ignores the period and the menu filter altogether, so it answers even for a period before the format cutoff.
+//  - It ignores the period and the menu filter altogether, so it answers even for a period with no orders in it.
 //  - `id` is the ORDER's id, which is the key: two open orders can share a table, so nothing else is stable. It is not
 //    a waiter's id, so it is never handed to waiterName(): a row whose waiter was deleted says so, without a #number.
 //  - `minutes` can run to months (an order left open since May is 230.000), so it reads as days through elapsedText().

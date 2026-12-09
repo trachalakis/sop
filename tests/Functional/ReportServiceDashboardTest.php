@@ -101,11 +101,12 @@ final class ReportServiceDashboardTest extends DatabaseTestCase
         $this->assertEqualsWithDelta([9.0, 5.0, 1.0], array_column($inMenu, 'money'), self::EPSILON);
     }
 
-    public function test_top_items_are_empty_when_nothing_sold_or_not_reportable(): void
+    public function test_top_items_are_empty_when_nothing_sold(): void
     {
         $this->assertSame([], $this->service()->topItems($this->period()));
+        // A far-past period with no order in it goes through the ordinary query and answers nothing.
         $this->assertSame([], $this->service()->topItems(
-            ReportPeriod::for('custom', '2023-01-01', '2023-01-31', $this->now())
+            ReportPeriod::for('custom', '2019-01-01', '2019-01-31', $this->now())
         ));
     }
 
@@ -150,12 +151,24 @@ final class ReportServiceDashboardTest extends DatabaseTestCase
         );
     }
 
-    public function test_order_counts_are_zero_when_not_reportable(): void
+    public function test_order_counts_are_zero_for_a_period_with_no_orders(): void
     {
         $this->assertSame(
             ['orders' => 0, 'atTable' => 0, 'takeAway' => 0],
-            $this->service()->orderCounts(ReportPeriod::for('custom', '2023-01-01', '2023-01-31', $this->now()))
+            $this->service()->orderCounts(ReportPeriod::for('custom', '2019-01-01', '2019-01-31', $this->now()))
         );
+    }
+
+    public function test_an_order_before_2024_is_counted_and_ranked(): void
+    {
+        $item = $this->item('Old season');
+        $this->seed('2019-08-15 12:00', true, [[$item, 10.0, 2]]);
+        $period = ReportPeriod::for('custom', '2019-08-01', '2019-08-31', $this->now());
+
+        $this->assertSame(['orders' => 1, 'atTable' => 1, 'takeAway' => 0], $this->service()->orderCounts($period));
+        $top = $this->service()->topItems($period);
+        $this->assertSame([$item->getId()], array_column($top, 'id'));
+        $this->assertSame(2, $top[0]['quantity']);
     }
 
     // ---------------------------------------------------------------- helpers

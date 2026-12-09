@@ -254,20 +254,6 @@ final class ReportService
      */
     public function overview(ReportPeriod $period, ?int $menuId = null): array
     {
-        // Orders before the 2024 price format cannot be priced at all (spec 0.1.1), so a period that ends
-        // before the cutoff answers zeroes without asking: there is no question to ask.
-        if (!$period->reportable) {
-            return [
-                'kpis' => $this->figures([], false),
-                'hours' => [],
-                'categories' => [],
-                'waiters' => [],
-                'cancellations' => ['rows' => [], 'reasons' => [], 'otherCount' => 0],
-                // Live, so there is a question to ask even when the period has none.
-                'openTables' => $this->openTables(null),
-            ];
-        }
-
         $counts = $this->headlineFigures($period, $menuId);
         $cancelled = $this->cancelledFigures($period, $menuId);
         $comparable = $period->comparisonStart !== null && ($counts['comparison_orders'] ?? 0) > 0;
@@ -294,7 +280,7 @@ final class ReportService
      */
     public function topItems(ReportPeriod $period, ?int $menuId = null, int $limit = 5): array
     {
-        if (!$period->reportable || $limit < 1) {
+        if ($limit < 1) {
             return [];
         }
 
@@ -345,10 +331,6 @@ final class ReportService
      */
     public function orderCounts(ReportPeriod $period, ?int $menuId = null): array
     {
-        if (!$period->reportable) {
-            return ['orders' => 0, 'atTable' => 0, 'takeAway' => 0];
-        }
-
         $sql = "WITH scoped AS MATERIALIZED (
                 SELECT o.table_id
                 FROM orders o
@@ -415,9 +397,7 @@ final class ReportService
      */
     public function waiters(ReportPeriod $period, ?int $menuId = null, ?int $waiterId = null): array
     {
-        // The unreportable era answers without asking, as `overview()` does: there is no question to ask about
-        // money no implementation can price (spec 0.1.1).
-        $rows = $period->reportable ? $this->waiterTotals($period, $menuId) : [];
+        $rows = $this->waiterTotals($period, $menuId);
 
         $teamRow = [];
         foreach ($rows as $row) {
@@ -465,24 +445,6 @@ final class ReportService
             }
         }
 
-        if (!$period->reportable) {
-            // Zeroes for every figure, and the one panel that is **live** answered all the same: an open table
-            // is money owed today, whatever period the control is set to. Their name is worth a statement --
-            // the screen is titled with it -- and it is the only other question there is to ask.
-            $answer['selected'] = [
-                'id' => $id,
-                'name' => $this->waiterName($id),
-                'kpis' => self::waiterKpis(self::waiterFigures([]), $team),
-                'hours' => [],
-                'pace' => self::paceFigures([]),
-                'categories' => [],
-                'cancellations' => ['rows' => [], 'reasons' => [], 'otherCount' => 0],
-                'openTables' => $this->openTables($id),
-            ];
-
-            return $answer;
-        }
-
         $pace = $this->pace($period, $menuId, $id);
         $answer['selected'] = [
             'id' => $id,
@@ -507,8 +469,8 @@ final class ReportService
      * row as it arrives and nothing here holds more than the row in hand. Nothing is hydrated.
      *
      * The same scope as every other pass -- `inWindow()`, `matchesMenu()` and `matchesWaiter()`, and the money is
-     * `ReportSql::orderTotal()`, so a row's total is the figure that order contributed to the overview. An
-     * unreportable period answers no rows and asks nothing.
+     * `ReportSql::orderTotal()`, so a row's total is the figure that order contributed to the overview. A period
+     * with no orders answers no rows.
      *
      * `items` is the sum of the entries' quantities (the plates carried, not the lines they were keyed on). The
      * waiter is `null` when nobody keyed the order and `''` when the order points at a `users` row that is gone,
@@ -520,10 +482,6 @@ final class ReportService
      */
     public function orderRows(ReportPeriod $period, ?int $menuId = null, ?int $waiterId = null): \Generator
     {
-        if (!$period->reportable) {
-            return;
-        }
-
         $total = ReportSql::orderTotal('o');
         $sql = "SELECT
                     o.id,
@@ -792,7 +750,7 @@ final class ReportService
      * The join to `users` is a **`LEFT JOIN`**, and the difference between that and the guard above is 62% of a
      * real day's money. `orders.user_id` carries **no foreign key** -- `fk_table` is the only one on the table
      * -- so a waiter can be deleted while 14,812 orders go on pointing at them, which is exactly the state
-     * `user_id = 54` is in, 53 of those orders inside the reportable era. An inner join drops their row *and
+     * `user_id = 54` is in, 53 of those orders from 2024 on. An inner join drops their row *and
      * their money*, silently, into the gap the "waiter sales do not sum to total sales" rule already explains
      * away: on 2024-05-17 that is 1,701.60 of 2,757.30 and the top seller of the day. "Nobody keyed this order"
      * and "the person who keyed it has been deleted" are two different facts, so the first is dropped by the
@@ -902,7 +860,7 @@ final class ReportService
      *
      * Each figure counts the population its own card counts -- every order of theirs for `sales`, the ones with
      * a table for `perTable`, the ones with a table that are not drinks-only for `perGuest` -- so a waiter who
-     * served no table divides 0 by 0 and answers 0.00. An empty row (no orders at all, or an unreportable
+     * served no table divides 0 by 0 and answers 0.00. An empty row (no orders at all in the
      * period) is every figure at zero, never a `null` where the screen draws a number.
      *
      * @param array<string, mixed> $row a `waiterTotals()` row, their sum, or `[]`
@@ -1067,22 +1025,6 @@ final class ReportService
                 'team' => $ratio('team_drink_sales', 'team_line_sales'),
             ],
         ];
-    }
-
-    /**
-     * The name on the heading of a waiter whose own figures there was no reason to measure -- an unreportable
-     * period, where every number is a zero but the screen still says whose zeroes they are.
-     *
-     * The empty string for a waiter `users` has no row for, which is the same answer the waiter panel gives: a
-     * deleted waiter and an id nothing ever used are indistinguishable, because `orders.user_id` carries no
-     * foreign key and 14,812 orders are in the first state.
-     */
-    private function waiterName(int $waiterId): string
-    {
-        return (string) $this->connection->fetchOne(
-            "SELECT COALESCE(full_name, '') FROM users WHERE id = :waiter",
-            ['waiter' => $waiterId]
-        );
     }
 
     /**

@@ -6,7 +6,7 @@ import { t } from '../../lib/i18n.js'
 import { loadComposer } from '../../lib/composerScripts.js'
 import { composeReportXml, printReport, reportLines } from './reportTicket.js'
 
-const period = { period: 'today', label: 'Τρί 20 Οκτ 2026', truncatedAt: null }
+const period = { period: 'today', label: 'Τρί 20 Οκτ 2026' }
 const list = [{ id: 7, name: 'Μαρία', sales: 1780, tables: 24, guests: 70, share: 0.4 }]
 const ovRows = [{ id: 12, name: 'Νίκος', sales: 1320.5, tables: 17, guests: 52, share: 0.3 }]
 const kv = (value) => ({ value, comparison: null })

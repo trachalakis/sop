@@ -6,6 +6,11 @@ declare(strict_types=1);
 /*
  * Bring the 2023 orders into the current structure — prices AND rounds — in one transaction.
  *
+ * DEPLOY RULE: run this BEFORE deploying the code without the reporting cut-off (removed 2026-12-09). That code
+ * reports every period, 2023 included, through the current price formula; until this has run, the 2023 lines carry
+ * `menu_item_price = 0` and every 2023 figure (Reports, Orders, Dashboard comparisons, Forecast history) reads as
+ * roughly zero.
+ *
  * Orders taken before 2024 (2023-05-05 → 2023-11-05) differ from today's in two ways:
  *
  *   1. PRICES. A line's money is in `order_entries.price` (the line total) and `menu_item_price` is 0. Today the
@@ -43,8 +48,8 @@ declare(strict_types=1);
  * undo B), and no round existed for these orders before (NULL the old lines' `order_entry_group_id` and delete the
  * old orders' rounds to undo C). The two discounts of step A are in this script's output.
  *
- * It changes no code. Reports still start at `ReportPeriod::FORMAT_CHANGED_AT` (2024-01-01) until that constant —
- * and its twin in lib/convert_old_prices.php — is moved, which is a separate decision.
+ * It changes no code. The application no longer has a reporting cut-off (removed 2026-12-09); the
+ * FORMAT_CHANGED_AT constant in lib/convert_old_prices.php only selects the rows this script converts.
  *
  * Exit codes: 0 on success or a completed dry run, 1 on any failure or refusal.
  */

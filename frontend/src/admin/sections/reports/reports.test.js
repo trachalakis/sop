@@ -257,16 +257,11 @@ describe('shareWidth', () => {
 
 describe('periodLabel', () => {
   it('is the label the API wrote for a whole period', () => {
-    expect(periodLabel({ label: 'Τρί 20 Οκτ 2026 · μέχρι τώρα', truncatedAt: null, reportable: true })).toBe('Τρί 20 Οκτ 2026 · μέχρι τώρα')
+    expect(periodLabel({ label: 'Τρί 20 Οκτ 2026 · μέχρι τώρα' })).toBe('Τρί 20 Οκτ 2026 · μέχρι τώρα')
   })
 
-  it('says from when a range that reaches before the cutoff is actually measured', () => {
-    const period = { label: '1 Δεκ 2023 – 31 Ιαν 2024', truncatedAt: '2024-01-01T00:00:00+02:00', reportable: true }
-    expect(periodLabel(period)).toBe('1 Δεκ 2023 – 31 Ιαν 2024 · μετρά από 01/01/2024')
-  })
-
-  it('leaves the label of an unreportable period alone: the empty state explains it', () => {
-    expect(periodLabel({ label: '5 – 9 Μαΐ 2023', truncatedAt: null, reportable: false })).toBe('5 – 9 Μαΐ 2023')
+  it('is the label as written for a range far in the past too: there is no cut-off', () => {
+    expect(periodLabel({ label: '1 Δεκ 2023 – 31 Ιαν 2024' })).toBe('1 Δεκ 2023 – 31 Ιαν 2024')
   })
 
   it('is empty before there is a period', () => {
@@ -408,12 +403,10 @@ describe('the reports copy', () => {
     expect(t('reports.waiter.select')).toBe('Επιλέξτε σερβιτόρο για να δείτε τα στοιχεία')
   })
 
-  it('the hours grid and the truncation note read as Greek', () => {
+  it('the hours grid reads as Greek', () => {
     expect(t('reports.hours.peak')).toBe('η ώρα αιχμής')
     expect(t('reports.hours.hint')).toBe('Περάστε το ποντίκι πάνω από μια ώρα ή χρησιμοποιήστε τα βέλη')
     expect(t('reports.hours.guestsNote')).toBe('Στους πελάτες μετρούν μόνο τα τραπέζια με φαγητό')
-    expect(t('reports.period.truncatedNote', { date: '01/01/2024' }))
-      .toBe('Τα στοιχεία πριν από 01/01/2024 δεν περιλαμβάνονται: οι παλιότερες παραγγελίες έχουν άλλη μορφή τιμών και δεν μπορούν να υπολογιστούν αξιόπιστα.')
   })
 
   it('a per-waiter KPI says whether it is a share of the team or a comparison with its average', () => {
@@ -432,12 +425,8 @@ describe('the reports copy', () => {
     expect(plural('reports.pace.sample', 3)).toBe('μετρήθηκε σε 3 τραπέζια')
   })
 
-  it('an unreportable period is not an empty one', () => {
+  it('a period with no order names itself', () => {
     expect(t('reports.empty.period', { period: 'Δευτέρα 19 Οκτ 2026' })).toBe('Καμία παραγγελία · Δευτέρα 19 Οκτ 2026')
-    // the year is the cutoff's, handed in by the caller, so the copy cannot drift from ReportPeriod::FORMAT_CHANGED_AT
-    expect(t('reports.empty.unreportable', { year: '2024' }))
-      .toBe('Η περίοδος είναι πριν από την αλλαγή στη μορφή των παραγγελιών (2024) και δεν έχει αξιόπιστα στοιχεία. Δεν σημαίνει ότι δεν έγιναν παραγγελίες.')
-    expect(t('reports.empty.unreportable', { year: '2031' })).toContain('(2031)')
   })
 
   it('writes the elapsed-time forms', () => {
