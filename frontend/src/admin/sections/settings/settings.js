@@ -1,7 +1,7 @@
 // Pure helpers for the Settings page. LAYOUT ONLY for now: the document below is sample data held in the browser;
 // nothing is read from or written to the server (owner decision 2026-12-13).
 
-export const TABS = ['shop', 'money', 'bill', 'apps', 'custom']
+export const TABS = ['shop', 'money', 'bill', 'reservations', 'apps', 'custom']
 
 export const KEY_OK = /^[a-z][a-z0-9_]*$/
 
@@ -151,13 +151,15 @@ export const CARDS = {
       select('bill', 'reset', ['day', 'year', 'never']),
     ], links: [['printers', '/admin/printers']] },
   ],
-  apps: [
+  reservations: [
     { id: 'reservations', fields: [
       select('apps', 'resLength', ['90', '120', '150', '180'], { hint: true }),
       select('apps', 'resSlot', ['15', '30', '60']),
       text('apps', 'resAhead', { kind: 'number', width: '110px', suffix: true }),
       text('apps', 'resHold', { kind: 'number', width: '110px', hint: true, suffix: true }),
     ] },
+  ],
+  apps: [
     { id: 'takeaway', fields: [
       text('apps', 'prep', { kind: 'number', width: '110px', hint: true, suffix: true }),
       select('apps', 'taReset', ['day', 'never']),
