@@ -107,6 +107,7 @@ use Application\Actions\Admin\Homepage as AdminHomepage;
 use Application\Actions\Admin\Api\Dashboard\ListData as ApiDashboardListData;
 use Application\Actions\Admin\Orders as AdminOrders;
 use Application\Actions\Admin\ShoppingLists as AdminShoppingLists;
+use Application\Actions\Admin\Settings as AdminSettings;
 use Application\Actions\Admin\Languages;
 use Application\Actions\Admin\Menus as AdminMenus;
 use Application\Actions\Admin\MenuItemStatistics;
@@ -221,6 +222,9 @@ return function (App $app, $container) {
 
         // Shopping Lists (read only; the office's historical view over the buying app's lists).
         $group->get('/shopping-lists', AdminShoppingLists::class);
+
+        // Settings (B14) — layout only for now: no API, nothing stored.
+        $group->get('/settings', AdminSettings::class);
 
         $group->get('/tables', Tables::class);
         // JSON API — Tables (fixed sub-paths before {id} patterns)

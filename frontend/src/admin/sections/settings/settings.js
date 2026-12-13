@@ -1,0 +1,172 @@
+// Pure helpers for the Settings page. LAYOUT ONLY for now: the document below is sample data held in the browser;
+// nothing is read from or written to the server (owner decision 2026-12-13).
+
+export const TABS = ['shop', 'money', 'bill', 'apps', 'custom']
+
+export const KEY_OK = /^[a-z][a-z0-9_]*$/
+
+/** The sample document, in the shape the design proposes: shop, hours[7], money, vat[], bill, apps, zones[], custom[]. */
+export function sample() {
+  return {
+    shop: { name: '', legal: '', tax: '', street: '', town: 'Χανιά', post: '73100', phone: '+30 28210 00000', email: 'hello@example.com' },
+    hours: [
+      { on: false, from: '12:00', to: '01:00' },
+      { on: true, from: '12:00', to: '01:00' },
+      { on: true, from: '12:00', to: '01:00' },
+      { on: true, from: '12:00', to: '01:00' },
+      { on: true, from: '12:00', to: '01:30' },
+      { on: true, from: '12:00', to: '01:30' },
+      { on: true, from: '12:00', to: '00:30' },
+    ],
+    money: { currency: 'EUR', incVat: true, rounding: 'none', service: false, servicePct: '10', serviceWho: 'big', tips: 'shared', cardTip: true },
+    vat: [
+      { name: 'Φαγητό', rate: '13' },
+      { name: 'Αναψυκτικά & καφές', rate: '13' },
+      { name: 'Μπίρα, κρασί & ποτά', rate: '24' },
+      { name: 'Οτιδήποτε άλλο', rate: '24' },
+    ],
+    bill: { header: '', footer: 'Ευχαριστούμε! Thank you — see you again.', legal: 'Δεν αποτελεί φορολογική απόδειξη.', vatBreak: true, perFamily: false, copies: '1', prefix: 'A-', next: '1041', reset: 'day' },
+    apps: { resLength: '120', resSlot: '15', resAhead: '60', resHold: '15', prep: '20', taReset: 'day', driverCash: true, freeTable: true },
+    zones: [
+      { name: 'Κέντρο Χανίων', fee: '2.00', min: '10.00', free: '25.00' },
+      { name: 'Νέα Χώρα', fee: '2.50', min: '10.00', free: '25.00' },
+      { name: 'Άγιοι Απόστολοι', fee: '4.00', min: '15.00', free: '35.00' },
+    ],
+    custom: [
+      { key: 'wifi_password', val: 'guest-2026' },
+      { key: 'instagram', val: '' },
+      { key: 'delivery_radius_km', val: '6' },
+    ],
+  }
+}
+
+export const clone = (o) => JSON.parse(JSON.stringify(o))
+
+function flat(o, prefix, out) {
+  for (const k of Object.keys(o)) {
+    const v = o[k]
+    const key = prefix ? `${prefix}.${k}` : k
+    if (v && typeof v === 'object') flat(v, key, out)
+    else out[key] = v
+  }
+  return out
+}
+
+/** How many leaves differ between the edited document and the last saved one (added and removed rows count per leaf). */
+export function changes(now, base) {
+  const a = flat(now, '', {})
+  const b = flat(base, '', {})
+  let n = 0
+  for (const k of Object.keys(a)) if (a[k] !== b[k]) n++
+  for (const k of Object.keys(b)) if (!(k in a)) n++
+  return n
+}
+
+/**
+ * Own-field names: one entry per row — null when fine, else 'empty' | 'invalid' | 'duplicate' (every row of a
+ * duplicated name is marked).
+ */
+export function rowProblems(custom) {
+  const names = custom.map((k) => (k.key || '').trim())
+  const count = {}
+  for (const n of names) if (n && KEY_OK.test(n)) count[n] = (count[n] || 0) + 1
+  return names.map((n) => (!n ? 'empty' : !KEY_OK.test(n) ? 'invalid' : count[n] > 1 ? 'duplicate' : null))
+}
+
+/** The save bar's list: [{kind, name}] in row order; a duplicated name is reported once per extra row. */
+export function problems(custom) {
+  const seen = {}
+  const out = []
+  for (const k of custom) {
+    const name = (k.key || '').trim()
+    if (!name) { out.push({ kind: 'empty', name }); continue }
+    if (!KEY_OK.test(name)) { out.push({ kind: 'invalid', name }); continue }
+    if (seen[name]) out.push({ kind: 'duplicate', name })
+    seen[name] = true
+  }
+  return out
+}
+
+const mins = (t) => {
+  const [h, m] = String(t || '0:0').split(':')
+  return Number(h) * 60 + (Number(m) || 0)
+}
+
+/** Length of a day's service; `to` at or before `from` means it runs past midnight (still one day). */
+export function span(from, to) {
+  const past = mins(to) <= mins(from)
+  const d = mins(to) - mins(from) + (past ? 24 * 60 : 0)
+  return { hours: Math.floor(d / 60), minutes: d % 60, pastMidnight: past }
+}
+
+// The fixed fields per card. `hint` / `suffix` / `ph` / `on` / `off` say which copy keys exist under
+// `settings.f.<g>.<k>`; a toggle without its own words reads Yes / No.
+const text = (g, k, extra = {}) => ({ type: 'text', g, k, kind: 'text', width: '320px', ...extra })
+const area = (g, k, extra = {}) => ({ type: 'area', g, k, rows: 2, ...extra })
+const select = (g, k, opts, extra = {}) => ({ type: 'select', g, k, opts, ...extra })
+const toggle = (g, k, extra = {}) => ({ type: 'toggle', g, k, ...extra })
+
+export const CARDS = {
+  shop: [
+    { id: 'shop', fields: [
+      text('shop', 'name', { hint: true }),
+      text('shop', 'legal', { hint: true }),
+      text('shop', 'tax', { hint: true, width: '220px' }),
+      text('shop', 'street'),
+      text('shop', 'town', { width: '220px' }),
+      text('shop', 'post', { width: '140px' }),
+      text('shop', 'phone', { kind: 'tel', width: '220px' }),
+      text('shop', 'email', { kind: 'email' }),
+    ] },
+    { id: 'hours', rows: 'hours' },
+    { id: 'rest', links: [['tables', '/admin/tables'], ['staff', '/admin/staff'], ['languages', '/admin/languages'], ['menus', '/admin/menus']] },
+  ],
+  money: [
+    { id: 'currency', fields: [
+      select('money', 'currency', ['EUR', 'GBP', 'USD'], { hint: true }),
+      toggle('money', 'incVat', { hint: true, on: true, off: true }),
+      select('money', 'rounding', ['none', '5', '10'], { hint: true }),
+    ] },
+    { id: 'vat', rows: 'vat' },
+    { id: 'service', fields: [
+      toggle('money', 'service', { hint: true, on: true, off: true }),
+      text('money', 'servicePct', { kind: 'number', width: '110px', hint: true, suffix: true }),
+      select('money', 'serviceWho', ['all', 'big', 'terrace']),
+      select('money', 'tips', ['shared', 'waiter', 'none'], { hint: true }),
+      toggle('money', 'cardTip'),
+    ] },
+  ],
+  bill: [
+    { id: 'billText', fields: [
+      area('bill', 'header', { hint: true, ph: true }),
+      area('bill', 'footer', { hint: true }),
+      text('bill', 'legal', { hint: true, width: '100%' }),
+      toggle('bill', 'vatBreak'),
+      toggle('bill', 'perFamily'),
+      text('bill', 'copies', { kind: 'number', width: '100px', suffix: true }),
+    ] },
+    { id: 'numbering', fields: [
+      text('bill', 'prefix', { width: '120px', hint: true }),
+      text('bill', 'next', { kind: 'number', width: '160px' }),
+      select('bill', 'reset', ['day', 'year', 'never']),
+    ], links: [['printers', '/admin/printers']] },
+  ],
+  apps: [
+    { id: 'reservations', fields: [
+      select('apps', 'resLength', ['90', '120', '150', '180'], { hint: true }),
+      select('apps', 'resSlot', ['15', '30', '60']),
+      text('apps', 'resAhead', { kind: 'number', width: '110px', suffix: true }),
+      text('apps', 'resHold', { kind: 'number', width: '110px', hint: true, suffix: true }),
+    ] },
+    { id: 'takeaway', fields: [
+      text('apps', 'prep', { kind: 'number', width: '110px', hint: true, suffix: true }),
+      select('apps', 'taReset', ['day', 'never']),
+    ] },
+    { id: 'zones', rows: 'zones' },
+    { id: 'tables', fields: [
+      toggle('apps', 'driverCash', { on: true, off: true }),
+      toggle('apps', 'freeTable', { off: true }),
+    ] },
+  ],
+  custom: [{ id: 'custom', rows: 'custom' }],
+}
