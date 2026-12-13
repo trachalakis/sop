@@ -152,7 +152,7 @@ async function remove() {
             <span data-test="tables">{{ r.tables && r.tables.length ? r.tables.join(', ') : t('bookings.noTable') }}</span>
             <span><BoChip :tone="TONES[r.status] || 'default'">{{ t(`bookings.status.${r.status}`) }}</BoChip></span>
             <span class="rv-act">
-              <button type="button" class="bo-btn bo-btn--outline bo-btn--sm rv-del" data-test="delete" @click="asking = r">{{ t('bookings.delete') }}</button>
+              <button type="button" class="bo-btn bo-btn--danger-outline bo-btn--sm" data-test="delete" @click="asking = r"><BoIcon name="trash" :size="15" />{{ t('bookings.delete') }}</button>
             </span>
           </div>
         </div>

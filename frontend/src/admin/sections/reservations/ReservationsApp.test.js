@@ -44,6 +44,8 @@ describe('ReservationsApp', () => {
     const w = mount(ReservationsApp, { props: props() })
     const first = w.findAll('[data-test="row"]')[0]
     expect(first.findAll('button')).toHaveLength(1)
+    expect(first.find('[data-test="delete"] svg').exists()).toBe(true)
+    expect(first.find('[data-test="delete"]').text()).toBe('Διαγραφή')
     expect(first.findAll('input, select, textarea')).toHaveLength(0)
   })
 
