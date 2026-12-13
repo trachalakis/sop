@@ -110,8 +110,10 @@ async function remove() {
 <template>
   <div class="rv-page">
     <header class="rv-head">
-      <h1>{{ t('bookings.title') }}</h1>
-      <p class="rv-lede">{{ t('bookings.lede') }}</p>
+      <div class="rv-titles">
+        <h1>{{ t('bookings.title') }}</h1>
+        <p class="rv-lede">{{ t('bookings.lede') }}</p>
+      </div>
       <div class="rv-bar" data-test="daybar">
         <div class="rv-nav" role="group" :aria-label="t('bookings.day.aria')">
           <button type="button" class="bo-btn bo-btn--outline bo-btn--icon" data-test="prev" :aria-label="t('bookings.day.prev')" @click="go(shift(date, -1))"><BoIcon name="chevron-left" /></button>

@@ -104,6 +104,7 @@ describe('ReservationsApp', () => {
 
   it('opens the date picker from the day between the arrows', async () => {
     const w = mount(ReservationsApp, { props: props() })
+    expect(w.find('header [data-test="daybar"]').exists()).toBe(true)
     const nav = w.find('[data-test="daybar"] [role="group"]')
     expect(nav.findAll('[data-test="prev"], [data-test="label"], [data-test="next"]').map((e) => e.attributes('data-test')))
       .toEqual(['prev', 'label', 'next'])

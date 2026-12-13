@@ -1,14 +1,15 @@
 /* Back-office Reservations: today's bookings, delete only */
 .rv-page { display: flex; flex-direction: column; min-height: 100%; color: var(--bo-ink); font-family: var(--bo-font-ui); }
-.rv-head { padding: 22px 28px 18px; background: var(--bo-surface); border-bottom: 1px solid var(--bo-border); display: flex; flex-direction: column; gap: 6px; }
+.rv-head { padding: 22px 28px 18px; background: var(--bo-surface); border-bottom: 1px solid var(--bo-border); display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
+.rv-titles { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 320px; }
 .rv-head h1 { margin: 0; font-family: var(--bo-font-title); font-size: 28px; font-weight: 700; }
 .rv-lede { margin: 0; font-size: 13px; color: var(--bo-muted); }
-.rv-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+.rv-bar { margin-left: auto; display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
 .rv-nav { display: flex; align-items: center; gap: 8px; }
 .rv-day { position: relative; display: flex; }
 .rv-daylabel { min-width: 230px; height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid transparent; background: transparent; text-align: center; font: inherit; font-size: 16px; font-weight: 700; color: var(--bo-ink); cursor: pointer; }
 .rv-daylabel:hover, .rv-daylabel:focus-visible { border-color: var(--bo-input-border); background: var(--bo-chip, #f3f4f6); }
-.rv-today { font-size: 13px; font-weight: 700; color: var(--bo-accent-dark); }
+.rv-today { order: -1; font-size: 13px; font-weight: 700; color: var(--bo-accent-dark); }
 .rv-picker { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .rv-card.is-loading { opacity: 0.6; }
 .rv-body { flex: 1; padding: 20px 28px 28px; }
@@ -33,7 +34,9 @@
   .rv-head { padding: 14px 16px; }
   .rv-day { flex: 1; min-width: 0; }
   .rv-daylabel { min-width: 0; flex: 1; font-size: 15px; }
+  .rv-bar { margin-left: 0; flex: 1 1 100%; }
   .rv-nav { flex: 1 1 100%; }
+  .rv-today { order: 0; }
   .rv-body { padding: 14px 16px 24px; }
   .rv-thead { display: none; }
   .rv-grid { grid-template-columns: 64px minmax(0, 1fr) auto; gap: 6px 12px; }
