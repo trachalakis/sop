@@ -37,6 +37,7 @@ use Application\Actions\Admin\Api\Reports\ListReport as ApiListReport;
 use Application\Actions\Admin\Api\Attendance\DeleteEntry as ApiDeleteAttendanceEntry;
 use Application\Actions\Admin\Api\Attendance\EditEntry as ApiEditAttendanceEntry;
 use Application\Actions\Admin\Api\Attendance\ListAttendance as ApiListAttendance;
+use Application\Actions\Admin\Api\Orders\DeleteOrder as ApiDeleteOrder;
 use Application\Actions\Admin\Api\Orders\ListData as ApiListOrders;
 use Application\Actions\Admin\Api\Orders\ShowOrder as ApiShowOrder;
 use Application\Actions\Admin\Api\ShoppingLists\ListData as ApiListShoppingLists;
@@ -300,9 +301,11 @@ return function (App $app, $container) {
         // advisory lock (HoursSupport::write, via the Timesheets write core), the one the employee's clock toggle takes.
         $group->put('/api/attendance/entries/{scanId:[0-9]+}', ApiEditAttendanceEntry::class);
         $group->delete('/api/attendance/entries/{scanId:[0-9]+}', ApiDeleteAttendanceEntry::class);
-        // JSON API — Orders (read only; the page at /admin/orders).
+        // JSON API — Orders (the page at /admin/orders): read, plus a hard delete. The stored path `admin/api/orders`
+        // (an unanchored regex) covers the delete, so it needs no permission row of its own.
         $group->get('/api/orders', ApiListOrders::class);
         $group->get('/api/orders/{id:[0-9]+}', ApiShowOrder::class);
+        $group->delete('/api/orders/{id:[0-9]+}', ApiDeleteOrder::class);
 
         // JSON API — Shopping Lists (read only; the page at /admin/shopping-lists).
         $group->get('/api/shopping-lists', ApiListShoppingLists::class);

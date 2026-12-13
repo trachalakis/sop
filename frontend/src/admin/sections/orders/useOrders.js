@@ -42,13 +42,13 @@ export function useOrders(props) {
   const hasMore = computed(() => rows.value.length < (data.value.total || 0))
 
   /** Today is asked with no `date`, so a page left open past the day's end follows the server's today. */
-  function queryOf(offset, day = data.value.date) {
+  function queryOf(offset, day = data.value.date, base = BASE) {
     const q = new URLSearchParams()
     if (day && DAY.test(day) && day !== data.value.today) q.set('date', day)
     if (url.kind.value && url.kind.value !== 'all') q.set('kind', url.kind.value)
     if (offset > 0) q.set('offset', String(offset))
     const s = q.toString()
-    return s ? `${BASE}?${s}` : BASE
+    return s ? `${base}?${s}` : base
   }
 
   /** Makes the URL say what the answer is for. Today is the empty key. */
@@ -138,6 +138,35 @@ export function useOrders(props) {
     return load()
   }
 
+  /**
+   * Deletes an order for good. The answer is the refreshed first page of the day and kind on screen; a 404 means
+   * someone else removed it already, so the day is simply re-read. Never throws; answers whether the order is gone.
+   */
+  async function remove(order) {
+    const mine = ++seq
+    try {
+      const answer = await api.delete(queryOf(0, data.value.date, `${BASE}/${order.id}`))
+      if (String(order.id) === orderId.value) closeOrder()
+      if (mine === seq) {
+        data.value = payloadOf(answer)
+        rows.value = [...(answer.rows || [])]
+        failed.value = false
+        adopt()
+      }
+      status.value = ''
+      show(t('orders.delete.done', { no: order.no }))
+      return true
+    } catch (e) {
+      if (e && e.status === 404) {
+        if (String(order.id) === orderId.value) closeOrder()
+        await load()
+        return true
+      }
+      show(errorMessage(e))
+      return false
+    }
+  }
+
   const notifyReprint = () => { status.value = t('orders.messages.reprintQueued') }
   const reprint = async () => {
     const id = orderId.value
@@ -152,6 +181,6 @@ export function useOrders(props) {
 
   return {
     data, rows, loading, failed, status, drawer, drawerLoading, isToday, kind, orderId, hasMore,
-    load, showMore, openOrder, closeOrder, setDay, setKind, notifyReprint, clearStatus, reprint,
+    load, showMore, openOrder, closeOrder, remove, setDay, setKind, notifyReprint, clearStatus, reprint,
   }
 }

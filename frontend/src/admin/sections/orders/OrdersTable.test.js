@@ -7,7 +7,7 @@ const row = (o = {}) => ({ id: 1, no: '#1', kind: 'table', where: 'Τραπέζ�
 describe('OrdersTable', () => {
   it('renders the six columns and one row per order', () => {
     const w = mount(OrdersTable, { props: { rows: [row(), row({ id: 2, no: '#2' })]} })
-    expect(w.find('.ord-thead').findAll('span').map((s) => s.text())).toEqual(['Παραγγελία', 'Σερβιτόρος', 'Είδη', 'Σύνολο', 'Πληρωμή', 'Ώρα'])
+    expect(w.find('.ord-thead').findAll('span').map((s) => s.text())).toEqual(['Παραγγελία', 'Σερβιτόρος', 'Είδη', 'Σύνολο', 'Πληρωμή', 'Ώρα', ''])
     expect(w.findAll('[data-test="row"]')).toHaveLength(2)
     expect(w.text()).toContain('€12.50')
   })
@@ -31,6 +31,15 @@ describe('OrdersTable', () => {
     const w = mount(OrdersTable, { props: { rows: [row({ createdAt: '2026-11-01T00:30:00+02:00' })] } })
     expect(w.find('[data-test="time"]').text()).toBe('00:30+1')
     expect(w.find('.sm').text()).toBe('00:30 +1')
+  })
+  it('the trash button asks to delete that order and does not open it', async () => {
+    const w = mount(OrdersTable, { props: { rows: [row({ id: 7, no: '#7' })] } })
+    const btn = w.find('[data-test="delete"]')
+    expect(btn.find('svg').exists()).toBe(true)
+    expect(btn.attributes('aria-label')).toContain('#7')
+    await btn.trigger('click')
+    expect(w.emitted('delete')[0]).toEqual([{ id: 7, no: '#7' }])
+    expect(w.emitted('open')).toBeUndefined()
   })
   it('emits open with the id on a row click', async () => {
     const w = mount(OrdersTable, { props: { rows: [row({ id: 7 })]} })

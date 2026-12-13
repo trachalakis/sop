@@ -1,7 +1,7 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { t } from '../../lib/i18n.js'
-import { BoToast } from '../../components/index.js'
+import { BoModal, BoToast } from '../../components/index.js'
 import { useOrders } from './useOrders.js'
 import { emptyNote, moreLabel, shownNote } from './orders.js'
 import DayBar from './DayBar.vue'
@@ -15,6 +15,18 @@ const props = defineProps({
 })
 const o = useOrders(props)
 const kinds = computed(() => o.data.value.kinds || [])
+
+// The order waiting for the "delete for good?" answer: {id, no}.
+const asking = ref(null)
+const busy = ref(false)
+const askDrawer = () => { asking.value = { id: Number(o.orderId.value), no: o.drawer.value ? o.drawer.value.no : `#${o.orderId.value}` } }
+async function remove() {
+  if (!asking.value || busy.value) return
+  busy.value = true
+  await o.remove(asking.value)
+  busy.value = false
+  asking.value = null
+}
 </script>
 
 <template>
@@ -35,7 +47,7 @@ const kinds = computed(() => o.data.value.kinds || [])
         </div>
         <p v-if="o.failed.value" class="ord-note" role="alert" data-test="failed">{{ t('orders.failed') }}
           <button type="button" class="bo-btn" @click="o.load()">{{ t('orders.retry') }}</button></p>
-        <OrdersTable v-if="o.rows.value.length" :rows="o.rows.value" @open="o.openOrder" />
+        <OrdersTable v-if="o.rows.value.length" :rows="o.rows.value" @open="o.openOrder" @delete="asking = $event" />
         <div v-else class="ord-empty" data-test="empty">
           <span class="ord-strong">{{ emptyNote(o.kind.value) }}</span>
         </div>
@@ -47,7 +59,14 @@ const kinds = computed(() => o.data.value.kinds || [])
       <div class="ord-foot"><span>{{ t('orders.foot') }}</span><a href="/admin/reports">{{ t('orders.reportsLink') }}</a></div>
     </div>
     <OrderDrawer v-if="o.orderId.value" :order-id="o.orderId.value" :order="o.drawer.value" :loading="o.drawerLoading.value"
-      @close="o.closeOrder" @reprint="o.reprint" />
+      @close="o.closeOrder" @reprint="o.reprint" @delete="askDrawer" />
+    <BoModal :open="!!asking" :title="asking ? t('orders.delete.title', { no: asking.no }) : ''" @close="busy || (asking = null)">
+      <p class="ord-confirm" data-test="confirm-text">{{ t('orders.delete.text') }}</p>
+      <template #actions>
+        <button type="button" class="bo-btn bo-btn--outline" :disabled="busy" data-test="keep" @click="asking = null">{{ t('orders.delete.keep') }}</button>
+        <button type="button" class="bo-btn bo-btn--danger" :disabled="busy" data-test="confirm" @click="remove">{{ t('orders.delete.yes') }}</button>
+      </template>
+    </BoModal>
     <BoToast />
   </div>
 </template>

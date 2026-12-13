@@ -244,4 +244,81 @@ final class ListDataTest extends DatabaseTestCase
         $this->assertSame('2040-06-15', $d['date']);
         $this->assertSame(0, $d['offset']);
     }
+
+    // --- DELETE /admin/api/orders/{id} ---
+
+    private function delete(int $id, array $query = []): \Psr\Http\Message\ResponseInterface
+    {
+        $request = (new \Slim\Psr7\Factory\ServerRequestFactory())->createServerRequest('DELETE', '/admin/api/orders/' . $id)->withQueryParams($query);
+
+        return $this->container->get(\Application\Actions\Admin\Api\Orders\DeleteOrder::class)($request, new \Slim\Psr7\Response(), ['id' => (string) $id]);
+    }
+
+    private function rowsIn(string $table, string $where, int $id): int
+    {
+        return (int) $this->em->getConnection()->fetchOne("SELECT count(*) FROM {$table} WHERE {$where} = :id", ['id' => $id]);
+    }
+
+    public function test_delete_removes_the_order_and_everything_under_it(): void
+    {
+        $order = $this->seed('2040-06-14 12:00', true, 10.0, 2, true, 3);
+        $keep = $this->seed('2040-06-14 13:00', false, 6.0, 1, true, 0, 7);
+        $this->em->flush();
+        $id = $order->getId();
+        $line = $order->getOrderEntries()[0]->getId();
+        $db = $this->em->getConnection();
+        $db->executeStatement("INSERT INTO order_entry_groups (created_at, notes, order_id) VALUES (now(), '', :id)", ['id' => $id]);
+        $db->executeStatement("INSERT INTO order_entry_extras (name, price, order_entry_id) VALUES ('Sauce', 0.5, :l)", ['l' => $line]);
+        $db->executeStatement("INSERT INTO order_entry_cancellations (created_at, cancellation_reason, order_entry_id) VALUES (now(), 'x', :l)", ['l' => $line]);
+        $db->executeStatement("INSERT INTO order_payments (order_id, amount, method, created_at) VALUES (:id, 20, 'cash', now())", ['id' => $id]);
+
+        $response = $this->delete($id, ['date' => '2040-06-14', 'kind' => 'takeaway']);
+
+        $this->assertSame(200, $response->getStatusCode());
+        foreach ([['orders', 'id', $id], ['order_entries', 'order_id', $id], ['order_entry_groups', 'order_id', $id], ['order_payments', 'order_id', $id],
+            ['order_entry_extras', 'order_entry_id', $line], ['order_entry_cancellations', 'order_entry_id', $line]] as [$table, $col, $key]) {
+            $this->assertSame(0, $this->rowsIn($table, $col, $key), $table);
+        }
+        // The other order of the day is untouched.
+        $this->assertSame(1, $this->rowsIn('orders', 'id', $keep->getId()));
+        $this->assertSame(1, $this->rowsIn('order_entries', 'order_id', $keep->getId()));
+        // The answer is the list payload, parsed from the query as GET parses it. (The endpoint reads the real clock,
+        // where 2040 is the future and clamps to today, so only the shape can be pinned here.)
+        $body = json_decode((string) $response->getBody(), true);
+        $this->assertSame(
+            ['serverNow', 'date', 'today', 'minDate', 'kinds', 'kpis', 'rows', 'total', 'limit', 'offset'],
+            array_keys($body)
+        );
+        $this->assertSame($body['today'], $body['date']);
+        // And the day's figures no longer count it.
+        $day = $this->data->payload('2040-06-14', null, 0, $this->now());
+        $this->assertSame(1, $day['kpis']['orders']);
+        $this->assertSame(6.0, $day['kpis']['sales']);
+    }
+
+    public function test_delete_takes_an_open_or_a_voided_order_too(): void
+    {
+        $open = $this->seed('2040-06-14 12:00', true, 10.0, 1, false);
+        $open->setStatus('OPEN');
+        $void = $this->seed('2040-06-14 12:30', true, 10.0, 1, true);
+        $void->cancel($this->at('2040-06-14 12:40'));
+        $this->em->flush();
+
+        $this->assertSame(200, $this->delete($open->getId())->getStatusCode());
+        $this->assertSame(200, $this->delete($void->getId())->getStatusCode());
+        $this->assertSame(0, $this->data->payload('2040-06-14', null, 0, $this->now())['kpis']['orders']);
+    }
+
+    public function test_delete_of_a_missing_order_is_404(): void
+    {
+        $order = $this->seed('2040-06-14 12:00', true, 10.0, 1, true);
+        $this->em->flush();
+        $id = $order->getId();
+
+        $this->assertSame(200, $this->delete($id)->getStatusCode());
+        $again = $this->delete($id);
+        $this->assertSame(404, $again->getStatusCode());
+        $this->assertSame('not_found', json_decode((string) $again->getBody(), true)['error']['code']);
+        $this->assertSame(404, $this->delete(0)->getStatusCode());
+    }
 }

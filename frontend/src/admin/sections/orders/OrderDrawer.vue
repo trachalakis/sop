@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { BoDrawer } from '../../components/index.js'
+import { BoDrawer, BoIcon } from '../../components/index.js'
 import { t } from '../../lib/i18n.js'
 import { statusPill, eur, timeOf } from './orders.js'
 
@@ -9,7 +9,7 @@ const props = defineProps({
   order: { type: Object, default: null },
   loading: { type: Boolean, default: false },
 })
-const emit = defineEmits(['close', 'reprint'])
+const emit = defineEmits(['close', 'reprint', 'delete'])
 const pill = computed(() => (props.order ? statusPill(props.order.status) : null))
 const money = (v) => (typeof v === 'number' ? eur(v) : v)
 </script>
@@ -48,6 +48,7 @@ const money = (v) => (typeof v === 'number' ? eur(v) : v)
       </section>
     </template>
     <template #footer>
+      <button v-if="order" type="button" class="bo-btn bo-btn--danger-outline" data-test="drawer-delete" @click="emit('delete')"><BoIcon name="trash" :size="16" />{{ t('orders.delete.button') }}</button>
       <button v-if="order" type="button" class="bo-btn" data-test="reprint" @click="emit('reprint')">{{ t('orders.drawer.reprint') }}</button>
       <button type="button" class="bo-btn" data-test="close" @click="emit('close')">{{ t('orders.drawer.close') }}</button>
     </template>
