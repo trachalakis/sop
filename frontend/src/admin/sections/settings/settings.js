@@ -26,7 +26,7 @@ export function sample() {
       { name: 'Οτιδήποτε άλλο', rate: '24' },
     ],
     bill: { header: '', footer: 'Ευχαριστούμε! Thank you — see you again.', legal: 'Δεν αποτελεί φορολογική απόδειξη.', vatBreak: true, perFamily: false, copies: '1', prefix: 'A-', next: '1041', reset: 'day' },
-    apps: { resLength: '120', resSlot: '15', resAhead: '60', resHold: '15', prep: '20', taReset: 'day', driverCash: true, freeTable: true },
+    apps: { resLength: '120', resFirst: '12:00', resLast: '23:00', resSlot: '15', resAhead: '60', resHold: '15', prep: '20', taReset: 'day', driverCash: true, freeTable: true },
     zones: [
       { name: 'Κέντρο Χανίων', fee: '2.00', min: '10.00', free: '25.00' },
       { name: 'Νέα Χώρα', fee: '2.50', min: '10.00', free: '25.00' },
@@ -154,6 +154,8 @@ export const CARDS = {
   reservations: [
     { id: 'reservations', fields: [
       select('apps', 'resLength', ['90', '120', '150', '180'], { hint: true }),
+      text('apps', 'resFirst', { kind: 'time', width: '130px', hint: true }),
+      text('apps', 'resLast', { kind: 'time', width: '130px', hint: true }),
       select('apps', 'resSlot', ['15', '30', '60']),
       text('apps', 'resAhead', { kind: 'number', width: '110px', suffix: true }),
       text('apps', 'resHold', { kind: 'number', width: '110px', hint: true, suffix: true }),
