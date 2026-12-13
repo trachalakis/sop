@@ -28,7 +28,8 @@
 .st-area { width: 100%; box-sizing: border-box; border-radius: 12px; border: 1px solid var(--bo-input-border); background: var(--bo-surface); padding: 10px 12px; font-size: 15px; line-height: 1.5; color: var(--bo-ink); resize: vertical; }
 .st-mono { font-family: var(--bo-font-mono); }
 .st-key { font-size: 14px; }
-.st-key.is-bad { border-color: var(--bo-red); }
+.st-input.is-bad { border-color: var(--bo-red); }
+.st-fbad { flex-basis: 100%; }
 .st-suffix { font-size: 14px; color: var(--bo-ink-3); }
 
 .st-switch { width: 52px; height: 30px; flex: none; border-radius: 15px; border: none; background: var(--bo-input-border); padding: 3px; display: flex; align-items: center; justify-content: flex-start; cursor: pointer; }

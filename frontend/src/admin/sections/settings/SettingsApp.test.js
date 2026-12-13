@@ -1,10 +1,16 @@
-import { describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount as vueMount } from '@vue/test-utils'
 import SettingsApp from './SettingsApp.vue'
-import { CARDS, TABS, changes, problems, rowProblems, sample, span } from './settings.js'
+import { CARDS, TABS, changes, dirtySections, initial, problems, rowProblems, sample, span, tabStored } from './settings.js'
+import { api, ApiError } from '../../lib/api.js'
 import el from '../../messages/el.js'
 
 const find = (w, id) => w.find(`[data-test="${id}"]`)
+// What the server sends as page props: the stored sections.
+const SECTIONS = { reservations: { length: 120, first: '12:00', last: '23:00', slot: 15, ahead: 60, hold: 15 } }
+const mount = () => vueMount(SettingsApp, { props: { sections: JSON.parse(JSON.stringify(SECTIONS)) } })
+
+beforeEach(() => { vi.restoreAllMocks() })
 
 describe('settings.js', () => {
   it('counts changed, added and removed leaves', () => {
@@ -47,7 +53,7 @@ describe('settings.js', () => {
           expect(typeof copy.label, where).toBe('string')
           for (const part of ['hint', 'suffix', 'ph', 'on', 'off']) if (fd[part]) expect(typeof copy[part], `${where}.${part}`).toBe('string')
           for (const o of fd.opts ?? []) expect(typeof copy.opts[o], `${where}.opts.${o}`).toBe('string')
-          expect(fd.k in sample()[fd.g], where).toBe(true)
+          expect(fd.k in initial(SECTIONS)[fd.g], where).toBe(true)
         }
       }
     }
@@ -55,9 +61,29 @@ describe('settings.js', () => {
   })
 })
 
+describe('stored sections', () => {
+  it('lays the stored sections over the sample groups', () => {
+    const doc = initial(SECTIONS)
+    expect(doc.reservations).toEqual(SECTIONS.reservations)
+    expect(doc.shop).toEqual(sample().shop)
+    expect('reservations' in sample()).toBe(false)
+  })
+
+  it('knows which sections changed and which tabs are real', () => {
+    const base = initial(SECTIONS)
+    const now = initial(SECTIONS)
+    now.shop.town = 'Ρέθυμνο'
+    expect(dirtySections(now, base, ['reservations'])).toEqual([])
+    now.reservations.hold = 20
+    expect(dirtySections(now, base, ['reservations'])).toEqual(['reservations'])
+    expect(TABS.filter((tab) => tabStored(tab, ['reservations']))).toEqual(['reservations'])
+    expect(TABS.filter((tab) => tabStored(tab, []))).toEqual([])
+  })
+})
+
 describe('SettingsApp', () => {
   it('opens on the restaurant tab with no save bar, and says it is a preview', () => {
-    const w = mount(SettingsApp)
+    const w = mount()
     expect(find(w, 'tab-shop').attributes('aria-selected')).toBe('true')
     expect(find(w, 'card-hours').exists()).toBe(true)
     expect(find(w, 'savebar').exists()).toBe(false)
@@ -66,7 +92,7 @@ describe('SettingsApp', () => {
   })
 
   it('shows each tab its own cards', async () => {
-    const w = mount(SettingsApp)
+    const w = mount()
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     for (const tab of TABS) {
       await find(w, `tab-${tab}`).trigger('click')
@@ -77,7 +103,7 @@ describe('SettingsApp', () => {
   })
 
   it('counts changes, drops the bar when everything is changed back, and discards', async () => {
-    const w = mount(SettingsApp)
+    const w = mount()
     const town = find(w, 'f-shop-town')
     await town.setValue('Ρέθυμνο')
     expect(find(w, 'dirty').text()).toBe('1 αλλαγή δεν έχει αποθηκευτεί')
@@ -94,17 +120,83 @@ describe('SettingsApp', () => {
     expect(find(w, 'toast').text()).toBe(el.settings.toast.discarded)
   })
 
-  it('save keeps the values on the page and says nothing was stored', async () => {
-    const w = mount(SettingsApp)
+  it('a preview tab: save keeps the values on the page, calls no API and says nothing was stored', async () => {
+    const put = vi.spyOn(api, 'put')
+    const w = mount()
     await find(w, 'f-shop-town').setValue('Ρέθυμνο')
     await find(w, 'save').trigger('click')
+    await flushPromises()
+    expect(put).not.toHaveBeenCalled()
     expect(find(w, 'savebar').exists()).toBe(false)
     expect(find(w, 'f-shop-town').element.value).toBe('Ρέθυμνο')
+    expect(find(w, 'toast').text()).toBe(el.settings.toast.previewOnly)
+  })
+
+  it('the reservations tab is real: no preview chip, and Save PUTs the whole section', async () => {
+    const answer = { sections: { reservations: { ...SECTIONS.reservations, length: 150, last: '00:30', hold: 20 } } }
+    const put = vi.spyOn(api, 'put').mockResolvedValue(answer)
+    const w = mount()
+    await find(w, 'tab-reservations').trigger('click')
+    expect(find(w, 'preview').exists()).toBe(false)
+    expect(find(w, 'f-reservations-first').element.value).toBe('12:00')
+
+    await find(w, 'f-reservations-length').setValue(150)
+    await find(w, 'f-reservations-last').setValue('00:30')
+    await find(w, 'f-reservations-hold').setValue('20')
+    expect(find(w, 'dirty').text()).toBe('3 αλλαγές δεν έχουν αποθηκευτεί')
+    await find(w, 'save').trigger('click')
+    await flushPromises()
+
+    expect(put).toHaveBeenCalledTimes(1)
+    expect(put).toHaveBeenCalledWith('/admin/api/settings/reservations', answer.sections.reservations)
+    expect(find(w, 'savebar').exists()).toBe(false)
     expect(find(w, 'toast').text()).toBe(el.settings.toast.saved)
   })
 
+  it('says so when a save also carried preview changes', async () => {
+    vi.spyOn(api, 'put').mockResolvedValue({ sections: { reservations: { ...SECTIONS.reservations, hold: 20 } } })
+    const w = mount()
+    await find(w, 'f-shop-town').setValue('Ρέθυμνο')
+    await find(w, 'tab-reservations').trigger('click')
+    await find(w, 'f-reservations-hold').setValue('20')
+    await find(w, 'save').trigger('click')
+    await flushPromises()
+    expect(find(w, 'toast').text()).toBe(el.settings.toast.savedPartly)
+  })
+
+  it('a refused save marks the field, keeps the edit and unblocks on the next edit', async () => {
+    vi.spyOn(api, 'put').mockRejectedValue(new ApiError(422, 'validation', 'x', { ahead: 'too_large' }))
+    const w = mount()
+    await find(w, 'tab-reservations').trigger('click')
+    await find(w, 'f-reservations-ahead').setValue('900')
+    await find(w, 'save').trigger('click')
+    await flushPromises()
+
+    expect(find(w, 'e-reservations-ahead').text()).toBe(el.settings.errors.too_large)
+    expect(find(w, 'dirty').text()).toBe(el.settings.invalid)
+    expect(find(w, 'savebar').classes()).toContain('is-blocked')
+    expect(find(w, 'save').attributes('disabled')).toBeDefined()
+    expect(find(w, 'toast').exists()).toBe(false)
+
+    await find(w, 'f-reservations-ahead').setValue('90')
+    expect(find(w, 'e-reservations-ahead').exists()).toBe(false)
+    expect(find(w, 'save').attributes('disabled')).toBeUndefined()
+  })
+
+  it('a save that fails for another reason says why and keeps the changes', async () => {
+    vi.spyOn(api, 'put').mockRejectedValue(new ApiError(0, 'network', 'Δεν υπάρχει σύνδεση'))
+    const w = mount()
+    await find(w, 'tab-reservations').trigger('click')
+    await find(w, 'f-reservations-hold').setValue('20')
+    await find(w, 'save').trigger('click')
+    await flushPromises()
+    expect(find(w, 'dirty').text()).toBe('Η αποθήκευση απέτυχε: Δεν υπάρχει σύνδεση')
+    expect(find(w, 'f-reservations-hold').element.value).toBe('20')
+    expect(find(w, 'save').attributes('disabled')).toBeUndefined() // pressing Save again is the retry
+  })
+
   it('a day toggles between open with its length and closed', async () => {
-    const w = mount(SettingsApp)
+    const w = mount()
     const rows = w.findAll('[data-test="hours-row"]')
     expect(rows[0].text()).toContain(el.settings.hours.shut)
     expect(rows[4].find('[data-test="hours-span"]').text()).toBe('13ω 30λ ανοιχτά · μετά τα μεσάνυχτα')
@@ -114,7 +206,7 @@ describe('SettingsApp', () => {
   })
 
   it('rows that grow: add and remove a VAT rate and a delivery area', async () => {
-    const w = mount(SettingsApp)
+    const w = mount()
     await find(w, 'tab-money').trigger('click')
     await find(w, 'vat-add').trigger('click')
     expect(w.findAll('[data-test="vat-row"]')).toHaveLength(5)
@@ -129,7 +221,7 @@ describe('SettingsApp', () => {
   })
 
   it('a bad own-field name turns the bar red, names the problem and blocks Save', async () => {
-    const w = mount(SettingsApp)
+    const w = mount()
     await find(w, 'tab-custom').trigger('click')
     await find(w, 'custom-add').trigger('click')
     expect(find(w, 'savebar').classes()).toContain('is-blocked')

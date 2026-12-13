@@ -2,4 +2,5 @@ import { createApp } from 'vue'
 import SettingsApp from './SettingsApp.vue'
 import './settings.css'
 
-createApp(SettingsApp).mount(document.getElementById('bo-app'))
+const el = document.getElementById('bo-app')
+createApp(SettingsApp, JSON.parse(el.dataset.props)).mount(el)

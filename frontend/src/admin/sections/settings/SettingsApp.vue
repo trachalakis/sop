@@ -1,21 +1,34 @@
 <script setup>
-// Settings (B14) — LAYOUT ONLY: `now` is what is being edited, `base` the last "saved" copy, both in this page's
-// memory. No API exists yet; Save copies now over base and says plainly that nothing was stored.
+// Settings (B14). `now` is what is being edited, `base` the last saved copy. The groups in `props.sections` are
+// stored on the server (PUT /admin/api/settings/<section>, one whole section per write); every other group is
+// still a preview held in this page's memory, and its tab says so.
 import { computed, ref } from 'vue'
 import { t, plural } from '../../lib/i18n.js'
-import { CARDS, TABS, changes, clone, problems, rowProblems, sample, span } from './settings.js'
+import { api } from '../../lib/api.js'
+import { CARDS, TABS, changes, clone, dirtySections, initial, problems, rowProblems, span, tabStored } from './settings.js'
+
+const props = defineProps({ sections: { type: Object, default: () => ({}) } })
+const stored = Object.keys(props.sections)
 
 const tab = ref('shop')
-const now = ref(sample())
-const base = ref(sample())
+const now = ref(initial(props.sections))
+const base = ref(initial(props.sections))
 const toast = ref('')
+const saving = ref(false)
+const errors = ref({}) // { <section>: { <field>: 'required' | 'invalid' | … } } from the last refused save
+const failure = ref('')
 
 const cards = computed(() => CARDS[tab.value])
 const count = computed(() => changes(now.value, base.value))
 const issues = computed(() => problems(now.value.custom))
 const rowIssues = computed(() => rowProblems(now.value.custom))
-const blocked = computed(() => issues.value.length > 0)
+const hasErrors = computed(() => Object.keys(errors.value).length > 0)
+// A failed request (network, 500) is not a reason to disable Save: pressing it again is the retry.
+const blocked = computed(() => issues.value.length > 0 || hasErrors.value)
+const isPreview = computed(() => !tabStored(tab.value, stored))
 const dirtyText = computed(() => {
+  if (failure.value) return t('settings.failed', { message: failure.value })
+  if (hasErrors.value) return t('settings.invalid')
   if (!blocked.value) return plural('settings.dirty', count.value)
   const first = issues.value[0]
   const more = issues.value.length - 1
@@ -34,18 +47,38 @@ const spanText = (h) => {
     + (s.pastMidnight ? t('settings.hours.pastMidnight') : '')
 }
 
-function touched() { toast.value = '' }
+const errorOf = (fd) => errors.value[fd.g]?.[fd.k]
+
+function touched() { toast.value = ''; errors.value = {}; failure.value = '' }
 function pick(id) { tab.value = id; toast.value = '' }
 function flip(obj, key) { obj[key] = !obj[key]; touched() }
 function add(list, row) { now.value[list].push(row); touched() }
 function drop(list, i) { now.value[list].splice(i, 1); touched() }
-function save() {
-  if (blocked.value) return
+async function save() {
+  if (issues.value.length > 0 || saving.value) return
+  touched()
+  const real = dirtySections(now.value, base.value, stored)
+  const previewToo = count.value > real.reduce((n, name) => n + changes(now.value[name], base.value[name]), 0)
+  saving.value = true
+  for (const name of real) {
+    try {
+      const answer = await api.put(`/admin/api/settings/${name}`, now.value[name])
+      now.value[name] = clone(answer.sections[name])
+      base.value[name] = clone(answer.sections[name])
+    } catch (e) {
+      if (e.status === 422) errors.value = { ...errors.value, [name]: e.fields }
+      else failure.value = e.message
+    }
+  }
+  saving.value = false
+  if (hasErrors.value || failure.value) return
+  // The preview groups have nowhere to go yet: they are kept on this page, and the message says so.
   base.value = clone(now.value)
-  toast.value = t('settings.toast.saved')
+  toast.value = t(real.length === 0 ? 'settings.toast.previewOnly' : previewToo ? 'settings.toast.savedPartly' : 'settings.toast.saved')
 }
 function discard() {
   now.value = clone(base.value)
+  touched()
   toast.value = t('settings.toast.discarded')
 }
 </script>
@@ -56,7 +89,7 @@ function discard() {
       <div class="st-headline">
         <h1>{{ t('settings.title') }}</h1>
         <span class="st-lede">{{ t('settings.lede') }}</span>
-        <span class="st-preview" data-test="preview">{{ t('settings.preview') }}</span>
+        <span v-if="isPreview" class="st-preview" data-test="preview">{{ t('settings.preview') }}</span>
         <span v-if="toast" class="st-toast" role="status" data-test="toast">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>{{ toast }}</span>
       </div>
@@ -80,7 +113,7 @@ function discard() {
               <span v-if="fd.hint" class="st-fhint">{{ f(fd, 'hint') }}</span>
             </div>
             <div class="st-fctl">
-              <input v-if="fd.type === 'text'" v-model="now[fd.g][fd.k]" :type="fd.kind" class="st-input" :style="{ width: fd.width }"
+              <input v-if="fd.type === 'text'" v-model="now[fd.g][fd.k]" :type="fd.kind" class="st-input" :class="{ 'is-bad': errorOf(fd) }" :style="{ width: fd.width }"
                 :aria-label="f(fd, 'label')" :data-test="`f-${fd.g}-${fd.k}`" @input="touched">
               <textarea v-else-if="fd.type === 'area'" v-model="now[fd.g][fd.k]" class="st-area" :rows="fd.rows"
                 :placeholder="fd.ph ? f(fd, 'ph') : ''" :aria-label="f(fd, 'label')" :data-test="`f-${fd.g}-${fd.k}`" @input="touched"></textarea>
@@ -95,6 +128,7 @@ function discard() {
                 <span class="st-state" :class="{ 'is-on': now[fd.g][fd.k] }">{{ toggleWords(fd) }}</span>
               </template>
               <span v-if="fd.suffix" class="st-suffix">{{ f(fd, 'suffix') }}</span>
+              <span v-if="errorOf(fd)" class="st-bad st-fbad" :data-test="`e-${fd.g}-${fd.k}`">{{ t(`settings.errors.${errorOf(fd)}`) }}</span>
             </div>
           </div>
         </div>
@@ -166,11 +200,11 @@ function discard() {
       </section>
     </div>
 
-    <div v-if="count > 0" class="st-savebar" :class="{ 'is-blocked': blocked }" data-test="savebar">
+    <div v-if="count > 0" class="st-savebar" :class="{ 'is-blocked': blocked || failure }" data-test="savebar">
       <span class="st-dirty" data-test="dirty"><span class="st-dot"></span>{{ dirtyText }}</span>
       <div class="st-actions">
-        <button type="button" class="st-btn" data-test="discard" @click="discard">{{ t('settings.discard') }}</button>
-        <button type="button" class="st-btn st-btn--primary" data-test="save" :disabled="blocked" @click="save">{{ t('settings.save') }}</button>
+        <button type="button" class="st-btn" data-test="discard" :disabled="saving" @click="discard">{{ t('settings.discard') }}</button>
+        <button type="button" class="st-btn st-btn--primary" data-test="save" :disabled="blocked || saving" @click="save">{{ t(saving ? 'settings.saving' : 'settings.save') }}</button>
       </div>
     </div>
   </div>

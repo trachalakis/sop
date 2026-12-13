@@ -1,11 +1,15 @@
-// Pure helpers for the Settings page. LAYOUT ONLY for now: the document below is sample data held in the browser;
-// nothing is read from or written to the server (owner decision 2026-12-13).
+// Pure helpers for the Settings page. The page edits ONE document made of groups. A group the server stores (a
+// "section" of `SettingsSchema`, arriving in the page props — today only `reservations`) is saved for real; every
+// other group is still LAYOUT ONLY: the sample data below, held in the browser (owner decision 2026-12-13).
+//
+// To make another group real: add its section to the PHP `SettingsSchema`, give its cards here that group name, and
+// delete it from `sample()`. Nothing else on this page changes.
 
 export const TABS = ['shop', 'money', 'bill', 'reservations', 'apps', 'custom']
 
 export const KEY_OK = /^[a-z][a-z0-9_]*$/
 
-/** The sample document, in the shape the design proposes: shop, hours[7], money, vat[], bill, apps, zones[], custom[]. */
+/** The sample values of the groups that are not stored yet: shop, hours[7], money, vat[], bill, apps, zones[], custom[]. */
 export function sample() {
   return {
     shop: { name: '', legal: '', tax: '', street: '', town: 'Χανιά', post: '73100', phone: '+30 28210 00000', email: 'hello@example.com' },
@@ -26,7 +30,7 @@ export function sample() {
       { name: 'Οτιδήποτε άλλο', rate: '24' },
     ],
     bill: { header: '', footer: 'Ευχαριστούμε! Thank you — see you again.', legal: 'Δεν αποτελεί φορολογική απόδειξη.', vatBreak: true, perFamily: false, copies: '1', prefix: 'A-', next: '1041', reset: 'day' },
-    apps: { resLength: '120', resFirst: '12:00', resLast: '23:00', resSlot: '15', resAhead: '60', resHold: '15', prep: '20', taReset: 'day', driverCash: true, freeTable: true },
+    apps: { prep: '20', taReset: 'day', driverCash: true, freeTable: true },
     zones: [
       { name: 'Κέντρο Χανίων', fee: '2.00', min: '10.00', free: '25.00' },
       { name: 'Νέα Χώρα', fee: '2.50', min: '10.00', free: '25.00' },
@@ -41,6 +45,16 @@ export function sample() {
 }
 
 export const clone = (o) => JSON.parse(JSON.stringify(o))
+
+/** The document the page edits: the sample groups, with the stored sections from the server laid over them. */
+export const initial = (sections = {}) => ({ ...sample(), ...clone(sections) })
+
+/** The stored sections that differ from their last saved copy, by name. */
+export const dirtySections = (now, base, stored) => stored.filter((name) => changes(now[name], base[name]) > 0)
+
+/** A tab is real when every card on it is plain fields of stored groups; otherwise it is still a preview. */
+export const tabStored = (tab, stored) =>
+  CARDS[tab].every((c) => !c.rows && (c.fields ?? []).every((fd) => stored.includes(fd.g)))
 
 function flat(o, prefix, out) {
   for (const k of Object.keys(o)) {
@@ -153,12 +167,13 @@ export const CARDS = {
   ],
   reservations: [
     { id: 'reservations', fields: [
-      select('apps', 'resLength', ['90', '120', '150', '180'], { hint: true }),
-      text('apps', 'resFirst', { kind: 'time', width: '130px', hint: true }),
-      text('apps', 'resLast', { kind: 'time', width: '130px', hint: true }),
-      select('apps', 'resSlot', ['15', '30', '60']),
-      text('apps', 'resAhead', { kind: 'number', width: '110px', suffix: true }),
-      text('apps', 'resHold', { kind: 'number', width: '110px', hint: true, suffix: true }),
+      // Stored (PHP SettingsSchema `reservations`): whole numbers travel as numbers, times as 'HH:MM'.
+      select('reservations', 'length', [90, 120, 150, 180], { hint: true }),
+      text('reservations', 'first', { kind: 'time', width: '130px', hint: true }),
+      text('reservations', 'last', { kind: 'time', width: '130px', hint: true }),
+      select('reservations', 'slot', [15, 30, 60]),
+      text('reservations', 'ahead', { kind: 'number', width: '110px', suffix: true }),
+      text('reservations', 'hold', { kind: 'number', width: '110px', hint: true, suffix: true }),
     ] },
   ],
   apps: [

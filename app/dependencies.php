@@ -19,6 +19,7 @@ use Domain\Entities\PrintJob;
 use Domain\Entities\OrderPayment;
 use Domain\Entities\RotaShift;
 use Domain\Entities\ForecastExcludedDay;
+use Domain\Entities\Setting;
 use Domain\Entities\Scan;
 use Domain\Entities\Recipe;
 use Domain\Entities\ShoppingList;
@@ -51,6 +52,7 @@ use Domain\Repositories\SupplyPriceHistoryRepository;
 use Domain\Repositories\OrderPaymentsRepository;
 use Domain\Repositories\RotaShiftsRepository;
 use Domain\Repositories\ForecastExcludedDaysRepository;
+use Domain\Repositories\SettingsRepository;
 use Domain\Repositories\ScansRepository;
 use Domain\Repositories\UsersRepository;
 use Domain\Repositories\OrderEntryCancellationsRepository;
@@ -271,6 +273,11 @@ return function (ContainerBuilder $containerBuilder) {
             $em = $c->get(EntityManager::class);
 
             return $em->getRepository(ForecastExcludedDay::class);
+        },
+        SettingsRepository::class => function (ContainerInterface $c) {
+            $em = $c->get(EntityManager::class);
+
+            return $em->getRepository(Setting::class);
         },
         ScansRepository::class => function (ContainerInterface $c) {
             $em = $c->get(EntityManager::class);
