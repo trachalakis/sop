@@ -64,6 +64,19 @@ async function go(day) {
   }
 }
 
+const picker = ref(null)
+
+function openPicker() {
+  const el = picker.value
+  if (!el) return
+  // showPicker() needs a user gesture (this click) and is missing in old browsers, where focus + click still opens it.
+  try {
+    if (typeof el.showPicker === 'function') { el.showPicker(); return }
+  } catch { /* fall through */ }
+  el.focus()
+  el.click()
+}
+
 function pick(event) {
   const value = event.target.value
   // A cleared or half-typed date asks nothing; the field goes back to the day on screen.
@@ -102,12 +115,15 @@ async function remove() {
       <div class="rv-bar" data-test="daybar">
         <div class="rv-nav" role="group" :aria-label="t('bookings.day.aria')">
           <button type="button" class="bo-btn bo-btn--outline bo-btn--icon" data-test="prev" :aria-label="t('bookings.day.prev')" @click="go(shift(date, -1))"><BoIcon name="chevron-left" /></button>
-          <span class="rv-daylabel" data-test="label">{{ dateLabel }}</span>
+          <span class="rv-day">
+            <button type="button" class="rv-daylabel" data-test="label" :title="t('bookings.day.pick')" @click="openPicker">{{ dateLabel }}</button>
+            <!-- The native picker, opened by the label above; it sits invisibly under it so the calendar drops from there. -->
+            <input ref="picker" type="date" class="rv-picker" data-test="picker" tabindex="-1" aria-hidden="true" :value="date" @change="pick">
+          </span>
           <button type="button" class="bo-btn bo-btn--outline bo-btn--icon" data-test="next" :aria-label="t('bookings.day.next')" @click="go(shift(date, 1))"><BoIcon name="chevron-right" /></button>
         </div>
         <span v-if="isToday" class="rv-today" data-test="is-today">{{ t('bookings.day.isToday') }}</span>
         <button v-else type="button" class="bo-btn bo-btn--outline" data-test="to-today" @click="go(today)">{{ t('bookings.day.today') }}</button>
-        <input type="date" class="rv-picker" data-test="picker" :aria-label="t('bookings.day.pick')" :value="date" @change="pick">
       </div>
     </header>
     <div class="rv-body">

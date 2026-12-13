@@ -102,6 +102,18 @@ describe('ReservationsApp', () => {
     expect(window.location.search).toBe('')
   })
 
+  it('opens the date picker from the day between the arrows', async () => {
+    const w = mount(ReservationsApp, { props: props() })
+    const nav = w.find('[data-test="daybar"] [role="group"]')
+    expect(nav.findAll('[data-test="prev"], [data-test="label"], [data-test="next"]').map((e) => e.attributes('data-test')))
+      .toEqual(['prev', 'label', 'next'])
+    const input = w.find('[data-test="picker"]').element
+    input.showPicker = vi.fn()
+    await w.find('[data-test="label"]').trigger('click')
+    expect(input.showPicker).toHaveBeenCalledTimes(1)
+    expect(api.get).not.toHaveBeenCalled()
+  })
+
   it('crosses a month and a year boundary by the calendar', async () => {
     api.get.mockResolvedValue(day('2027-01-01'))
     const w = mount(ReservationsApp, { props: { ...props([]), date: '2026-12-31' } })
