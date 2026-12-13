@@ -123,7 +123,6 @@ async function remove() {
           <button type="button" class="bo-btn bo-btn--outline bo-btn--icon" data-test="next" :aria-label="t('bookings.day.next')" @click="go(shift(date, 1))"><BoIcon name="chevron-right" /></button>
         </div>
         <span v-if="isToday" class="rv-today" data-test="is-today">{{ t('bookings.day.isToday') }}</span>
-        <button v-else type="button" class="bo-btn bo-btn--outline" data-test="to-today" @click="go(today)">{{ t('bookings.day.today') }}</button>
       </div>
     </header>
     <div class="rv-body">

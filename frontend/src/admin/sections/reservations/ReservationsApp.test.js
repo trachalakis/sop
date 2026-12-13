@@ -122,7 +122,7 @@ describe('ReservationsApp', () => {
     expect(api.get).toHaveBeenLastCalledWith('/admin/api/reservations?date=2027-01-01')
   })
 
-  it('opens a picked date, ignores a cleared one, and goes back to today', async () => {
+  it('opens a picked date and ignores a cleared one; there is no today button', async () => {
     api.get.mockResolvedValueOnce(day('2026-08-15'))
     const w = mount(ReservationsApp, { props: props() })
     const picker = w.find('[data-test="picker"]')
@@ -133,12 +133,8 @@ describe('ReservationsApp', () => {
     await flushPromises()
     expect(api.get).toHaveBeenLastCalledWith('/admin/api/reservations?date=2026-08-15')
     expect(w.find('[data-test="empty"]').text()).toBe('Δεν υπάρχουν κρατήσεις για αυτή την ημέρα.')
-
-    api.get.mockResolvedValueOnce(day('2026-12-13'))
-    await w.find('[data-test="to-today"]').trigger('click')
-    await flushPromises()
-    expect(api.get).toHaveBeenLastCalledWith('/admin/api/reservations')
-    expect(w.find('[data-test="to-today"]').exists()).toBe(false)
+    expect(w.find('[data-test="is-today"]').exists()).toBe(false)
+    expect(w.find('[data-test="daybar"]').findAll('button')).toHaveLength(3)
   })
 
   it('deletes on another day and stays on that day', async () => {
