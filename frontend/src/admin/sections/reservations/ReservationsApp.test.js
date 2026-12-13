@@ -8,7 +8,8 @@ import ReservationsApp from './ReservationsApp.vue'
 
 const row = (o = {}) => ({
   id: 1, time: '20:30', nextDay: false, name: 'Μαρία', telephone: '6900000001', adults: 4, minors: 0,
-  tables: ['12'], status: 'pending', notes: '', ...o,
+  tables: ['12'], status: 'pending', notes: '', day: '2026-12-13', endTime: '22:30', durationMinutes: 120,
+  customerRequests: '', comments: '', email: '', createdAt: '2026-12-01 18:05', ...o,
 })
 const props = (reservations = [row(), row({ id: 2, time: '00:30', nextDay: true, name: 'Νίκος', adults: 2, minors: 1, tables: [], status: 'cancelled', notes: 'γενέθλια' })]) =>
   ({ date: '2026-12-13', today: '2026-12-13', serverNow: '2026-12-13T12:00:00+02:00', reservations })
@@ -34,6 +35,50 @@ describe('ReservationsApp', () => {
     expect(w.find('[data-test="label"]').text()).toContain('13 Δεκεμβρίου 2026')
   })
 
+  it('opens a read-only drawer with every detail when a reservation is clicked', async () => {
+    const full = row({ id: 5, time: '00:30', nextDay: true, day: '2026-12-14', endTime: '02:00', durationMinutes: 90, minors: 2,
+      tables: ['12', '13'], status: 'arrived', customerRequests: 'παράθυρο', comments: 'γενέθλια', email: 'maria@example.com' })
+    const w = mount(ReservationsApp, { props: props([row(), full]) })
+    expect(w.find('[data-test="detail"]').exists()).toBe(false)
+    await w.findAll('[data-test="row"]')[1].trigger('click')
+    const d = w.find('[data-test="detail"]')
+    expect(d.find('[data-test="d-date"]').text()).toContain('14 Δεκεμβρίου 2026')
+    expect(d.find('[data-test="d-time"]').text()).toBe('00:30 – 02:00 · 1 ώ. 30 λ.')
+    expect(d.find('[data-test="d-people"]').text()).toBe('4 ενήλικες · 2 παιδιά')
+    expect(d.find('[data-test="d-tables"]').text()).toBe('12, 13')
+    expect(d.find('[data-test="d-telephone"]').text()).toBe('6900000001')
+    expect(d.find('[data-test="d-email"]').text()).toBe('maria@example.com')
+    expect(d.find('[data-test="d-requests"]').text()).toBe('παράθυρο')
+    expect(d.find('[data-test="d-comments"]').text()).toBe('γενέθλια')
+    expect(d.find('[data-test="d-created"]').text()).toBe('01/12/2026 18:05')
+    expect(d.text()).toContain('Ήρθε')
+    expect(d.findAll('input, select, textarea')).toHaveLength(0)
+    expect(api.get).not.toHaveBeenCalled()
+  })
+
+  it('opens the drawer from the name too, shows dashes for what is missing, and the row delete does not open it', async () => {
+    const w = mount(ReservationsApp, { props: props([row({ telephone: '' })]) })
+    await w.find('[data-test="delete"]').trigger('click')
+    expect(w.find('[data-test="detail"]').exists()).toBe(false)
+    await w.find('[data-test="keep"]').trigger('click')
+    await w.find('[data-test="name"]').trigger('click')
+    expect(w.find('[data-test="d-email"]').text()).toBe('—')
+    expect(w.find('[data-test="d-telephone"]').text()).toBe('—')
+    expect(w.find('[data-test="d-requests"]').text()).toBe('—')
+  })
+
+  it('deletes from the drawer after the same confirmation and closes it', async () => {
+    api.delete.mockResolvedValue({ date: '2026-12-13', today: '2026-12-13', serverNow: 'x', reservations: [] })
+    const w = mount(ReservationsApp, { props: props([row()]) })
+    await w.find('[data-test="row"]').trigger('click')
+    await w.find('[data-test="detail-delete"]').trigger('click')
+    expect(api.delete).not.toHaveBeenCalled()
+    await w.find('[data-test="confirm"]').trigger('click')
+    await flushPromises()
+    expect(api.delete).toHaveBeenCalledWith('/admin/api/reservations/1')
+    expect(w.find('[data-test="detail"]').exists()).toBe(false)
+  })
+
   it('says so when the day has no reservations', () => {
     const w = mount(ReservationsApp, { props: props([]) })
     expect(w.find('[data-test="empty"]').exists()).toBe(true)
@@ -43,7 +88,7 @@ describe('ReservationsApp', () => {
   it('offers nothing but delete on a row', () => {
     const w = mount(ReservationsApp, { props: props() })
     const first = w.findAll('[data-test="row"]')[0]
-    expect(first.findAll('button')).toHaveLength(1)
+    expect(first.findAll('button').map((b) => b.attributes('data-test'))).toEqual(['name', 'delete'])
     expect(first.find('[data-test="delete"] svg').exists()).toBe(true)
     expect(first.find('[data-test="delete"]').text()).toBe('Διαγραφή')
     expect(first.findAll('input, select, textarea')).toHaveLength(0)

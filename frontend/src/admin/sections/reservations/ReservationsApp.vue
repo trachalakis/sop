@@ -5,7 +5,7 @@ import { api } from '../../lib/api.js'
 import { errorMessage } from '../../lib/errors.js'
 import { useToast } from '../../lib/toast.js'
 import { useUrlState } from '../../lib/urlState.js'
-import { BoChip, BoIcon, BoModal, BoToast } from '../../components/index.js'
+import { BoChip, BoDrawer, BoIcon, BoModal, BoToast } from '../../components/index.js'
 
 // One day's reservations (the payload of GET /admin/api/reservations?date=), read-only except for a hard delete.
 // The day is `?date=`; today is the empty key. Day arithmetic is on the day key, never on the browser's clock.
@@ -26,11 +26,23 @@ const { show } = useToast()
 const TONES = { pending: 'amber', arrived: 'success', cancelled: 'red', no_show: 'red' }
 
 // The day key formatted at UTC noon, so the browser's zone cannot shift it.
-const dateLabel = computed(() => {
-  if (!DAY.test(date.value || '')) return ''
-  return new Intl.DateTimeFormat('el-GR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
-    .format(new Date(`${date.value}T12:00:00Z`))
-})
+const dayFormat = new Intl.DateTimeFormat('el-GR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+const dayText = (day) => (DAY.test(day || '') ? dayFormat.format(new Date(`${day}T12:00:00Z`)) : '')
+const dateLabel = computed(() => dayText(date.value))
+
+// The details drawer shows a row of the list as it is now, so a deleted or vanished booking closes it by itself.
+const openId = ref(null)
+const detail = computed(() => rows.value.find((r) => r.id === openId.value) || null)
+
+function durationText(minutes) {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return [h ? t('bookings.detail.hours', { n: h }) : '', m ? t('bookings.detail.minutes', { n: m }) : ''].filter(Boolean).join(' ')
+}
+function createdText(stamp) {
+  const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})$/.exec(stamp || '')
+  return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}` : ''
+}
 const guests = computed(() => rows.value.reduce((n, r) => n + (r.adults || 0) + (r.minors || 0), 0))
 
 const isToday = computed(() => date.value === today.value)
@@ -141,10 +153,10 @@ async function remove() {
             <span>{{ t('bookings.cols.status') }}</span>
             <span></span>
           </div>
-          <div v-for="r in rows" :key="r.id" class="rv-row rv-grid" data-test="row">
+          <div v-for="r in rows" :key="r.id" class="rv-row rv-grid" data-test="row" @click="openId = r.id">
             <span class="rv-time" data-test="time">{{ r.time }}<small v-if="r.nextDay" class="rv-next">+1</small></span>
             <span class="rv-who">
-              <span class="rv-name" data-test="name">{{ r.name }}</span>
+              <button type="button" class="rv-name" data-test="name" :title="t('bookings.detail.open')" @click.stop="openId = r.id">{{ r.name }}</button>
               <span v-if="r.telephone" class="rv-sub">{{ r.telephone }}</span>
               <span v-if="r.notes" class="rv-sub rv-notes" data-test="notes">{{ r.notes }}</span>
             </span>
@@ -152,13 +164,30 @@ async function remove() {
             <span data-test="tables">{{ r.tables && r.tables.length ? r.tables.join(', ') : t('bookings.noTable') }}</span>
             <span><BoChip :tone="TONES[r.status] || 'default'">{{ t(`bookings.status.${r.status}`) }}</BoChip></span>
             <span class="rv-act">
-              <button type="button" class="bo-btn bo-btn--danger-outline bo-btn--sm" data-test="delete" @click="asking = r"><BoIcon name="trash" :size="15" />{{ t('bookings.delete') }}</button>
+              <button type="button" class="bo-btn bo-btn--danger-outline bo-btn--sm" data-test="delete" @click.stop="asking = r"><BoIcon name="trash" :size="15" />{{ t('bookings.delete') }}</button>
             </span>
           </div>
         </div>
         <div v-else class="rv-empty" data-test="empty">{{ t(isToday ? 'bookings.empty' : 'bookings.emptyDay') }}</div>
       </div>
     </div>
+    <BoDrawer :open="!!detail" :title="detail ? detail.name : ''" :kicker="t('bookings.detail.kicker')" @close="openId = null">
+      <dl v-if="detail" class="rv-detail" data-test="detail">
+        <div><dt>{{ t('bookings.detail.date') }}</dt><dd data-test="d-date">{{ dayText(detail.day) }}</dd></div>
+        <div><dt>{{ t('bookings.detail.time') }}</dt><dd data-test="d-time">{{ detail.time }} – {{ detail.endTime }} · {{ durationText(detail.durationMinutes) }}</dd></div>
+        <div><dt>{{ t('bookings.cols.status') }}</dt><dd><BoChip :tone="TONES[detail.status] || 'default'">{{ t(`bookings.status.${detail.status}`) }}</BoChip></dd></div>
+        <div><dt>{{ t('bookings.cols.people') }}</dt><dd data-test="d-people">{{ plural('bookings.detail.adults', detail.adults) }}<template v-if="detail.minors"> · {{ plural('bookings.minors', detail.minors) }}</template></dd></div>
+        <div><dt>{{ t('bookings.cols.tables') }}</dt><dd data-test="d-tables">{{ detail.tables && detail.tables.length ? detail.tables.join(', ') : t('bookings.noTable') }}</dd></div>
+        <div><dt>{{ t('bookings.detail.telephone') }}</dt><dd data-test="d-telephone">{{ detail.telephone || '—' }}</dd></div>
+        <div><dt>{{ t('bookings.detail.email') }}</dt><dd data-test="d-email">{{ detail.email || '—' }}</dd></div>
+        <div><dt>{{ t('bookings.detail.requests') }}</dt><dd class="rv-pre" data-test="d-requests">{{ detail.customerRequests || '—' }}</dd></div>
+        <div><dt>{{ t('bookings.detail.comments') }}</dt><dd class="rv-pre" data-test="d-comments">{{ detail.comments || '—' }}</dd></div>
+        <div><dt>{{ t('bookings.detail.created') }}</dt><dd data-test="d-created">{{ createdText(detail.createdAt) || '—' }}</dd></div>
+      </dl>
+      <template #footer>
+        <button v-if="detail" type="button" class="bo-btn bo-btn--danger-outline" data-test="detail-delete" @click="asking = detail"><BoIcon name="trash" :size="16" />{{ t('bookings.delete') }}</button>
+      </template>
+    </BoDrawer>
     <BoModal :open="!!asking" :title="t('bookings.confirm.title')" @close="busy || (asking = null)">
       <p v-if="asking" class="rv-confirm" data-test="confirm-text">{{ t('bookings.confirm.text', { name: asking.name, time: asking.time }) }}</p>
       <template #actions>

@@ -10,6 +10,7 @@ use Application\Http\JsonResponse;
 use Application\Services\ReportPeriod;
 use DateTimeImmutable;
 use DateTimeInterface;
+use Domain\Repositories\ReservationsRepository;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
@@ -19,11 +20,12 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * trading day (`[05:00, next 05:00)` Athens), read through the app's builder so the two screens cannot disagree on
  * which bookings belong to it. Any real date, past or future, is honoured; a missing or garbled one opens today
  * (never a 422). `today` is the current trading day, for the page's "back to today". Every status is listed (a
- * cancelled booking is still a row someone may want gone).
+ * cancelled booking is still a row someone may want gone). A row carries everything the page's details drawer
+ * shows, so opening one costs no request: `email` and `createdAt` are the two fields the app's own row lacks.
  */
 final class ListData
 {
-    public function __construct(private AppListData $day)
+    public function __construct(private AppListData $day, private ReservationsRepository $reservations)
     {
     }
 
@@ -40,9 +42,16 @@ final class ListData
         $day = $this->day->payload($date, $now);
         $today = ReportPeriod::lastTradingDay($now)->format('Y-m-d');
 
+        $entities = [];
+        $ids = array_column($day['reservations'], 'id');
+        foreach ($ids === [] ? [] : $this->reservations->findBy(['id' => $ids]) as $entity) {
+            $entities[$entity->getId()] = $entity;
+        }
+
         $rows = [];
         foreach ($day['reservations'] as $r) {
             $start = new DateTimeImmutable($r['dateTime']);
+            $entity = $entities[$r['id']] ?? null;
             $rows[] = [
                 'id' => $r['id'],
                 'time' => $start->format('H:i'),
@@ -55,6 +64,14 @@ final class ListData
                 'tables' => $r['tables'],
                 'status' => $r['status'],
                 'notes' => trim($r['customerRequests'] . "\n" . $r['comments']),
+                // Details only (the drawer): the booking's own calendar day, its length and end, and the two texts apart.
+                'day' => $start->format('Y-m-d'),
+                'endTime' => (new DateTimeImmutable($r['endTime']))->format('H:i'),
+                'durationMinutes' => $r['durationMinutes'],
+                'customerRequests' => $r['customerRequests'],
+                'comments' => $r['comments'],
+                'email' => trim((string) $entity?->getEmailAddress()),
+                'createdAt' => $entity === null ? null : HoursSupport::athens($entity->getCreatedAt())->format('Y-m-d H:i'),
             ];
         }
 

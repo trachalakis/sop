@@ -30,7 +30,7 @@ final class AdminReservationsApiTest extends ApiTestCase
         $r->setMinors(1);
         $r->setCreatedAt(new DateTime('2037-01-01 10:00:00'));
         $r->setDateTime(new DateTime('2037-01-02 20:00:00'));
-        $r->setEmailAddress(null);
+        $r->setEmailAddress('guest@example.com');
         $r->setComments('note');
         $r->setIsTableLocked(false);
         $r->setStatus($status);
@@ -41,7 +41,7 @@ final class AdminReservationsApiTest extends ApiTestCase
         $this->em->flush();
         $id = $r->getId();
         $this->em->getConnection()->executeStatement(
-            'UPDATE reservations SET date_time = CAST(:t AS timestamptz) WHERE id = :id',
+            "UPDATE reservations SET date_time = CAST(:t AS timestamptz), created_at = CAST('2037-01-01 10:00:00 Europe/Athens' AS timestamptz) WHERE id = :id",
             ['t' => $when . ' Europe/Athens', 'id' => $id]
         );
         $this->em->clear();
@@ -118,7 +118,10 @@ final class AdminReservationsApiTest extends ApiTestCase
         $this->assertSame([
             'id' => $evening, 'time' => '20:30', 'nextDay' => false, 'name' => 'Evening', 'telephone' => '6900000001',
             'adults' => 3, 'minors' => 1, 'tables' => ['12', '13'], 'status' => 'pending', 'notes' => "window\nnote",
+            'day' => '2037-05-05', 'endTime' => '22:30', 'durationMinutes' => 120, 'customerRequests' => 'window',
+            'comments' => 'note', 'email' => 'guest@example.com', 'createdAt' => '2037-01-01 10:00',
         ], $payload['reservations'][0]);
+        $this->assertSame('2037-05-06', $payload['reservations'][1]['day']);
         $this->assertSame('00:30', $payload['reservations'][1]['time']);
         $this->assertTrue($payload['reservations'][1]['nextDay']);
         $this->assertSame('cancelled', $payload['reservations'][1]['status']);

@@ -17,16 +17,24 @@
 .rv-cardhead { padding: 12px 18px; border-bottom: 1px solid var(--bo-divider); font-size: 13px; color: var(--bo-ink-3); }
 .rv-grid { display: grid; grid-template-columns: 80px minmax(0, 1fr) 130px 130px 130px 110px; gap: 12px; align-items: center; padding: 12px 18px; }
 .rv-thead { font-size: 12px; font-weight: 700; color: var(--bo-ink-3); text-transform: uppercase; letter-spacing: 0.4px; border-bottom: 1px solid var(--bo-divider); }
-.rv-row { border-bottom: 1px solid var(--bo-divider); font-size: 14px; }
+.rv-row { border-bottom: 1px solid var(--bo-divider); font-size: 14px; cursor: pointer; }
+.rv-row:hover { background: var(--bo-chip, #f3f4f6); }
 .rv-row:last-child { border-bottom: none; }
 .rv-time { font-weight: 700; font-variant-numeric: tabular-nums; }
 .rv-next { margin-left: 4px; font-size: 11px; font-weight: 500; color: var(--bo-muted); }
 .rv-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.rv-name { font-weight: 600; overflow-wrap: anywhere; }
+.rv-name { align-self: flex-start; padding: 0; border: none; background: none; font: inherit; font-weight: 600; color: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.rv-name:hover, .rv-name:focus-visible { text-decoration: underline; }
 .rv-sub { font-size: 12px; color: var(--bo-muted); }
 .rv-notes { white-space: pre-line; overflow-wrap: anywhere; }
 .rv-act { display: flex; justify-content: flex-end; }
 .rv-empty { padding: 32px 18px; text-align: center; color: var(--bo-muted); font-size: 14px; }
+.rv-detail { margin: 0; display: flex; flex-direction: column; }
+.rv-detail > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--bo-divider); font-size: 14px; }
+.rv-detail > div:last-child { border-bottom: none; }
+.rv-detail dt { color: var(--bo-ink-3); font-size: 13px; }
+.rv-detail dd { margin: 0; overflow-wrap: anywhere; }
+.rv-pre { white-space: pre-line; }
 .rv-confirm { margin: 0; font-size: 14px; line-height: 1.5; }
 
 @media (max-width: 820px) {
