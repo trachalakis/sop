@@ -3,6 +3,12 @@
 .rv-head { padding: 22px 28px 18px; background: var(--bo-surface); border-bottom: 1px solid var(--bo-border); display: flex; flex-direction: column; gap: 6px; }
 .rv-head h1 { margin: 0; font-family: var(--bo-font-title); font-size: 28px; font-weight: 700; }
 .rv-lede { margin: 0; font-size: 13px; color: var(--bo-muted); }
+.rv-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+.rv-nav { display: flex; align-items: center; gap: 8px; }
+.rv-daylabel { min-width: 230px; text-align: center; font-size: 16px; font-weight: 700; }
+.rv-today { font-size: 13px; font-weight: 700; color: var(--bo-accent-dark); }
+.rv-picker { height: 40px; border-radius: 12px; border: 1px solid var(--bo-input-border); background: var(--bo-surface); padding: 0 10px; font: inherit; font-size: 14px; color: var(--bo-ink); }
+.rv-card.is-loading { opacity: 0.6; }
 .rv-body { flex: 1; padding: 20px 28px 28px; }
 .rv-card { background: var(--bo-surface); border: 1px solid var(--bo-border); border-radius: 16px; overflow: hidden; }
 .rv-cardhead { padding: 12px 18px; border-bottom: 1px solid var(--bo-divider); font-size: 13px; color: var(--bo-ink-3); }
@@ -23,6 +29,8 @@
 
 @media (max-width: 820px) {
   .rv-head { padding: 14px 16px; }
+  .rv-daylabel { min-width: 0; flex: 1; font-size: 15px; }
+  .rv-nav { flex: 1 1 100%; }
   .rv-body { padding: 14px 16px 24px; }
   .rv-thead { display: none; }
   .rv-grid { grid-template-columns: 64px minmax(0, 1fr) auto; gap: 6px 12px; }

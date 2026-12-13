@@ -11,10 +11,10 @@ const row = (o = {}) => ({
   tables: ['12'], status: 'pending', notes: '', ...o,
 })
 const props = (reservations = [row(), row({ id: 2, time: '00:30', nextDay: true, name: 'Νίκος', adults: 2, minors: 1, tables: [], status: 'cancelled', notes: 'γενέθλια' })]) =>
-  ({ date: '2026-12-13', serverNow: '2026-12-13T12:00:00+02:00', reservations })
+  ({ date: '2026-12-13', today: '2026-12-13', serverNow: '2026-12-13T12:00:00+02:00', reservations })
 
 describe('ReservationsApp', () => {
-  beforeEach(() => { api.get.mockReset(); api.delete.mockReset() })
+  beforeEach(() => { api.get.mockReset(); api.delete.mockReset(); window.history.replaceState(null, '', '/admin/reservations') })
 
   it('lists the day with time, name, people, tables and status', () => {
     const w = mount(ReservationsApp, { props: props() })
@@ -31,7 +31,7 @@ describe('ReservationsApp', () => {
     expect(rows[1].find('[data-test="notes"]').text()).toBe('γενέθλια')
     expect(rows[1].text()).toContain('Ακυρώθηκε')
     expect(w.find('[data-test="summary"]').text()).toBe('2 κρατήσεις · 7 άτομα')
-    expect(w.find('[data-test="lede"]').text()).toContain('13 Δεκεμβρίου 2026')
+    expect(w.find('[data-test="label"]').text()).toContain('13 Δεκεμβρίου 2026')
   })
 
   it('says so when the day has no reservations', () => {
@@ -48,7 +48,7 @@ describe('ReservationsApp', () => {
   })
 
   it('deletes only after the confirmation and shows the answered list', async () => {
-    api.delete.mockResolvedValue({ date: '2026-12-13', serverNow: 'x', reservations: [row({ id: 2, name: 'Νίκος' })] })
+    api.delete.mockResolvedValue({ date: '2026-12-13', today: '2026-12-13', serverNow: 'x', reservations: [row({ id: 2, name: 'Νίκος' })] })
     const w = mount(ReservationsApp, { props: props() })
     await w.findAll('[data-test="delete"]')[0].trigger('click')
     expect(api.delete).not.toHaveBeenCalled()
@@ -72,13 +72,71 @@ describe('ReservationsApp', () => {
 
   it('re-reads the day when the booking was already gone', async () => {
     api.delete.mockRejectedValue({ status: 404 })
-    api.get.mockResolvedValue({ date: '2026-12-13', serverNow: 'x', reservations: [] })
+    api.get.mockResolvedValue({ date: '2026-12-13', today: '2026-12-13', serverNow: 'x', reservations: [] })
     const w = mount(ReservationsApp, { props: props() })
     await w.findAll('[data-test="delete"]')[0].trigger('click')
     await w.find('[data-test="confirm"]').trigger('click')
     await flushPromises()
     expect(api.get).toHaveBeenCalledWith('/admin/api/reservations')
     expect(w.find('[data-test="empty"]').exists()).toBe(true)
+  })
+
+  const day = (date, reservations = []) => ({ date, today: '2026-12-13', serverNow: 'x', reservations })
+
+  it('moves to the next and the previous day and keeps the day in the URL', async () => {
+    api.get.mockResolvedValueOnce(day('2026-12-14', [row({ id: 9, name: 'Αύριο' })]))
+    const w = mount(ReservationsApp, { props: props() })
+    expect(w.find('[data-test="is-today"]').exists()).toBe(true)
+    await w.find('[data-test="next"]').trigger('click')
+    await flushPromises()
+    expect(api.get).toHaveBeenLastCalledWith('/admin/api/reservations?date=2026-12-14')
+    expect(w.find('[data-test="name"]').text()).toBe('Αύριο')
+    expect(w.find('[data-test="label"]').text()).toContain('14 Δεκεμβρίου 2026')
+    expect(window.location.search).toBe('?date=2026-12-14')
+    expect(w.find('[data-test="picker"]').element.value).toBe('2026-12-14')
+
+    api.get.mockResolvedValueOnce(day('2026-12-13'))
+    await w.find('[data-test="prev"]').trigger('click')
+    await flushPromises()
+    expect(api.get).toHaveBeenLastCalledWith('/admin/api/reservations')
+    expect(window.location.search).toBe('')
+  })
+
+  it('crosses a month and a year boundary by the calendar', async () => {
+    api.get.mockResolvedValue(day('2027-01-01'))
+    const w = mount(ReservationsApp, { props: { ...props([]), date: '2026-12-31' } })
+    await w.find('[data-test="next"]').trigger('click')
+    await flushPromises()
+    expect(api.get).toHaveBeenLastCalledWith('/admin/api/reservations?date=2027-01-01')
+  })
+
+  it('opens a picked date, ignores a cleared one, and goes back to today', async () => {
+    api.get.mockResolvedValueOnce(day('2026-08-15'))
+    const w = mount(ReservationsApp, { props: props() })
+    const picker = w.find('[data-test="picker"]')
+    await picker.setValue('')
+    expect(api.get).not.toHaveBeenCalled()
+    expect(picker.element.value).toBe('2026-12-13')
+    await picker.setValue('2026-08-15')
+    await flushPromises()
+    expect(api.get).toHaveBeenLastCalledWith('/admin/api/reservations?date=2026-08-15')
+    expect(w.find('[data-test="empty"]').text()).toBe('Δεν υπάρχουν κρατήσεις για αυτή την ημέρα.')
+
+    api.get.mockResolvedValueOnce(day('2026-12-13'))
+    await w.find('[data-test="to-today"]').trigger('click')
+    await flushPromises()
+    expect(api.get).toHaveBeenLastCalledWith('/admin/api/reservations')
+    expect(w.find('[data-test="to-today"]').exists()).toBe(false)
+  })
+
+  it('deletes on another day and stays on that day', async () => {
+    api.delete.mockResolvedValue(day('2026-12-20'))
+    const w = mount(ReservationsApp, { props: { ...props([row()]), date: '2026-12-20' } })
+    await w.find('[data-test="delete"]').trigger('click')
+    await w.find('[data-test="confirm"]').trigger('click')
+    await flushPromises()
+    expect(api.delete).toHaveBeenCalledWith('/admin/api/reservations/1?date=2026-12-20')
+    expect(w.find('[data-test="label"]').text()).toContain('20 Δεκεμβρίου 2026')
   })
 
   it('keeps the row and the question open when the delete fails', async () => {

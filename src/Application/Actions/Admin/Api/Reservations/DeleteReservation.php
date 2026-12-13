@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * `DELETE /admin/api/reservations/{id}`: removes the booking for good -- a HARD delete, unlike the Reservations
  * app, which only cancels. An order opened from the booking keeps existing and simply loses the link
  * (`orders.reservation_id` has no foreign key to do that for us). 404 when the booking is already gone.
- * Answers {@see ListData::payload()}.
+ * Answers {@see ListData::payload()} for the day on screen (`?date=`, today when absent).
  */
 final class DeleteReservation
 {
@@ -40,6 +40,8 @@ final class DeleteReservation
         // Orders already in memory may still point at the deleted row.
         $this->em->clear();
 
-        return JsonResponse::ok($response, $this->list->payload());
+        $date = $request->getQueryParams()['date'] ?? null;
+
+        return JsonResponse::ok($response, $this->list->payload(is_string($date) ? $date : null));
     }
 }

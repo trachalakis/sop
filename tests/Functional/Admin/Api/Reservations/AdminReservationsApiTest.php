@@ -49,9 +49,59 @@ final class AdminReservationsApiTest extends ApiTestCase
         return $id;
     }
 
-    private function payload(string $now = self::NOW): array
+    private function payload(?string $date = null, string $now = self::NOW): array
     {
-        return $this->container->get(ListData::class)->payload(new DateTimeImmutable($now, HoursSupport::zone()));
+        return $this->container->get(ListData::class)->payload($date, new DateTimeImmutable($now, HoursSupport::zone()));
+    }
+
+    private function request(string $class, string $method, string $path, array $query, array $args = []): \Psr\Http\Message\ResponseInterface
+    {
+        $request = (new \Slim\Psr7\Factory\ServerRequestFactory())->createServerRequest($method, $path)->withQueryParams($query);
+
+        return $this->container->get($class)($request, new \Slim\Psr7\Response(), $args);
+    }
+
+    public function test_another_day_is_listed_when_asked_for_and_today_stays_today(): void
+    {
+        $this->book('Today', '2037-05-05 20:30:00');
+        $future = $this->book('Future', '2037-06-10 21:00:00');
+        $past = $this->book('Past', '2037-04-01 13:00:00');
+
+        $payload = $this->payload('2037-06-10');
+        $this->assertSame('2037-06-10', $payload['date']);
+        $this->assertSame('2037-05-05', $payload['today']);
+        $this->assertSame([$future], array_column($payload['reservations'], 'id'));
+        $this->assertSame([$past], array_column($this->payload('2037-04-01')['reservations'], 'id'));
+    }
+
+    public function test_a_garbled_date_opens_today(): void
+    {
+        foreach (['abc', '2037-02-31', '2037-5-5', ''] as $bad) {
+            $this->assertSame('2037-05-05', $this->payload($bad)['date'], $bad);
+        }
+        // Before 05:00 "today" is still the night before.
+        $this->assertSame('2037-05-04', $this->payload(null, '2037-05-05 03:00:00')['today']);
+    }
+
+    public function test_the_endpoints_follow_the_date_in_the_query(): void
+    {
+        $id = $this->book('Future', '2037-06-10 21:00:00');
+        $keep = $this->book('Future too', '2037-06-10 22:00:00');
+
+        $list = $this->json($this->request(ListData::class, 'GET', '/admin/api/reservations', ['date' => '2037-06-10']));
+        $this->assertSame([$id, $keep], array_column($list['reservations'], 'id'));
+
+        $after = $this->json($this->request(DeleteReservation::class, 'DELETE', '/admin/api/reservations/' . $id, ['date' => '2037-06-10'], ['id' => (string) $id]));
+        $this->assertSame('2037-06-10', $after['date']);
+        $this->assertSame([$keep], array_column($after['reservations'], 'id'));
+
+        $twig = $this->container->get(Twig::class);
+        $twig->offsetSet('siteName', 'Test Site');
+        $twig->offsetSet('currentUser', null);
+        $twig->offsetSet('menus', []);
+        $html = (string) $this->request(Reservations::class, 'GET', '/admin/reservations', ['date' => '2037-06-10'])->getBody();
+        $this->assertSame(1, preg_match('/data-props="([^"]*)"/', $html, $m));
+        $this->assertSame('2037-06-10', json_decode(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5), true)['date']);
     }
 
     public function test_the_list_is_the_trading_day_earliest_first(): void
@@ -78,7 +128,7 @@ final class AdminReservationsApiTest extends ApiTestCase
     {
         $response = $this->call(ListData::class, 'GET', '/admin/api/reservations');
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertSame(['date', 'serverNow', 'reservations'], array_keys($this->json($response)));
+        $this->assertSame(['date', 'today', 'serverNow', 'reservations'], array_keys($this->json($response)));
     }
 
     public function test_delete_removes_the_row_for_good(): void
@@ -89,7 +139,7 @@ final class AdminReservationsApiTest extends ApiTestCase
         $response = $this->call(DeleteReservation::class, 'DELETE', '/admin/api/reservations/' . $id, null, ['id' => (string) $id]);
 
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertSame(['date', 'serverNow', 'reservations'], array_keys($this->json($response)));
+        $this->assertSame(['date', 'today', 'serverNow', 'reservations'], array_keys($this->json($response)));
         $count = fn(int $x): int => (int) $this->em->getConnection()->fetchOne('SELECT count(*) FROM reservations WHERE id = ?', [$x]);
         $this->assertSame(0, $count($id));
         $this->assertSame(1, $count($other));
@@ -131,7 +181,7 @@ final class AdminReservationsApiTest extends ApiTestCase
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame(1, preg_match('/data-props="([^"]*)"/', $html, $m));
         $props = json_decode(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5), true);
-        $this->assertSame(['date', 'serverNow', 'reservations'], array_keys($props));
+        $this->assertSame(['date', 'today', 'serverNow', 'reservations'], array_keys($props));
         $this->assertMatchesRegularExpression('#<script type="module" src="/assets/admin/dist/assets/sections/reservations-[^"]+\.js"#', $html);
         $this->assertStringContainsString('<title>Κρατήσεις | ', $html);
         $this->assertMatchesRegularExpression('#<a class="bo-sidebar__link is-active" href="/admin/reservations" aria-current="page">#', $html);

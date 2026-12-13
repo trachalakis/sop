@@ -4,12 +4,20 @@ import { t, plural } from '../../lib/i18n.js'
 import { api } from '../../lib/api.js'
 import { errorMessage } from '../../lib/errors.js'
 import { useToast } from '../../lib/toast.js'
-import { BoChip, BoModal, BoToast } from '../../components/index.js'
+import { useUrlState } from '../../lib/urlState.js'
+import { BoChip, BoIcon, BoModal, BoToast } from '../../components/index.js'
 
-// Today's reservations (the payload of GET /admin/api/reservations), read-only except for a hard delete.
-const props = defineProps({ date: String, serverNow: String, reservations: Array })
+// One day's reservations (the payload of GET /admin/api/reservations?date=), read-only except for a hard delete.
+// The day is `?date=`; today is the empty key. Day arithmetic is on the day key, never on the browser's clock.
+const props = defineProps({ date: String, today: String, serverNow: String, reservations: Array })
 
+const BASE = '/admin/api/reservations'
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+const url = useUrlState(['date'])
 const date = ref(props.date)
+const today = ref(props.today)
+const loading = ref(false)
+let seq = 0
 const rows = ref(Array.isArray(props.reservations) ? props.reservations : [])
 const asking = ref(null)
 const busy = ref(false)
@@ -19,15 +27,48 @@ const TONES = { pending: 'amber', arrived: 'success', cancelled: 'red', no_show:
 
 // The day key formatted at UTC noon, so the browser's zone cannot shift it.
 const dateLabel = computed(() => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value || '')) return ''
+  if (!DAY.test(date.value || '')) return ''
   return new Intl.DateTimeFormat('el-GR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
     .format(new Date(`${date.value}T12:00:00Z`))
 })
 const guests = computed(() => rows.value.reduce((n, r) => n + (r.adults || 0) + (r.minors || 0), 0))
 
+const isToday = computed(() => date.value === today.value)
+
 function apply(answer) {
   date.value = answer.date
+  today.value = answer.today
   rows.value = answer.reservations || []
+  url.date.value = answer.date === answer.today ? null : answer.date
+}
+
+const query = (day) => (day && day !== today.value ? `?date=${day}` : '')
+
+function shift(day, by) {
+  const d = new Date(`${day}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + by)
+  return d.toISOString().slice(0, 10)
+}
+
+async function go(day) {
+  if (!DAY.test(day || '') || day === date.value) return
+  const mine = ++seq
+  loading.value = true
+  try {
+    const answer = await api.get(`${BASE}${query(day)}`)
+    if (mine === seq) apply(answer)
+  } catch (e) {
+    if (mine === seq) show(errorMessage(e))
+  } finally {
+    if (mine === seq) loading.value = false
+  }
+}
+
+function pick(event) {
+  const value = event.target.value
+  // A cleared or half-typed date asks nothing; the field goes back to the day on screen.
+  if (DAY.test(value)) go(value)
+  else event.target.value = date.value
 }
 
 async function remove() {
@@ -35,14 +76,15 @@ async function remove() {
   if (!row || busy.value) return
   busy.value = true
   try {
-    apply(await api.delete(`/admin/api/reservations/${row.id}`))
+    seq++
+    apply(await api.delete(`${BASE}/${row.id}${query(date.value)}`))
     show(t('bookings.deleted', { name: row.name }))
     asking.value = null
   } catch (e) {
     if (e && e.status === 404) {
       // Someone else removed it already: show the day as it is now.
       asking.value = null
-      try { apply(await api.get('/admin/api/reservations')) } catch { rows.value = rows.value.filter((r) => r.id !== row.id) }
+      try { apply(await api.get(`${BASE}${query(date.value)}`)) } catch { rows.value = rows.value.filter((r) => r.id !== row.id) }
     } else {
       show(errorMessage(e))
     }
@@ -56,10 +98,20 @@ async function remove() {
   <div class="rv-page">
     <header class="rv-head">
       <h1>{{ t('bookings.title') }}</h1>
-      <p class="rv-lede" data-test="lede">{{ t('bookings.lede', { date: dateLabel }) }}</p>
+      <p class="rv-lede">{{ t('bookings.lede') }}</p>
+      <div class="rv-bar" data-test="daybar">
+        <div class="rv-nav" role="group" :aria-label="t('bookings.day.aria')">
+          <button type="button" class="bo-btn bo-btn--outline bo-btn--icon" data-test="prev" :aria-label="t('bookings.day.prev')" @click="go(shift(date, -1))"><BoIcon name="chevron-left" /></button>
+          <span class="rv-daylabel" data-test="label">{{ dateLabel }}</span>
+          <button type="button" class="bo-btn bo-btn--outline bo-btn--icon" data-test="next" :aria-label="t('bookings.day.next')" @click="go(shift(date, 1))"><BoIcon name="chevron-right" /></button>
+        </div>
+        <span v-if="isToday" class="rv-today" data-test="is-today">{{ t('bookings.day.isToday') }}</span>
+        <button v-else type="button" class="bo-btn bo-btn--outline" data-test="to-today" @click="go(today)">{{ t('bookings.day.today') }}</button>
+        <input type="date" class="rv-picker" data-test="picker" :aria-label="t('bookings.day.pick')" :value="date" @change="pick">
+      </div>
     </header>
     <div class="rv-body">
-      <div class="rv-card">
+      <div class="rv-card" :class="{ 'is-loading': loading }">
         <div v-if="rows.length" class="rv-cardhead" data-test="summary">
           {{ plural('bookings.count', rows.length) }} · {{ plural('bookings.guests', guests) }}
         </div>
@@ -87,7 +139,7 @@ async function remove() {
             </span>
           </div>
         </div>
-        <div v-else class="rv-empty" data-test="empty">{{ t('bookings.empty') }}</div>
+        <div v-else class="rv-empty" data-test="empty">{{ t(isToday ? 'bookings.empty' : 'bookings.emptyDay') }}</div>
       </div>
     </div>
     <BoModal :open="!!asking" :title="t('bookings.confirm.title')" @close="busy || (asking = null)">
