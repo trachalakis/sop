@@ -1,8 +1,8 @@
 <script setup>
 import { computed } from 'vue'
 import { kpiCards } from './orders.js'
-const props = defineProps({ kpis: { type: Object, required: true }, period: { type: Object, required: true } })
-const cards = computed(() => kpiCards(props.kpis, props.period))
+const props = defineProps({ kpis: { type: Object, required: true }, isToday: { type: Boolean, default: false } })
+const cards = computed(() => kpiCards(props.kpis, props.isToday))
 </script>
 
 <template>

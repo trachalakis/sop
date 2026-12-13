@@ -10,10 +10,9 @@ const mk = (n, start = 1) => Array.from({ length: n }, (_, i) => ({
   id: start + i, no: `#${start + i}`, kind: 'table', where: 'Τραπέζι 1', waiter: 'Νίκος', items: 2, total: 10, status: 'paid',
   createdAt: '2026-10-31T20:00:00+02:00', tradingDay: '2026-10-31',
 }))
-const period = (o = {}) => ({ preset: 'today', from: '2026-10-31', to: '2026-10-31', minDate: '2026-01-01', maxDate: '2026-10-31', days: 1, singleDay: true, toToday: true, ...o })
-const kpis = { orders: 90, sales: 900, paidCount: 90, averageOrder: 10, salesPerDay: null, unpaidCount: 0, notPaid: 0, voidedCount: 0, tradingDays: 1 }
+const kpis = { orders: 90, sales: 900, paidCount: 90, averageOrder: 10, unpaidCount: 0, notPaid: 0, voidedCount: 0 }
 const props = (o = {}) => ({
-  serverNow: '2026-10-31T21:30:00+02:00', period: period(), kinds: [{ key: 'all', count: 90 }, { key: 'table', count: 80 }, { key: 'takeaway', count: 10 }],
+  serverNow: '2026-10-31T21:30:00+02:00', date: '2026-10-31', today: '2026-10-31', minDate: '2026-01-01', kinds: [{ key: 'all', count: 90 }, { key: 'table', count: 80 }, { key: 'takeaway', count: 10 }],
   kpis, rows: mk(40), total: 90, limit: 40, offset: 0, ...o,
 })
 const params = () => Object.fromEntries(new URLSearchParams(window.location.search))
@@ -27,33 +26,60 @@ describe('OrdersApp', () => {
     expect(w.find('[data-test="kind-table"]').text()).toContain('80')
     expect(w.findAll('[data-test="row"]')).toHaveLength(40)
   })
-  it('a preset re-reads; a date input drives a custom load', async () => {
-    api.get.mockResolvedValue({ ...props(), period: period({ preset: 'yesterday' }), rows: mk(2) })
+  it('shows the day between the arrows in the header, with no period presets or range inputs', () => {
     const w = mount(OrdersApp, { props: props() })
-    await w.find('[data-test="preset-yesterday"]').trigger('click')
+    expect(w.find('header [data-test="daybar"]').exists()).toBe(true)
+    expect(w.find('[data-test="daybar"] [role="group"]').findAll('[data-test="prev"], [data-test="label"], [data-test="next"]').map((e) => e.attributes('data-test')))
+      .toEqual(['prev', 'label', 'next'])
+    expect(w.find('[data-test="label"]').text()).toBe('Σάββατο 31 Οκτωβρίου 2026')
+    expect(w.find('[data-test="is-today"]').exists()).toBe(true)
+    expect(w.find('[data-test="next"]').attributes('disabled')).toBeDefined() // no orders after today
+    expect(w.find('[data-test="prev"]').attributes('disabled')).toBeUndefined()
+    expect(w.findAll('[data-test^="preset-"], [data-test="from"], [data-test="to"]')).toHaveLength(0)
+    expect(w.findAll('[data-test="daybar"] button')).toHaveLength(3)
+  })
+  it('the arrows move one day at a time and keep the day in the URL', async () => {
+    api.get.mockResolvedValue({ ...props({ date: '2026-10-30', rows: mk(2), total: 2 }) })
+    const w = mount(OrdersApp, { props: props() })
+    await w.find('[data-test="prev"]').trigger('click')
     await flushPromises()
-    expect(api.get).toHaveBeenLastCalledWith('/admin/api/orders?period=yesterday')
+    expect(api.get).toHaveBeenLastCalledWith('/admin/api/orders?date=2026-10-30')
+    expect(params().date).toBe('2026-10-30')
+    expect(w.find('[data-test="label"]').text()).toContain('30 Οκτωβρίου 2026')
+    expect(w.find('[data-test="is-today"]').exists()).toBe(false)
     expect(w.findAll('[data-test="row"]')).toHaveLength(2)
-    api.get.mockResolvedValue({ ...props(), period: period({ preset: 'custom', from: '2026-10-20', to: '2026-10-31', singleDay: false, days: 12 }), rows: mk(1) })
-    const from = w.find('[data-test="from"]')
-    from.element.value = '2026-10-20'
-    await from.trigger('change')
+    expect(w.findAll('[data-test="kpi"]')[0].text()).toContain('εκείνη την ημέρα')
+
+    api.get.mockResolvedValue({ ...props() })
+    await w.find('[data-test="next"]').trigger('click')
     await flushPromises()
-    expect(api.get.mock.calls.at(-1)[0]).toContain('from=2026-10-20')
+    expect(api.get).toHaveBeenLastCalledWith('/admin/api/orders')
+    expect(params().date).toBeUndefined()
+    expect(w.find('[data-test="is-today"]').exists()).toBe(true)
   })
-  it('Custom alone shows the hint and loads nothing', async () => {
+  it('the previous arrow stops at the day of the first order', () => {
+    const w = mount(OrdersApp, { props: props({ date: '2026-01-01' }) })
+    expect(w.find('[data-test="prev"]').attributes('disabled')).toBeDefined()
+    expect(w.find('[data-test="next"]').attributes('disabled')).toBeUndefined()
+  })
+  it('the day label opens the date picker, and a picked day is loaded', async () => {
     const w = mount(OrdersApp, { props: props() })
-    await w.find('[data-test="preset-custom"]').trigger('click')
+    const picker = w.find('[data-test="picker"]')
+    expect(picker.attributes('min')).toBe('2026-01-01')
+    expect(picker.attributes('max')).toBe('2026-10-31')
+    picker.element.showPicker = vi.fn()
+    await w.find('[data-test="label"]').trigger('click')
+    expect(picker.element.showPicker).toHaveBeenCalledTimes(1)
+
+    await picker.setValue('')
     expect(api.get).not.toHaveBeenCalled()
-    expect(w.find('[data-test="status-line"]').exists()).toBe(true)
-  })
-  it('shows the clamped line when the server rewrites the range', async () => {
-    window.history.replaceState(null, '', '/admin/orders?period=custom&from=2020-01-01&to=2026-10-31')
-    api.get.mockResolvedValue({ ...props(), period: period({ preset: 'custom', from: '2026-01-01', singleDay: false }), rows: mk(1) })
-    const w = mount(OrdersApp, { props: props() })
-    await w.find('[data-test="kind-table"]').trigger('click')
+    expect(picker.element.value).toBe('2026-10-31')
+
+    api.get.mockResolvedValue({ ...props({ date: '2026-08-15', rows: mk(1), total: 1 }) })
+    await picker.setValue('2026-08-15')
     await flushPromises()
-    expect(w.find('[data-test="status-line"]').text()).toContain('προσαρμόστηκε')
+    expect(api.get).toHaveBeenLastCalledWith('/admin/api/orders?date=2026-08-15')
+    expect(w.find('[data-test="label"]').text()).toContain('15 Αυγούστου 2026')
   })
   it('shows the empty state by kind', async () => {
     const w = mount(OrdersApp, { props: props({ rows: [], total: 0 }) })

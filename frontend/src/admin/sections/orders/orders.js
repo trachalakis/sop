@@ -15,25 +15,22 @@ const athensParts = (date) => {
 }
 
 const dayOfMonth = (key) => new Date(`${key}T12:00:00Z`)
-const minus1 = (key) => new Date(dayOfMonth(key).getTime() - 86400000).toISOString().slice(0, 10)
 
-/** The trading day (05:00 start, Athens) a server instant falls on. Formats a GIVEN string; reads no clock. */
-export function tradingDayOf(serverNow) {
-  const p = athensParts(new Date(serverNow))
-  const key = `${p.year}-${p.month}-${p.day}`
-  return Number(p.hour) < 5 ? minus1(key) : key
+/** A day key moved by whole days. Arithmetic on the GIVEN key at UTC noon; reads no clock. */
+export function shiftDay(key, by) {
+  const d = dayOfMonth(key)
+  d.setUTCDate(d.getUTCDate() + by)
+  return d.toISOString().slice(0, 10)
 }
 
 export const eur = (n) => `€${(Math.round(n * 100) / 100).toFixed(2)}`
 export const eur0 = (n) => `€${Math.round(n).toLocaleString('en-GB', { maximumFractionDigits: 0 })}`
 
-/** "Παρ 31 Οκτ" for a calendar day key. */
-export function dayLabelOf(key) {
-  return new Intl.DateTimeFormat('el-GR', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' })
+/** "Σάββατο 31 Οκτωβρίου 2026" for a day key, formatted at UTC noon so the browser's zone cannot shift it. */
+export function dayFullOf(key) {
+  if (!DAY.test(key || '')) return ''
+  return new Intl.DateTimeFormat('el-GR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
     .format(dayOfMonth(key))
-}
-export function dayShortOf(key) {
-  return new Intl.DateTimeFormat('el-GR', { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(dayOfMonth(key))
 }
 export function timeOf(iso) {
   const p = athensParts(new Date(iso))
@@ -46,22 +43,10 @@ export function statusPill(status) {
   return { text: t(`orders.status.${key}`), tone: TONES[key] }
 }
 
-export function rangeLine(period) {
-  const label = dayLabelOf(period.from)
-  if (period.singleDay) return period.toToday ? t('orders.range.todayLine', { day: label }) : label
-  return t('orders.range.span', { from: label, to: dayLabelOf(period.to), n: period.days })
-}
-
-export function kpiCards(kpis, period) {
-  const single = !!period.singleDay
+export function kpiCards(kpis, isToday) {
   const ordersNote = kpis.voidedCount
     ? t('orders.kpi.ordersVoided', { n: kpis.voidedCount })
-    : single
-      ? t(period.toToday ? 'orders.kpi.ordersToday' : 'orders.kpi.ordersDay')
-      : t('orders.kpi.ordersSpan', { n: kpis.tradingDays })
-  const averageNote = single || kpis.salesPerDay == null
-    ? t('orders.kpi.perOrder')
-    : t('orders.kpi.perDay', { amount: eur0(kpis.salesPerDay) })
+    : t(isToday ? 'orders.kpi.ordersToday' : 'orders.kpi.ordersDay')
   const owing = kpis.unpaidCount > 0
   return [
     { label: t('orders.kpi.orders'), value: String(kpis.orders), note: ordersNote, tone: 'plain' },
@@ -69,7 +54,7 @@ export function kpiCards(kpis, period) {
     {
       label: t('orders.kpi.average'),
       value: kpis.averageOrder == null ? '—' : eur(kpis.averageOrder),
-      note: averageNote,
+      note: t('orders.kpi.perOrder'),
       tone: 'plain',
     },
     {
@@ -81,11 +66,9 @@ export function kpiCards(kpis, period) {
   ]
 }
 
-export function rowView(row, serverNow) {
-  const today = tradingDayOf(serverNow)
-  const isToday = row.tradingDay === today
-  const time = timeOf(row.createdAt)
-  const dayLabel = isToday ? t('orders.today') : dayLabelOf(row.tradingDay)
+/** One list row. `nextDay`: rung up after midnight, so its clock time belongs to the calendar day after the one on screen. */
+export function rowView(row) {
+  const p = athensParts(new Date(row.createdAt))
   return {
     no: row.no,
     where: row.where,
@@ -94,9 +77,8 @@ export function rowView(row, serverNow) {
     total: eur(row.total),
     totalMuted: row.status === 'voided',
     status: statusPill(row.status),
-    time,
-    dayLabel,
-    whenShort: `${isToday ? t('orders.todayShort') : dayShortOf(row.tradingDay)} ${time}`,
+    time: `${p.hour}:${p.minute}`,
+    nextDay: !!row.tradingDay && `${p.year}-${p.month}-${p.day}` !== row.tradingDay,
     tint: row.status === 'unpaid',
   }
 }

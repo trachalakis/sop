@@ -15,7 +15,7 @@ use Tests\Functional\MenuEntitiesTest;
 use Tests\Functional\StaffEntitiesTest;
 use Tests\Support\DatabaseTestCase;
 
-/** The Orders read builder. Orders are seeded on a trading day inside the 30-day window of an injected `now`. */
+/** The Orders read builder. Orders are seeded on trading days around an injected `now`. */
 final class ListDataTest extends DatabaseTestCase
 {
     private const TZ = 'Europe/Athens';
@@ -101,48 +101,55 @@ final class ListDataTest extends DatabaseTestCase
         return $order;
     }
 
-    public function test_period_tokens_map_from_the_trading_day(): void
+    public function test_a_day_is_one_trading_day_and_today_by_default(): void
     {
         $now = $this->now();
-        $p = fn(string $t, ?string $f = null, ?string $to = null) => $this->data->payload($t, $f, $to, null, 0, $now)['period'];
+        $d = $this->data->payload(null, null, 0, $now);
+        $this->assertSame(['2040-06-15', '2040-06-15', $this->earliestOrderDay()], [$d['date'], $d['today'], $d['minDate']]);
+        $this->assertSame(
+            ['serverNow', 'date', 'today', 'minDate', 'kinds', 'kpis', 'rows', 'total', 'limit', 'offset'],
+            array_keys($d)
+        );
 
-        $this->assertSame(['today', '2040-06-15', '2040-06-15'], [$p('today')['preset'], $p('today')['from'], $p('today')['to']]);
-        $this->assertSame('2040-06-14', $p('yesterday')['from']);
-        $this->assertSame('2040-06-14', $p('yesterday')['to']);
-        $this->assertSame(['2040-06-09', '2040-06-15'], [$p('last7')['from'], $p('last7')['to']]);
-        $this->assertSame(['2040-05-17', '2040-06-15'], [$p('last30')['from'], $p('last30')['to']]);
-        $c = $p('custom', '2040-06-10', '2040-06-12');
-        $this->assertSame(['custom', '2040-06-10', '2040-06-12', 3, false, false], [$c['preset'], $c['from'], $c['to'], $c['days'], $c['singleDay'], $c['toToday']]);
-        $this->assertSame($this->earliestOrderDay(), $c['minDate']); // the earliest order's day, so dates well over a month ago are pickable
-        $this->assertSame('2040-06-15', $c['maxDate']);
-        $this->assertTrue($p('today')['singleDay']);
-        $this->assertTrue($p('today')['toToday']);
-        $this->assertNotSame('', $p('today')['rangeLine']);
+        $p = $this->data->payload('2040-06-10', null, 0, $now);
+        $this->assertSame(['2040-06-10', '2040-06-15'], [$p['date'], $p['today']]);
+    }
+
+    public function test_only_the_orders_of_the_day_are_listed(): void
+    {
+        $this->seed('2040-06-13 12:00', true, 10.0, 1, true);
+        $this->seed('2040-06-14 12:00', true, 30.0, 1, true);
+        $late = $this->seed('2040-06-15 01:30', true, 7.0, 1, true); // after midnight: still the 14th's trading day
+        $gap = $this->seed('2040-06-15 03:30', true, 3.0, 1, true);  // 02:00-05:00 is nobody's day in Reports; here it is the 14th's
+        $this->seed('2040-06-15 12:00', true, 99.0, 1, true);
+        $this->em->flush();
+
+        $d = $this->data->payload('2040-06-14', null, 0, $this->now());
+        $this->assertSame(3, $d['kpis']['orders']);
+        $this->assertSame(40.0, $d['kpis']['sales']);
+        $this->assertCount(3, $d['rows']);
+        $this->assertContains($late->getId(), array_column($d['rows'], 'id'));
+        $this->assertContains($gap->getId(), array_column($d['rows'], 'id'));
+        $this->assertSame(['2040-06-14'], array_values(array_unique(array_column($d['rows'], 'tradingDay'))));
     }
 
     public function test_today_is_the_trading_day_at_0230(): void
     {
-        $p = $this->data->payload('today', null, null, null, 0, $this->now('02:30'))['period'];
+        $d = $this->data->payload(null, null, 0, $this->now('02:30'));
 
-        $this->assertSame('2040-06-14', $p['from']);
-        $this->assertSame('2040-06-14', $p['maxDate']);
+        $this->assertSame('2040-06-14', $d['date']);
+        $this->assertSame('2040-06-14', $d['today']);
     }
 
-    public function test_bad_reversed_and_out_of_cap_input(): void
+    public function test_garbled_future_and_too_early_dates(): void
     {
         $now = $this->now();
-        foreach ([['garbage', null, null], ['custom', '2040-06-12', '2040-06-10'], ['custom', 'x', 'y'], ['custom', null, null], [null, null, null]] as [$t, $f, $to]) {
-            $p = $this->data->payload($t, $f, $to, null, 0, $now)['period'];
-            $this->assertSame(['today', '2040-06-15', '2040-06-15'], [$p['preset'], $p['from'], $p['to']]);
+        foreach (['garbage', '2040-13-40', "2040-06-10\0", '', null] as $bad) {
+            $this->assertSame('2040-06-15', $this->data->payload($bad, null, 0, $now)['date']);
         }
-        // A custom start before the earliest order clamps to that order's day (not to the 30-day preset start).
-        $p = $this->data->payload('custom', '2000-01-01', '2040-06-12', null, 0, $now)['period'];
-        $this->assertSame(['custom', $this->earliestOrderDay(), '2040-06-12'], [$p['preset'], $p['from'], $p['to']]);
-        $p = $this->data->payload('custom', '2040-06-10', '2099-01-01', null, 0, $now)['period'];
-        $this->assertSame('2040-06-15', $p['to']);
-        // A custom range more than a month ago is honoured as-is (within [floor, today]).
-        $p = $this->data->payload('custom', '2040-03-01', '2040-03-31', null, 0, $now)['period'];
-        $this->assertSame(['custom', '2040-03-01', '2040-03-31'], [$p['preset'], $p['from'], $p['to']]);
+        // No order exists after today or before the earliest one: the day is clamped onto the nearest end.
+        $this->assertSame('2040-06-15', $this->data->payload('2099-01-01', null, 0, $now)['date']);
+        $this->assertSame($this->earliestOrderDay(), $this->data->payload('2000-01-01', null, 0, $now)['date']);
     }
 
     public function test_min_date_follows_the_earliest_order_in_the_database(): void
@@ -150,11 +157,9 @@ final class ListDataTest extends DatabaseTestCase
         // 03:00 belongs to the previous trading day, so the floor is the 9th, not the 10th.
         $this->seed('2019-03-10 03:00', true, 8.0, 1, true, 2);
         $this->em->flush();
-        $now = $this->now();
 
-        $p = $this->data->payload('custom', '2000-01-01', '2019-03-31', null, 0, $now);
-        $this->assertSame('2019-03-09', $p['period']['minDate']);
-        $this->assertSame(['2019-03-09', '2019-03-31'], [$p['period']['from'], $p['period']['to']]);
+        $p = $this->data->payload('2000-01-01', null, 0, $this->now());
+        $this->assertSame(['2019-03-09', '2019-03-09'], [$p['minDate'], $p['date']]);
         // Nothing before 2024 is special: the old order is listed and counted like any other.
         $this->assertSame(1, $p['kpis']['orders']);
         $this->assertEqualsWithDelta(8.0, $p['kpis']['sales'], 1e-9);
@@ -168,11 +173,9 @@ final class ListDataTest extends DatabaseTestCase
         $orders->method('kindCounts')->willReturn(['all' => 0, 'table' => 0, 'takeaway' => 0]);
         $orders->method('summaryRows')->willReturn([]);
 
-        $p = (new ListData($orders))->payload('custom', '2040-01-01', '2040-06-12', null, 0, $this->now())['period'];
+        $p = (new ListData($orders))->payload('2040-01-01', null, 0, $this->now());
 
-        $this->assertSame('2040-06-15', $p['minDate']);
-        // A custom range is clamped into [minDate, today] as designed, so with no order it collapses onto today.
-        $this->assertSame(['custom', '2040-06-15', '2040-06-15'], [$p['preset'], $p['from'], $p['to']]);
+        $this->assertSame(['2040-06-15', '2040-06-15'], [$p['minDate'], $p['date']]);
     }
 
     public function test_kpis_kinds_and_rows(): void
@@ -184,13 +187,14 @@ final class ListDataTest extends DatabaseTestCase
         $void->cancel($this->at('2040-06-15 13:40'));
         $this->em->flush();
 
-        $d = $this->data->payload('today', null, null, null, 0, $this->now());
+        $d = $this->data->payload(null, null, 0, $this->now());
         $this->assertSame(4, $d['kpis']['orders']);
         $this->assertSame(26.0, $d['kpis']['sales']);
         $this->assertSame(13.0, $d['kpis']['averageOrder']);
         $this->assertSame(5.0, $d['kpis']['notPaid']);
         $this->assertSame([2, 1, 1], [$d['kpis']['paidCount'], $d['kpis']['unpaidCount'], $d['kpis']['voidedCount']]);
-        $this->assertNull($d['kpis']['salesPerDay']);
+        $this->assertArrayNotHasKey('salesPerDay', $d['kpis']);
+        $this->assertArrayNotHasKey('tradingDays', $d['kpis']);
         $this->assertSame([4, 3, 1], array_column($d['kinds'], 'count'));
         $this->assertSame(['all', 'table', 'takeaway'], array_column($d['kinds'], 'key'));
         $this->assertSame(4, $d['total']);
@@ -205,27 +209,18 @@ final class ListDataTest extends DatabaseTestCase
         $this->assertMatchesRegularExpression('/^«T[0-9a-f]+» · 2 άτομα$/', $byStatus['unpaid']['where']);
         $this->assertSame('paid', $byStatus['paid']['status'] ?? 'paid');
 
-        $t = $this->data->payload('today', null, null, 'takeaway', 0, $this->now());
+        $t = $this->data->payload(null, 'takeaway', 0, $this->now());
         $this->assertSame(1, $t['kpis']['orders']);
         $this->assertCount(1, $t['rows']);
         $this->assertSame([4, 3, 1], array_column($t['kinds'], 'count'), 'kind counts ignore the filter');
         $this->assertSame(1, $t['total']);
     }
 
-    public function test_averages_are_null_without_paid_orders_and_range_has_per_day_note(): void
+    public function test_average_is_null_without_paid_orders(): void
     {
         $this->seed('2040-06-14 12:00', true, 10.0, 1, false);
         $this->em->flush();
-        $this->assertNull($this->data->payload('yesterday', null, null, null, 0, $this->now())['kpis']['averageOrder']);
-
-        $this->seed('2040-06-13 12:00', true, 10.0, 1, true);
-        $this->seed('2040-06-14 12:00', true, 30.0, 1, true);
-        $this->em->flush();
-        $k = $this->data->payload('custom', '2040-06-13', '2040-06-14', null, 0, $this->now())['kpis'];
-        $this->assertSame(40.0, $k['sales']);
-        $this->assertSame(2, $k['tradingDays']);
-        $this->assertSame(20.0, $k['salesPerDay']);
-        $this->assertSame(20.0, $k['averageOrder']);
+        $this->assertNull($this->data->payload('2040-06-14', null, 0, $this->now())['kpis']['averageOrder']);
     }
 
     public function test_offset_returns_the_next_page(): void
@@ -235,18 +230,18 @@ final class ListDataTest extends DatabaseTestCase
         }
         $this->em->flush();
 
-        $all = $this->data->payload('today', null, null, null, 0, $this->now());
-        $rest = $this->data->payload('today', null, null, null, 2, $this->now());
+        $all = $this->data->payload(null, null, 0, $this->now());
+        $rest = $this->data->payload(null, null, 2, $this->now());
         $this->assertSame(2, $rest['offset']);
         $this->assertSame(3, $rest['total']);
         $this->assertSame([$all['rows'][2]['id']], array_column($rest['rows'], 'id'));
-        $this->assertSame(0, $this->data->payload('today', null, null, null, -5, $this->now())['offset']);
+        $this->assertSame(0, $this->data->payload(null, null, -5, $this->now())['offset']);
     }
 
     public function test_query_parser_survives_non_strings(): void
     {
-        $d = $this->data->payloadFromQuery(['period' => ['x'], 'kind' => [1], 'offset' => 'abc'], $this->now());
-        $this->assertSame('today', $d['period']['preset']);
+        $d = $this->data->payloadFromQuery(['date' => ['x'], 'kind' => [1], 'offset' => 'abc'], $this->now());
+        $this->assertSame('2040-06-15', $d['date']);
         $this->assertSame(0, $d['offset']);
     }
 }

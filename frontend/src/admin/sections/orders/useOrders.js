@@ -7,7 +7,7 @@ import { t } from '../../lib/i18n.js'
 import { reprintBill } from '../../lib/billPrinter.js'
 import { BASE, DAY } from './orders.js'
 
-const FIELDS = ['serverNow', 'period', 'kinds', 'kpis', 'total', 'limit']
+const FIELDS = ['serverNow', 'date', 'today', 'minDate', 'kinds', 'kpis', 'total', 'limit']
 
 function payloadOf(source) {
   const out = {}
@@ -16,15 +16,16 @@ function payloadOf(source) {
 }
 
 /**
- * State of the Orders page. `props` is the `GET /admin/api/orders` payload the page rendered with. The URL holds
- * `?period=&from=&to=&kind=&order=`; the server decides what an unusable value opens, and the answer is read back.
- * A period/kind/date change re-reads from offset 0 and replaces the rows; "show more" appends the next page. There is
- * no client clock: "today" and every label come from `serverNow` and the payload.
+ * State of the Orders page: ONE trading day's orders. `props` is the `GET /admin/api/orders` payload the page rendered
+ * with. The URL holds `?date=&kind=&order=`, today being the empty key; the server decides what an unusable day opens
+ * (it clamps into [minDate, today]) and the answer is read back. A day or kind change re-reads from offset 0 and
+ * replaces the rows; "show more" appends the next page. There is no client clock: "today" and day arithmetic come
+ * from the payload's day keys.
  */
 export function useOrders(props) {
   const data = ref(payloadOf(props))
   const rows = ref(Array.isArray(props.rows) ? [...props.rows] : [])
-  const url = useUrlState(['period', 'from', 'to', 'kind', 'order'])
+  const url = useUrlState(['date', 'kind', 'order'])
   const { show } = useToast()
   const loading = ref(false)
   const failed = ref(false)
@@ -35,43 +36,33 @@ export function useOrders(props) {
   let seq = 0
   let drawerSeq = 0
 
-  const preset = computed(() => (data.value.period ? data.value.period.preset : 'today'))
+  const isToday = computed(() => !!data.value.date && data.value.date === data.value.today)
   const kind = computed(() => url.kind.value || 'all')
   const orderId = computed(() => (/^\d+$/.test(url.order.value || '') ? url.order.value : null))
   const hasMore = computed(() => rows.value.length < (data.value.total || 0))
 
-  function queryOf(offset) {
+  /** Today is asked with no `date`, so a page left open past the day's end follows the server's today. */
+  function queryOf(offset, day = data.value.date) {
     const q = new URLSearchParams()
-    if (url.period.value) q.set('period', url.period.value)
-    if (url.from.value && DAY.test(url.from.value)) q.set('from', url.from.value)
-    if (url.to.value && DAY.test(url.to.value)) q.set('to', url.to.value)
+    if (day && DAY.test(day) && day !== data.value.today) q.set('date', day)
     if (url.kind.value && url.kind.value !== 'all') q.set('kind', url.kind.value)
     if (offset > 0) q.set('offset', String(offset))
     const s = q.toString()
     return s ? `${BASE}?${s}` : BASE
   }
 
-  /** Makes the URL say what the answer is for. Defaults are the empty key. */
+  /** Makes the URL say what the answer is for. Today is the empty key. */
   function adopt() {
-    const p = data.value.period
-    if (!p) return
-    url.period.value = p.preset === 'today' ? null : p.preset
-    if (p.preset === 'custom') {
-      const asked = url.from.value || url.to.value
-      if (asked && (url.from.value !== p.from || url.to.value !== p.to)) status.value = t('orders.messages.clamped')
-      url.from.value = p.from
-      url.to.value = p.to
-    } else {
-      url.from.value = null
-      url.to.value = null
-    }
+    const d = data.value
+    if (!d.date) return
+    url.date.value = d.date === d.today ? null : d.date
   }
 
-  async function load() {
+  async function load(day) {
     const mine = ++seq
     loading.value = true
     try {
-      const answer = await api.get(queryOf(0))
+      const answer = await api.get(queryOf(0, day))
       if (mine !== seq) return
       data.value = payloadOf(answer)
       rows.value = [...(answer.rows || [])]
@@ -133,18 +124,11 @@ export function useOrders(props) {
     return loadDrawer(id)
   }
 
-  function setPreset(name) {
+  function setDay(day) {
+    if (!DAY.test(day || '') || day === data.value.date) return
     status.value = ''
-    if (name === 'custom') {
-      status.value = t('orders.messages.customHint')
-      url.period.value = 'custom'
-      return
-    }
-    url.period.value = name === 'today' ? null : name
-    url.from.value = null
-    url.to.value = null
     closeOrder()
-    return load()
+    return load(day)
   }
 
   function setKind(k) {
@@ -153,25 +137,6 @@ export function useOrders(props) {
     closeOrder()
     return load()
   }
-
-  /** Custom dates: a start after the end drags the end along (and vice versa); the server clamps the rest. */
-  function setDates(from, to, moved = '') {
-    const p = data.value.period || {}
-    let f = DAY.test(from || '') ? from : p.from
-    let tt = DAY.test(to || '') ? to : p.to
-    if (f > tt) {
-      if (moved === 'from') tt = f
-      else f = tt
-      status.value = t(moved === 'from' ? 'orders.messages.fromMoved' : 'orders.messages.toMoved')
-    } else status.value = ''
-    url.period.value = 'custom'
-    url.from.value = f
-    url.to.value = tt
-    closeOrder()
-    return load()
-  }
-  const setFrom = (v) => setDates(v, url.to.value || (data.value.period || {}).to, 'from')
-  const setTo = (v) => setDates(url.from.value || (data.value.period || {}).from, v, 'to')
 
   const notifyReprint = () => { status.value = t('orders.messages.reprintQueued') }
   const reprint = async () => {
@@ -186,7 +151,7 @@ export function useOrders(props) {
   if (orderId.value) loadDrawer(orderId.value)
 
   return {
-    data, rows, loading, failed, status, drawer, drawerLoading, preset, kind, orderId, hasMore,
-    load, showMore, openOrder, closeOrder, setPreset, setKind, setFrom, setTo, notifyReprint, clearStatus, reprint,
+    data, rows, loading, failed, status, drawer, drawerLoading, isToday, kind, orderId, hasMore,
+    load, showMore, openOrder, closeOrder, setDay, setKind, notifyReprint, clearStatus, reprint,
   }
 }

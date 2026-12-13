@@ -10,7 +10,7 @@ import { useOrders } from './useOrders.js'
 const mk = (n, start = 1) => Array.from({ length: n }, (_, i) => ({ id: start + i, no: `#${start + i}`, status: 'paid' }))
 const payload = (o = {}) => ({
   serverNow: '2026-10-31T21:30:00+02:00',
-  period: { preset: 'today', from: '2026-10-31', to: '2026-10-31', singleDay: true, toToday: true, days: 1 },
+  date: '2026-10-31', today: '2026-10-31', minDate: '2026-01-01',
   kinds: [{ key: 'all', count: 90 }], kpis: {}, rows: mk(40), total: 90, limit: 40, offset: 0, ...o,
 })
 
@@ -30,16 +30,50 @@ describe('useOrders', () => {
     expect(api.get).not.toHaveBeenCalled()
   })
 
-  it('re-reads from offset 0 and replaces rows on a period change', async () => {
+  it('re-reads from offset 0 and replaces rows on a day change', async () => {
     const s = host()
-    api.get.mockResolvedValue(payload({
-      period: { preset: 'yesterday', from: '2026-10-30', to: '2026-10-30', singleDay: true }, rows: mk(3, 100), total: 3,
-    }))
-    await s().setPreset('yesterday')
+    api.get.mockResolvedValue(payload({ date: '2026-10-30', rows: mk(3, 100), total: 3 }))
+    await s().setDay('2026-10-30')
     await flushPromises()
-    expect(api.get).toHaveBeenCalledWith('/admin/api/orders?period=yesterday')
+    expect(api.get).toHaveBeenCalledWith('/admin/api/orders?date=2026-10-30')
     expect(s().rows.value.map((r) => r.id)).toEqual([100, 101, 102])
-    expect(window.location.search).toBe('?period=yesterday')
+    expect(window.location.search).toBe('?date=2026-10-30')
+    expect(s().isToday.value).toBe(false)
+
+    // The kind filter and "show more" stay on the day on screen.
+    api.get.mockResolvedValue(payload({ date: '2026-10-30', rows: mk(3, 100), total: 9 }))
+    await s().setKind('table')
+    expect(api.get).toHaveBeenLastCalledWith('/admin/api/orders?date=2026-10-30&kind=table')
+    await s().showMore()
+    expect(api.get).toHaveBeenLastCalledWith('/admin/api/orders?date=2026-10-30&kind=table&offset=3')
+
+    // Back to today: asked with no date, and the URL drops it.
+    api.get.mockResolvedValue(payload())
+    await s().setDay('2026-10-31')
+    expect(api.get).toHaveBeenLastCalledWith('/admin/api/orders?kind=table')
+    expect(window.location.search).toBe('?kind=table')
+  })
+
+  it('adopts the day the server answers, ignores a garbled or unchanged day, and drops a slow answer', async () => {
+    const s = host()
+    await s().setDay('garbage')
+    await s().setDay('2026-10-31')
+    expect(api.get).not.toHaveBeenCalled()
+
+    api.get.mockResolvedValue(payload({ date: '2026-01-01', rows: [], total: 0 }))
+    await s().setDay('2020-05-05') // before the first order: the server clamps
+    expect(s().data.value.date).toBe('2026-01-01')
+    expect(window.location.search).toBe('?date=2026-01-01')
+
+    let slow
+    api.get.mockReturnValueOnce(new Promise((r) => { slow = r }))
+    const first = s().setDay('2026-10-01')
+    api.get.mockResolvedValue(payload({ date: '2026-10-02', rows: mk(1, 7), total: 1 }))
+    await s().setDay('2026-10-02')
+    slow(payload({ date: '2026-10-01', rows: mk(2, 50), total: 2 }))
+    await first
+    expect(s().data.value.date).toBe('2026-10-02')
+    expect(s().rows.value.map((r) => r.id)).toEqual([7])
   })
 
   it('re-reads on a kind change', async () => {
@@ -74,11 +108,8 @@ describe('useOrders', () => {
     expect(window.location.search).toBe('')
   })
 
-  it('sets the status line for a moved range and a reprint', async () => {
+  it('sets the status line for a reprint', () => {
     const s = host()
-    api.get.mockResolvedValue(payload())
-    await s().setFrom('2026-11-05')
-    expect(s().status.value).toMatch(/μετακινήθηκε/)
     s().notifyReprint()
     expect(s().status.value).toMatch(/ουρά εκτύπωσης/)
   })

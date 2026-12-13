@@ -50,15 +50,15 @@ final class OrdersPageTest extends DatabaseTestCase
 
     public function test_the_page_renders_the_skeleton_with_props(): void
     {
-        $html = $this->render(['period' => 'garbage']);
+        $html = $this->render(['date' => 'garbage']);
 
         $this->assertStringContainsString('id="bo-app"', $html);
         $this->assertMatchesRegularExpression('#<script type="module" src="/assets/admin/dist/assets/sections/orders-[^"]+\.js"#', $html);
         $this->assertStringContainsString('<title>Παραγγελίες | ', $html);
         $this->assertSame(1, preg_match('/data-props="([^"]*)"/', $html, $m));
         $props = json_decode(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5), true);
-        $this->assertSame(['serverNow', 'period', 'kinds', 'kpis', 'rows', 'total', 'limit', 'offset'], array_keys($props));
-        $this->assertSame('today', $props['period']['preset']);
+        $this->assertSame(['serverNow', 'date', 'today', 'minDate', 'kinds', 'kpis', 'rows', 'total', 'limit', 'offset'], array_keys($props));
+        $this->assertSame($props['today'], $props['date']);
     }
 
     public function test_the_sidebar_links_orders_active_in_the_main_group(): void

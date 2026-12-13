@@ -69,7 +69,7 @@ final class OrdersAppReportsParityTest extends DatabaseTestCase
         $this->assertSame($before['kpis']['tables']['value'], $after['kpis']['tables']['value']);
 
         $this->em->clear();
-        $list = $this->container->get(ListData::class)->payload('custom', self::DAY, self::DAY, null, 0, $this->now());
+        $list = $this->container->get(ListData::class)->payload(self::DAY, null, 0, $this->now());
         $row = array_values(array_filter($list['rows'], fn($r) => $r['id'] === $id))[0] ?? null;
         $this->assertNotNull($row);
         $this->assertSame('paid', $row['status']);
