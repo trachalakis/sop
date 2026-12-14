@@ -21,7 +21,7 @@ use Throwable;
 
 /**
  * The ONE door for every write of the Reservations app (spec 2026-11-05, Builder-check resolutions): create, edit,
- * set status, assign tables, set duration. Each validates the whole body FIRST and mutates only when it is clean (so a
+ * set status, assign tables, set duration -- and of the back office's edit form ({@see self::editAll()}). Each validates the whole body FIRST and mutates only when it is clean (so a
  * refusal leaves the unit of work untouched), persists and flushes inside one transaction, and answers
  * {@see ListData::payload()} for the TRADING DAY the written booking belongs to -- the same builder the read endpoint
  * uses -- plus `result` and `reservationId`. That answer carries the `overlap` flags, so a save that creates a clash
@@ -126,6 +126,54 @@ final class ReservationWriter
 
         return $this->write(function () use ($reservation, $fields): array {
             $this->apply($reservation, $fields);
+
+            return ['updated', $reservation];
+        });
+    }
+
+    /**
+     * The back office's edit form: the booking's own fields AND its status, tables and duration in ONE write, each
+     * under the rule its own method applies. Only the keys the body carries are read; everything is validated before
+     * anything changes. Order matters: the date first (the duration cap is measured from the new start), then the
+     * status (a closing status frees the tables, whatever the body's `tables` says).
+     *
+     * @param array<mixed> $body
+     */
+    public function editAll(int $id, array $body): array
+    {
+        $reservation = $this->find($id);
+        $fields = $this->parseFields($body, false);
+
+        $status = null;
+        if (array_key_exists('status', $body)) {
+            $status = is_string($body['status']) ? ReservationStatus::tryFrom($body['status']) : null;
+            if ($status === null) {
+                throw new ReservationRefusal(422, 'validation', 'Μη έγκυρη κατάσταση', ['status' => 'Μία από: pending, arrived, cancelled, no_show']);
+            }
+        }
+        $duration = null;
+        if (array_key_exists('durationMinutes', $body)) {
+            $duration = self::wholeNumber($body['durationMinutes']);
+            if ($duration === null) {
+                throw new ReservationRefusal(422, 'validation', 'Μη έγκυρη διάρκεια', ['durationMinutes' => 'Απαιτείται ακέραιος αριθμός λεπτών']);
+            }
+        }
+        $tables = array_key_exists('tables', $body) ? $this->activeTableNames($body['tables']) : null;
+
+        return $this->write(function () use ($reservation, $fields, $status, $duration, $tables): array {
+            $this->apply($reservation, $fields);
+            if ($duration !== null) {
+                $reservation->setDurationMinutes(self::clampDuration($duration, HoursSupport::athens($reservation->getDateTime())));
+            }
+            if ($tables !== null) {
+                $reservation->setTables($tables);
+            }
+            if ($status !== null) {
+                $reservation->setStatusEnum($status);
+            }
+            if (!$reservation->getStatusEnum()->occupies()) {
+                $reservation->setTables([]);
+            }
 
             return ['updated', $reservation];
         });

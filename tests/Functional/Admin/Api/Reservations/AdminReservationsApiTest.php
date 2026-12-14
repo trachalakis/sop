@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Functional\Admin\Api\Reservations;
 
 use Application\Actions\Admin\Api\Reservations\DeleteReservation;
+use Application\Actions\Admin\Api\Reservations\EditReservation;
 use Application\Actions\Admin\Api\Reservations\ListData;
 use Application\Actions\Admin\Api\Reservations\SearchReservations;
 use Application\Actions\Admin\Reservations;
@@ -132,7 +133,7 @@ final class AdminReservationsApiTest extends ApiTestCase
     {
         $response = $this->call(ListData::class, 'GET', '/admin/api/reservations');
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertSame(['date', 'today', 'serverNow', 'reservations'], array_keys($this->json($response)));
+        $this->assertSame(['date', 'today', 'serverNow', 'tables', 'reservations'], array_keys($this->json($response)));
     }
 
     public function test_delete_removes_the_row_for_good(): void
@@ -143,7 +144,7 @@ final class AdminReservationsApiTest extends ApiTestCase
         $response = $this->call(DeleteReservation::class, 'DELETE', '/admin/api/reservations/' . $id, null, ['id' => (string) $id]);
 
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertSame(['date', 'today', 'serverNow', 'reservations'], array_keys($this->json($response)));
+        $this->assertSame(['date', 'today', 'serverNow', 'tables', 'reservations'], array_keys($this->json($response)));
         $count = fn(int $x): int => (int) $this->em->getConnection()->fetchOne('SELECT count(*) FROM reservations WHERE id = ?', [$x]);
         $this->assertSame(0, $count($id));
         $this->assertSame(1, $count($other));
@@ -185,7 +186,7 @@ final class AdminReservationsApiTest extends ApiTestCase
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame(1, preg_match('/data-props="([^"]*)"/', $html, $m));
         $props = json_decode(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5), true);
-        $this->assertSame(['date', 'today', 'serverNow', 'reservations'], array_keys($props));
+        $this->assertSame(['date', 'today', 'serverNow', 'tables', 'reservations'], array_keys($props));
         $this->assertMatchesRegularExpression('#<script type="module" src="/assets/admin/dist/assets/sections/reservations-[^"]+\.js"#', $html);
         $this->assertStringContainsString('<title>Κρατήσεις | ', $html);
         $this->assertMatchesRegularExpression('#<a class="bo-sidebar__link is-active" href="/admin/reservations" aria-current="page">#', $html);
@@ -272,5 +273,106 @@ final class AdminReservationsApiTest extends ApiTestCase
         $body = $this->json($this->request(SearchReservations::class, 'GET', '/admin/api/reservations/search', ['q' => 'qqendpointqq']));
         $this->assertSame([$id], array_column($body['results'], 'id'));
         $this->assertSame([], $this->json($this->request(SearchReservations::class, 'GET', '/admin/api/reservations/search', ['q' => ['x']]))['results']);
+    }
+
+    // --- PUT /admin/api/reservations/{id} ---
+
+    private function edit(int $id, mixed $body, array $query = []): \Psr\Http\Message\ResponseInterface
+    {
+        $request = (new \Slim\Psr7\Factory\ServerRequestFactory())->createServerRequest('PUT', '/admin/api/reservations/' . $id)
+            ->withQueryParams($query)->withParsedBody($body);
+
+        return $this->container->get(EditReservation::class)($request, new \Slim\Psr7\Response(), ['id' => (string) $id]);
+    }
+
+    private function activeTable(string $name): string
+    {
+        $table = new \Domain\Entities\Table();
+        $table->setName($name);
+        $table->setPosition(1);
+        $table->setIsActive(true);
+        $this->em->persist($table);
+        $this->em->flush();
+
+        return $name;
+    }
+
+    private function stored(int $id): array
+    {
+        $this->em->clear();
+
+        return ListData::row($this->em->find(Reservation::class, $id));
+    }
+
+    public function test_edit_changes_every_field_in_one_write_and_answers_the_day_on_screen(): void
+    {
+        $id = $this->book('Before', '2037-06-10 21:00:00');
+        $other = $this->book('Other', '2037-06-10 22:00:00');
+        $t1 = $this->activeTable('Zq' . bin2hex(random_bytes(3)));
+        $t2 = $this->activeTable('Zq' . bin2hex(random_bytes(3)));
+
+        $response = $this->edit($id, [
+            'name' => '  After  ', 'telephone' => '2821099999', 'adults' => 6, 'minors' => 2, 'dateTime' => '2037-06-10T19:30',
+            'customerRequests' => 'quiet', 'comments' => 'vip', 'status' => 'arrived', 'tables' => [$t1, $t2], 'durationMinutes' => 100,
+        ], ['date' => '2037-06-10']);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $body = $this->json($response);
+        $this->assertSame('2037-06-10', $body['date']);
+        $this->assertContains($t1, $body['tables']);
+        $this->assertSame([$id, $other], array_column($body['reservations'], 'id'), 'earliest first: the edited booking moved up');
+        $row = $this->stored($id);
+        $this->assertSame(
+            ['After', '2821099999', 6, 2, '2037-06-10', '19:30', 'quiet', 'vip', 'arrived', [$t1, $t2], 105],
+            [$row['name'], $row['telephone'], $row['adults'], $row['minors'], $row['day'], $row['time'], $row['customerRequests'], $row['comments'], $row['status'], $row['tables'], $row['durationMinutes']],
+            'the duration is snapped to a quarter of an hour by the app\'s own rule'
+        );
+        $this->assertSame($row, $body['reservations'][0]);
+    }
+
+    public function test_edit_writes_only_what_the_body_carries_and_can_move_the_booking_to_another_day(): void
+    {
+        $id = $this->book('Mover', '2037-06-10 21:00:00', ['Old inactive name']);
+
+        $body = $this->json($this->edit($id, ['dateTime' => '2037-06-12 20:15'], ['date' => '2037-06-10']));
+
+        $this->assertSame('2037-06-10', $body['date']);
+        $this->assertSame([], $body['reservations'], 'it left the day on screen');
+        $row = $this->stored($id);
+        $this->assertSame(['2037-06-12', '20:15', 'Mover', 3, 1, ['Old inactive name'], 'pending', 'window', 'note'],
+            [$row['day'], $row['time'], $row['name'], $row['adults'], $row['minors'], $row['tables'], $row['status'], $row['customerRequests'], $row['comments']]);
+    }
+
+    public function test_edit_to_a_closing_status_frees_the_tables(): void
+    {
+        $t = $this->activeTable('Zq' . bin2hex(random_bytes(3)));
+        $id = $this->book('Closer', '2037-06-10 21:00:00', [$t]);
+
+        $this->assertSame(200, $this->edit($id, ['status' => 'no_show', 'tables' => [$t]])->getStatusCode());
+        $this->assertSame(['no_show', []], [$this->stored($id)['status'], $this->stored($id)['tables']]);
+    }
+
+    public function test_edit_refusals_change_nothing(): void
+    {
+        $id = $this->book('Keeper', '2037-06-10 21:00:00');
+        $before = $this->stored($id);
+
+        foreach ([
+            'name' => ['name' => ' ', 'adults' => 9],
+            'adults' => ['name' => 'X', 'adults' => -1],
+            'dateTime' => ['name' => 'X', 'dateTime' => '2037-02-31T20:00'],
+            'status' => ['name' => 'X', 'status' => 'CONFIRMED'],
+            'tables' => ['name' => 'X', 'tables' => ['no such table ' . bin2hex(random_bytes(3))]],
+            'durationMinutes' => ['name' => 'X', 'durationMinutes' => 'long'],
+        ] as $field => $body) {
+            $response = $this->edit($id, $body);
+            $this->assertSame(422, $response->getStatusCode(), $field);
+            $this->assertArrayHasKey($field, $this->json($response)['error']['fields'], $field);
+            $this->assertSame($before, $this->stored($id), $field);
+        }
+        $this->assertSame(400, $this->edit($id, null)->getStatusCode());
+        $this->assertSame(400, $this->edit($id, ['x'])->getStatusCode());
+        $this->assertSame(404, $this->edit(2147483000, ['name' => 'X'])->getStatusCode());
+        $this->assertSame($before, $this->stored($id));
     }
 }

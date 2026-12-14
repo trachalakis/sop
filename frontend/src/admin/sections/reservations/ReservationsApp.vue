@@ -1,16 +1,18 @@
 <script setup>
-import { ref, computed, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { t, plural } from '../../lib/i18n.js'
 import { api } from '../../lib/api.js'
 import { errorMessage } from '../../lib/errors.js'
 import { useToast } from '../../lib/toast.js'
 import { useUrlState } from '../../lib/urlState.js'
 import { BoChip, BoDrawer, BoIcon, BoModal, BoToast } from '../../components/index.js'
+import EditForm from './EditForm.vue'
 
-// One day's reservations (the payload of GET /admin/api/reservations?date=), read-only except for a hard delete.
+// One day's reservations (the payload of GET /admin/api/reservations?date=). A booking opens in a details drawer,
+// where it can be edited (PUT, the Reservations app's own rules) or deleted for good.
 // The day is `?date=`; today is the empty key. Day arithmetic is on the day key, never on the browser's clock.
 // A search (`?q=`) lists matches from the WHOLE history in place of the day, until it is cleared.
-const props = defineProps({ date: String, today: String, serverNow: String, reservations: Array })
+const props = defineProps({ date: String, today: String, serverNow: String, tables: Array, reservations: Array })
 
 const BASE = '/admin/api/reservations'
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -20,6 +22,7 @@ const today = ref(props.today)
 const loading = ref(false)
 let seq = 0
 const rows = ref(Array.isArray(props.reservations) ? props.reservations : [])
+const tables = ref(Array.isArray(props.tables) ? props.tables : [])
 const asking = ref(null)
 const busy = ref(false)
 const { show } = useToast()
@@ -44,6 +47,42 @@ function createdText(stamp) {
   const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})$/.exec(stamp || '')
   return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}` : ''
 }
+// Editing happens inside the drawer; it ends when the drawer shows another booking or closes.
+const editing = ref(false)
+const saving = ref(false)
+const editErrors = ref({})
+watch(openId, () => { editing.value = false; editErrors.value = {} })
+function closeDrawer() {
+  if (saving.value) return
+  openId.value = null
+}
+async function saveEdit(changes) {
+  const row = detail.value
+  if (!row || saving.value) return
+  saving.value = true
+  editErrors.value = {}
+  try {
+    seq++
+    apply(await api.put(`${BASE}/${row.id}${query(date.value)}`, changes))
+    if (active.value) await runSearch()
+    editing.value = false
+    show(t('bookings.edit.saved', { name: changes.name || row.name }))
+  } catch (e) {
+    if (e && e.status === 404) {
+      // Deleted meanwhile: show the list as it is now (the drawer closes by itself).
+      try { apply(await api.get(`${BASE}${query(date.value)}`)) } catch { rows.value = rows.value.filter((r) => r.id !== row.id) }
+      if (active.value) await runSearch()
+      show(errorMessage(e))
+    } else if (e && e.status === 422 && e.fields && Object.keys(e.fields).length) {
+      editErrors.value = e.fields
+    } else {
+      show(errorMessage(e))
+    }
+  } finally {
+    saving.value = false
+  }
+}
+
 const guests = computed(() => rows.value.reduce((n, r) => n + (r.adults || 0) + (r.minors || 0), 0))
 
 const isToday = computed(() => date.value === today.value)
@@ -95,6 +134,7 @@ function apply(answer) {
   date.value = answer.date
   today.value = answer.today
   rows.value = answer.reservations || []
+  if (Array.isArray(answer.tables)) tables.value = answer.tables
   url.date.value = answer.date === answer.today ? null : answer.date
 }
 
@@ -234,8 +274,9 @@ if (active.value) runSearch()
         <div v-else class="rv-empty" data-test="empty">{{ t(isToday ? 'bookings.empty' : 'bookings.emptyDay') }}</div>
       </div>
     </div>
-    <BoDrawer :open="!!detail" :title="detail ? detail.name : ''" :kicker="t('bookings.detail.kicker')" @close="openId = null">
-      <dl v-if="detail" class="rv-detail" data-test="detail">
+    <BoDrawer :open="!!detail" :title="detail ? detail.name : ''" :kicker="t(editing ? 'bookings.edit.kicker' : 'bookings.detail.kicker')" @close="closeDrawer">
+      <EditForm v-if="detail && editing" :key="detail.id" :row="detail" :tables="tables" :errors="editErrors" :busy="saving" @save="saveEdit" @cancel="editing = false" />
+      <dl v-else-if="detail" class="rv-detail" data-test="detail">
         <div><dt>{{ t('bookings.detail.date') }}</dt><dd data-test="d-date">{{ dayText(detail.day) }}</dd></div>
         <div><dt>{{ t('bookings.detail.time') }}</dt><dd data-test="d-time">{{ detail.time }} – {{ detail.endTime }} · {{ durationText(detail.durationMinutes) }}</dd></div>
         <div><dt>{{ t('bookings.cols.status') }}</dt><dd><BoChip :tone="TONES[detail.status] || 'default'">{{ t(`bookings.status.${detail.status}`) }}</BoChip></dd></div>
@@ -247,7 +288,8 @@ if (active.value) runSearch()
         <div><dt>{{ t('bookings.detail.comments') }}</dt><dd class="rv-pre" data-test="d-comments">{{ detail.comments || '—' }}</dd></div>
         <div><dt>{{ t('bookings.detail.created') }}</dt><dd data-test="d-created">{{ createdText(detail.createdAt) || '—' }}</dd></div>
       </dl>
-      <template #footer>
+      <template v-if="detail && !editing" #footer>
+        <button type="button" class="bo-btn bo-btn--primary" data-test="detail-edit" @click="editing = true"><BoIcon name="pencil" :size="16" />{{ t('bookings.edit.button') }}</button>
         <button v-if="detail" type="button" class="bo-btn bo-btn--danger-outline" data-test="detail-delete" @click="asking = detail"><BoIcon name="trash" :size="16" />{{ t('bookings.delete') }}</button>
       </template>
     </BoDrawer>

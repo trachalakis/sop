@@ -15,7 +15,7 @@ const props = (reservations = [row(), row({ id: 2, time: '00:30', nextDay: true,
   ({ date: '2026-12-13', today: '2026-12-13', serverNow: '2026-12-13T12:00:00+02:00', reservations })
 
 describe('ReservationsApp', () => {
-  beforeEach(() => { api.get.mockReset(); api.delete.mockReset(); window.history.replaceState(null, '', '/admin/reservations') })
+  beforeEach(() => { api.get.mockReset(); api.delete.mockReset(); api.put.mockReset(); window.history.replaceState(null, '', '/admin/reservations') })
 
   it('lists the day with time, name, people, tables and status', () => {
     const w = mount(ReservationsApp, { props: props() })
@@ -310,6 +310,127 @@ describe('ReservationsApp', () => {
       expect(api.get).toHaveBeenCalledWith('/admin/api/reservations/search?q=6975550199')
       expect(w.find('[data-test="search"]').element.value).toBe('6975550199')
       expect(w.findAll('[data-test="row"]')).toHaveLength(1)
+    })
+  })
+
+  describe('editing a booking', () => {
+    const base = () => ({ ...props([row({ customerRequests: 'παράθυρο', comments: 'vip', minors: 1 })]), tables: ['11', '12', '13'] })
+    const open = async (p = base()) => {
+      const w = mount(ReservationsApp, { props: p, attachTo: document.body })
+      await w.find('[data-test="row"]').trigger('click')
+      document.body.querySelector('[data-test="detail-edit"]').click()
+      await flushPromises()
+      return w
+    }
+    const el = (name) => document.body.querySelector(`[data-test="${name}"]`)
+    const set = async (name, value) => {
+      const node = el(name)
+      node.value = value
+      node.dispatchEvent(new Event(node.tagName === 'SELECT' ? 'change' : 'input'))
+      await flushPromises()
+    }
+
+    it('opens a form filled from the booking; Save waits for a change', async () => {
+      const w = await open()
+      expect(el('detail')).toBeNull()
+      expect(el('detail-delete')).toBeNull()
+      expect([el('e-name').value, el('e-telephone').value, el('e-day').value, el('e-time').value, el('e-adults').value, el('e-minors').value,
+        el('e-duration').value, el('e-status').value, el('e-requests').value, el('e-comments').value])
+        .toEqual(['Μαρία', '6900000001', '2026-12-13', '20:30', '4', '1', '120', 'pending', 'παράθυρο', 'vip'])
+      const chips = [...document.body.querySelectorAll('[data-test="e-table"]')]
+      expect(chips.map((c) => c.textContent.trim())).toEqual(['11', '12', '13'])
+      expect(chips.map((c) => c.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false'])
+      expect(el('e-save').disabled).toBe(true)
+      el('e-cancel').click()
+      await flushPromises()
+      expect(el('edit-form')).toBeNull()
+      expect(el('detail')).not.toBeNull()
+      expect(api.put).not.toHaveBeenCalled()
+      w.unmount()
+    })
+
+    it('sends only what changed, as Athens wall time, and shows the saved booking', async () => {
+      const w = await open()
+      await set('e-name', ' Μαρία Κ. ')
+      await set('e-time', '21:15')
+      await set('e-adults', '6')
+      await set('e-status', 'arrived')
+      document.body.querySelectorAll('[data-test="e-table"]')[2].click()
+      await flushPromises()
+      const saved = row({ name: 'Μαρία Κ.', time: '21:15', adults: 6, status: 'arrived', tables: ['12', '13'], minors: 1 })
+      api.put.mockResolvedValue({ ...base(), reservations: [saved] })
+      expect(el('e-save').disabled).toBe(false)
+      el('edit-form').dispatchEvent(new Event('submit'))
+      await flushPromises()
+      expect(api.put).toHaveBeenCalledWith('/admin/api/reservations/1', {
+        name: 'Μαρία Κ.', dateTime: '2026-12-13T21:15', adults: 6, status: 'arrived', tables: ['12', '13'],
+      })
+      expect(el('edit-form')).toBeNull()
+      expect(el('d-time').textContent).toContain('21:15')
+      expect(w.find('[data-test="name"]').text()).toBe('Μαρία Κ.')
+      expect(document.body.textContent).toContain('Η κράτηση «Μαρία Κ.» αποθηκεύτηκε')
+      w.unmount()
+    })
+
+    it('keeps the form open with the server\'s refusal under the field, and blocks an empty name itself', async () => {
+      const w = await open()
+      await set('e-name', '')
+      expect(el('e-save').disabled).toBe(true)
+      expect(el('edit-form').textContent).toContain('Το όνομα είναι υποχρεωτικό')
+      await set('e-name', 'Μαρία')
+      document.body.querySelectorAll('[data-test="e-table"]')[0].click()
+      await flushPromises()
+      api.put.mockRejectedValue({ status: 422, message: 'Άγνωστο τραπέζι', fields: { tables: 'Άγνωστο ή ανενεργό τραπέζι' } })
+      el('edit-form').dispatchEvent(new Event('submit'))
+      await flushPromises()
+      expect(api.put).toHaveBeenCalledWith('/admin/api/reservations/1', { tables: ['11', '12'] })
+      expect(el('edit-form').textContent).toContain('Άγνωστο ή ανενεργό τραπέζι')
+      w.unmount()
+    })
+
+    it('a closing status switches the tables off and does not send them', async () => {
+      const w = await open()
+      await set('e-status', 'cancelled')
+      expect([...document.body.querySelectorAll('[data-test="e-table"]')].every((c) => c.disabled)).toBe(true)
+      api.put.mockResolvedValue({ ...base(), reservations: [row({ status: 'cancelled', tables: [] })] })
+      el('edit-form').dispatchEvent(new Event('submit'))
+      await flushPromises()
+      expect(api.put).toHaveBeenCalledWith('/admin/api/reservations/1', { status: 'cancelled' })
+      w.unmount()
+    })
+
+    it('a booking moved to another day leaves the list and the drawer closes', async () => {
+      const w = await open()
+      await set('e-day', '2026-12-20')
+      api.put.mockResolvedValue({ ...base(), reservations: [] })
+      el('edit-form').dispatchEvent(new Event('submit'))
+      await flushPromises()
+      expect(api.put).toHaveBeenCalledWith('/admin/api/reservations/1', { dateTime: '2026-12-20T20:30' })
+      expect(el('edit-form')).toBeNull()
+      expect(el('detail')).toBeNull()
+      expect(w.findAll('[data-test="row"]')).toHaveLength(0)
+      w.unmount()
+    })
+
+    it('edits a search result on the day of the page and searches again', async () => {
+      const hit = row({ id: 90, name: 'Παλιά', day: '2024-07-04', time: '21:00' })
+      api.get.mockResolvedValue({ q: 'παλια', results: [hit], total: 1, limit: 50 })
+      const w = mount(ReservationsApp, { props: base(), attachTo: document.body })
+      await w.find('[data-test="search"]').setValue('παλια')
+      await w.find('[data-test="search"]').trigger('keydown', { key: 'Enter' })
+      await flushPromises()
+      await w.find('[data-test="row"]').trigger('click')
+      el('detail-edit').click()
+      await flushPromises()
+      await set('e-telephone', '2821011111')
+      api.put.mockResolvedValue(base())
+      api.get.mockResolvedValue({ q: 'παλια', results: [{ ...hit, telephone: '2821011111' }], total: 1, limit: 50 })
+      el('edit-form').dispatchEvent(new Event('submit'))
+      await flushPromises()
+      expect(api.put).toHaveBeenCalledWith('/admin/api/reservations/90', { telephone: '2821011111' })
+      expect(api.get).toHaveBeenLastCalledWith(expect.stringContaining('/search?q='))
+      expect(el('d-telephone').textContent).toBe('2821011111')
+      w.unmount()
     })
   })
 })

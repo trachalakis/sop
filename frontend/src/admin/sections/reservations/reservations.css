@@ -40,6 +40,15 @@
 .rv-detail dd { margin: 0; overflow-wrap: anywhere; }
 .rv-pre { white-space: pre-line; }
 .rv-confirm { margin: 0; font-size: 14px; line-height: 1.5; }
+.rv-form { display: flex; flex-direction: column; gap: 14px; }
+.rv-form__pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.rv-form .bo-input, .rv-form .bo-select, .rv-form .bo-textarea { width: 100%; box-sizing: border-box; }
+.rv-form__area { min-height: 72px; }
+.rv-form__tables { display: flex; flex-wrap: wrap; gap: 6px; }
+.rv-form__table { cursor: pointer; }
+.rv-form__table.is-on { background: var(--bo-accent); border-color: var(--bo-accent); color: #fff; }
+.rv-form__table:disabled { opacity: 0.5; cursor: not-allowed; }
+.rv-form__actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 4px; }
 
 @media (max-width: 820px) {
   .rv-head { padding: 14px 16px; }

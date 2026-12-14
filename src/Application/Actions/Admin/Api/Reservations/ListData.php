@@ -57,7 +57,14 @@ final class ListData
             }
         }
 
-        return ['date' => $day['date'], 'today' => $today, 'serverNow' => $day['serverNow'], 'reservations' => $rows];
+        return [
+            'date' => $day['date'],
+            'today' => $today,
+            'serverNow' => $day['serverNow'],
+            // The active tables by name, in floor order: what the edit form offers.
+            'tables' => array_column($day['tables'], 'name'),
+            'reservations' => $rows,
+        ];
     }
 
     /**
