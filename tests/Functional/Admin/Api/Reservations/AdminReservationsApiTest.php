@@ -6,6 +6,7 @@ namespace Tests\Functional\Admin\Api\Reservations;
 
 use Application\Actions\Admin\Api\Reservations\DeleteReservation;
 use Application\Actions\Admin\Api\Reservations\ListData;
+use Application\Actions\Admin\Api\Reservations\SearchReservations;
 use Application\Actions\Admin\Reservations;
 use Application\Actions\UsersApp\Api\HoursSupport;
 use DateTime;
@@ -188,5 +189,88 @@ final class AdminReservationsApiTest extends ApiTestCase
         $this->assertMatchesRegularExpression('#<script type="module" src="/assets/admin/dist/assets/sections/reservations-[^"]+\.js"#', $html);
         $this->assertStringContainsString('<title>Κρατήσεις | ', $html);
         $this->assertMatchesRegularExpression('#<a class="bo-sidebar__link is-active" href="/admin/reservations" aria-current="page">#', $html);
+    }
+
+    // --- GET /admin/api/reservations/search ---
+
+    private function bookAs(string $name, string $telephone, string $when, string $status = 'pending'): int
+    {
+        $id = $this->book($name, $when, [], $status);
+        $this->em->getConnection()->executeStatement(
+            'UPDATE reservations SET telephone_number = :t WHERE id = :id',
+            ['t' => $telephone, 'id' => $id]
+        );
+
+        return $id;
+    }
+
+    private function search(string $q): array
+    {
+        $this->em->clear();
+
+        return $this->container->get(SearchReservations::class)->payload($q);
+    }
+
+    public function test_search_finds_a_name_across_the_whole_history_latest_first(): void
+    {
+        $old = $this->bookAs('Ζωή Ξυλοκοπάκη-Τεστ', '6900000001', '2031-03-01 20:00:00', 'cancelled');
+        $future = $this->bookAs('ΞΥΛΟΚΟΠΑΚΗΣ-τεστ Νίκος', '6900000002', '2038-08-08 21:00:00');
+        $this->bookAs('Άλλος', '6900000003', '2037-05-05 20:00:00');
+
+        // Case and Greek accents are ignored, in the query and in the stored name alike.
+        foreach (['ξυλοκοπακη', 'Ξυλοκοπάκη', 'ΞΥΛΟΚΟΠΑΚΗ', '  ξυλοκοπακη '] as $q) {
+            $found = $this->search($q);
+            $this->assertSame([$future, $old], array_column($found['results'], 'id'), $q);
+            $this->assertSame(2, $found['total']);
+        }
+        $found = $this->search('ξυλοκοπακη');
+        $this->assertSame(['q', 'results', 'total', 'limit'], array_keys($found));
+        // A result is the day list's own row, so the page lists and opens it the same way.
+        $this->assertSame(array_keys($this->payload()['reservations'][0] ?? ListData::row($this->em->find(Reservation::class, $old))), array_keys($found['results'][1]));
+        $this->assertSame(['2031-03-01', '20:00', 'cancelled'], [$found['results'][1]['day'], $found['results'][1]['time'], $found['results'][1]['status']]);
+    }
+
+    public function test_search_matches_a_phone_number_by_its_digits(): void
+    {
+        $spaced = $this->bookAs('Spaced', '+30 697 555 0199', '2031-03-01 20:00:00');
+        $plain = $this->bookAs('Plain', '6975550199', '2031-03-02 20:00:00');
+        $this->bookAs('Other', '2821012345', '2031-03-03 20:00:00');
+
+        $this->assertSame([$plain, $spaced], array_column($this->search('6975550199')['results'], 'id'));
+        $this->assertSame([$plain, $spaced], array_column($this->search('697 555-0199')['results'], 'id'));
+        $this->assertSame([$plain, $spaced], array_column($this->search('75550199')['results'], 'id'), 'a part of the number is enough');
+        // Digits inside a name query are text, not a number: «Plain 697» must not list every phone containing 697.
+        $this->assertSame([], $this->search('nobody 697')['results']);
+    }
+
+    public function test_search_treats_like_wildcards_as_text_and_short_queries_answer_nothing(): void
+    {
+        $percent = $this->bookAs('Zz100%Qq', '6900000001', '2031-03-01 20:00:00');
+        $this->bookAs('Zz100xQq', '6900000002', '2031-03-02 20:00:00');
+
+        $this->assertSame([$percent], array_column($this->search('zz100%q')['results'], 'id'));
+        $this->assertSame([], $this->search('zz100_qq-nope')['results']);
+        foreach (['', ' ', 'ζ', "\0"] as $short) {
+            $this->assertSame(['results' => [], 'total' => 0], array_intersect_key($this->search($short), ['results' => 1, 'total' => 1]));
+        }
+    }
+
+    public function test_search_caps_the_rows_and_still_counts_every_match(): void
+    {
+        for ($i = 0; $i < SearchReservations::LIMIT + 2; $i++) {
+            $this->bookAs('Qqcapqq ' . $i, '6900000001', sprintf('2031-03-%02d 20:00:00', ($i % 28) + 1));
+        }
+        $found = $this->search('qqcapqq');
+        $this->assertCount(SearchReservations::LIMIT, $found['results']);
+        $this->assertSame(SearchReservations::LIMIT + 2, $found['total']);
+        $this->assertSame(SearchReservations::LIMIT, $found['limit']);
+    }
+
+    public function test_the_search_endpoint_answers_the_payload(): void
+    {
+        $id = $this->bookAs('Qqendpointqq', '6900000001', '2031-03-01 20:00:00');
+        $body = $this->json($this->request(SearchReservations::class, 'GET', '/admin/api/reservations/search', ['q' => 'qqendpointqq']));
+        $this->assertSame([$id], array_column($body['results'], 'id'));
+        $this->assertSame([], $this->json($this->request(SearchReservations::class, 'GET', '/admin/api/reservations/search', ['q' => ['x']]))['results']);
     }
 }

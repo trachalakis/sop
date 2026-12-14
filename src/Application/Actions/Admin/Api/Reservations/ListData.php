@@ -7,9 +7,11 @@ namespace Application\Actions\Admin\Api\Reservations;
 use Application\Actions\ReservationsApp\Api\ListData as AppListData;
 use Application\Actions\UsersApp\Api\HoursSupport;
 use Application\Http\JsonResponse;
+use Application\Serializers\ReservationSerializer;
 use Application\Services\ReportPeriod;
 use DateTimeImmutable;
 use DateTimeInterface;
+use Domain\Entities\Reservation;
 use Domain\Repositories\ReservationsRepository;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -42,39 +44,51 @@ final class ListData
         $day = $this->day->payload($date, $now);
         $today = ReportPeriod::lastTradingDay($now)->format('Y-m-d');
 
+        // The app's builder decides WHICH bookings are the day's; the rows are built from the same entities.
         $entities = [];
         $ids = array_column($day['reservations'], 'id');
         foreach ($ids === [] ? [] : $this->reservations->findBy(['id' => $ids]) as $entity) {
             $entities[$entity->getId()] = $entity;
         }
-
         $rows = [];
-        foreach ($day['reservations'] as $r) {
-            $start = new DateTimeImmutable($r['dateTime']);
-            $entity = $entities[$r['id']] ?? null;
-            $rows[] = [
-                'id' => $r['id'],
-                'time' => $start->format('H:i'),
-                // A booking after midnight still belongs to the trading day that started the day before.
-                'nextDay' => $start->format('Y-m-d') !== $day['date'],
-                'name' => $r['name'],
-                'telephone' => $r['telephone'],
-                'adults' => $r['adults'],
-                'minors' => $r['minors'],
-                'tables' => $r['tables'],
-                'status' => $r['status'],
-                'notes' => trim($r['customerRequests'] . "\n" . $r['comments']),
-                // Details only (the drawer): the booking's own calendar day, its length and end, and the two texts apart.
-                'day' => $start->format('Y-m-d'),
-                'endTime' => (new DateTimeImmutable($r['endTime']))->format('H:i'),
-                'durationMinutes' => $r['durationMinutes'],
-                'customerRequests' => $r['customerRequests'],
-                'comments' => $r['comments'],
-                'email' => trim((string) $entity?->getEmailAddress()),
-                'createdAt' => $entity === null ? null : HoursSupport::athens($entity->getCreatedAt())->format('Y-m-d H:i'),
-            ];
+        foreach ($ids as $id) {
+            if (isset($entities[$id])) {
+                $rows[] = self::row($entities[$id]);
+            }
         }
 
         return ['date' => $day['date'], 'today' => $today, 'serverNow' => $day['serverNow'], 'reservations' => $rows];
+    }
+
+    /**
+     * One booking as the page lists it -- the day list and the search results share it. Built over the Reservations
+     * app's own row, so times, tables and status read the same on both screens.
+     */
+    public static function row(Reservation $reservation): array
+    {
+        $r = ReservationSerializer::row($reservation, false);
+        $start = new DateTimeImmutable($r['dateTime']);
+
+        return [
+            'id' => $r['id'],
+            'time' => $start->format('H:i'),
+            // A booking after midnight still belongs to the trading day that started the day before.
+            'nextDay' => (int) $start->format('G') < 5,
+            'name' => $r['name'],
+            'telephone' => $r['telephone'],
+            'adults' => $r['adults'],
+            'minors' => $r['minors'],
+            'tables' => $r['tables'],
+            'status' => $r['status'],
+            'notes' => trim($r['customerRequests'] . "\n" . $r['comments']),
+            // Details only (the drawer): the booking's own calendar day, its length and end, and the two texts apart.
+            'day' => $start->format('Y-m-d'),
+            'endTime' => (new DateTimeImmutable($r['endTime']))->format('H:i'),
+            'durationMinutes' => $r['durationMinutes'],
+            'customerRequests' => $r['customerRequests'],
+            'comments' => $r['comments'],
+            'email' => trim((string) $reservation->getEmailAddress()),
+            'createdAt' => HoursSupport::athens($reservation->getCreatedAt())->format('Y-m-d H:i'),
+        ];
     }
 }

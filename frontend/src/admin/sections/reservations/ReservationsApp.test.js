@@ -204,4 +204,112 @@ describe('ReservationsApp', () => {
     expect(w.findAll('[data-test="row"]')).toHaveLength(2)
     expect(w.find('[data-test="confirm"]').exists()).toBe(true)
   })
+
+  describe('search over the whole history', () => {
+    const hit = (o = {}) => row({ id: 90, name: 'Μαρία Παλιά', day: '2024-07-04', time: '21:00', telephone: '6975550199', ...o })
+    const answer = (results = [hit()], o = {}) => ({ q: 'μαρια', results, total: results.length, limit: 50, ...o })
+    const type = async (w, text, key = true) => {
+      const input = w.find('[data-test="search"]')
+      await input.setValue(text)
+      if (key) await input.trigger('keydown', { key: 'Enter' })
+      await flushPromises()
+    }
+
+    it('lists matches from any day in place of the day list, with their date', async () => {
+      api.get.mockResolvedValue(answer([hit(), hit({ id: 91, day: '2023-08-15', time: '20:00' })]))
+      const w = mount(ReservationsApp, { props: props() })
+      await type(w, ' μαρια ')
+      expect(api.get).toHaveBeenLastCalledWith('/admin/api/reservations/search?q=%CE%BC%CE%B1%CF%81%CE%B9%CE%B1')
+      expect(new URLSearchParams(window.location.search).get('q')).toBe('μαρια')
+      const rows = w.findAll('[data-test="row"]')
+      expect(rows).toHaveLength(2)
+      expect(rows[0].find('[data-test="when"]').text()).toBe('04/07/202421:00')
+      expect(rows[0].find('[data-test="time"]').exists()).toBe(false)
+      expect(w.find('[data-test="found"]').text()).toContain('2 κρατήσεις για «μαρια»')
+      expect(w.find('[data-test="summary"]').exists()).toBe(false)
+    })
+
+    it('waits for a pause in the typing before asking, and ignores a one-letter query', async () => {
+      vi.useFakeTimers()
+      try {
+        api.get.mockResolvedValue(answer())
+        const w = mount(ReservationsApp, { props: props() })
+        const input = w.find('[data-test="search"]')
+        await input.setValue('μ')
+        await input.setValue('μα')
+        await input.setValue('μαρ')
+        expect(api.get).not.toHaveBeenCalled()
+        await vi.advanceTimersByTimeAsync(300)
+        expect(api.get).toHaveBeenCalledTimes(1)
+        expect(api.get.mock.calls[0][0]).toContain(encodeURIComponent('μαρ'))
+
+        api.get.mockClear()
+        await input.setValue('μ')
+        await vi.advanceTimersByTimeAsync(300)
+        expect(api.get).not.toHaveBeenCalled()
+        expect(w.findAll('[data-test="row"]')).toHaveLength(2) // the day again
+      } finally { vi.useRealTimers() }
+    })
+
+    it('says when nothing matches and when only the latest are shown', async () => {
+      api.get.mockResolvedValue(answer([], { q: 'κανείς' }))
+      const w = mount(ReservationsApp, { props: props() })
+      await type(w, 'κανείς')
+      expect(w.find('[data-test="no-match"]').text()).toContain('«κανείς»')
+      api.get.mockResolvedValue(answer([hit()], { total: 120 }))
+      await type(w, 'μαρια')
+      expect(w.find('[data-test="found"]').text()).toContain('120 κρατήσεις')
+      expect(w.find('[data-test="found"]').text()).toContain('εμφανίζονται οι 1 πιο πρόσφατες')
+    })
+
+    it('clearing, or moving to a day, brings the day list back', async () => {
+      api.get.mockResolvedValue(answer())
+      const w = mount(ReservationsApp, { props: props() })
+      await type(w, 'μαρια')
+      expect(w.findAll('[data-test="row"]')).toHaveLength(1)
+      await w.find('[data-test="search-clear"]').trigger('click')
+      await flushPromises()
+      expect(w.find('[data-test="search"]').element.value).toBe('')
+      expect(w.findAll('[data-test="row"]')).toHaveLength(2)
+      expect(window.location.search).toBe('')
+
+      await type(w, 'μαρια')
+      api.get.mockResolvedValue({ ...props([row({ id: 7 })]), date: '2026-12-14' })
+      await w.find('[data-test="next"]').trigger('click')
+      await flushPromises()
+      expect(w.find('[data-test="search"]').element.value).toBe('')
+      expect(w.findAll('[data-test="row"]')).toHaveLength(1)
+      expect(w.find('[data-test="time"]').exists()).toBe(true)
+    })
+
+    it('opens a result in the details drawer and deletes it, then searches again', async () => {
+      api.get.mockResolvedValue(answer())
+      const w = mount(ReservationsApp, { props: props(), attachTo: document.body })
+      await type(w, 'μαρια')
+      await w.find('[data-test="row"]').trigger('click')
+      expect(document.body.querySelector('[data-test="d-date"]').textContent).toContain('4 Ιουλίου 2024')
+      document.body.querySelector('[data-test="detail-delete"]').click()
+      await flushPromises()
+      expect(document.body.querySelector('[data-test="confirm-text"]').textContent).toContain('04/07/2024 21:00')
+      api.delete.mockResolvedValue(props())
+      api.get.mockResolvedValue(answer([]))
+      document.body.querySelector('[data-test="confirm"]').click()
+      await flushPromises()
+      expect(api.delete).toHaveBeenCalledWith('/admin/api/reservations/90')
+      expect(api.get).toHaveBeenLastCalledWith(expect.stringContaining('/search?q='))
+      expect(w.findAll('[data-test="row"]')).toHaveLength(0)
+      expect(document.body.querySelector('[data-test="detail"]')).toBeNull()
+      w.unmount()
+    })
+
+    it('a page opened with ?q= searches straight away', async () => {
+      window.history.replaceState(null, '', '/admin/reservations?q=6975550199')
+      api.get.mockResolvedValue(answer([hit()], { q: '6975550199' }))
+      const w = mount(ReservationsApp, { props: props() })
+      await flushPromises()
+      expect(api.get).toHaveBeenCalledWith('/admin/api/reservations/search?q=6975550199')
+      expect(w.find('[data-test="search"]').element.value).toBe('6975550199')
+      expect(w.findAll('[data-test="row"]')).toHaveLength(1)
+    })
+  })
 })

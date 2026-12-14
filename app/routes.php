@@ -113,6 +113,7 @@ use Application\Actions\Admin\Api\Settings\ListSettings as ApiListSettings;
 use Application\Actions\Admin\Api\Settings\SaveSection as ApiSaveSettingsSection;
 use Application\Actions\Admin\Api\Reservations\DeleteReservation as ApiDeleteReservation;
 use Application\Actions\Admin\Api\Reservations\ListData as ApiListReservations;
+use Application\Actions\Admin\Api\Reservations\SearchReservations as ApiSearchReservations;
 use Application\Actions\Admin\Reservations as AdminReservations;
 use Application\Actions\Admin\Languages;
 use Application\Actions\Admin\Menus as AdminMenus;
@@ -231,6 +232,7 @@ return function (App $app, $container) {
         // Reservations (back office): today's bookings as a list; the only write is a hard delete.
         $group->get('/reservations', AdminReservations::class);
         $group->get('/api/reservations', ApiListReservations::class);
+        $group->get('/api/reservations/search', ApiSearchReservations::class);
         $group->delete('/api/reservations/{id:[0-9]+}', ApiDeleteReservation::class);
 
         // Settings (B14). Only the sections in SettingsSchema are stored; the rest of the page is still layout only.

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onBeforeUnmount } from 'vue'
 import { t, plural } from '../../lib/i18n.js'
 import { api } from '../../lib/api.js'
 import { errorMessage } from '../../lib/errors.js'
@@ -9,11 +9,12 @@ import { BoChip, BoDrawer, BoIcon, BoModal, BoToast } from '../../components/ind
 
 // One day's reservations (the payload of GET /admin/api/reservations?date=), read-only except for a hard delete.
 // The day is `?date=`; today is the empty key. Day arithmetic is on the day key, never on the browser's clock.
+// A search (`?q=`) lists matches from the WHOLE history in place of the day, until it is cleared.
 const props = defineProps({ date: String, today: String, serverNow: String, reservations: Array })
 
 const BASE = '/admin/api/reservations'
 const DAY = /^\d{4}-\d{2}-\d{2}$/
-const url = useUrlState(['date'])
+const url = useUrlState(['date', 'q'])
 const date = ref(props.date)
 const today = ref(props.today)
 const loading = ref(false)
@@ -32,7 +33,7 @@ const dateLabel = computed(() => dayText(date.value))
 
 // The details drawer shows a row of the list as it is now, so a deleted or vanished booking closes it by itself.
 const openId = ref(null)
-const detail = computed(() => rows.value.find((r) => r.id === openId.value) || null)
+const detail = computed(() => shown.value.find((r) => r.id === openId.value) || null)
 
 function durationText(minutes) {
   const h = Math.floor(minutes / 60)
@@ -46,6 +47,49 @@ function createdText(stamp) {
 const guests = computed(() => rows.value.reduce((n, r) => n + (r.adults || 0) + (r.minors || 0), 0))
 
 const isToday = computed(() => date.value === today.value)
+
+// Search: name or phone number, over every booking ever made (GET …/search). `found` is the last answer.
+const MIN_QUERY = 2
+const q = ref(url.q.value || '')
+const found = ref(null)
+const searching = ref(false)
+let searchSeq = 0
+let timer = null
+const active = computed(() => q.value.trim().length >= MIN_QUERY)
+const shown = computed(() => (active.value ? (found.value ? found.value.results : []) : rows.value))
+const dayShort = (day) => (DAY.test(day || '') ? `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}` : '')
+
+async function runSearch() {
+  clearTimeout(timer)
+  const text = q.value.trim()
+  const mine = ++searchSeq
+  url.q.value = text.length >= MIN_QUERY ? text : null
+  if (text.length < MIN_QUERY) {
+    found.value = null
+    searching.value = false
+    return
+  }
+  searching.value = true
+  try {
+    const answer = await api.get(`${BASE}/search?q=${encodeURIComponent(text)}`)
+    if (mine === searchSeq) found.value = answer
+  } catch (e) {
+    if (mine === searchSeq) show(errorMessage(e))
+  } finally {
+    if (mine === searchSeq) searching.value = false
+  }
+}
+// Typing waits a moment before asking, so a name costs one request and not one per letter.
+function onType(event) {
+  q.value = event.target.value
+  clearTimeout(timer)
+  timer = setTimeout(runSearch, 250)
+}
+function clearSearch() {
+  q.value = ''
+  return runSearch()
+}
+onBeforeUnmount(() => clearTimeout(timer))
 
 function apply(answer) {
   date.value = answer.date
@@ -63,7 +107,10 @@ function shift(day, by) {
 }
 
 async function go(day) {
-  if (!DAY.test(day || '') || day === date.value) return
+  if (!DAY.test(day || '')) return
+  // Moving to a day leaves the search: the list is that day's again.
+  if (q.value) clearSearch()
+  if (day === date.value) return
   const mine = ++seq
   loading.value = true
   try {
@@ -105,11 +152,13 @@ async function remove() {
     apply(await api.delete(`${BASE}/${row.id}${query(date.value)}`))
     show(t('bookings.deleted', { name: row.name }))
     asking.value = null
+    if (active.value) await runSearch()
   } catch (e) {
     if (e && e.status === 404) {
       // Someone else removed it already: show the day as it is now.
       asking.value = null
       try { apply(await api.get(`${BASE}${query(date.value)}`)) } catch { rows.value = rows.value.filter((r) => r.id !== row.id) }
+      if (active.value) await runSearch()
     } else {
       show(errorMessage(e))
     }
@@ -117,6 +166,8 @@ async function remove() {
     busy.value = false
   }
 }
+
+if (active.value) runSearch()
 </script>
 
 <template>
@@ -140,21 +191,32 @@ async function remove() {
       </div>
     </header>
     <div class="rv-body">
-      <div class="rv-card" :class="{ 'is-loading': loading }">
-        <div v-if="rows.length" class="rv-cardhead" data-test="summary">
+      <div class="rv-tools">
+        <label class="bo-search rv-search">
+          <BoIcon name="search" :size="16" />
+          <input type="search" data-test="search" :value="q" :placeholder="t('bookings.search.placeholder')" :aria-label="t('bookings.search.aria')" @input="onType" @keydown.enter.prevent="runSearch">
+        </label>
+        <button v-if="q" type="button" class="bo-btn bo-btn--outline" data-test="search-clear" @click="clearSearch">{{ t('bookings.search.clear') }}</button>
+      </div>
+      <div class="rv-card" :class="{ 'is-loading': loading || searching }">
+        <div v-if="active && found" class="rv-cardhead" data-test="found">
+          {{ plural('bookings.search.count', found.total) }} {{ t('bookings.search.for', { q: found.q }) }}<template v-if="found.total > found.results.length"> · {{ t('bookings.search.capped', { n: found.results.length }) }}</template>
+        </div>
+        <div v-else-if="!active && rows.length" class="rv-cardhead" data-test="summary">
           {{ plural('bookings.count', rows.length) }} · {{ plural('bookings.guests', guests) }}
         </div>
-        <div v-if="rows.length" class="rv-table">
+        <div v-if="shown.length" class="rv-table" :class="{ 'is-found': active }">
           <div class="rv-thead rv-grid">
-            <span>{{ t('bookings.cols.time') }}</span>
+            <span>{{ t(active ? 'bookings.cols.when' : 'bookings.cols.time') }}</span>
             <span>{{ t('bookings.cols.name') }}</span>
             <span>{{ t('bookings.cols.people') }}</span>
             <span>{{ t('bookings.cols.tables') }}</span>
             <span>{{ t('bookings.cols.status') }}</span>
             <span></span>
           </div>
-          <div v-for="r in rows" :key="r.id" class="rv-row rv-grid" data-test="row" @click="openId = r.id">
-            <span class="rv-time" data-test="time">{{ r.time }}<small v-if="r.nextDay" class="rv-next">+1</small></span>
+          <div v-for="r in shown" :key="r.id" class="rv-row rv-grid" data-test="row" @click="openId = r.id">
+            <span v-if="active" class="rv-time rv-when" data-test="when"><span>{{ dayShort(r.day) }}</span><span class="rv-sub">{{ r.time }}</span></span>
+            <span v-else class="rv-time" data-test="time">{{ r.time }}<small v-if="r.nextDay" class="rv-next">+1</small></span>
             <span class="rv-who">
               <button type="button" class="rv-name" data-test="name" :title="t('bookings.detail.open')" @click.stop="openId = r.id">{{ r.name }}</button>
               <span v-if="r.telephone" class="rv-sub">{{ r.telephone }}</span>
@@ -168,6 +230,7 @@ async function remove() {
             </span>
           </div>
         </div>
+        <div v-else-if="active" class="rv-empty" data-test="no-match">{{ found ? t('bookings.search.none', { q: found.q }) : t('bookings.search.busy') }}</div>
         <div v-else class="rv-empty" data-test="empty">{{ t(isToday ? 'bookings.empty' : 'bookings.emptyDay') }}</div>
       </div>
     </div>
@@ -189,7 +252,7 @@ async function remove() {
       </template>
     </BoDrawer>
     <BoModal :open="!!asking" :title="t('bookings.confirm.title')" @close="busy || (asking = null)">
-      <p v-if="asking" class="rv-confirm" data-test="confirm-text">{{ t('bookings.confirm.text', { name: asking.name, time: asking.time }) }}</p>
+      <p v-if="asking" class="rv-confirm" data-test="confirm-text">{{ t('bookings.confirm.text', { name: asking.name, time: active ? `${dayShort(asking.day)} ${asking.time}` : asking.time }) }}</p>
       <template #actions>
         <button type="button" class="bo-btn bo-btn--outline" :disabled="busy" data-test="keep" @click="asking = null">{{ t('bookings.confirm.keep') }}</button>
         <button type="button" class="bo-btn bo-btn--danger" :disabled="busy" data-test="confirm" @click="remove">{{ t('bookings.confirm.yes') }}</button>
