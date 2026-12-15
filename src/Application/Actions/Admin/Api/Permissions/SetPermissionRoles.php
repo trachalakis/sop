@@ -8,6 +8,7 @@ use Application\Actions\Admin\Api\Staff\StaffApiSupport;
 use Application\Http\JsonResponse;
 use Application\Http\RouteId;
 use Application\Serializers\PermissionRowSerializer;
+use Domain\Entities\Role;
 use Domain\Entities\UserPermission;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -23,6 +24,7 @@ final class SetPermissionRoles
 {
     public const NOT_FOUND = 'Το δικαίωμα πρόσβασης δεν βρέθηκε';
     public const OWNER = 'Ο ιδιοκτήτης έχει πρόσβαση πάντα';
+    public const MANAGER = 'Ο διαχειριστής έχει πρόσβαση πάντα';
     public const NOT_A_LIST = 'Δώστε τη λίστα των ρόλων';
     public const NOT_TEXT = 'Κάθε ρόλος πρέπει να δίνεται με το όνομά του';
 
@@ -44,7 +46,7 @@ final class SetPermissionRoles
         // list of garbage into a valid empty one.
         $parsed = $this->roleNames($body, $permission);
         if (is_string($parsed)) {
-            $message = $parsed === self::OWNER ? self::OWNER : 'Μη έγκυρα στοιχεία';
+            $message = in_array($parsed, [self::OWNER, self::MANAGER], true) ? $parsed : 'Μη έγκυρα στοιχεία';
             return JsonResponse::error($response, 422, 'validation', $message, ['roleNames' => $parsed]);
         }
 
@@ -82,9 +84,12 @@ final class SetPermissionRoles
         }
         $names = array_values(array_unique($names));
 
-        // owner bypasses Authorization before any row is read, so listing it would be a lie.
-        if (in_array('owner', $names, true)) {
+        // owner and manager bypass Authorization before any row is read, so listing either would be a lie.
+        if (in_array(Role::OWNER, $names, true)) {
             return self::OWNER;
+        }
+        if (in_array(Role::MANAGER, $names, true)) {
+            return self::MANAGER;
         }
         $held = $permission->getAllowedRoles();
         $candidates = array_values(array_diff($names, $held));

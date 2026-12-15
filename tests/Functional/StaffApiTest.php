@@ -209,7 +209,7 @@ final class StaffApiTest extends ApiTestCase
 
     public function test_a_reserved_role_is_flagged(): void
     {
-        $this->assertSame(['owner', 'employee', 'terminal', 'waiter', 'shopping_lists_manager'], Role::RESERVED_NAMES);
+        $this->assertSame(['owner', 'manager', 'employee', 'terminal', 'waiter', 'shopping_lists_manager'], Role::RESERVED_NAMES);
         $prep = $this->roleNamed('prep', 'Prep');
         $waiter = $this->roleNamed('waiter', 'Waiter');
 
@@ -806,6 +806,16 @@ final class StaffApiTest extends ApiTestCase
         $this->assertTrue($boss->getIsActive());
         $this->assertSame(2, $this->rowCount('user_roles', $boss->getId()));
         $this->assertTrue($this->exists($retired->getId()));
+
+        // A manager opens everything else, and is told exactly the same about the owner.
+        $manager = StaffEntitiesTest::makeUser($this->em, 'The Manager', $this->email(), [$this->roleNamed('manager', 'Manager')]);
+        $this->assertSame(404, $this->update($boss->getId(), ['name' => 'Renamed'], $manager->getId())->getStatusCode());
+        $this->assertSame(404, $this->delete($boss->getId(), $manager->getId())->getStatusCode());
+        $this->assertSame('The Boss', $this->fresh($boss)->getFullName());
+        // ...while the manager is ordinary staff: listed, editable, and the role is one anybody can be given.
+        $this->assertNotNull($this->byId($this->listPayload()['people'], $manager->getId()));
+        $this->assertContains('manager', array_column($this->listPayload()['roles'], 'name'));
+        $this->assertSame(200, $this->update($manager->getId(), ['name' => 'Manager Renamed'], $session)->getStatusCode());
 
         // The role is never handed out: naming it is naming a role that does not exist.
         $plain = StaffEntitiesTest::makeUser($this->em, 'Plain Person', $this->email(), [$cook]);

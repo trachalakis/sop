@@ -18,7 +18,7 @@ const person = (over) => ({
   roleIds: [2], lastActive: { at: null, onShift: false }, blockers: { scans: 0, shifts: 0, orders: 0, tokens: 0 }, ...over,
 })
 const role = (over) => ({ id: 1, name: 'owner', label: 'Owner', minimumManHours: null, peopleCount: 1, reserved: true, ...over })
-const permission = (over) => ({ id: 10, path: '/admin/menus', group: 'Μενού', label: 'Μενού', description: '', roleNames: ['manager'], ...over })
+const permission = (over) => ({ id: 10, path: '/admin/menus', group: 'Μενού', label: 'Μενού', description: '', roleNames: ['supervisor'], ...over })
 
 function data() {
   return {
@@ -30,12 +30,12 @@ function data() {
     ],
     roles: [
       role({ id: 1, peopleCount: 1 }),
-      role({ id: 2, name: 'manager', label: 'Manager', reserved: false, peopleCount: 2 }),
+      role({ id: 2, name: 'supervisor', label: 'Manager', reserved: false, peopleCount: 2 }),
       role({ id: 3, name: 'waiter', label: 'Σερβιτόρος', reserved: false, peopleCount: 2 }),
     ],
     permissions: [
       permission(),
-      permission({ id: 11, path: '/admin/staff', label: 'Προσωπικό', roleNames: ['manager', 'ghost'] }),
+      permission({ id: 11, path: '/admin/staff', label: 'Προσωπικό', roleNames: ['supervisor', 'ghost'] }),
     ],
     summary: { active: 3, onShift: 1, inactive: 1 },
   }
@@ -379,12 +379,12 @@ describe('useStaff', () => {
     it('PUTs the row\'s full new list (current roleNames plus the name, ghosts kept) and writes the row from the answer', async () => {
       const m = useStaff(props())
       const other = m.permissions.value[0]
-      api.put.mockResolvedValue({ permission: permission({ id: 11, path: '/admin/staff', label: 'Προσωπικό', roleNames: ['manager', 'ghost', 'waiter'] }) })
+      api.put.mockResolvedValue({ permission: permission({ id: 11, path: '/admin/staff', label: 'Προσωπικό', roleNames: ['supervisor', 'ghost', 'waiter'] }) })
       const result = await m.togglePermission(11, 'waiter', true)
       expect(result).toEqual({ ok: true })
       expect(api.put).toHaveBeenCalledTimes(1)
-      expect(api.put).toHaveBeenCalledWith('/admin/api/permissions/11', { roleNames: ['manager', 'ghost', 'waiter'] })
-      expect(m.permissions.value.find((p) => p.id === 11).roleNames).toEqual(['manager', 'ghost', 'waiter'])
+      expect(api.put).toHaveBeenCalledWith('/admin/api/permissions/11', { roleNames: ['supervisor', 'ghost', 'waiter'] })
+      expect(m.permissions.value.find((p) => p.id === 11).roleNames).toEqual(['supervisor', 'ghost', 'waiter'])
       expect(m.permissions.value[0]).toBe(other) // the other row is untouched
       expect(toast()).toBe(t('staff.toast.permission'))
     })
@@ -392,19 +392,30 @@ describe('useStaff', () => {
     it('removing a name sends the row\'s other names, ghosts included, and nothing built from the roles list', async () => {
       const m = useStaff(props())
       api.put.mockResolvedValue({ permission: permission({ id: 11, roleNames: ['ghost'] }) })
-      await m.togglePermission(11, 'manager', false)
+      await m.togglePermission(11, 'supervisor', false)
       expect(api.put).toHaveBeenCalledWith('/admin/api/permissions/11', { roleNames: ['ghost'] })
     })
 
     it('never sends owner: toggling it makes no request, and a stored owner is stripped from the list', async () => {
       const d = data()
-      d.permissions[0].roleNames = ['owner', 'manager']
+      d.permissions[0].roleNames = ['owner', 'supervisor']
       const m = useStaff(props({ data: d }))
       expect(await m.togglePermission(10, 'owner', false)).toEqual({ ok: false })
       expect(api.put).not.toHaveBeenCalled()
-      api.put.mockResolvedValue({ permission: permission({ roleNames: ['manager', 'waiter'] }) })
+      api.put.mockResolvedValue({ permission: permission({ roleNames: ['supervisor', 'waiter'] }) })
       await m.togglePermission(10, 'waiter', true)
-      expect(api.put).toHaveBeenCalledWith('/admin/api/permissions/10', { roleNames: ['manager', 'waiter'] })
+      expect(api.put).toHaveBeenCalledWith('/admin/api/permissions/10', { roleNames: ['supervisor', 'waiter'] })
+    })
+
+    it('never sends manager either: it opens everything, so no row lists it', async () => {
+      const d = data()
+      d.permissions[0].roleNames = ['manager', 'supervisor']
+      const m = useStaff(props({ data: d }))
+      expect(await m.togglePermission(10, 'manager', true)).toEqual({ ok: false })
+      expect(api.put).not.toHaveBeenCalled()
+      api.put.mockResolvedValue({ permission: permission({ roleNames: ['supervisor', 'waiter'] }) })
+      await m.togglePermission(10, 'waiter', true)
+      expect(api.put).toHaveBeenCalledWith('/admin/api/permissions/10', { roleNames: ['supervisor', 'waiter'] })
     })
 
     it('does not touch the row until the server has answered (no optimistic write)', async () => {
@@ -413,11 +424,11 @@ describe('useStaff', () => {
       api.put.mockReturnValue(d.promise)
       const pending = m.togglePermission(10, 'waiter', true)
       await flush()
-      expect(m.permissions.value.find((p) => p.id === 10).roleNames).toEqual(['manager'])
+      expect(m.permissions.value.find((p) => p.id === 10).roleNames).toEqual(['supervisor'])
       expect(m.busy.value).toBe(true)
-      d.resolve({ permission: permission({ roleNames: ['manager', 'waiter'] }) })
+      d.resolve({ permission: permission({ roleNames: ['supervisor', 'waiter'] }) })
       await pending
-      expect(m.permissions.value.find((p) => p.id === 10).roleNames).toEqual(['manager', 'waiter'])
+      expect(m.permissions.value.find((p) => p.id === 10).roleNames).toEqual(['supervisor', 'waiter'])
       expect(m.busy.value).toBe(false)
     })
 
@@ -440,12 +451,12 @@ describe('useStaff', () => {
       await flush()
       expect(api.put).toHaveBeenCalledTimes(1) // the second waits for the first
       first.reject(fail(500, 'error', 'boom'))
-      api.put.mockResolvedValueOnce({ permission: permission({ roleNames: ['manager', 'cook'] }) })
+      api.put.mockResolvedValueOnce({ permission: permission({ roleNames: ['supervisor', 'cook'] }) })
       await Promise.all([a, b])
       expect(api.put).toHaveBeenCalledTimes(2)
       // the failed click's role is not smuggled into the second request, which an optimistic write would have done
-      expect(api.put.mock.calls[1]).toEqual(['/admin/api/permissions/10', { roleNames: ['manager', 'cook'] }])
-      expect(m.permissions.value.find((p) => p.id === 10).roleNames).toEqual(['manager', 'cook'])
+      expect(api.put.mock.calls[1]).toEqual(['/admin/api/permissions/10', { roleNames: ['supervisor', 'cook'] }])
+      expect(m.permissions.value.find((p) => p.id === 10).roleNames).toEqual(['supervisor', 'cook'])
     })
 
     it('when the first of two quick clicks succeeds, the second builds on its answer instead of overwriting it', async () => {
@@ -454,10 +465,10 @@ describe('useStaff', () => {
       api.put.mockReturnValueOnce(first.promise)
       const a = m.togglePermission(10, 'waiter', true)
       const b = m.togglePermission(10, 'cook', true)
-      first.resolve({ permission: permission({ roleNames: ['manager', 'waiter'] }) })
-      api.put.mockResolvedValueOnce({ permission: permission({ roleNames: ['manager', 'waiter', 'cook'] }) })
+      first.resolve({ permission: permission({ roleNames: ['supervisor', 'waiter'] }) })
+      api.put.mockResolvedValueOnce({ permission: permission({ roleNames: ['supervisor', 'waiter', 'cook'] }) })
       await Promise.all([a, b])
-      expect(api.put.mock.calls[1][1]).toEqual({ roleNames: ['manager', 'waiter', 'cook'] })
+      expect(api.put.mock.calls[1][1]).toEqual({ roleNames: ['supervisor', 'waiter', 'cook'] })
     })
 
     it('clicks on different rows do not wait for each other', async () => {
@@ -471,9 +482,9 @@ describe('useStaff', () => {
 
     it('turning on a name the row already holds sends the list unchanged, not a duplicate', async () => {
       const m = useStaff(props())
-      api.put.mockResolvedValue({ permission: permission({ id: 11, roleNames: ['manager', 'ghost'] }) })
-      await m.togglePermission(11, 'manager', true)
-      expect(api.put).toHaveBeenCalledWith('/admin/api/permissions/11', { roleNames: ['manager', 'ghost'] })
+      api.put.mockResolvedValue({ permission: permission({ id: 11, roleNames: ['supervisor', 'ghost'] }) })
+      await m.togglePermission(11, 'supervisor', true)
+      expect(api.put).toHaveBeenCalledWith('/admin/api/permissions/11', { roleNames: ['supervisor', 'ghost'] })
     })
 
     it('a 409 or a 403 on a toggle leaves the row alone and toasts the server message once each', async () => {
@@ -533,9 +544,9 @@ describe('useStaff', () => {
 
     it('an update PUTs to /admin/api/roles/{id}, sends the name only when it changed, and takes the list from the answer', async () => {
       const m = useStaff(props())
-      const updated = role({ id: 2, name: 'manager', label: 'Διευθυντής', reserved: false, peopleCount: 2, minimumManHours: 40 })
+      const updated = role({ id: 2, name: 'supervisor', label: 'Διευθυντής', reserved: false, peopleCount: 2, minimumManHours: 40 })
       api.put.mockResolvedValue({ role: updated, roles: [data().roles[0], updated, data().roles[2]] })
-      await m.saveRole({ id: 2, name: 'manager', label: 'Διευθυντής', minimumManHours: '40' })
+      await m.saveRole({ id: 2, name: 'supervisor', label: 'Διευθυντής', minimumManHours: '40' })
       expect(api.put).toHaveBeenCalledWith('/admin/api/roles/2', { label: 'Διευθυντής', minimumManHours: 40 })
       expect(m.roles.value.find((r) => r.id === 2).label).toBe('Διευθυντής')
       await m.saveRole({ id: 2, name: 'chief', label: 'Διευθυντής', minimumManHours: null })
@@ -546,7 +557,7 @@ describe('useStaff', () => {
       const m = useStaff(props())
       const before = m.roles.value
       api.post.mockRejectedValueOnce(fail(422, 'validation', 'Μη έγκυρα στοιχεία', { name: 'Το όνομα χρησιμοποιείται ήδη' }))
-      expect(await m.saveRole({ id: null, name: 'manager', label: 'X' })).toEqual({ ok: false, fields: { name: 'Το όνομα χρησιμοποιείται ήδη' }, message: 'Το όνομα χρησιμοποιείται ήδη' })
+      expect(await m.saveRole({ id: null, name: 'supervisor', label: 'X' })).toEqual({ ok: false, fields: { name: 'Το όνομα χρησιμοποιείται ήδη' }, message: 'Το όνομα χρησιμοποιείται ήδη' })
       api.put.mockRejectedValueOnce(fail(409, 'conflict', 'Το όνομα χρησιμοποιείται από τον κώδικα'))
       expect(await m.saveRole({ id: 1, name: 'x', label: 'W' })).toEqual({ ok: false, fields: {}, message: 'Το όνομα χρησιμοποιείται από τον κώδικα' })
       expect(toast()).toBe('')
@@ -607,7 +618,7 @@ describe('useStaff', () => {
     it('a dropped role also leaves the permission rows that still name it, so later toggles do not resend it', async () => {
       const m = useStaff(props())
       api.delete.mockRejectedValue(fail(404, 'not_found', 'Ο ρόλος δεν βρέθηκε'))
-      await m.deleteRole(2) // manager
+      await m.deleteRole(2) // supervisor
       expect(m.permissions.value.map((p) => p.roleNames)).toEqual([[], ['ghost']])
       api.put.mockResolvedValue({ permission: permission({ id: 11, roleNames: ['ghost', 'waiter'] }) })
       await m.togglePermission(11, 'waiter', true)

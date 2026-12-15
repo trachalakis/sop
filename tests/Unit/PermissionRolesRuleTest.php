@@ -34,7 +34,7 @@ use Tests\Support\RecordingHandler;
 final class PermissionRolesRuleTest extends TestCase
 {
     /** Every role these cases ask about. `owner` is deliberately not among them; see the test below. */
-    private const UNIVERSE = ['waiter', 'manager', 'employee', 'stranger'];
+    private const UNIVERSE = ['waiter', 'supervisor', 'employee', 'stranger'];
 
     /** @var callable(string, iterable<array{path: string, allowed_roles: ?string}>): list<string> */
     private $rule;
@@ -57,34 +57,34 @@ final class PermissionRolesRuleTest extends TestCase
     {
         return [
             'an exact path' => [
-                [['path' => '/admin/printers', 'allowed_roles' => 'manager']],
+                [['path' => '/admin/printers', 'allowed_roles' => 'supervisor']],
                 '/admin/printers',
-                ['manager'],
+                ['supervisor'],
             ],
             // The reason a migration must ask instead of comparing strings.
             'a stored path that is a prefix of the one asked about' => [
-                [['path' => '/admin/report', 'allowed_roles' => 'waiter,manager']],
+                [['path' => '/admin/report', 'allowed_roles' => 'waiter,supervisor']],
                 '/admin/reports',
-                ['waiter', 'manager'],
+                ['waiter', 'supervisor'],
             ],
             'a stored path with no leading slash, as half the live rows have none' => [
-                [['path' => 'admin/api/orders', 'allowed_roles' => 'manager']],
+                [['path' => 'admin/api/orders', 'allowed_roles' => 'supervisor']],
                 '/admin/api/orders/5',
-                ['manager'],
+                ['supervisor'],
             ],
             'a path no row matches' => [
-                [['path' => '/admin/tables', 'allowed_roles' => 'manager']],
+                [['path' => '/admin/tables', 'allowed_roles' => 'supervisor']],
                 '/admin/printers',
                 [],
             ],
             'several rows matching at once, deduped' => [
                 [
-                    ['path' => '/admin/print', 'allowed_roles' => 'waiter,manager'],
-                    ['path' => '/admin/printers', 'allowed_roles' => 'manager,employee'],
+                    ['path' => '/admin/print', 'allowed_roles' => 'waiter,supervisor'],
+                    ['path' => '/admin/printers', 'allowed_roles' => 'supervisor,employee'],
                     ['path' => '/admin/tables', 'allowed_roles' => 'stranger'],
                 ],
                 '/admin/printers',
-                ['waiter', 'manager', 'employee'],
+                ['waiter', 'supervisor', 'employee'],
             ],
             // What this migration writes when there is nobody to copy from, and what the Staff page can leave.
             'a matching row with no roles at all' => [
@@ -98,9 +98,9 @@ final class PermissionRolesRuleTest extends TestCase
                 [],
             ],
             'roles written with spaces around them' => [
-                [['path' => '/admin/printers', 'allowed_roles' => ' manager , waiter ,, ']],
+                [['path' => '/admin/printers', 'allowed_roles' => ' supervisor , waiter ,, ']],
                 '/admin/printers',
-                ['manager', 'waiter'],
+                ['supervisor', 'waiter'],
             ],
             // A live row, whose `*` is a quantifier on the escaped slash rather than a wildcard. Both
             // implementations read it the same way, which is the only claim being made about it.
@@ -163,10 +163,10 @@ final class PermissionRolesRuleTest extends TestCase
     {
         $rows = [
             ['path' => '/admin/printers[', 'allowed_roles' => 'stranger'],
-            ['path' => '/admin/printers', 'allowed_roles' => 'manager'],
+            ['path' => '/admin/printers', 'allowed_roles' => 'supervisor'],
         ];
 
-        $this->assertSame(['manager'], ($this->rule)('/admin/printers', $rows), 'the bad row matches nothing');
+        $this->assertSame(['supervisor'], ($this->rule)('/admin/printers', $rows), 'the bad row matches nothing');
 
         $warnings = [];
         set_error_handler(static function (int $severity, string $message) use (&$warnings): bool {
@@ -176,7 +176,7 @@ final class PermissionRolesRuleTest extends TestCase
         }, E_WARNING);
         try {
             $this->assertFalse($this->middlewareAllows($rows, 'stranger', '/admin/printers'), 'the bad row grants nothing');
-            $this->assertTrue($this->middlewareAllows($rows, 'manager', '/admin/printers'), 'the good row still grants');
+            $this->assertTrue($this->middlewareAllows($rows, 'supervisor', '/admin/printers'), 'the good row still grants');
         } finally {
             restore_error_handler();
         }
@@ -199,7 +199,7 @@ final class PermissionRolesRuleTest extends TestCase
 
         $this->assertSame([], ($this->rule)('/admin/printers', $rows), 'the rule reports what is stored: nobody');
         $this->assertTrue($this->middlewareAllows($rows, 'owner', '/admin/printers'), 'the middleware bypasses');
-        $this->assertFalse($this->middlewareAllows($rows, 'manager', '/admin/printers'), 'and only for owner');
+        $this->assertFalse($this->middlewareAllows($rows, 'supervisor', '/admin/printers'), 'and only for owner');
     }
 
     /**

@@ -37,7 +37,7 @@ final class Login
                 	$_SESSION['user'] = $user;
 
                     $roleNames = array_map(fn($r) => $r->getName(), $user->getRoles());
-                    if (in_array('owner', $roleNames)) {
+                    if (array_intersect(\Domain\Entities\Role::ALL_ACCESS, $roleNames) !== []) {
                         return $response->withHeader('Location', '/admin/')->withStatus(302);
                     }
                     if (in_array('terminal', $roleNames)) {

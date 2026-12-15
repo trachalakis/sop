@@ -185,7 +185,7 @@ final class PermissionsApiTest extends ApiTestCase
         $this->assertSame(['roles', 'permissions'], array_keys($this->json($response)));
     }
 
-    public function test_owner_is_refused(): void
+    public function test_owner_and_manager_are_refused(): void
     {
         $name = $this->role();
         $permission = $this->permission([$name]);
@@ -196,6 +196,12 @@ final class PermissionsApiTest extends ApiTestCase
             $error = $this->assertRefused($response);
             $this->assertSame(self::OWNER_REFUSAL, $error['message'], json_encode($list));
             $this->assertSame(self::OWNER_REFUSAL, $error['fields']['roleNames'], json_encode($list));
+        }
+        // The manager bypasses every row just the same, so its name is refused in a list too.
+        foreach ([['manager'], [$name, 'manager'], [' manager ']] as $list) {
+            $error = $this->assertRefused($this->put($permission->getId(), ['roleNames' => $list]));
+            $this->assertSame('Ο διαχειριστής έχει πρόσβαση πάντα', $error['message'], json_encode($list));
+            $this->assertSame('Ο διαχειριστής έχει πρόσβαση πάντα', $error['fields']['roleNames'], json_encode($list));
         }
         $this->assertSame($before, $this->snapshot());
     }

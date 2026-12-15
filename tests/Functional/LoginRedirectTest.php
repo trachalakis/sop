@@ -19,6 +19,8 @@ final class LoginRedirectTest extends DatabaseTestCase
     {
         return [
             'owner' => [['owner'], '/admin/'],
+            'manager lands on the back office too' => [['manager'], '/admin/'],
+            'manager beats terminal and employee' => [['manager', 'terminal', 'employee'], '/admin/'],
             'owner beats everything' => [['owner', 'terminal', 'employee', 'waiter'], '/admin/'],
             'terminal lands on take-away' => [['terminal'], '/take-out/'],
             'terminal beats employee' => [['terminal', 'employee'], '/take-out/'],

@@ -21,7 +21,19 @@ class Role
      * no protection, since clearing a role's permission rows in the matrix releases it. (The Staff page enforces
      * this; the run-once repair migration keeps its own file-local copy.)
      */
-    public const RESERVED_NAMES = ['owner', 'employee', 'terminal', 'waiter', 'shopping_lists_manager'];
+    public const RESERVED_NAMES = ['owner', 'manager', 'employee', 'terminal', 'waiter', 'shopping_lists_manager'];
+
+    /** The hard-wired role of the account the install was set up with. Never granted or shown on the Staff page. */
+    public const OWNER = 'owner';
+
+    /** An ordinary, grantable role that opens everything the owner does — except the owner's own account. */
+    public const MANAGER = 'manager';
+
+    /**
+     * The roles no permission row limits: they pass every check before a row is read. The one list PermissionRule,
+     * User::hasRole(), the sign-in redirect, the orders API gate and the permission matrix all read.
+     */
+    public const ALL_ACCESS = [self::OWNER, self::MANAGER];
 
     #[ORM\Id]
     #[ORM\Column(type: 'integer')]

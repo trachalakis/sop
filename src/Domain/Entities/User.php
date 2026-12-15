@@ -116,7 +116,7 @@ class User
     public function hasRole(string $role): bool
     {
         foreach ($this->roles as $r) {
-            if ($r->getName() === $role || $r->getName() === 'owner') {
+            if ($r->getName() === $role || in_array($r->getName(), Role::ALL_ACCESS, true)) {
                 return true;
             }
         }

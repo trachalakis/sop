@@ -46,8 +46,8 @@ describe('RolesPanel', () => {
     expect(w.find('[data-test="how"] h2').text()).toBe('Πώς δουλεύουν οι ρόλοι')
     const points = w.findAll('[data-test="how"] p').map((p) => p.text())
     expect(points).toHaveLength(4)
-    expect(points[1]).toBe('Ο ιδιοκτήτης βλέπει τα πάντα και δεν περιορίζεται.')
-    expect(points[2]).toBe('Ό,τι δεν εμφανίζεται εδώ είναι κλειστό για όλους εκτός από τον ιδιοκτήτη.')
+    expect(points[1]).toBe('Ο ιδιοκτήτης και ο διαχειριστής βλέπουν τα πάντα και δεν περιορίζονται.')
+    expect(points[2]).toBe('Ό,τι δεν εμφανίζεται εδώ είναι κλειστό για όλους εκτός από τον ιδιοκτήτη και τον διαχειριστή.')
   })
 
   it('opens the form of one role at a time', async () => {

@@ -10,7 +10,7 @@ use Doctrine\ORM\EntityRepository;
 class RolesRepository extends EntityRepository
 {
     /** Role names that gate access and are not a job to schedule (`Role::RESERVED_NAMES` minus `waiter`). */
-    public const NOT_SCHEDULABLE = ['owner', 'employee', 'terminal', 'shopping_lists_manager'];
+    public const NOT_SCHEDULABLE = ['owner', 'manager', 'employee', 'terminal', 'shopping_lists_manager'];
 
     public function persist(Role $role): void
     {
@@ -25,7 +25,7 @@ class RolesRepository extends EntityRepository
     }
 
     /**
-     * The roles a rota can schedule, oldest first: every role except the four that are authorisation switches rather
+     * The roles a rota can schedule, oldest first: every role except the five that are authorisation switches rather
      * than jobs (`waiter` stays - it is a floor job as well as a login gate). Ordered by id so the grid's rows keep a
      * stable order whatever the labels say.
      *

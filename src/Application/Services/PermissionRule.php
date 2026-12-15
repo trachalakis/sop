@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Application\Services;
 
+use Domain\Entities\Role;
 use Domain\Entities\User;
 use Domain\Entities\UserPermission;
 use Domain\Repositories\UserPermissionsRepository;
@@ -15,14 +16,14 @@ use Domain\Repositories\UserPermissionsRepository;
  * The rule is deliberately the middleware's, quirks included: a stored path is a REGEX with its `/` escaped and
  * NO anchors (`/orders-app/*` is the pattern `\/orders-app\/*`, which also matches `/orders-app`; `/admin/printers`
  * also matches `/admin/printers/7`), matched against the request path exactly as the router receives it. A path no
- * row matches is reachable by nobody but an `owner`, who bypasses every row.
+ * row matches is reachable by nobody but an `owner` or a `manager` (`Role::ALL_ACCESS`), who bypass every row.
  *
  * `migrations/lib/permission_roles.php` is the migration-only copy (a migration has no autoloader); the
  * `PermissionRolesRuleTest` holds the two together.
  */
 final class PermissionRule
 {
-    public const OWNER = 'owner';
+    public const OWNER = Role::OWNER;
 
     public function __construct(private UserPermissionsRepository $permissions)
     {
@@ -50,7 +51,7 @@ final class PermissionRule
         return array_values($roles);
     }
 
-    /** Whether the user's roles reach the path: an owner always, anybody else only through a matching row. */
+    /** Whether the user's roles reach the path: an owner or a manager always, anybody else only through a matching row. */
     public function userMayOpen(User $user, string $path): bool
     {
         return $this->openable($user, [$path]) !== [];
@@ -66,7 +67,7 @@ final class PermissionRule
     {
         $userRoleNames = array_map(fn($r) => $r->getName(), $user->getRoles());
 
-        if (in_array(self::OWNER, $userRoleNames)) {
+        if (array_intersect(Role::ALL_ACCESS, $userRoleNames) !== []) {
             return $paths;
         }
 

@@ -17,7 +17,7 @@ const person = (over = {}) => ({
   roleIds: [2], lastActive: { at: null, onShift: false }, blockers: { scans: 0, shifts: 0, orders: 0, tokens: 0 }, ...over,
 })
 const role = (over = {}) => ({ id: 1, name: 'owner', label: 'Owner', minimumManHours: null, peopleCount: 1, reserved: true, ...over })
-const permission = (over = {}) => ({ id: 10, path: '/admin/menus', group: 'Μενού', label: 'Μενού', description: '', roleNames: ['manager'], ...over })
+const permission = (over = {}) => ({ id: 10, path: '/admin/menus', group: 'Μενού', label: 'Μενού', description: '', roleNames: ['supervisor'], ...over })
 
 const data = () => ({
   people: [
@@ -28,12 +28,12 @@ const data = () => ({
   ],
   roles: [
     role({ id: 1, peopleCount: 1 }),
-    role({ id: 2, name: 'manager', label: 'Manager', reserved: false, peopleCount: 2 }),
+    role({ id: 2, name: 'supervisor', label: 'Manager', reserved: false, peopleCount: 2 }),
     role({ id: 3, name: 'waiter', label: 'Σερβιτόρος', reserved: false, peopleCount: 2 }),
   ],
   permissions: [
     permission(),
-    permission({ id: 11, path: '/admin/staff', group: 'Προσωπικό', label: 'Προσωπικό', roleNames: ['manager'] }),
+    permission({ id: 11, path: '/admin/staff', group: 'Προσωπικό', label: 'Προσωπικό', roleNames: ['supervisor'] }),
   ],
   summary: { active: 3, onShift: 0, inactive: 1 },
 })
@@ -441,12 +441,12 @@ describe('StaffApp', () => {
       await openPermissions(w)
       const cell = () => hook(w, 'cell-10-waiter')
       expect(cell().attributes('aria-checked')).toBe('false')
-      api.put.mockResolvedValue({ permission: permission({ roleNames: ['manager', 'waiter'] }) })
+      api.put.mockResolvedValue({ permission: permission({ roleNames: ['supervisor', 'waiter'] }) })
 
       await cell().trigger('click')
       await flushPromises()
 
-      expect(api.put).toHaveBeenCalledWith('/admin/api/permissions/10', { roleNames: ['manager', 'waiter'] })
+      expect(api.put).toHaveBeenCalledWith('/admin/api/permissions/10', { roleNames: ['supervisor', 'waiter'] })
       expect(cell().attributes('aria-checked')).toBe('true')
       expect(useToast().message.value).toBe('Η άδεια ενημερώθηκε')
     })
@@ -463,10 +463,10 @@ describe('StaffApp', () => {
       expect(hook(w, 'cell-10-waiter').attributes('aria-busy')).toBe('true')
       expect(hook(w, 'cell-10-waiter').attributes('aria-checked')).toBe('false') // not moved yet
       // Only that cell: its neighbours are not waiting.
-      expect(hook(w, 'cell-10-manager').classes()).not.toContain('is-pending')
+      expect(hook(w, 'cell-10-supervisor').classes()).not.toContain('is-pending')
       expect(hook(w, 'cell-11-waiter').classes()).not.toContain('is-pending')
 
-      pending.resolve({ permission: permission({ roleNames: ['manager', 'waiter'] }) })
+      pending.resolve({ permission: permission({ roleNames: ['supervisor', 'waiter'] }) })
       await flushPromises()
       expect(hook(w, 'cell-10-waiter').classes()).not.toContain('is-pending')
       expect(hook(w, 'cell-10-waiter').attributes('aria-busy')).toBeUndefined()

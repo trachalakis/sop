@@ -39,8 +39,8 @@ final class AuthorizationParityTest extends TestCase
         ['/reservations-app/*', ['employee', 'terminal']],
         ['/users-app/*', ['employee']],
         ['shopping-lists-app', ['shopping_lists_manager']],
-        ['admin/api/tables', ['manager']],
-        ['/admin/tables', ['manager']],
+        ['admin/api/tables', ['supervisor']],
+        ['/admin/tables', ['supervisor']],
         ['/admin/printers', []],
         ['/take-out/*', ['terminal']],
     ];
@@ -98,7 +98,8 @@ final class AuthorizationParityTest extends TestCase
     /** The loop exactly as it stood inline in Authorization::process() before the extraction. */
     private function inlineRule(array $rows, array $userRoleNames, string $requestPath): bool
     {
-        if (in_array('owner', $userRoleNames)) {
+        // The one deliberate change since the extraction (2026-12-15): `manager` bypasses exactly as `owner` does.
+        if (in_array('owner', $userRoleNames) || in_array('manager', $userRoleNames)) {
             return true;
         }
         foreach ($rows as $row) {
@@ -127,15 +128,17 @@ final class AuthorizationParityTest extends TestCase
             'a path no row matches is denied to a non-owner' => [['employee'], '/admin/', $page],
             'an owner needs no row at all' => [['owner'], '/admin/', self::ALLOW],
             'an owner among other roles still bypasses' => [['waiter', 'owner'], '/no/row/at/all', self::ALLOW],
+            'a manager needs no row at all' => [['manager'], '/admin/', self::ALLOW],
+            'a manager among other roles still bypasses' => [['waiter', 'manager'], '/no/row/at/all', self::ALLOW],
             'no roles: denied even where a row exists' => [[], '/orders-app/', $page],
-            'a roleless row grants nobody' => [['employee', 'manager'], '/admin/printers', $page],
-            'the row matches as a prefix of a longer path (unanchored)' => [['manager'], '/admin/tables/7', self::ALLOW],
-            'the row matches inside the path (unanchored at the front)' => [['manager'], '/x/admin/tables', self::ALLOW],
+            'a roleless row grants nobody' => [['employee', 'supervisor'], '/admin/printers', $page],
+            'the row matches as a prefix of a longer path (unanchored)' => [['supervisor'], '/admin/tables/7', self::ALLOW],
+            'the row matches inside the path (unanchored at the front)' => [['supervisor'], '/x/admin/tables', self::ALLOW],
             'an API path with no grant answers JSON 403' => [['employee'], '/admin/api/tables/3', $api],
-            'an API path with the grant is allowed' => [['manager'], '/admin/api/tables/3', self::ALLOW],
+            'an API path with the grant is allowed' => [['supervisor'], '/admin/api/tables/3', self::ALLOW],
             'the users-app API is an API namespace: JSON 403 without a grant' => [['waiter'], '/users-app/api/home', $api],
             'the users-app API with the wildcard row is allowed' => [['employee'], '/users-app/api/home', self::ALLOW],
-            'an API path nobody matched, owner excepted' => [['manager'], '/admin/api/unknown', $api],
+            'an API path nobody matched, owner excepted' => [['supervisor'], '/admin/api/unknown', $api],
             'a page path with no grant is the login redirect, not a 403' => [['waiter'], '/admin/tables', $page],
         ];
     }
@@ -148,7 +151,7 @@ final class AuthorizationParityTest extends TestCase
 
     public function test_every_cell_of_the_matrix_matches_the_pre_extraction_loop(): void
     {
-        $roleSets = [[], ['employee'], ['terminal'], ['manager'], ['shopping_lists_manager'], ['employee', 'shopping_lists_manager'], ['owner'], ['waiter', 'stranger']];
+        $roleSets = [[], ['employee'], ['terminal'], ['supervisor'], ['shopping_lists_manager'], ['employee', 'shopping_lists_manager'], ['owner'], ['manager'], ['waiter', 'stranger']];
         $paths = [
             '/orders-app/', '/orders-app', '/orders-app/x', '/reservations-app/', '/take-out/', '/users-app/hours', '/users-app/api/home',
             '/shopping-lists-app', '/shopping-lists-app/save', '/admin/', '/admin/tables', '/admin/tables/2', '/admin/api/tables', '/admin/api/tables/9',
@@ -175,7 +178,7 @@ final class AuthorizationParityTest extends TestCase
             }
         }
 
-        $this->assertSame(3 * 8 * 19, $checked);
+        $this->assertSame(3 * 9 * 19, $checked);
         // A matrix whose answers were all one word would pin nothing.
         $this->assertGreaterThan(20, $allowed);
         $this->assertLessThan($checked - 20, $allowed);
@@ -236,5 +239,8 @@ final class AuthorizationParityTest extends TestCase
         $owner = $this->user(['owner']);
         $this->assertTrue($rule->userMayOpen($owner, '/never/granted'));
         $this->assertSame($paths, $rule->openable($owner, $paths));
+        $manager = $this->user(['manager']);
+        $this->assertTrue($rule->userMayOpen($manager, '/never/granted'));
+        $this->assertSame($paths, $rule->openable($manager, $paths));
     }
 }

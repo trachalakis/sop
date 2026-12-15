@@ -48,7 +48,7 @@ final class AuthorizationMiddlewareTest extends TestCase
     {
         $this->login(['waiter']);
         $handler = new RecordingHandler();
-        $response = $this->middleware([['admin/tables', ['manager']]])
+        $response = $this->middleware([['admin/tables', ['supervisor']]])
             ->process((new ServerRequestFactory())->createServerRequest('GET', '/admin/tables'), $handler);
 
         $this->assertFalse($handler->called);
@@ -59,7 +59,7 @@ final class AuthorizationMiddlewareTest extends TestCase
     {
         $this->login(['waiter']);
         $handler = new RecordingHandler();
-        $response = $this->middleware([['admin/api/tables', ['manager']]])
+        $response = $this->middleware([['admin/api/tables', ['supervisor']]])
             ->process((new ServerRequestFactory())->createServerRequest('PUT', '/admin/api/tables/3'), $handler);
 
         $this->assertFalse($handler->called);
@@ -69,9 +69,9 @@ final class AuthorizationMiddlewareTest extends TestCase
 
     public function test_allowed_role_and_owner_run_handler(): void
     {
-        $this->login(['manager']);
+        $this->login(['supervisor']);
         $handler = new RecordingHandler();
-        $this->middleware([['admin/api/tables', ['manager']]])
+        $this->middleware([['admin/api/tables', ['supervisor']]])
             ->process((new ServerRequestFactory())->createServerRequest('GET', '/admin/api/tables'), $handler);
         $this->assertTrue($handler->called);
 
