@@ -2,13 +2,13 @@
 import { computed, ref } from 'vue'
 import { BoHeader, BoTabs, BoToast, BoIcon } from '../../components/index.js'
 import { t, plural } from '../../lib/i18n.js'
-import { useToast } from '../../lib/toast.js'
 import { useSupplies } from './useSupplies.js'
 import CategoryPane from './CategoryPane.vue'
 import SuppliesTable from './SuppliesTable.vue'
 import SuppliersTable from './SuppliersTable.vue'
 import SupplyDrawer from './SupplyDrawer.vue'
 import SupplierDrawer from './SupplierDrawer.vue'
+import GroupDrawer from './GroupDrawer.vue'
 
 const props = defineProps({
   data: { type: Object, required: true },
@@ -20,7 +20,6 @@ const {
   setTab, selectCat, setSearch, openNew, closeDrawers,
   saveSupply, deleteSupply, createGroup, renameGroup, deleteGroup, moveGroup, saveSupplier, deleteSupplier,
 } = useSupplies(props)
-const { show } = useToast()
 
 const tabs = computed(() => [
   { id: 'supplies', label: t('supplies.tabs.supplies') },
@@ -72,13 +71,9 @@ async function addGroup(name) {
   if (group) selectCat(group.id)
 }
 
-async function removeGroup(id) {
-  try {
-    await deleteGroup(id)
-  } catch (e) {
-    show(e.message)
-  }
-}
+// The category whose settings drawer is open (the gear on its row); the drawer renames and deletes it.
+const groupDrawerId = ref(null)
+const drawerGroup = computed(() => groups.value.find((g) => g.id === groupDrawerId.value) || null)
 </script>
 
 <template>
@@ -94,7 +89,7 @@ async function removeGroup(id) {
 
   <div class="bo-page">
     <div v-if="tab === 'supplies'" class="bo-page--pane">
-      <CategoryPane :groups="sortedGroups" :counts="countsByGroup" :total="supplies.length" :selected-id="selectedGroupId" :busy="busy" :on-rename="renameGroup" @select="selectCat" @move="moveGroup" @add="addGroup" @delete="removeGroup" />
+      <CategoryPane :groups="sortedGroups" :counts="countsByGroup" :total="supplies.length" :selected-id="selectedGroupId" :busy="busy" @select="selectCat" @move="moveGroup" @settings="groupDrawerId = $event" @add="addGroup" />
 
       <div class="bo-stack">
       <section class="bo-card">
@@ -157,6 +152,18 @@ async function removeGroup(id) {
     :on-save="saveSupplier"
     :on-delete="deleteSupplier"
     @close="closeDrawers"
+  />
+
+  <GroupDrawer
+    v-if="drawerGroup"
+    :key="`group-${drawerGroup.id}`"
+    open
+    :group="drawerGroup"
+    :count="countsByGroup[drawerGroup.id] || 0"
+    :busy="busy"
+    :on-rename="renameGroup"
+    :on-delete="deleteGroup"
+    @close="groupDrawerId = null"
   />
 
   <BoToast />
