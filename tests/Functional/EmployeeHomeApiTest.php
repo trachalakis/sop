@@ -30,7 +30,7 @@ use Tests\Support\DatabaseTestCase;
  * names another role" are different populations:
  *   - `/take-out/*` EXISTS but names `terminal` only: an employee is hidden by the WRONG-ROLE row, a terminal user
  *     is shown by the RIGHT-ROLE row;
- *   - `/admin/` has NO row at all: hidden from every non-webmaster by the no-row default.
+ *   - `/admin/` has NO row at all: hidden from every non-owner by the no-row default.
  */
 final class EmployeeHomeApiTest extends DatabaseTestCase
 {
@@ -270,9 +270,9 @@ final class EmployeeHomeApiTest extends DatabaseTestCase
         ], $home['apps']);
     }
 
-    public function test_a_webmaster_gets_all_seven_with_no_row_needed(): void
+    public function test_a_owner_gets_all_seven_with_no_row_needed(): void
     {
-        $home = $this->home($this->user('Boss', ['webmaster']));
+        $home = $this->home($this->user('Boss', ['owner']));
 
         $this->assertSame(['orders', 'takeaway', 'reservations', 'hours', 'staff', 'shopping', 'office'], $this->keys($home));
         $this->assertSame('/admin/', $home['apps'][6]['href']);
@@ -301,12 +301,12 @@ final class EmployeeHomeApiTest extends DatabaseTestCase
         $this->assertSame(['orders', 'takeaway', 'reservations'], $this->keys($this->home($this->user('Term', ['terminal']))));
     }
 
-    public function test_a_path_with_no_row_is_hidden_from_everyone_but_a_webmaster(): void
+    public function test_a_path_with_no_row_is_hidden_from_everyone_but_a_owner(): void
     {
         foreach ([['employee'], ['terminal'], ['employee', 'terminal', 'shopping_lists_manager']] as $roles) {
             $this->assertNotContains('office', $this->keys($this->home($this->user('NoRow ' . implode('+', $roles), $roles))), implode('+', $roles));
         }
-        $this->assertContains('office', $this->keys($this->home($this->user('Webm', ['webmaster']))));
+        $this->assertContains('office', $this->keys($this->home($this->user('Webm', ['owner']))));
     }
 
     public function test_a_user_with_no_roles_sees_no_tiles(): void

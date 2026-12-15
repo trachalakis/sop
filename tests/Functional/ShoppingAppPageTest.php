@@ -81,7 +81,7 @@ final class ShoppingAppPageTest extends DatabaseTestCase
 
     public function test_the_legacy_update_page_redirects_to_the_new_one(): void
     {
-        $_SESSION['user'] = $this->userWithRole('webmaster');
+        $_SESSION['user'] = $this->userWithRole('owner');
         $response = $this->app()->handle((new ServerRequestFactory())->createServerRequest('GET', '/shopping-lists-app/update'));
 
         $this->assertSame(302, $response->getStatusCode());
@@ -102,7 +102,7 @@ final class ShoppingAppPageTest extends DatabaseTestCase
         $this->assertContains('POST /shopping-lists-app/api/list', $routes);
         $this->assertNotContains('POST /shopping-lists-app/save', $routes);
 
-        $_SESSION['user'] = $this->userWithRole('webmaster');
+        $_SESSION['user'] = $this->userWithRole('owner');
         $post = (new ServerRequestFactory())->createServerRequest('POST', '/shopping-lists-app/save')
             ->withHeader('X-Requested-With', 'XMLHttpRequest');
         $this->expectException(\Slim\Exception\HttpNotFoundException::class);

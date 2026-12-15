@@ -8,8 +8,8 @@ declare(strict_types=1);
  * allowed on the existing `/admin/predict` page, if any (spec
  * docs/superpowers/specs/2026-12-07-forecast-page-design.md).
  *
- * On this install NO permission row matches /admin/predict (the page was webmaster-only): both paths then
- * get a row each with NO roles. Access is unchanged -- an empty list admits only `webmaster`, exactly as a missing row
+ * On this install NO permission row matches /admin/predict (the page was owner-only): both paths then
+ * get a row each with NO roles. Access is unchanged -- an empty list admits only `owner`, exactly as a missing row
  * does -- but the row is what makes the path a cell on the Staff page's permission matrix, which is built from the
  * rows that exist. Both cells are needed: the page path and the API path are checked separately, so a role that can
  * open the page would otherwise get a 403 from every read the Vue section makes. A NULL is what Doctrine's
@@ -35,8 +35,8 @@ $permissionRows = $pdo->query('SELECT path, allowed_roles FROM user_permissions'
 $rule = require __DIR__ . '/lib/permission_roles.php';
 $rolesAllowedOn = fn(string $path): array => $rule($path, $permissionRows);
 
-// webmaster bypasses every check and is never stored in allowed_roles (the permission matrix refuses it there).
-$roles = array_values(array_diff($rolesAllowedOn($sourcePath), ['webmaster']));
+// owner bypasses every check and is never stored in allowed_roles (the permission matrix refuses it there).
+$roles = array_values(array_diff($rolesAllowedOn($sourcePath), ['owner']));
 printf("Roles allowed on %s: %s\n", $sourcePath, $roles === [] ? '(none)' : implode(', ', $roles));
 
 $pdo->beginTransaction();
@@ -53,7 +53,7 @@ try {
             );
         }
 
-        echo "No permission row matches {$sourcePath}, so there are no roles to copy and only the webmaster role "
+        echo "No permission row matches {$sourcePath}, so there are no roles to copy and only the owner role "
             . "can open the Forecast page.\n";
     }
 
@@ -85,7 +85,7 @@ try {
     }
 
     if ($created !== [] && $roles === []) {
-        echo "The Forecast page is webmaster-only until a role is granted. Grant it on the Staff page's permission "
+        echo "The Forecast page is owner-only until a role is granted. Grant it on the Staff page's permission "
             . "matrix: " . implode(', ', $created) . " are cells there now (both are needed: the page path "
             . "and the API path are checked separately).\n";
     }

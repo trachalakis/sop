@@ -8,8 +8,8 @@ declare(strict_types=1);
  * legacy /admin/users page, and mirrors the /admin/users page grant onto /admin/staff: the sidebar now
  * points at /admin/staff, and a permission row for /admin/users does not match that path.
  * Idempotent: re-running only merges roles. --dry-run runs every step, prints the result and rolls back.
- * If no permission row matches /admin/users (the page is webmaster-only, and webmaster bypasses the checks),
- * nothing is inserted and the script exits 0. `webmaster` is never copied: it bypasses the checks, and the
+ * If no permission row matches /admin/users (the page is owner-only, and owner bypasses the checks),
+ * nothing is inserted and the script exits 0. `owner` is never copied: it bypasses the checks, and the
  * permission matrix forbids it in allowed_roles.
  */
 
@@ -36,15 +36,15 @@ $rolesAllowedOn = function (string $path) use ($permissionRows, $splitRoles): ar
 
 $roles = [];
 foreach ($pagePaths as $path) {
-    // webmaster bypasses every check and is never stored in allowed_roles (the permission matrix refuses it there).
-    $pathRoles = array_values(array_diff($rolesAllowedOn($path), ['webmaster']));
+    // owner bypasses every check and is never stored in allowed_roles (the permission matrix refuses it there).
+    $pathRoles = array_values(array_diff($rolesAllowedOn($path), ['owner']));
     printf("Roles allowed on %s: %s\n", $path, $pathRoles === [] ? '(none)' : implode(', ', $pathRoles));
     $roles = array_values(array_unique(array_merge($roles, $pathRoles)));
 }
 
 if ($roles === []) {
-    echo "No permission row matches " . implode(' or ', $pagePaths) . ", so only the webmaster role can open the page: "
-        . "nothing inserted, nothing changed (webmaster always has access).\n";
+    echo "No permission row matches " . implode(' or ', $pagePaths) . ", so only the owner role can open the page: "
+        . "nothing inserted, nothing changed (owner always has access).\n";
     exit(0);
 }
 

@@ -6,7 +6,7 @@ namespace Domain\Enums;
 
 enum UserRole: string
 {
-    case webmaster = 'webmaster';
+    case owner = 'owner';
     case warmCuisine = 'warm_cuisine';
     case coldCuisine = 'cold_cuisine';
     case prep = 'prep';

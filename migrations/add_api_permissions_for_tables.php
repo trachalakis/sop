@@ -46,7 +46,7 @@ try {
     $roles = array_values(array_unique(array_map('trim', $roles)));
 
     if ($roles === []) {
-        echo "No permission row matches {$pagePath}; nothing granted (webmaster always has access).\n";
+        echo "No permission row matches {$pagePath}; nothing granted (owner always has access).\n";
         $pdo->commit();
         exit(0);
     }

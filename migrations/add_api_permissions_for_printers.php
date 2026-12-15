@@ -13,9 +13,9 @@ declare(strict_types=1);
  * a 403 from every read and every write the Vue section makes.
  *
  * On this install `user_permissions` holds nine rows and **none of them matches /admin/printers**, so no role is
- * allowed on the printers page at all: it is webmaster-only (webmaster bypasses every check). There is nobody to
+ * allowed on the printers page at all: it is owner-only (owner bypasses every check). There is nobody to
  * copy roles from, yet both paths still get a row each, with NO roles. Access is unchanged -- an empty list
- * admits only `webmaster`, exactly as a missing row does -- but the row is what makes the path a cell on the Staff
+ * admits only `owner`, exactly as a missing row does -- but the row is what makes the path a cell on the Staff
  * page's permission matrix: that page builds the matrix from the rows that exist, and
  * `PUT /admin/api/permissions/{id}` 404s on a row that does not, so with no row there would be nothing to grant.
  * A NULL is what Doctrine's simple_array writes for an empty list, so it is what is written here.
@@ -44,8 +44,8 @@ $permissionRows = $pdo->query('SELECT path, allowed_roles FROM user_permissions'
 $rule = require __DIR__ . '/lib/permission_roles.php';
 $rolesAllowedOn = fn(string $path): array => $rule($path, $permissionRows);
 
-// webmaster bypasses every check and is never stored in allowed_roles (the permission matrix refuses it there).
-$roles = array_values(array_diff($rolesAllowedOn($sourcePath), ['webmaster']));
+// owner bypasses every check and is never stored in allowed_roles (the permission matrix refuses it there).
+$roles = array_values(array_diff($rolesAllowedOn($sourcePath), ['owner']));
 printf("Roles allowed on %s: %s\n", $sourcePath, $roles === [] ? '(none)' : implode(', ', $roles));
 
 $pdo->beginTransaction();
@@ -62,7 +62,7 @@ try {
             );
         }
 
-        echo "No permission row matches {$sourcePath}, so there are no roles to copy and only the webmaster role "
+        echo "No permission row matches {$sourcePath}, so there are no roles to copy and only the owner role "
             . "can open the printers page.\n";
     }
 
@@ -94,7 +94,7 @@ try {
     }
 
     if ($created !== [] && $roles === []) {
-        echo "The Printers page is webmaster-only until a role is granted. Grant it on the Staff page's permission "
+        echo "The Printers page is owner-only until a role is granted. Grant it on the Staff page's permission "
             . "matrix: " . implode(', ', $created) . " are cells there now (all of them are needed: the page path "
             . "and each API path are checked separately).\n";
     }

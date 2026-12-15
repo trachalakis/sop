@@ -207,7 +207,7 @@ final class StaffApiTest extends ApiTestCase
 
     public function test_a_reserved_role_is_flagged(): void
     {
-        $this->assertSame(['webmaster', 'employee', 'terminal', 'waiter', 'shopping_lists_manager'], Role::RESERVED_NAMES);
+        $this->assertSame(['owner', 'employee', 'terminal', 'waiter', 'shopping_lists_manager'], Role::RESERVED_NAMES);
         $prep = $this->roleNamed('prep', 'Prep');
         $waiter = $this->roleNamed('waiter', 'Waiter');
 
@@ -223,7 +223,7 @@ final class StaffApiTest extends ApiTestCase
     {
         $known = $this->permission('/orders-app/*');
         $unknown = $this->permission('/zz-unknown/' . bin2hex(random_bytes(3)));
-        $known->setAllowedRoles(['waiter', 'webmaster']);
+        $known->setAllowedRoles(['waiter', 'owner']);
         $this->em->flush();
 
         $rows = $this->listPayload()['permissions'];
@@ -231,9 +231,9 @@ final class StaffApiTest extends ApiTestCase
         $row = $this->byId($rows, $known->getId());
         $this->assertSame(['id', 'path', 'group', 'label', 'description', 'roleNames'], array_keys($row));
         $this->assertSame(['Εφαρμογές', 'Παραγγελίες'], [$row['group'], $row['label']]);
-        $this->assertSame(['waiter', 'webmaster'], $row['roleNames']);
+        $this->assertSame(['waiter', 'owner'], $row['roleNames']);
         $other = $this->byId($rows, $unknown->getId());
-        $this->assertSame(['Άλλα', $unknown->getPath(), ['webmaster']], [$other['group'], $other['label'], $other['roleNames']]);
+        $this->assertSame(['Άλλα', $unknown->getPath(), ['owner']], [$other['group'], $other['label'], $other['roleNames']]);
 
         // Group order first, then label within a group.
         $groups = array_values(array_unique(array_column($rows, 'group')));
@@ -261,7 +261,7 @@ final class StaffApiTest extends ApiTestCase
         $permission = new UserPermission();
         $permission->setPath($path);
         // allowed_roles is NOT NULL and an empty simple_array is stored as NULL, so a row always names a role.
-        $permission->setAllowedRoles(['webmaster']);
+        $permission->setAllowedRoles(['owner']);
         $this->em->persist($permission);
         $this->em->flush();
         return $permission;
@@ -330,16 +330,16 @@ final class StaffApiTest extends ApiTestCase
         );
         $this->assertNull($throwing->sessionUserId());
 
-        $webmaster = $this->roleNamed('webmaster', 'Webmaster');
-        $admin = StaffEntitiesTest::makeUser($this->em, 'Admin Person', $this->email(), [$webmaster], false);
-        $ids = $support->webmasterIds();
+        $owner = $this->roleNamed('owner', 'Owner');
+        $admin = StaffEntitiesTest::makeUser($this->em, 'Admin Person', $this->email(), [$owner], false);
+        $ids = $support->ownerIds();
         $this->assertContains($admin->getId(), $ids);
         $this->assertNotContains($user->getId(), $ids);
-        // An inactive webmaster cannot sign in, so the active-only list leaves them out.
-        $this->assertNotContains($admin->getId(), $support->webmasterIds(true));
-        $activeAdmin = StaffEntitiesTest::makeUser($this->em, 'Active Admin', $this->email(), [$webmaster], true);
-        $this->assertContains($activeAdmin->getId(), $support->webmasterIds(true));
-        $this->assertContains($activeAdmin->getId(), $support->webmasterIds());
+        // An inactive owner cannot sign in, so the active-only list leaves them out.
+        $this->assertNotContains($admin->getId(), $support->ownerIds(true));
+        $activeAdmin = StaffEntitiesTest::makeUser($this->em, 'Active Admin', $this->email(), [$owner], true);
+        $this->assertContains($activeAdmin->getId(), $support->ownerIds(true));
+        $this->assertContains($activeAdmin->getId(), $support->ownerIds());
 
     }
 
@@ -482,15 +482,15 @@ final class StaffApiTest extends ApiTestCase
         return $user;
     }
 
-    /** Switches off every webmaster already in the (live) database for this test, so a test controls who is the last. */
-    private function retireWebmasters(): Role
+    /** Switches off every owner already in the (live) database for this test, so a test controls who is the last. */
+    private function retireOwners(): Role
     {
         $support = $this->support();
-        foreach ($support->webmasterIds(true) as $id) {
+        foreach ($support->ownerIds(true) as $id) {
             $support->users()->find($id)->setIsActive(false);
         }
         $this->em->flush();
-        return $this->roleNamed('webmaster', 'Webmaster');
+        return $this->roleNamed('owner', 'Owner');
     }
 
     public function test_create_requires_name_email_and_pin(): void
@@ -762,10 +762,10 @@ final class StaffApiTest extends ApiTestCase
 
     public function test_you_cannot_lock_yourself_out(): void
     {
-        $webmaster = $this->retireWebmasters();
-        $me = StaffEntitiesTest::makeUser($this->em, 'Me Owner', $this->email(), [$webmaster]);
-        // A second active webmaster exists, so only the self rule can be what refuses.
-        StaffEntitiesTest::makeUser($this->em, 'Other Owner', $this->email(), [$webmaster]);
+        $owner = $this->retireOwners();
+        $me = StaffEntitiesTest::makeUser($this->em, 'Me Owner', $this->email(), [$owner]);
+        // A second active owner exists, so only the self rule can be what refuses.
+        StaffEntitiesTest::makeUser($this->em, 'Other Owner', $this->email(), [$owner]);
         $other = StaffEntitiesTest::makeRole($this->em, $this->unique('other'), 'Other');
 
         $deactivate = $this->update($me->getId(), ['isActive' => false], $me->getId());
@@ -775,36 +775,36 @@ final class StaffApiTest extends ApiTestCase
 
         $drop = $this->update($me->getId(), ['roleIds' => [$other->getId()]], $me->getId());
         $this->assertSame(409, $drop->getStatusCode());
-        $this->assertStringContainsString('webmaster', $this->json($drop)['error']['message']);
+        $this->assertStringContainsString('ιδιοκτήτη', $this->json($drop)['error']['message']);
         $this->assertSame(409, $this->update($me->getId(), ['roleIds' => []], $me->getId())->getStatusCode());
 
         $me = $this->fresh($me);
         $this->assertTrue($me->getIsActive());
-        $this->assertTrue($me->hasRole('webmaster'));
+        $this->assertTrue($me->hasRole('owner'));
 
         // Everything else about yourself is fine, including keeping the role among others.
         $this->assertSame(200, $this->update($me->getId(), ['name' => 'Me Renamed', 'isActive' => true], $me->getId())->getStatusCode());
-        $keep = $this->update($me->getId(), ['roleIds' => [$webmaster->getId(), $other->getId()]], $me->getId());
+        $keep = $this->update($me->getId(), ['roleIds' => [$owner->getId(), $other->getId()]], $me->getId());
         $this->assertSame(200, $keep->getStatusCode());
         // Someone else's account is not covered by the self rule.
-        $someone = StaffEntitiesTest::makeUser($this->em, 'Someone', $this->email(), [$webmaster]);
+        $someone = StaffEntitiesTest::makeUser($this->em, 'Someone', $this->email(), [$owner]);
         $this->assertSame(200, $this->update($someone->getId(), ['isActive' => false], $me->getId())->getStatusCode());
     }
 
-    public function test_a_person_without_webmaster_cannot_deactivate_themselves_either(): void
+    public function test_a_person_without_owner_cannot_deactivate_themselves_either(): void
     {
-        // A non-webmaster is locked out by deactivating themselves just the same.
-        $this->retireWebmasters();
+        // A non-owner is locked out by deactivating themselves just the same.
+        $this->retireOwners();
         $me = StaffEntitiesTest::makeUser($this->em, 'Plain Me', $this->email());
 
         $this->assertSame(409, $this->update($me->getId(), ['isActive' => false], $me->getId())->getStatusCode());
         $this->assertTrue($this->fresh($me)->getIsActive());
     }
 
-    public function test_the_last_webmaster_keeps_the_role(): void
+    public function test_the_last_owner_keeps_the_role(): void
     {
-        $webmaster = $this->retireWebmasters();
-        $last = StaffEntitiesTest::makeUser($this->em, 'Last Owner', $this->email(), [$webmaster]);
+        $owner = $this->retireOwners();
+        $last = StaffEntitiesTest::makeUser($this->em, 'Last Owner', $this->email(), [$owner]);
         $cook = StaffEntitiesTest::makeRole($this->em, $this->unique('cook'), 'Cook');
         // Someone else is logged in, so the self rule is out of the picture.
         $session = $last->getId() + self::NOT_THE_TARGET;
@@ -817,25 +817,25 @@ final class StaffApiTest extends ApiTestCase
         $this->assertStringContainsString('τελευταίος', $this->json($deactivate)['error']['message']);
         $last = $this->fresh($last);
         $this->assertTrue($last->getIsActive());
-        $this->assertTrue($last->hasRole('webmaster'));
+        $this->assertTrue($last->hasRole('owner'));
 
-        // Edits that keep them an active webmaster go through.
+        // Edits that keep them an active owner go through.
         $this->assertSame(200, $this->update($last->getId(), ['name' => 'Last Renamed', 'isActive' => true], $session)->getStatusCode());
-        $this->assertSame(200, $this->update($last->getId(), ['roleIds' => [$webmaster->getId(), $cook->getId()]], $session)->getStatusCode());
+        $this->assertSame(200, $this->update($last->getId(), ['roleIds' => [$owner->getId(), $cook->getId()]], $session)->getStatusCode());
 
-        // An inactive webmaster cannot sign in, so does not count as a second one.
-        $inactive = StaffEntitiesTest::makeUser($this->em, 'Retired Owner', $this->email(), [$webmaster], false);
+        // An inactive owner cannot sign in, so does not count as a second one.
+        $inactive = StaffEntitiesTest::makeUser($this->em, 'Retired Owner', $this->email(), [$owner], false);
         $this->assertSame(409, $this->update($last->getId(), ['isActive' => false], $session)->getStatusCode());
         $this->assertSame(409, $this->update($last->getId(), ['roleIds' => []], $session)->getStatusCode());
         // ...and losing that role costs nothing.
         $this->assertSame(200, $this->update($inactive->getId(), ['roleIds' => []], $session)->getStatusCode());
     }
 
-    public function test_with_a_second_active_webmaster_both_changes_succeed(): void
+    public function test_with_a_second_active_owner_both_changes_succeed(): void
     {
-        $webmaster = $this->retireWebmasters();
-        $first = StaffEntitiesTest::makeUser($this->em, 'First Owner', $this->email(), [$webmaster]);
-        $second = StaffEntitiesTest::makeUser($this->em, 'Second Owner', $this->email(), [$webmaster]);
+        $owner = $this->retireOwners();
+        $first = StaffEntitiesTest::makeUser($this->em, 'First Owner', $this->email(), [$owner]);
+        $second = StaffEntitiesTest::makeUser($this->em, 'Second Owner', $this->email(), [$owner]);
         $session = $first->getId() + self::NOT_THE_TARGET;
 
         $drop = $this->update($first->getId(), ['roleIds' => []], $session);
@@ -845,7 +845,7 @@ final class StaffApiTest extends ApiTestCase
         $deactivate = $this->update($second->getId(), ['isActive' => false], $session);
         $this->assertSame(409, $deactivate->getStatusCode(), 'now the second is the last one');
         // Put the first back, and then either can go.
-        $this->assertSame(200, $this->update($first->getId(), ['roleIds' => [$webmaster->getId()]], $session)->getStatusCode());
+        $this->assertSame(200, $this->update($first->getId(), ['roleIds' => [$owner->getId()]], $session)->getStatusCode());
         $deactivate = $this->update($second->getId(), ['isActive' => false], $session);
         $this->assertSame(200, $deactivate->getStatusCode());
         $this->assertFalse($this->json($deactivate)['person']['isActive']);
@@ -904,7 +904,7 @@ final class StaffApiTest extends ApiTestCase
 
     public function test_resending_the_state_a_person_already_has_is_not_a_lock_out(): void
     {
-        $this->retireWebmasters();
+        $this->retireOwners();
         $me = StaffEntitiesTest::makeUser($this->em, 'Inactive Me', $this->email(), [], false);
 
         // The self rule is about the transition: an already-inactive self staying inactive changes nothing.
@@ -949,9 +949,9 @@ final class StaffApiTest extends ApiTestCase
 
     public function test_a_person_with_no_history_is_deleted(): void
     {
-        $webmaster = $this->roleNamed('webmaster', 'Webmaster');
+        $owner = $this->roleNamed('owner', 'Owner');
         $cook = StaffEntitiesTest::makeRole($this->em, $this->unique('cook'), 'Cook');
-        $leaver = StaffEntitiesTest::makeUser($this->em, 'Leaving Person', $this->email(), [$cook, $webmaster]);
+        $leaver = StaffEntitiesTest::makeUser($this->em, 'Leaving Person', $this->email(), [$cook, $owner]);
         $bystander = StaffEntitiesTest::makeUser($this->em, 'Staying Person', $this->email(), [$cook]);
         $id = $leaver->getId();
         $before = $this->listPayload()['summary'];
@@ -1088,9 +1088,9 @@ final class StaffApiTest extends ApiTestCase
     public function test_you_cannot_delete_yourself(): void
     {
         // Nothing references this person and others exist, so only the self rule can be what refuses.
-        $webmaster = $this->retireWebmasters();
+        $owner = $this->retireOwners();
         $me = StaffEntitiesTest::makeUser($this->em, 'Me Plain', $this->email());
-        StaffEntitiesTest::makeUser($this->em, 'Other Owner', $this->email(), [$webmaster]);
+        StaffEntitiesTest::makeUser($this->em, 'Other Owner', $this->email(), [$owner]);
 
         $message = $this->assertRefused($this->delete($me->getId(), $me->getId()), $me);
 
@@ -1100,9 +1100,9 @@ final class StaffApiTest extends ApiTestCase
         $this->assertSame(200, $this->delete($someone->getId(), $me->getId())->getStatusCode());
     }
 
-    public function test_the_delete_rules_are_applied_in_order_self_then_last_webmaster_then_history(): void
+    public function test_the_delete_rules_are_applied_in_order_self_then_last_owner_then_history(): void
     {
-        $webmaster = $this->retireWebmasters();
+        $owner = $this->retireOwners();
 
         // Self AND history: the person is told about the self rule, not about their history.
         $me = StaffEntitiesTest::makeUser($this->em, 'Me With History', $this->email());
@@ -1110,29 +1110,29 @@ final class StaffApiTest extends ApiTestCase
         $message = $this->assertRefused($this->delete($me->getId(), $me->getId()), $me);
         $this->assertSame('Δεν μπορείτε να διαγράψετε τον δικό σας λογαριασμό', $message);
 
-        // Last webmaster AND history (someone else is logged in): the webmaster rule wins over the history one.
-        $last = StaffEntitiesTest::makeUser($this->em, 'Owner With History', $this->email(), [$webmaster]);
+        // Last owner AND history (someone else is logged in): the owner rule wins over the history one.
+        $last = StaffEntitiesTest::makeUser($this->em, 'Owner With History', $this->email(), [$owner]);
         $this->makeToken($last);
         $message = $this->assertRefused($this->delete($last->getId(), $last->getId() + self::NOT_THE_TARGET), $last);
-        $this->assertSame('Το άτομο είναι ο τελευταίος ενεργός webmaster — δεν μπορεί να διαγραφεί', $message);
+        $this->assertSame('Το άτομο είναι ο τελευταίος ενεργός ιδιοκτήτης — δεν μπορεί να διαγραφεί', $message);
 
-        // Self AND last webmaster: the self rule is first.
+        // Self AND last owner: the self rule is first.
         $message = $this->assertRefused($this->delete($last->getId(), $last->getId()), $last);
         $this->assertSame('Δεν μπορείτε να διαγράψετε τον δικό σας λογαριασμό', $message);
     }
 
-    public function test_the_last_webmaster_cannot_be_deleted(): void
+    public function test_the_last_owner_cannot_be_deleted(): void
     {
-        $webmaster = $this->retireWebmasters();
-        $last = StaffEntitiesTest::makeUser($this->em, 'Last Owner', $this->email(), [$webmaster]);
+        $owner = $this->retireOwners();
+        $last = StaffEntitiesTest::makeUser($this->em, 'Last Owner', $this->email(), [$owner]);
         $session = $last->getId() + self::NOT_THE_TARGET;
 
         $message = $this->assertRefused($this->delete($last->getId(), $session), $last);
-        $this->assertStringContainsString('τελευταίος ενεργός webmaster', $message);
+        $this->assertStringContainsString('τελευταίος ενεργός ιδιοκτήτης', $message);
         $this->assertSame(1, $this->rowCount('user_roles', $last->getId()));
 
-        // An inactive webmaster cannot sign in, so does not count as a second one...
-        $inactive = StaffEntitiesTest::makeUser($this->em, 'Retired Owner', $this->email(), [$webmaster], false);
+        // An inactive owner cannot sign in, so does not count as a second one...
+        $inactive = StaffEntitiesTest::makeUser($this->em, 'Retired Owner', $this->email(), [$owner], false);
         $this->assertRefused($this->delete($last->getId(), $session), $last);
         // ...and may itself be deleted, since it is not the account that keeps the owner in.
         $inactiveId = $inactive->getId();
@@ -1140,11 +1140,11 @@ final class StaffApiTest extends ApiTestCase
         $this->assertFalse($this->exists($inactiveId));
     }
 
-    public function test_with_a_second_active_webmaster_either_can_be_deleted(): void
+    public function test_with_a_second_active_owner_either_can_be_deleted(): void
     {
-        $webmaster = $this->retireWebmasters();
-        $first = StaffEntitiesTest::makeUser($this->em, 'First Owner', $this->email(), [$webmaster]);
-        $second = StaffEntitiesTest::makeUser($this->em, 'Second Owner', $this->email(), [$webmaster]);
+        $owner = $this->retireOwners();
+        $first = StaffEntitiesTest::makeUser($this->em, 'First Owner', $this->email(), [$owner]);
+        $second = StaffEntitiesTest::makeUser($this->em, 'Second Owner', $this->email(), [$owner]);
         $session = $first->getId() + self::NOT_THE_TARGET;
 
         $firstId = $first->getId();

@@ -22,7 +22,7 @@ use Tests\Support\RecordingHandler;
  * Two independent holds. (1) Literal expectations: for each case the allow / 403 / 302 outcome is written out by
  * hand. (2) An oracle: `inlineRule()` below is the PRE-extraction loop, copied from the middleware as it stood at
  * 37da147, and every case of a path x role-set x row-set matrix must get the same verdict from it and from the
- * live middleware. A mutant that flips allow/deny, drops the webmaster bypass or the no-row default breaks (1);
+ * live middleware. A mutant that flips allow/deny, drops the owner bypass or the no-row default breaks (1);
  * a mutant that changes matching (anchors, the `/` escape, role intersection) breaks (2) on some cell.
  *
  * Pure unit: no database.
@@ -98,7 +98,7 @@ final class AuthorizationParityTest extends TestCase
     /** The loop exactly as it stood inline in Authorization::process() before the extraction. */
     private function inlineRule(array $rows, array $userRoleNames, string $requestPath): bool
     {
-        if (in_array('webmaster', $userRoleNames)) {
+        if (in_array('owner', $userRoleNames)) {
             return true;
         }
         foreach ($rows as $row) {
@@ -124,9 +124,9 @@ final class AuthorizationParityTest extends TestCase
             'the star is a regex quantifier, so the bare path matches too' => [['employee'], '/orders-app', self::ALLOW],
             'a row that names another role does not grant this one (take-out is terminal-only)' => [['employee'], '/take-out/', $page],
             'the role named on the row does get it' => [['terminal'], '/take-out/', self::ALLOW],
-            'a path no row matches is denied to a non-webmaster' => [['employee'], '/admin/', $page],
-            'a webmaster needs no row at all' => [['webmaster'], '/admin/', self::ALLOW],
-            'a webmaster among other roles still bypasses' => [['waiter', 'webmaster'], '/no/row/at/all', self::ALLOW],
+            'a path no row matches is denied to a non-owner' => [['employee'], '/admin/', $page],
+            'an owner needs no row at all' => [['owner'], '/admin/', self::ALLOW],
+            'an owner among other roles still bypasses' => [['waiter', 'owner'], '/no/row/at/all', self::ALLOW],
             'no roles: denied even where a row exists' => [[], '/orders-app/', $page],
             'a roleless row grants nobody' => [['employee', 'manager'], '/admin/printers', $page],
             'the row matches as a prefix of a longer path (unanchored)' => [['manager'], '/admin/tables/7', self::ALLOW],
@@ -135,7 +135,7 @@ final class AuthorizationParityTest extends TestCase
             'an API path with the grant is allowed' => [['manager'], '/admin/api/tables/3', self::ALLOW],
             'the users-app API is an API namespace: JSON 403 without a grant' => [['waiter'], '/users-app/api/home', $api],
             'the users-app API with the wildcard row is allowed' => [['employee'], '/users-app/api/home', self::ALLOW],
-            'an API path nobody matched, webmaster excepted' => [['manager'], '/admin/api/unknown', $api],
+            'an API path nobody matched, owner excepted' => [['manager'], '/admin/api/unknown', $api],
             'a page path with no grant is the login redirect, not a 403' => [['waiter'], '/admin/tables', $page],
         ];
     }
@@ -148,7 +148,7 @@ final class AuthorizationParityTest extends TestCase
 
     public function test_every_cell_of_the_matrix_matches_the_pre_extraction_loop(): void
     {
-        $roleSets = [[], ['employee'], ['terminal'], ['manager'], ['shopping_lists_manager'], ['employee', 'shopping_lists_manager'], ['webmaster'], ['waiter', 'stranger']];
+        $roleSets = [[], ['employee'], ['terminal'], ['manager'], ['shopping_lists_manager'], ['employee', 'shopping_lists_manager'], ['owner'], ['waiter', 'stranger']];
         $paths = [
             '/orders-app/', '/orders-app', '/orders-app/x', '/reservations-app/', '/take-out/', '/users-app/hours', '/users-app/api/home',
             '/shopping-lists-app', '/shopping-lists-app/save', '/admin/', '/admin/tables', '/admin/tables/2', '/admin/api/tables', '/admin/api/tables/9',
@@ -197,9 +197,9 @@ final class AuthorizationParityTest extends TestCase
         $this->assertSame(401, $response->getStatusCode());
     }
 
-    public function test_a_webmaster_does_not_even_read_the_rows(): void
+    public function test_a_owner_does_not_even_read_the_rows(): void
     {
-        $_SESSION['user'] = $this->user(['webmaster']);
+        $_SESSION['user'] = $this->user(['owner']);
         $repo = $this->createMock(UserPermissionsRepository::class);
         $repo->expects($this->never())->method('findAll');
         $handler = new RecordingHandler();
@@ -233,8 +233,8 @@ final class AuthorizationParityTest extends TestCase
         $this->assertFalse($rule->userMayOpen($employee, '/take-out/'));
         $this->assertSame(['orders' => '/orders-app/'], $rule->openable($employee, $paths));
 
-        $webmaster = $this->user(['webmaster']);
-        $this->assertTrue($rule->userMayOpen($webmaster, '/never/granted'));
-        $this->assertSame($paths, $rule->openable($webmaster, $paths));
+        $owner = $this->user(['owner']);
+        $this->assertTrue($rule->userMayOpen($owner, '/never/granted'));
+        $this->assertSame($paths, $rule->openable($owner, $paths));
     }
 }

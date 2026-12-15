@@ -9,8 +9,8 @@ declare(strict_types=1);
  *
  * The match is the Authorization middleware's unanchored regex, so this one row covers every path under /take-out and
  * the API needs no row of its own -- the same shape as the Reservations app's `/reservations-app/*`. No row matched
- * `/take-out` on this install before, so the app was webmaster-only; `terminal` is the only role granted here, by
- * decision (the owner's tablet), and `webmaster` bypasses every check and is never stored.
+ * `/take-out` on this install before, so the app was owner-only; `terminal` is the only role granted here, by
+ * decision (the owner's tablet), and `owner` bypasses every check and is never stored.
  *
  * Idempotent: a role that can already reach `/take-out/api/data` through any row is not added again, an existing row
  * is merged into and never blanked, and a second run changes nothing. --dry-run runs every step, prints what it

@@ -17,7 +17,7 @@ use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Support\DatabaseTestCase;
 
-/** `POST /orders-app/api/orders/{id}/rounds`, through the real routes as a webmaster. */
+/** `POST /orders-app/api/orders/{id}/rounds`, through the real routes as an owner. */
 final class SendRoundTest extends DatabaseTestCase
 {
     use OrdersFixtures;

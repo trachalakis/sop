@@ -37,7 +37,7 @@ final class Login
                 	$_SESSION['user'] = $user;
 
                     $roleNames = array_map(fn($r) => $r->getName(), $user->getRoles());
-                    if (in_array('webmaster', $roleNames)) {
+                    if (in_array('owner', $roleNames)) {
                         return $response->withHeader('Location', '/admin/')->withStatus(302);
                     }
                     if (in_array('terminal', $roleNames)) {

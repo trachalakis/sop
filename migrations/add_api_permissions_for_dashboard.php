@@ -11,7 +11,7 @@ declare(strict_types=1);
  * It keeps whatever access it has today. Only the API path the page polls needs a cell of its own.
  *
  * The row is roleless on purpose, like the Reports/Attendance/Timesheets migrations before it: an empty list admits
- * only `webmaster`, exactly as a missing row does, yet the row is what makes the path a cell on the Staff page's
+ * only `owner`, exactly as a missing row does, yet the row is what makes the path a cell on the Staff page's
  * permission matrix (`PUT /admin/api/permissions/{id}` 404s on a row that does not exist). A NULL is what Doctrine's
  * simple_array writes for an empty list, so NULL is what is written. A row that already exists is left exactly as it
  * is, so re-running never adds a second row and never blanks one that has been granted roles.
@@ -51,7 +51,7 @@ try {
         echo "Inserted '{$path}' with no roles.\n";
     }
     if ($created !== []) {
-        echo "The Dashboard's data is webmaster-only until a role is granted. Grant it on the Staff page's permission "
+        echo "The Dashboard's data is owner-only until a role is granted. Grant it on the Staff page's permission "
             . "matrix: " . implode(' and ', $created) . " is a cell there now.\n";
     }
 

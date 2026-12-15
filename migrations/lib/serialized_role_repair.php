@@ -13,7 +13,7 @@ declare(strict_types=1);
 // A file-local copy of the names Domain\Entities\Role::RESERVED_NAMES held when this migration was written, on
 // purpose: a run-once migration must not depend on an entity layer that keeps changing after it runs (the
 // constant has since gained names this repair has no reason to treat as roles). Do not point it at the constant.
-const SERIALIZED_ROLE_REPAIR_RESERVED_NAMES = ['webmaster', 'employee', 'terminal', 'waiter'];
+const SERIALIZED_ROLE_REPAIR_RESERVED_NAMES = ['owner', 'employee', 'terminal', 'waiter'];
 
 /**
  * @return array{

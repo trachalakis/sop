@@ -95,7 +95,7 @@ final class ListDataTest extends DatabaseTestCase
         $this->assertSame($sorted, $ids);
 
         $names = array_map(fn(array $r) => $this->em->find(Role::class, $r['id'])->getName(), $roles);
-        foreach (['webmaster', 'employee', 'terminal', 'shopping_lists_manager'] as $auth) {
+        foreach (['owner', 'employee', 'terminal', 'shopping_lists_manager'] as $auth) {
             $this->assertNotContains($auth, $names);
         }
         $this->assertContains('waiter', $names);
@@ -106,7 +106,7 @@ final class ListDataTest extends DatabaseTestCase
     {
         $schedulable = $this->container->get(RolesRepository::class)->schedulable();
         $this->assertNotEmpty($schedulable);
-        $this->assertNotContains('webmaster', array_map(fn(Role $r) => $r->getName(), $schedulable));
+        $this->assertNotContains('owner', array_map(fn(Role $r) => $r->getName(), $schedulable));
 
         $inactive = $this->user('Rota Inactive Helper', 9.0, false);
         $active = $this->user('Rota Active Helper', 9.0, true);

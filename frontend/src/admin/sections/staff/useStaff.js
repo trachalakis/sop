@@ -7,7 +7,7 @@ import { errorMessage } from '../../lib/errors.js'
 import { sortPeople, statusOf } from './staff.js'
 
 const BASE = '/admin/api'
-const WEBMASTER = 'webmaster'
+const OWNER = 'owner'
 const TABS = ['people', 'roles', 'permissions']
 // Refusals the drawer or panel renders itself. Anything else (network, 5xx) is unexpected and gets a toast.
 const EXPECTED = new Set([401, 403, 404, 409, 422])
@@ -184,14 +184,14 @@ export function useStaff(props) {
 
   /**
    * Waits for the server before the switch moves (no optimistic write, so a refusal has nothing to undo). Sends the row's full
-   * new list built from its own roleNames, ghosts included, because the server drops a name the list omits. Never sends webmaster.
+   * new list built from its own roleNames, ghosts included, because the server drops a name the list omits. Never sends owner.
    */
   function togglePermission(permissionId, roleName, on) {
-    if (roleName === WEBMASTER || !permissions.value.some((p) => p.id === permissionId)) return Promise.resolve({ ok: false })
+    if (roleName === OWNER || !permissions.value.some((p) => p.id === permissionId)) return Promise.resolve({ ok: false })
     return run(() => serialized(permissionId, async () => {
       const row = permissions.value.find((p) => p.id === permissionId)
       if (!row) return { ok: false }
-      const held = row.roleNames.filter((name) => name !== WEBMASTER)
+      const held = row.roleNames.filter((name) => name !== OWNER)
       const roleNames = on ? (held.includes(roleName) ? held : [...held, roleName]) : held.filter((name) => name !== roleName)
       try {
         const { permission } = await api.put(`${BASE}/permissions/${permissionId}`, { roleNames })

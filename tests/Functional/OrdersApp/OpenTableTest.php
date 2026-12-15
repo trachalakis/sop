@@ -18,7 +18,7 @@ use Slim\Psr7\Response;
 use Tests\Support\DatabaseTestCase;
 use Tests\Support\QueryLog;
 
-/** `POST /orders-app/api/orders`, through the real routes and middleware as a webmaster. */
+/** `POST /orders-app/api/orders`, through the real routes and middleware as an owner. */
 final class OpenTableTest extends DatabaseTestCase
 {
     use OrdersFixtures;

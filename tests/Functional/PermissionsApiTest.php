@@ -17,7 +17,7 @@ use Tests\Support\RecordingHandler;
 
 final class PermissionsApiTest extends ApiTestCase
 {
-    private const WEBMASTER_REFUSAL = 'Ο webmaster έχει πρόσβαση πάντα';
+    private const OWNER_REFUSAL = 'Ο ιδιοκτήτης έχει πρόσβαση πάντα';
 
     /** A valid, unique role name (roles.name is unique and the live database already holds thirteen). */
     private function slug(string $prefix = 't'): string
@@ -109,7 +109,7 @@ final class PermissionsApiTest extends ApiTestCase
         $this->assertSame($name, $this->storedRoles($permission));
     }
 
-    public function test_an_empty_list_denies_everyone_but_webmaster(): void
+    public function test_an_empty_list_denies_everyone_but_owner(): void
     {
         $name = $this->role();
         $permission = $this->permission([$name]);
@@ -120,11 +120,11 @@ final class PermissionsApiTest extends ApiTestCase
             'perm-' . bin2hex(random_bytes(4)) . '@example.test',
             [$this->em->getRepository(\Domain\Entities\Role::class)->findOneBy(['name' => $name])]
         );
-        $webmaster = StaffEntitiesTest::makeUser(
+        $owner = StaffEntitiesTest::makeUser(
             $this->em,
             'Boss',
             'perm-' . bin2hex(random_bytes(4)) . '@example.test',
-            [$this->em->getRepository(\Domain\Entities\Role::class)->findOneBy(['name' => 'webmaster'])]
+            [$this->em->getRepository(\Domain\Entities\Role::class)->findOneBy(['name' => 'owner'])]
         );
         $middleware = new Authorization($this->container->get(UserPermissionsRepository::class));
         $reach = function (object $user) use ($middleware, $path): bool {
@@ -142,9 +142,9 @@ final class PermissionsApiTest extends ApiTestCase
         // Read the row back from the database, not from the identity map, and let the real middleware judge it.
         $this->em->clear();
         $holder = $this->em->find(\Domain\Entities\User::class, $holder->getId());
-        $webmaster = $this->em->find(\Domain\Entities\User::class, $webmaster->getId());
-        $this->assertFalse($reach($holder), 'after: nobody but webmaster gets in');
-        $this->assertTrue($reach($webmaster), 'webmaster bypasses every row');
+        $owner = $this->em->find(\Domain\Entities\User::class, $owner->getId());
+        $this->assertFalse($reach($holder), 'after: nobody but owner gets in');
+        $this->assertTrue($reach($owner), 'owner bypasses every row');
         // The row stays, so the path stays visible on the page.
         $row = array_values(array_filter($this->listPayload()['permissions'], fn(array $p) => $p['path'] === $path));
         $this->assertCount(1, $row);
@@ -185,17 +185,17 @@ final class PermissionsApiTest extends ApiTestCase
         $this->assertSame(['roles', 'permissions'], array_keys($this->json($response)));
     }
 
-    public function test_webmaster_is_refused(): void
+    public function test_owner_is_refused(): void
     {
         $name = $this->role();
         $permission = $this->permission([$name]);
         $before = $this->snapshot();
 
-        foreach ([['webmaster'], [$name, 'webmaster'], [' webmaster '], ['webmaster', 'no_such_role_' . bin2hex(random_bytes(3))]] as $list) {
+        foreach ([['owner'], [$name, 'owner'], [' owner '], ['owner', 'no_such_role_' . bin2hex(random_bytes(3))]] as $list) {
             $response = $this->put($permission->getId(), ['roleNames' => $list]);
             $error = $this->assertRefused($response);
-            $this->assertSame(self::WEBMASTER_REFUSAL, $error['message'], json_encode($list));
-            $this->assertSame(self::WEBMASTER_REFUSAL, $error['fields']['roleNames'], json_encode($list));
+            $this->assertSame(self::OWNER_REFUSAL, $error['message'], json_encode($list));
+            $this->assertSame(self::OWNER_REFUSAL, $error['fields']['roleNames'], json_encode($list));
         }
         $this->assertSame($before, $this->snapshot());
     }

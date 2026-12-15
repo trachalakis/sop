@@ -33,7 +33,7 @@ use Tests\Support\RecordingHandler;
  */
 final class PermissionRolesRuleTest extends TestCase
 {
-    /** Every role these cases ask about. `webmaster` is deliberately not among them; see the test below. */
+    /** Every role these cases ask about. `owner` is deliberately not among them; see the test below. */
     private const UNIVERSE = ['waiter', 'manager', 'employee', 'stranger'];
 
     /** @var callable(string, iterable<array{path: string, allowed_roles: ?string}>): list<string> */
@@ -188,18 +188,18 @@ final class PermissionRolesRuleTest extends TestCase
     }
 
     /**
-     * `webmaster` is the one role the two deliberately answer differently, and the migration is written around
+     * `owner` is the one role the two deliberately answer differently, and the migration is written around
      * it: the middleware lets it through whatever the rows say, the permission matrix refuses to store it, and the
      * rule reports only what is stored. A migration that copied the rule's answer without subtracting it would
      * write a role into `allowed_roles` that the matrix then cannot show.
      */
-    public function test_webmaster_bypasses_the_middleware_and_the_rule_does_not_claim_otherwise(): void
+    public function test_owner_bypasses_the_middleware_and_the_rule_does_not_claim_otherwise(): void
     {
         $rows = [['path' => '/admin/printers', 'allowed_roles' => null]];
 
         $this->assertSame([], ($this->rule)('/admin/printers', $rows), 'the rule reports what is stored: nobody');
-        $this->assertTrue($this->middlewareAllows($rows, 'webmaster', '/admin/printers'), 'the middleware bypasses');
-        $this->assertFalse($this->middlewareAllows($rows, 'manager', '/admin/printers'), 'and only for webmaster');
+        $this->assertTrue($this->middlewareAllows($rows, 'owner', '/admin/printers'), 'the middleware bypasses');
+        $this->assertFalse($this->middlewareAllows($rows, 'manager', '/admin/printers'), 'and only for owner');
     }
 
     /**

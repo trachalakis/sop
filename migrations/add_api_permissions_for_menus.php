@@ -23,7 +23,7 @@ foreach ($pdo->query('SELECT path, allowed_roles FROM user_permissions')->fetchA
 $roles = array_values(array_unique($roles));
 
 if ($roles === []) {
-    echo "No permission row matches {$pagePath}; nothing granted (webmaster always has access).\n";
+    echo "No permission row matches {$pagePath}; nothing granted (owner always has access).\n";
     exit(0);
 }
 printf("Roles from %s: %s\n", $pagePath, implode(', ', $roles));

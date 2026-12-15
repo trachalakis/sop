@@ -156,7 +156,7 @@ final class OrdersAppPageTest extends DatabaseTestCase
         $this->assertSame($this->withoutClock($expected), $this->withoutClock($props));
     }
 
-    public function test_the_routed_endpoints_answer_for_a_webmaster(): void
+    public function test_the_routed_endpoints_answer_for_a_owner(): void
     {
         $this->waiter('Wendy Waiter');
         $order = $this->openOrder($this->table(), [[$this->item(), 1, []]]);

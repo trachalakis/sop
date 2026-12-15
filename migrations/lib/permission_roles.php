@@ -23,7 +23,7 @@ declare(strict_types=1);
  *    and the middleware's own call warns and returns false on such a row, so the two agree by both ignoring it.
  *
  * `allowed_roles` is read as the comma-separated string the database holds (Doctrine's simple_array), with blanks
- * dropped: NULL and '' both mean no roles. `webmaster` is **not** filtered out here — it bypasses every check and
+ * dropped: NULL and '' both mean no roles. `owner` is **not** filtered out here — it bypasses every check and
  * the permission matrix refuses to store it, so a caller about to write roles subtracts it, while a caller asking
  * who can reach a path wants the truth.
  *

@@ -20,7 +20,7 @@ use Tests\Support\DatabaseTestCase;
 
 /**
  * Task 3 of the Reservations redesign: the write API (create, edit, status, tables, duration), every call through
- * the real routes and middleware as a webmaster.
+ * the real routes and middleware as an owner.
  *
  * Every date is in May 2037 (no live booking is there; the live table is read, so assertions are on seeded ids) and
  * Athens is on summer time then (+03:00). The trading day of 2037-05-05 runs 05:00 on the 5th to 05:00 on the 6th;
@@ -47,8 +47,8 @@ final class ReservationsWriteApiTest extends DatabaseTestCase
         $this->app = AppFactory::create();
         (require __DIR__ . '/../../app/routes.php')($this->app, $this->container);
 
-        $role = $this->em->getRepository(Role::class)->findOneBy(['name' => 'webmaster'])
-            ?? StaffEntitiesTest::makeRole($this->em, 'webmaster', 'Webmaster');
+        $role = $this->em->getRepository(Role::class)->findOneBy(['name' => 'owner'])
+            ?? StaffEntitiesTest::makeRole($this->em, 'owner', 'Owner');
         $user = new User(true, 'rsv-' . bin2hex(random_bytes(4)) . '@example.test', '1234', 'Rsv Master', 0.0, [$role]);
         $user->setNotes(null);
         $this->em->persist($user);

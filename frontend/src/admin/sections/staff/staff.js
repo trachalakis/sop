@@ -17,7 +17,7 @@ const TONE_RANK = { owner: 3, manager: 2, floor: 1, kitchen: 0 }
 
 function toneOfRole(name) {
   const role = String(name ?? '')
-  if (role === 'webmaster') return 'owner'
+  if (role === 'owner') return 'owner'
   if (role.includes('manager')) return 'manager'
   if (role.includes('waiter')) return 'floor'
   return 'kitchen'

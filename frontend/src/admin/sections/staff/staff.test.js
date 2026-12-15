@@ -27,7 +27,7 @@ describe('initials', () => {
 
 describe('avatarTone', () => {
   it('maps the four branches', () => {
-    expect(avatarTone(['webmaster'])).toBe('owner')
+    expect(avatarTone(['owner'])).toBe('owner')
     expect(avatarTone(['bar_manager'])).toBe('manager')
     expect(avatarTone(['waiter'])).toBe('floor')
     expect(avatarTone(['warm_cuisine'])).toBe('kitchen')
@@ -48,8 +48,8 @@ describe('avatarTone', () => {
     expect(avatarTone(['bar_manager', 'waiter'])).toBe('manager')
     expect(avatarTone(['cleaning', 'waiter'])).toBe('floor')
     expect(avatarTone(['waiter', 'cleaning'])).toBe('floor')
-    expect(avatarTone(['waiter', 'webmaster', 'bar_manager'])).toBe('owner')
-    expect(avatarTone(['employee', 'webmaster'])).toBe('owner')
+    expect(avatarTone(['waiter', 'owner', 'bar_manager'])).toBe('owner')
+    expect(avatarTone(['employee', 'owner'])).toBe('owner')
   })
 })
 

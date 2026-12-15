@@ -36,7 +36,7 @@ foreach ($legacyPaths as $path) {
 $roles = array_values(array_unique(array_merge(...array_values($rolesByPath))));
 
 if ($roles === []) {
-    echo "No permission row matches " . implode(' or ', $legacyPaths) . "; nothing granted (webmaster always has access).\n";
+    echo "No permission row matches " . implode(' or ', $legacyPaths) . "; nothing granted (owner always has access).\n";
     exit(0);
 }
 $missingOnPage = array_values(array_diff($roles, $rolesByPath[$pagePath]));

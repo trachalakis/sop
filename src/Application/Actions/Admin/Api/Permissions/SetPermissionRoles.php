@@ -17,12 +17,12 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  *
  * The body's `roleNames` is the whole new list, so a role missing from it is removed. An empty list is valid:
  * the row stays (that is what keeps the path visible on the page) and the Authorization middleware then admits
- * only `webmaster`, the same as for a path with no row at all.
+ * only `owner`, the same as for a path with no row at all.
  */
 final class SetPermissionRoles
 {
     public const NOT_FOUND = 'Το δικαίωμα πρόσβασης δεν βρέθηκε';
-    public const WEBMASTER = 'Ο webmaster έχει πρόσβαση πάντα';
+    public const OWNER = 'Ο ιδιοκτήτης έχει πρόσβαση πάντα';
     public const NOT_A_LIST = 'Δώστε τη λίστα των ρόλων';
     public const NOT_TEXT = 'Κάθε ρόλος πρέπει να δίνεται με το όνομά του';
 
@@ -44,7 +44,7 @@ final class SetPermissionRoles
         // list of garbage into a valid empty one.
         $parsed = $this->roleNames($body, $permission);
         if (is_string($parsed)) {
-            $message = $parsed === self::WEBMASTER ? self::WEBMASTER : 'Μη έγκυρα στοιχεία';
+            $message = $parsed === self::OWNER ? self::OWNER : 'Μη έγκυρα στοιχεία';
             return JsonResponse::error($response, 422, 'validation', $message, ['roleNames' => $parsed]);
         }
 
@@ -82,9 +82,9 @@ final class SetPermissionRoles
         }
         $names = array_values(array_unique($names));
 
-        // webmaster bypasses Authorization before any row is read, so listing it would be a lie.
-        if (in_array('webmaster', $names, true)) {
-            return self::WEBMASTER;
+        // owner bypasses Authorization before any row is read, so listing it would be a lie.
+        if (in_array('owner', $names, true)) {
+            return self::OWNER;
         }
         $held = $permission->getAllowedRoles();
         $candidates = array_values(array_diff($names, $held));

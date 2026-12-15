@@ -252,17 +252,17 @@ final class StaffApiSupport
     }
 
     /**
-     * Ids of the people holding the `webmaster` role, for "never remove the last one" checks.
+     * Ids of the people holding the `owner` role, for "never remove the last one" checks.
      *
-     * An inactive webmaster cannot sign in, so a guard protecting against lock-out passes `$activeOnly = true`.
+     * An inactive owner cannot sign in, so a guard protecting against lock-out passes `$activeOnly = true`.
      *
      * @return int[] ascending; includes inactive people unless $activeOnly
      */
-    public function webmasterIds(bool $activeOnly = false): array
+    public function ownerIds(bool $activeOnly = false): array
     {
         $dql = 'SELECT u.id FROM ' . User::class . ' u JOIN u.roles r WHERE r.name = :name'
             . ($activeOnly ? ' AND u.isActive = true' : '') . ' ORDER BY u.id';
-        $ids = $this->em->createQuery($dql)->setParameter('name', 'webmaster')->getSingleColumnResult();
+        $ids = $this->em->createQuery($dql)->setParameter('name', 'owner')->getSingleColumnResult();
         return array_map('intval', $ids);
     }
 

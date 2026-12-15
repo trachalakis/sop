@@ -33,7 +33,7 @@ trait OrdersFixtures
         return new DateTimeImmutable($s, HoursSupport::zone());
     }
 
-    protected function waiter(string $name = 'Wendy Waiter', array $roleNames = ['webmaster']): User
+    protected function waiter(string $name = 'Wendy Waiter', array $roleNames = ['owner']): User
     {
         $roles = [];
         foreach ($roleNames as $roleName) {

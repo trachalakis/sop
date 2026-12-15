@@ -10,7 +10,7 @@ use Doctrine\ORM\EntityRepository;
 class RolesRepository extends EntityRepository
 {
     /** Role names that gate access and are not a job to schedule (`Role::RESERVED_NAMES` minus `waiter`). */
-    public const NOT_SCHEDULABLE = ['webmaster', 'employee', 'terminal', 'shopping_lists_manager'];
+    public const NOT_SCHEDULABLE = ['owner', 'employee', 'terminal', 'shopping_lists_manager'];
 
     public function persist(Role $role): void
     {

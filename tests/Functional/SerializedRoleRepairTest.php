@@ -67,7 +67,7 @@ final class SerializedRoleRepairTest extends DatabaseTestCase
     private function allowTerminalViaPermission(): void
     {
         $this->pdo->prepare('INSERT INTO user_permissions (path, allowed_roles) VALUES (?, ?)')
-            ->execute(['/test/repair-' . bin2hex(random_bytes(4)), 'webmaster,terminal']);
+            ->execute(['/test/repair-' . bin2hex(random_bytes(4)), 'owner,terminal']);
     }
 
     public function test_a_corrupt_row_is_expanded_into_the_roles_it_names(): void
@@ -117,7 +117,7 @@ final class SerializedRoleRepairTest extends DatabaseTestCase
         $named = 'custom_' . bin2hex(random_bytes(3));
         $unnamed = 'unnamed_' . bin2hex(random_bytes(3));
         $this->pdo->prepare('INSERT INTO user_permissions (path, allowed_roles) VALUES (?, ?)')
-            ->execute(['/test/repair-' . $named, "webmaster, {$named}"]); // untrimmed on purpose
+            ->execute(['/test/repair-' . $named, "owner, {$named}"]); // untrimmed on purpose
         $corrupt = $this->corruptRole([$named, $unnamed]);
         $user = $this->user('Repair Custom', [$corrupt]);
 

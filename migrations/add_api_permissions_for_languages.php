@@ -15,9 +15,9 @@ declare(strict_types=1);
  * Idempotent: re-running only merges roles. --dry-run runs every step, prints the result and rolls back.
  *
  * On this install `user_permissions` holds nine rows and none of them matches an /admin/* page, so no role is
- * allowed on /admin/languages at all, the page is webmaster-only (webmaster bypasses every check), and the script
+ * allowed on /admin/languages at all, the page is owner-only (owner bypasses every check), and the script
  * inserts nothing and exits 0. That is the expected outcome here, not a failure, and it is printed as such — the
- * script only has work to do once the owner grants the page to a non-webmaster role.
+ * script only has work to do once the owner grants the page to a non-owner role.
  */
 
 [$pdo, $dryRun] = require __DIR__ . '/lib/migration_bootstrap.php';
@@ -42,15 +42,15 @@ $rolesAllowedOn = function (string $path) use ($permissionRows, $splitRoles): ar
 
 $roles = [];
 foreach ($pagePaths as $path) {
-    // webmaster bypasses every check and is never stored in allowed_roles (the permission matrix refuses it there).
-    $pathRoles = array_values(array_diff($rolesAllowedOn($path), ['webmaster']));
+    // owner bypasses every check and is never stored in allowed_roles (the permission matrix refuses it there).
+    $pathRoles = array_values(array_diff($rolesAllowedOn($path), ['owner']));
     printf("Roles allowed on %s: %s\n", $path, $pathRoles === [] ? '(none)' : implode(', ', $pathRoles));
     $roles = array_values(array_unique(array_merge($roles, $pathRoles)));
 }
 
 if ($roles === []) {
-    echo "No permission row matches " . implode(' or ', $pagePaths) . ", so only the webmaster role can open the page: "
-        . "nothing inserted, nothing changed (webmaster always has access).\n";
+    echo "No permission row matches " . implode(' or ', $pagePaths) . ", so only the owner role can open the page: "
+        . "nothing inserted, nothing changed (owner always has access).\n";
     exit(0);
 }
 

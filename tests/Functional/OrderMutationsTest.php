@@ -26,17 +26,17 @@ final class OrderMutationsTest extends DatabaseTestCase
 
     private function loginAsWaiter(): void
     {
-        // The mutations read $_SESSION['user']; set it to an active terminal/webmaster user.
+        // The mutations read $_SESSION['user']; set it to an active terminal/owner user.
         $users = $this->container->get(UsersRepository::class)->findBy(['isActive' => true]);
         foreach ($users as $user) {
             foreach ($user->getRoles() as $role) {
-                if (in_array($role->getName(), ['terminal', 'webmaster'], true)) {
+                if (in_array($role->getName(), ['terminal', 'owner'], true)) {
                     $_SESSION['user'] = $user;
                     return;
                 }
             }
         }
-        $this->markTestSkipped('No active terminal/webmaster user available.');
+        $this->markTestSkipped('No active terminal/owner user available.');
     }
 
     public function test_create_order_persists_and_returns_order(): void

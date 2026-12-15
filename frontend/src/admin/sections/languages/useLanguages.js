@@ -31,7 +31,7 @@ const CREATE_FIELDS = ['code', 'locale', 'name']
  * - **404** is not one: the row or the string is gone, which no field can correct. It toasts, and the list it belongs
  *   to is re-read (see failed()).
  * - **403** is not one either, and its likeliest cause is `add_api_permissions_for_languages.php` not having been run
- *   for a non-webmaster role — a deploy mistake, which has to be visible on the first click rather than hidden beside
+ *   for a non-owner role — a deploy mistake, which has to be visible on the first click rather than hidden beside
  *   a control. (`useStaff.js:12` still treats 403 as expected; recorded as a programme follow-up, not widened here.)
  * - **401** stays, because `lib/api.js` has already sent the browser to /login by the time it throws.
  */

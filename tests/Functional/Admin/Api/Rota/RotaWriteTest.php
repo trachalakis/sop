@@ -231,7 +231,7 @@ final class RotaWriteTest extends DatabaseTestCase
         $this->assertSame(422, $status);
         $this->assertSame('Άγνωστος ρόλος', $answer['error']['fields']['roleId']);
 
-        $auth = $this->em->getRepository(Role::class)->findOneBy(['name' => 'webmaster']);
+        $auth = $this->em->getRepository(Role::class)->findOneBy(['name' => 'owner']);
         if ($auth !== null) {
             [$status] = $this->create(['roleId' => $auth->getId()]);
             $this->assertSame(422, $status, 'an authorisation role is not schedulable');
@@ -313,7 +313,7 @@ final class RotaWriteTest extends DatabaseTestCase
         $kitchen = $this->em->getRepository(Role::class)->findOneBy(['name' => 'waiter']);
         $other = $this->em->getRepository(Role::class)->createQueryBuilder('r')
             ->andWhere('r.id <> :id')->andWhere('r.name NOT IN (:x)')
-            ->setParameter('id', $kitchen->getId())->setParameter('x', ['webmaster', 'employee', 'terminal', 'shopping_lists_manager'])
+            ->setParameter('id', $kitchen->getId())->setParameter('x', ['owner', 'employee', 'terminal', 'shopping_lists_manager'])
             ->setMaxResults(1)->getQuery()->getOneOrNullResult();
         $roleId = $other?->getId() ?? $kitchen->getId();
 

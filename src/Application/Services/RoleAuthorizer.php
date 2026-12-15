@@ -8,7 +8,7 @@ use Domain\Entities\User;
 
 final class RoleAuthorizer
 {
-    public const ORDERS_ROLES = ['terminal', 'webmaster'];
+    public const ORDERS_ROLES = ['terminal', 'owner'];
 
     public function hasAnyRole(User $user, array $roleNames): bool
     {

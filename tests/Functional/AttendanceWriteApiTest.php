@@ -341,10 +341,10 @@ final class AttendanceWriteApiTest extends DatabaseTestCase
 
     // ---------------------------------------------------------------- through the real middleware
 
-    private function webmaster(): User
+    private function owner(): User
     {
-        $role = $this->em->getRepository(Role::class)->findOneBy(['name' => 'webmaster'])
-            ?? StaffEntitiesTest::makeRole($this->em, 'webmaster', 'Webmaster');
+        $role = $this->em->getRepository(Role::class)->findOneBy(['name' => 'owner'])
+            ?? StaffEntitiesTest::makeRole($this->em, 'owner', 'Owner');
 
         return $this->user('Web Master', 0.0, [$role]);
     }
@@ -357,7 +357,7 @@ final class AttendanceWriteApiTest extends DatabaseTestCase
         $person = $this->user('Routed Person');
         $scan = $this->scan($person, '2019-03-14 09:00', '2019-03-14 17:00');
         $scanId = $scan->getId();
-        $_SESSION['user'] = $this->webmaster();
+        $_SESSION['user'] = $this->owner();
         $call = function (string $method, string $path, ?array $body, bool $header = true) use ($app) {
             $request = (new ServerRequestFactory())->createServerRequest($method, $path);
             if ($header) {

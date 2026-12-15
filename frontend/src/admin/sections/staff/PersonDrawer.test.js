@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import PersonDrawer from './PersonDrawer.vue'
 
 const roles = [
-  { id: 1, name: 'webmaster', label: 'Ιδιοκτήτης', minimumManHours: 0, peopleCount: 1, reserved: true },
+  { id: 1, name: 'owner', label: 'Ιδιοκτήτης', minimumManHours: 0, peopleCount: 1, reserved: true },
   { id: 2, name: 'waiter', label: 'Σερβιτόρος', minimumManHours: 0, peopleCount: 2, reserved: false },
   { id: 3, name: 'bar', label: 'Μπαρ', minimumManHours: 0, peopleCount: 1, reserved: false },
 ]
@@ -269,10 +269,10 @@ describe('PersonDrawer: an existing person', () => {
   })
 
   it('shows a refusal with no field (and an error for a field the form has no box for) as an alert', () => {
-    const w = mountDrawer({ refusal: 'Το άτομο είναι ο τελευταίος ενεργός webmaster', fieldErrors: { isActive: 'Η κατάσταση πρέπει να είναι ναι ή όχι' } })
+    const w = mountDrawer({ refusal: 'Το άτομο είναι ο τελευταίος ενεργός ιδιοκτήτης', fieldErrors: { isActive: 'Η κατάσταση πρέπει να είναι ναι ή όχι' } })
     const alert = w.find('[data-test="refusal"]')
     expect(alert.attributes('role')).toBe('alert')
-    expect(alert.text()).toContain('Το άτομο είναι ο τελευταίος ενεργός webmaster')
+    expect(alert.text()).toContain('Το άτομο είναι ο τελευταίος ενεργός ιδιοκτήτης')
     expect(alert.text()).toContain('Η κατάσταση πρέπει να είναι ναι ή όχι')
     expect(mountDrawer().find('[data-test="refusal"]').exists()).toBe(false)
   })

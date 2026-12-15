@@ -11,15 +11,15 @@ use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Response;
 use Tests\Support\DatabaseTestCase;
 
-/** Where `/login` sends a user once they sign in: the first match of webmaster, terminal, employee, waiter. */
+/** Where `/login` sends a user once they sign in: the first match of owner, terminal, employee, waiter. */
 final class LoginRedirectTest extends DatabaseTestCase
 {
     /** @return array<string, array{0: list<string>, 1: ?string}> */
     public static function landings(): array
     {
         return [
-            'webmaster' => [['webmaster'], '/admin/'],
-            'webmaster beats everything' => [['webmaster', 'terminal', 'employee', 'waiter'], '/admin/'],
+            'owner' => [['owner'], '/admin/'],
+            'owner beats everything' => [['owner', 'terminal', 'employee', 'waiter'], '/admin/'],
             'terminal lands on take-away' => [['terminal'], '/take-out/'],
             'terminal beats employee' => [['terminal', 'employee'], '/take-out/'],
             'employee' => [['employee'], '/users-app/'],

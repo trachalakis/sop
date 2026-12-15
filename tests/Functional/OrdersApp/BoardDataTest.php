@@ -212,7 +212,7 @@ final class BoardDataTest extends DatabaseTestCase
 
     public function test_nav_is_filtered_by_permission(): void
     {
-        $this->waiter('Webby', ['webmaster']);
+        $this->waiter('Webby', ['owner']);
         $this->assertSame(['home', 'takeaway', 'reservations'], array_column($this->payload()['nav'], 'key'));
         $this->assertSame(['/users-app/', '/take-out/', '/reservations-app/'], array_column($this->payload()['nav'], 'href'));
 

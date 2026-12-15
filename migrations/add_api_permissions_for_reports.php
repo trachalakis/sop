@@ -11,13 +11,13 @@ declare(strict_types=1);
  *
  * Idempotent: re-running only merges roles, and a role that can already open /admin/reports (an unanchored regex
  * row such as `/admin/report` matches it too) is not given a second row. --dry-run runs every step, prints the
- * result and rolls back. `webmaster` is never copied: it bypasses the checks, and the permission matrix forbids it
+ * result and rolls back. `owner` is never copied: it bypasses the checks, and the permission matrix forbids it
  * in allowed_roles.
  *
  * On this install `user_permissions` holds nine rows and none of them matches /admin/report, so no role is
- * allowed on the legacy page at all: it is webmaster-only (webmaster bypasses every check). There is nobody to copy
+ * allowed on the legacy page at all: it is owner-only (owner bypasses every check). There is nobody to copy
  * roles from, but the new paths are still given a row each, with NO roles. Access is unchanged (an empty list
- * admits only `webmaster`, exactly as a missing row does), yet the row is what makes the path a cell on the Staff
+ * admits only `owner`, exactly as a missing row does), yet the row is what makes the path a cell on the Staff
  * page's permission matrix: that page builds the matrix from the rows that exist, and
  * `PUT /admin/api/permissions/{id}` 404s on a row that does not, so with no row there would be nothing to grant.
  * A NULL is what Doctrine's simple_array writes for an empty list, so it is what is written here. A row that
@@ -47,8 +47,8 @@ $rolesAllowedOn = function (string $path) use ($permissionRows, $splitRoles): ar
 
 $roles = [];
 foreach ($pagePaths as $path) {
-    // webmaster bypasses every check and is never stored in allowed_roles (the permission matrix refuses it there).
-    $pathRoles = array_values(array_diff($rolesAllowedOn($path), ['webmaster']));
+    // owner bypasses every check and is never stored in allowed_roles (the permission matrix refuses it there).
+    $pathRoles = array_values(array_diff($rolesAllowedOn($path), ['owner']));
     printf("Roles allowed on %s: %s\n", $path, $pathRoles === [] ? '(none)' : implode(', ', $pathRoles));
     $roles = array_values(array_unique(array_merge($roles, $pathRoles)));
 }
@@ -72,7 +72,7 @@ try {
         }
 
         echo "No permission row matches " . implode(' or ', $pagePaths) . ", so there are no roles to copy and only "
-            . "the webmaster role can open the legacy page.\n";
+            . "the owner role can open the legacy page.\n";
         $created = [];
         foreach (array_merge([$newPagePath], $apiPaths) as $path) {
             $select->execute(['path' => $path]);
@@ -85,7 +85,7 @@ try {
             echo "Inserted '{$path}' with no roles.\n";
         }
         if ($created !== []) {
-            echo "The new Reports page is webmaster-only until a role is granted. Grant it on the Staff page's "
+            echo "The new Reports page is owner-only until a role is granted. Grant it on the Staff page's "
                 . "permission matrix: " . implode(' and ', $created) . " are cells there now (both are needed: the "
                 . "page path and the API path are checked separately).\n";
         }

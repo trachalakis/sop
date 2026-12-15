@@ -16,7 +16,7 @@ const person = (over = {}) => ({
   id: 1, name: 'Αλέξης', email: 'alexis@example.com', phone: null, hourlyRate: 7, notes: null, isActive: true,
   roleIds: [2], lastActive: { at: null, onShift: false }, blockers: { scans: 0, shifts: 0, orders: 0, tokens: 0 }, ...over,
 })
-const role = (over = {}) => ({ id: 1, name: 'webmaster', label: 'Webmaster', minimumManHours: null, peopleCount: 1, reserved: true, ...over })
+const role = (over = {}) => ({ id: 1, name: 'owner', label: 'Owner', minimumManHours: null, peopleCount: 1, reserved: true, ...over })
 const permission = (over = {}) => ({ id: 10, path: '/admin/menus', group: 'Μενού', label: 'Μενού', description: '', roleNames: ['manager'], ...over })
 
 const data = () => ({
@@ -37,7 +37,7 @@ const data = () => ({
   ],
   summary: { active: 3, onShift: 0, inactive: 1 },
 })
-const props = (over = {}) => ({ data: data(), selected: null, currentUserId: 1, reservedRoles: ['webmaster', 'employee', 'terminal', 'waiter'], ...over })
+const props = (over = {}) => ({ data: data(), selected: null, currentUserId: 1, reservedRoles: ['owner', 'employee', 'terminal', 'waiter'], ...over })
 
 const fail = (status, code, message = 'msg', fields = {}) => new ApiError(status, code, message, fields)
 const deferred = () => {

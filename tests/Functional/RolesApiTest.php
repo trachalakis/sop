@@ -70,7 +70,7 @@ final class RolesApiTest extends ApiTestCase
     {
         $permission = new UserPermission();
         $permission->setPath('/zz-roles-test/' . bin2hex(random_bytes(4)));
-        $permission->setAllowedRoles(['webmaster', ...$roleNames]);
+        $permission->setAllowedRoles(['owner', ...$roleNames]);
         $this->em->persist($permission);
         $this->em->flush();
         return $permission;

@@ -67,7 +67,7 @@ final class AuthorizationMiddlewareTest extends TestCase
         $this->assertSame('forbidden', json_decode((string) $response->getBody(), true)['error']['code']);
     }
 
-    public function test_allowed_role_and_webmaster_run_handler(): void
+    public function test_allowed_role_and_owner_run_handler(): void
     {
         $this->login(['manager']);
         $handler = new RecordingHandler();
@@ -75,7 +75,7 @@ final class AuthorizationMiddlewareTest extends TestCase
             ->process((new ServerRequestFactory())->createServerRequest('GET', '/admin/api/tables'), $handler);
         $this->assertTrue($handler->called);
 
-        $this->login(['webmaster']);
+        $this->login(['owner']);
         $handler = new RecordingHandler();
         $this->middleware([])->process((new ServerRequestFactory())->createServerRequest('GET', '/admin/api/tables'), $handler);
         $this->assertTrue($handler->called);

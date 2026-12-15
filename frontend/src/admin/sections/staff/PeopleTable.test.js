@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import PeopleTable from './PeopleTable.vue'
 
 const roles = [
-  { id: 1, name: 'webmaster', label: 'Ιδιοκτήτης', minimumManHours: 0, peopleCount: 1, reserved: true },
+  { id: 1, name: 'owner', label: 'Ιδιοκτήτης', minimumManHours: 0, peopleCount: 1, reserved: true },
   { id: 2, name: 'waiter', label: 'Σερβιτόρος', minimumManHours: 0, peopleCount: 2, reserved: false },
   { id: 3, name: 'bar', label: 'Μπαρ', minimumManHours: 0, peopleCount: 1, reserved: false },
 ]

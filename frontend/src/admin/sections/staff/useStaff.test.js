@@ -17,7 +17,7 @@ const person = (over) => ({
   id: 1, name: 'Αλέξης', email: 'alexis@example.com', phone: null, hourlyRate: 7, notes: null, isActive: true,
   roleIds: [2], lastActive: { at: null, onShift: false }, blockers: { scans: 0, shifts: 0, orders: 0, tokens: 0 }, ...over,
 })
-const role = (over) => ({ id: 1, name: 'webmaster', label: 'Webmaster', minimumManHours: null, peopleCount: 1, reserved: true, ...over })
+const role = (over) => ({ id: 1, name: 'owner', label: 'Owner', minimumManHours: null, peopleCount: 1, reserved: true, ...over })
 const permission = (over) => ({ id: 10, path: '/admin/menus', group: 'Μενού', label: 'Μενού', description: '', roleNames: ['manager'], ...over })
 
 function data() {
@@ -41,7 +41,7 @@ function data() {
   }
 }
 
-const props = (over = {}) => ({ data: data(), selected: null, currentUserId: 1, reservedRoles: ['webmaster'], ...over })
+const props = (over = {}) => ({ data: data(), selected: null, currentUserId: 1, reservedRoles: ['owner'], ...over })
 const params = () => Object.fromEntries(new URLSearchParams(window.location.search))
 const names = (m) => m.people.value.map((p) => p.name)
 const toast = () => useToast().message.value
@@ -396,11 +396,11 @@ describe('useStaff', () => {
       expect(api.put).toHaveBeenCalledWith('/admin/api/permissions/11', { roleNames: ['ghost'] })
     })
 
-    it('never sends webmaster: toggling it makes no request, and a stored webmaster is stripped from the list', async () => {
+    it('never sends owner: toggling it makes no request, and a stored owner is stripped from the list', async () => {
       const d = data()
-      d.permissions[0].roleNames = ['webmaster', 'manager']
+      d.permissions[0].roleNames = ['owner', 'manager']
       const m = useStaff(props({ data: d }))
-      expect(await m.togglePermission(10, 'webmaster', false)).toEqual({ ok: false })
+      expect(await m.togglePermission(10, 'owner', false)).toEqual({ ok: false })
       expect(api.put).not.toHaveBeenCalled()
       api.put.mockResolvedValue({ permission: permission({ roleNames: ['manager', 'waiter'] }) })
       await m.togglePermission(10, 'waiter', true)

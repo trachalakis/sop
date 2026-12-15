@@ -6,7 +6,7 @@ declare(strict_types=1);
 /*
  * Lets a user_permissions row hold no roles. allowed_roles was `text NOT NULL`, but Doctrine's simple_array type
  * writes an empty list as NULL, so the Staff page's "every role off" cell could not be saved. After this a NULL
- * reads back as [] and the Authorization middleware then admits only `webmaster`, which is exactly what a path
+ * reads back as [] and the Authorization middleware then admits only `owner`, which is exactly what a path
  * with no row at all already means; the row's existence is what keeps the path visible on the page.
  * Idempotent: a column that is already nullable is left alone. --dry-run runs the change, prints the result and
  * rolls back (PostgreSQL DDL is transactional). Exit 1 on failure.

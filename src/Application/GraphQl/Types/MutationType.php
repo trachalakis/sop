@@ -343,7 +343,7 @@ class MutationType extends ObjectType
         }
         $authorizer = new \Application\Services\RoleAuthorizer();
         if (!$authorizer->hasAnyRole($user, \Application\Services\RoleAuthorizer::ORDERS_ROLES)) {
-            throw new Error('Forbidden: requires terminal or webmaster role.');
+            throw new Error('Forbidden: requires terminal or owner role.');
         }
     }
 }

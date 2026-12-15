@@ -12,7 +12,7 @@ declare(strict_types=1);
  * expression, so `shopping-lists-app` matches `/shopping-lists-app` (the page), `/shopping-lists-app/api/data` and
  * `/shopping-lists-app/api/list`. The existing rows `shopping-lists-app/update` and `shopping-lists-app/save` match
  * none of those -- neither the bare page nor anything under `/api/` -- so without this row the redesigned page
- * would be webmaster-only. (They are left in place: they are harmless, and `/update` still answers with a redirect.)
+ * would be owner-only. (They are left in place: they are harmless, and `/update` still answers with a redirect.)
  *
  * Idempotent: if the path has a row, the role is merged in only when no row already lets it reach the path
  * (the same unanchored rule, via migrations/lib/permission_roles.php); a row is never blanked or duplicated.

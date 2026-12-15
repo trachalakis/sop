@@ -21,7 +21,7 @@ class Role
      * no protection, since clearing a role's permission rows in the matrix releases it. (The Staff page enforces
      * this; the run-once repair migration keeps its own file-local copy.)
      */
-    public const RESERVED_NAMES = ['webmaster', 'employee', 'terminal', 'waiter', 'shopping_lists_manager'];
+    public const RESERVED_NAMES = ['owner', 'employee', 'terminal', 'waiter', 'shopping_lists_manager'];
 
     #[ORM\Id]
     #[ORM\Column(type: 'integer')]

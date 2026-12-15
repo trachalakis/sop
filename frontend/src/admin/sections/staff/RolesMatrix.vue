@@ -16,20 +16,20 @@ const props = defineProps({
 })
 const emit = defineEmits(['toggle'])
 
-// webmaster is never stored in a row: the middleware lets it through before it reads any (and the server refuses the name).
-const WEBMASTER = 'webmaster'
+// owner is never stored in a row: the middleware lets it through before it reads any (and the server refuses the name).
+const OWNER = 'owner'
 
 /** The owner's column first, then the others as the server listed them. */
 const columns = computed(() => {
-  const owner = props.roles.filter((r) => r.name === WEBMASTER)
-  const rest = props.roles.filter((r) => r.name !== WEBMASTER)
+  const owner = props.roles.filter((r) => r.name === OWNER)
+  const rest = props.roles.filter((r) => r.name !== OWNER)
   const granted = new Set(props.permissions.flatMap((p) => p.roleNames || []))
   return [...owner, ...rest].map((role) => ({
     role,
-    locked: role.name === WEBMASTER,
+    locked: role.name === OWNER,
     zero: !(role.peopleCount > 0),
     // People hold the role but no permission row names it: the column is all off, and that is the true state, so the header says so.
-    noGrants: role.name !== WEBMASTER && role.peopleCount > 0 && !granted.has(role.name),
+    noGrants: role.name !== OWNER && role.peopleCount > 0 && !granted.has(role.name),
   }))
 })
 
@@ -37,7 +37,7 @@ const groups = computed(() => groupPermissions(props.permissions))
 
 /*
  * The switch never moves ahead of the server: a pending cell keeps showing what the server last said, and says it is waiting.
- * Not `disabled` (that would drop keyboard focus and look like the locked webmaster column); `aria-disabled` tells assistive technology the press is ignored.
+ * Not `disabled` (that would drop keyboard focus and look like the locked owner column); `aria-disabled` tells assistive technology the press is ignored.
  */
 const keyOf = (permissionId, roleName) => `${permissionId}:${roleName}`
 const isOn = (row, roleName) => (row.roleNames || []).includes(roleName)
@@ -45,7 +45,7 @@ const isPending = (row, roleName) => props.pending.includes(keyOf(row.id, roleNa
 
 /** Names a row holds that no role answers to (the role was deleted). Permissions match by name, so a role created later with one of them would be granted the row. */
 const knownNames = computed(() => new Set(props.roles.map((r) => r.name)))
-const ghostsOf = (row) => (row.roleNames || []).filter((name) => name !== WEBMASTER && !knownNames.value.has(name))
+const ghostsOf = (row) => (row.roleNames || []).filter((name) => name !== OWNER && !knownNames.value.has(name))
 
 function toggle(row, column, on) {
   if (column.locked) return

@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 /*
  * Waiter Orders app (2026-12-08), permissions: the `/orders-app/*` row is set to the `waiter` role ALONE. It held
- * `employee,terminal` for the legacy pages; the owner's rule for the new app is waiters only (`webmaster` bypasses
+ * `employee,terminal` for the legacy pages; the owner's rule for the new app is waiters only (`owner` bypasses
  * every check and is never stored). Spec docs/superpowers/specs/2026-12-08-waiter-orders-app-design.md.
  *
  * Unlike the other permission migrations this one REPLACES a row's roles rather than merging into them, because
@@ -70,7 +70,7 @@ try {
     )->fetchColumn();
     printf("Active users holding the waiter role: %d.\n", $waiters);
     if ($waiters === 0) {
-        echo "WARNING: nobody active holds the waiter role, so only a webmaster can open the app until someone does.\n";
+        echo "WARNING: nobody active holds the waiter role, so only an owner can open the app until someone does.\n";
     }
 
     if ($dryRun) {

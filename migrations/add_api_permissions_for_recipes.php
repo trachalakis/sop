@@ -34,7 +34,7 @@ foreach ($pagePaths as $path) {
 }
 
 if ($roles === []) {
-    echo "No permission row matches " . implode(' or ', $pagePaths) . "; nothing granted (webmaster always has access).\n";
+    echo "No permission row matches " . implode(' or ', $pagePaths) . "; nothing granted (owner always has access).\n";
     exit(0);
 }
 if ($dryRun) {

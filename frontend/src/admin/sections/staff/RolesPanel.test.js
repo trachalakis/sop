@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import RolesPanel from './RolesPanel.vue'
 
 const roles = [
-  { id: 1, name: 'webmaster', label: 'Ιδιοκτήτης', minimumManHours: null, peopleCount: 1, reserved: true },
+  { id: 1, name: 'owner', label: 'Ιδιοκτήτης', minimumManHours: null, peopleCount: 1, reserved: true },
   { id: 2, name: 'waiter', label: 'Σερβιτόρος', minimumManHours: 25, peopleCount: 7, reserved: true },
   { id: 3, name: 'bar', label: 'Μπαρ', minimumManHours: 20, peopleCount: 0, reserved: false },
   { id: 4, name: 'warm_cuisine', label: 'Ζεστή κουζίνα', minimumManHours: null, peopleCount: 12, reserved: false },
@@ -46,8 +46,8 @@ describe('RolesPanel', () => {
     expect(w.find('[data-test="how"] h2').text()).toBe('Πώς δουλεύουν οι ρόλοι')
     const points = w.findAll('[data-test="how"] p').map((p) => p.text())
     expect(points).toHaveLength(4)
-    expect(points[1]).toBe('Ο webmaster βλέπει τα πάντα και δεν περιορίζεται.')
-    expect(points[2]).toBe('Ό,τι δεν εμφανίζεται εδώ είναι κλειστό για όλους εκτός από τον webmaster.')
+    expect(points[1]).toBe('Ο ιδιοκτήτης βλέπει τα πάντα και δεν περιορίζεται.')
+    expect(points[2]).toBe('Ό,τι δεν εμφανίζεται εδώ είναι κλειστό για όλους εκτός από τον ιδιοκτήτη.')
   })
 
   it('opens the form of one role at a time', async () => {

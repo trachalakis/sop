@@ -54,7 +54,7 @@ try {
 
     // Seed with the existing hardcoded roles from UserRole enum
     $seedRoles = [
-        ['webmaster',           'Webmaster'],
+        ['owner',               'Ιδιοκτήτης'],
         ['warm_cuisine',        'Warm Cuisine'],
         ['cold_cuisine',        'Cold Cuisine'],
         ['prep',                'Prep'],

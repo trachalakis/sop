@@ -29,7 +29,7 @@ const NEW = 'new'
  *  - **401** stays, because `lib/api.js` has already sent the browser to /login by the time it throws.
  *
  * A **404** is not one: the row is gone, which no field can correct. A **403** is not one either, and its likeliest
- * cause is `add_api_permissions_for_printers.php` not having been run for a non-webmaster role — a deploy mistake,
+ * cause is `add_api_permissions_for_printers.php` not having been run for a non-owner role — a deploy mistake,
  * which has to be visible on the first click rather than hidden beside a control.
  */
 const EXPECTED = new Set([401, 409, 422])

@@ -44,7 +44,7 @@ final class TokenAuthenticationTest extends DatabaseTestCase
         $users = $this->container->get(UsersRepository::class)->findBy(['isActive' => true]);
         foreach ($users as $user) {
             foreach ($user->getRoles() as $role) {
-                if (in_array($role->getName(), ['terminal', 'webmaster'], true)) {
+                if (in_array($role->getName(), ['terminal', 'owner'], true)) {
                     return $user;
                 }
             }
@@ -58,7 +58,7 @@ final class TokenAuthenticationTest extends DatabaseTestCase
         foreach ($users as $user) {
             $hasOrdersRole = false;
             foreach ($user->getRoles() as $role) {
-                if (in_array($role->getName(), ['terminal', 'webmaster'], true)) {
+                if (in_array($role->getName(), ['terminal', 'owner'], true)) {
                     $hasOrdersRole = true;
                     break;
                 }
@@ -74,7 +74,7 @@ final class TokenAuthenticationTest extends DatabaseTestCase
     {
         $user = $this->findActiveUserWithOrdersRole();
         if ($user === null) {
-            $this->markTestSkipped('No active user with an orders role (terminal/webmaster) to test with.');
+            $this->markTestSkipped('No active user with an orders role (terminal/owner) to test with.');
         }
 
         $raw = $this->container->get(ApiTokenService::class)
