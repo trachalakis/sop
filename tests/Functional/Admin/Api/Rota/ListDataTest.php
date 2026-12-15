@@ -95,7 +95,7 @@ final class ListDataTest extends DatabaseTestCase
         $this->assertSame($sorted, $ids);
 
         $names = array_map(fn(array $r) => $this->em->find(Role::class, $r['id'])->getName(), $roles);
-        foreach (['owner', 'employee', 'terminal', 'shopping_lists_manager'] as $auth) {
+        foreach (['owner', 'manager', 'employee', 'terminal', 'shopping_lists_manager'] as $auth) {
             $this->assertNotContains($auth, $names);
         }
         $this->assertContains('waiter', $names);

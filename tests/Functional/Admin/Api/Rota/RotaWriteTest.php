@@ -313,7 +313,7 @@ final class RotaWriteTest extends DatabaseTestCase
         $kitchen = $this->em->getRepository(Role::class)->findOneBy(['name' => 'waiter']);
         $other = $this->em->getRepository(Role::class)->createQueryBuilder('r')
             ->andWhere('r.id <> :id')->andWhere('r.name NOT IN (:x)')
-            ->setParameter('id', $kitchen->getId())->setParameter('x', ['owner', 'employee', 'terminal', 'shopping_lists_manager'])
+            ->setParameter('id', $kitchen->getId())->setParameter('x', \Domain\Repositories\RolesRepository::NOT_SCHEDULABLE)
             ->setMaxResults(1)->getQuery()->getOneOrNullResult();
         $roleId = $other?->getId() ?? $kitchen->getId();
 
