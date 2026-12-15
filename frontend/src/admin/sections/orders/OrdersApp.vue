@@ -6,15 +6,15 @@ import { useOrders } from './useOrders.js'
 import { emptyNote, moreLabel, shownNote } from './orders.js'
 import DayBar from './DayBar.vue'
 import KpiCards from './KpiCards.vue'
-import KindTabs from './KindTabs.vue'
+import MenuTabs from './MenuTabs.vue'
 import OrdersTable from './OrdersTable.vue'
 import OrderDrawer from './OrderDrawer.vue'
 
 const props = defineProps({
-  serverNow: String, date: String, today: String, minDate: String, kinds: Array, kpis: Object, rows: Array, total: Number, limit: Number, offset: Number,
+  serverNow: String, date: String, today: String, minDate: String, menu: Number, menus: Array, kpis: Object, rows: Array, total: Number, limit: Number, offset: Number,
 })
 const o = useOrders(props)
-const kinds = computed(() => o.data.value.kinds || [])
+const menus = computed(() => o.data.value.menus || [])
 
 // The order waiting for the "delete for good?" answer: {id, no}.
 const asking = ref(null)
@@ -42,14 +42,14 @@ async function remove() {
       <KpiCards :kpis="o.data.value.kpis" :is-today="o.isToday.value" />
       <div class="ord-card" :class="{ 'is-loading': o.loading.value }">
         <div class="ord-cardhead">
-          <KindTabs :kinds="kinds" :kind="o.kind.value" @kind="o.setKind" />
+          <MenuTabs :menus="menus" :menu="o.menu.value" @menu="o.setMenu" />
           <span class="ord-shown" data-test="shown">{{ shownNote(o.rows.value.length, o.data.value.total) }}</span>
         </div>
         <p v-if="o.failed.value" class="ord-note" role="alert" data-test="failed">{{ t('orders.failed') }}
           <button type="button" class="bo-btn" @click="o.load()">{{ t('orders.retry') }}</button></p>
         <OrdersTable v-if="o.rows.value.length" :rows="o.rows.value" @open="o.openOrder" @delete="asking = $event" />
         <div v-else class="ord-empty" data-test="empty">
-          <span class="ord-strong">{{ emptyNote(o.kind.value) }}</span>
+          <span class="ord-strong">{{ emptyNote(o.menu.value) }}</span>
         </div>
         <div v-if="o.hasMore.value" class="ord-more">
           <button type="button" class="bo-btn" data-test="more" :disabled="o.loading.value" @click="o.showMore()">

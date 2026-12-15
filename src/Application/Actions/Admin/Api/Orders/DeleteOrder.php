@@ -19,7 +19,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * stock (a tracked item's quantity is not given back -- nobody can say whether the food was made), a booking the
  * order was opened from (it stays `arrived`), and a take-away request (it stays accepted, without an order).
  *
- * 404 when the order is already gone. Answers {@see ListData::payload()} for the day and kind on screen.
+ * 404 when the order is already gone. Answers {@see ListData::payload()} for the day and menu tab on screen.
  */
 final class DeleteOrder
 {

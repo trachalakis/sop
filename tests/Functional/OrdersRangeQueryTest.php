@@ -26,6 +26,8 @@ final class OrdersRangeQueryTest extends DatabaseTestCase
     private OrdersRepository $repo;
     /** @var array<string, Order> */
     private array $orders = [];
+    private int $menuA;
+    private int $menuB;
 
     protected function setUp(): void
     {
@@ -38,7 +40,16 @@ final class OrdersRangeQueryTest extends DatabaseTestCase
             'Gyros',
             6.5
         );
+        // A second menu: only the take-away order is rung up from it.
+        $other = MenuEntitiesTest::makeItem(
+            $this->em,
+            MenuEntitiesTest::makeSection($this->em, MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3))), 'Counter'),
+            'Wrap',
+            4.0
+        );
         $this->em->flush();
+        $this->menuA = $item->getMenuSection()->getMenu()->getId();
+        $this->menuB = $other->getMenuSection()->getMenu()->getId();
 
         $table = new Table();
         $table->setName('T' . bin2hex(random_bytes(3)));
@@ -53,7 +64,7 @@ final class OrdersRangeQueryTest extends DatabaseTestCase
         // An unpaid table order: one unpaid line, one free (price 0) unpaid line that still counts as paid.
         $this->orders['unpaid'] = $this->seed('2031-03-10 13:00', $table, $waiter, [[6.5, 1, false, 0.0], [0.0, 3, false, 0.0]], 1, 0, $item);
         // A paid take-away, with its accepted request.
-        $this->orders['take'] = $this->seed('2031-03-10 14:00', null, null, [[4.0, 3, true, 0.0]], 0, 0, $item, 7);
+        $this->orders['take'] = $this->seed('2031-03-10 14:00', null, null, [[4.0, 3, true, 0.0]], 0, 0, $other, 7);
         // A voided order (status deliberately not CANCELLED: voided is cancelled_at alone).
         $this->orders['void'] = $this->seed('2031-03-10 15:00', $table, $waiter, [[10.0, 1, false, 0.0]], 0, 0, $item);
         $this->orders['void']->cancel(new DateTimeImmutable('2031-03-10 15:30', new DateTimeZone(self::TZ)));
@@ -157,9 +168,9 @@ final class OrdersRangeQueryTest extends DatabaseTestCase
         return $order;
     }
 
-    private function rows(?string $kind = null, int $limit = 50, int $offset = 0): array
+    private function rows(?int $menuId = null, int $limit = 50, int $offset = 0): array
     {
-        return $this->repo->summaryRows($this->start(), $this->end(), $kind, $limit, $offset);
+        return $this->repo->summaryRows($this->start(), $this->end(), $menuId, $limit, $offset);
     }
 
     public function test_rows_exclude_empty_and_are_newest_first_with_parity(): void
@@ -209,9 +220,30 @@ final class OrdersRangeQueryTest extends DatabaseTestCase
         $this->assertNotContains($this->orders['zeroqty']->getId(), array_keys($byId));
     }
 
-    public function test_kind_counts_are_period_wide(): void
+    public function test_menu_counts_are_window_wide(): void
     {
-        $this->assertSame(['all' => 6, 'table' => 5, 'takeaway' => 1], $this->repo->kindCounts($this->start(), $this->end()));
+        $this->assertSame(
+            ['all' => 6, 'menus' => [$this->menuA => 5, $this->menuB => 1]],
+            $this->repo->menuCounts($this->start(), $this->end(), [$this->menuA, $this->menuB])
+        );
+        $this->assertSame(['all' => 6, 'menus' => []], $this->repo->menuCounts($this->start(), $this->end(), []));
+    }
+
+    public function test_an_order_with_lines_from_two_menus_is_on_both(): void
+    {
+        $mixed = $this->orders['paid'];
+        $wrap = $this->orders['take']->getOrderEntries()[0]->getMenuItem();
+        $this->em->getConnection()->executeStatement(
+            'UPDATE order_entries SET menu_item_id = :item WHERE id = :id',
+            ['item' => $wrap->getId(), 'id' => $mixed->getOrderEntries()[0]->getId()]
+        );
+
+        $this->assertSame(
+            ['all' => 6, 'menus' => [$this->menuA => 5, $this->menuB => 2]],
+            $this->repo->menuCounts($this->start(), $this->end(), [$this->menuA, $this->menuB])
+        );
+        $this->assertContains($mixed->getId(), array_column($this->rows($this->menuA), 'id'));
+        $this->assertContains($mixed->getId(), array_column($this->rows($this->menuB), 'id'));
     }
 
     public function test_aggregate(): void
@@ -225,22 +257,22 @@ final class OrdersRangeQueryTest extends DatabaseTestCase
         $this->assertEqualsWithDelta($this->orders['paid']->getPrice() + $this->orders['take']->getPrice() + $this->orders['free']->getPrice() + $this->orders['weight']->getPrice(), $agg['sales'], 0.0001);
         $this->assertEqualsWithDelta($this->orders['unpaid']->getPrice(), $agg['notPaid'], 0.0001);
 
-        $tables = $this->repo->summaryAggregate($this->start(), $this->end(), 'table');
+        $tables = $this->repo->summaryAggregate($this->start(), $this->end(), $this->menuA);
         $this->assertSame(5, $tables['orders']);
         $this->assertSame(3, $tables['paidCount']);
         $this->assertEqualsWithDelta($this->orders['paid']->getPrice() + $this->orders['free']->getPrice() + $this->orders['weight']->getPrice(), $tables['sales'], 0.0001);
 
-        $take = $this->repo->summaryAggregate($this->start(), $this->end(), 'takeaway');
+        $take = $this->repo->summaryAggregate($this->start(), $this->end(), $this->menuB);
         $this->assertSame(1, $take['orders']);
         $this->assertSame(1, $take['paidCount']);
         $this->assertEqualsWithDelta($this->orders['take']->getPrice(), $take['sales'], 0.0001);
     }
 
-    public function test_kind_filter_on_rows(): void
+    public function test_menu_filter_on_rows(): void
     {
-        $rows = $this->rows('takeaway');
+        $rows = $this->rows($this->menuB);
         $this->assertSame([$this->orders['take']->getId()], array_column($rows, 'id'));
-        $this->assertCount(5, $this->rows('table'));
+        $this->assertCount(5, $this->rows($this->menuA));
     }
 
     public function test_trading_days_split_at_five_am(): void

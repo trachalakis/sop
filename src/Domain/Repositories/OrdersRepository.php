@@ -121,14 +121,14 @@ class OrdersRepository extends EntityRepository
 	}
 
 	/**
-	 * KPI figures over orders created in [start, end): voided orders are counted in `orders`/`voidedCount` but never
+	 * KPI figures over orders created in [start, end), optionally only those on one menu: voided orders are counted in `orders`/`voidedCount` but never
 	 * in the money or the paid/unpaid split. Empty (0-item) orders are excluded everywhere.
 	 *
 	 * @return array{orders:int, paidCount:int, unpaidCount:int, voidedCount:int, sales:float, notPaid:float, tradingDays:int}
 	 */
-	public function summaryAggregate(\DateTimeImmutable $start, \DateTimeImmutable $end, ?string $kind): array
+	public function summaryAggregate(\DateTimeImmutable $start, \DateTimeImmutable $end, ?int $menuId): array
 	{
-		$kindSql = $this->kindPredicate($kind);
+		$menuSql = $menuId === null ? '' : 'AND ' . $this->onMenuPredicate('o', $menuId);
 		$nonEmpty = $this->nonEmptyPredicate('o');
 		$total = ReportSql::orderTotal('o');
 		$paid = $this->paidPredicate('o');
@@ -149,7 +149,7 @@ class OrdersRepository extends EntityRepository
 				FROM orders o
 				WHERE o.created_at >= :start AND o.created_at < :end
 					AND {$nonEmpty}
-					{$kindSql}
+					{$menuSql}
 			) t";
 
 		$row = $this->window($sql, $start, $end)->fetchAssociative();
@@ -166,23 +166,32 @@ class OrdersRepository extends EntityRepository
 	}
 
 	/**
-	 * Period-wide counts per kind (ignores any kind filter); voided orders count, empty ones do not.
+	 * Window-wide counts (ignoring any menu filter): every order, and per given menu the orders that have a line from
+	 * it. Voided orders count, empty ones do not. An order with lines from two menus counts under both.
 	 *
-	 * @return array{all:int, table:int, takeaway:int}
+	 * @param int[] $menuIds
+	 * @return array{all:int, menus: array<int, int>}
 	 */
-	public function kindCounts(\DateTimeImmutable $start, \DateTimeImmutable $end): array
+	public function menuCounts(\DateTimeImmutable $start, \DateTimeImmutable $end, array $menuIds): array
 	{
+		$menuIds = array_values(array_unique(array_map('intval', $menuIds)));
 		$nonEmpty = $this->nonEmptyPredicate('o');
-		$sql = "SELECT count(*) AS all_count,
-				count(*) FILTER (WHERE o.table_id IS NOT NULL) AS table_count,
-				count(*) FILTER (WHERE o.table_id IS NULL) AS takeaway_count
+		$columns = '';
+		foreach ($menuIds as $i => $id) {
+			$columns .= ', count(*) FILTER (WHERE ' . $this->onMenuPredicate('o', $id) . ") AS menu_{$i}";
+		}
+		$sql = "SELECT count(*) AS all_count{$columns}
 			FROM orders o
 			WHERE o.created_at >= :start AND o.created_at < :end
 				AND {$nonEmpty}";
 
 		$row = $this->window($sql, $start, $end)->fetchAssociative();
+		$menus = [];
+		foreach ($menuIds as $i => $id) {
+			$menus[$id] = (int) $row["menu_{$i}"];
+		}
 
-		return ['all' => (int) $row['all_count'], 'table' => (int) $row['table_count'], 'takeaway' => (int) $row['takeaway_count']];
+		return ['all' => (int) $row['all_count'], 'menus' => $menus];
 	}
 
 	/**
@@ -191,9 +200,9 @@ class OrdersRepository extends EntityRepository
 	 * @return list<array{id:int, kind:string, tableName:?string, ticketNumber:?int, customerName:?string, waiter:?string,
 	 *     adults:int, minors:int, items:int, total:float, paid:bool, voided:bool, createdAt:string}>
 	 */
-	public function summaryRows(\DateTimeImmutable $start, \DateTimeImmutable $end, ?string $kind, int $limit, int $offset): array
+	public function summaryRows(\DateTimeImmutable $start, \DateTimeImmutable $end, ?int $menuId, int $limit, int $offset): array
 	{
-		$kindSql = $this->kindPredicate($kind);
+		$menuSql = $menuId === null ? '' : 'AND ' . $this->onMenuPredicate('o', $menuId);
 		$nonEmpty = $this->nonEmptyPredicate('o');
 		$total = ReportSql::orderTotal('o');
 		$paid = $this->paidPredicate('o');
@@ -211,7 +220,7 @@ class OrdersRepository extends EntityRepository
 			LEFT JOIN users u ON u.id = o.user_id
 			WHERE o.created_at >= :start AND o.created_at < :end
 				AND {$nonEmpty}
-				{$kindSql}
+				{$menuSql}
 			ORDER BY o.created_at DESC, o.id DESC
 			LIMIT :limit OFFSET :offset";
 
@@ -260,13 +269,15 @@ class OrdersRepository extends EntityRepository
 		return "EXISTS (SELECT 1 FROM order_entries x WHERE x.order_id = {$orderAlias}.id AND x.quantity > 0)";
 	}
 
-	private function kindPredicate(?string $kind): string
+	/**
+	 * An order is "on" a menu when ANY of its lines is an item of that menu -- Reports' own rule for its menu filter
+	 * (`ReportService`), so the two screens agree on which orders a menu holds. The order is kept whole.
+	 */
+	private function onMenuPredicate(string $orderAlias, int $menuId): string
 	{
-		return match ($kind) {
-			'table' => 'AND o.table_id IS NOT NULL',
-			'takeaway' => 'AND o.table_id IS NULL',
-			default => '',
-		};
+		return "EXISTS (SELECT 1 FROM order_entries me JOIN menu_items mi ON mi.id = me.menu_item_id"
+			. " JOIN menu_sections ms ON ms.id = mi.menu_section_id"
+			. " WHERE me.order_id = {$orderAlias}.id AND ms.menu_id = " . $menuId . ')';
 	}
 
 	/** SQL of `Order::isPaid()`: every entry is flagged paid or has a line total of 0. */

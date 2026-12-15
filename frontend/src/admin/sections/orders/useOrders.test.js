@@ -11,7 +11,7 @@ const mk = (n, start = 1) => Array.from({ length: n }, (_, i) => ({ id: start + 
 const payload = (o = {}) => ({
   serverNow: '2026-10-31T21:30:00+02:00',
   date: '2026-10-31', today: '2026-10-31', minDate: '2026-01-01',
-  kinds: [{ key: 'all', count: 90 }], kpis: {}, rows: mk(40), total: 90, limit: 40, offset: 0, ...o,
+  menu: null, menus: [{ id: null, name: null, count: 90 }], kpis: {}, rows: mk(40), total: 90, limit: 40, offset: 0, ...o,
 })
 
 function host(props = payload()) {
@@ -40,18 +40,18 @@ describe('useOrders', () => {
     expect(window.location.search).toBe('?date=2026-10-30')
     expect(s().isToday.value).toBe(false)
 
-    // The kind filter and "show more" stay on the day on screen.
-    api.get.mockResolvedValue(payload({ date: '2026-10-30', rows: mk(3, 100), total: 9 }))
-    await s().setKind('table')
-    expect(api.get).toHaveBeenLastCalledWith('/admin/api/orders?date=2026-10-30&kind=table')
+    // The menu tab and "show more" stay on the day on screen.
+    api.get.mockResolvedValue(payload({ date: '2026-10-30', menu: 10, rows: mk(3, 100), total: 9 }))
+    await s().setMenu('10')
+    expect(api.get).toHaveBeenLastCalledWith('/admin/api/orders?date=2026-10-30&menu=10')
     await s().showMore()
-    expect(api.get).toHaveBeenLastCalledWith('/admin/api/orders?date=2026-10-30&kind=table&offset=3')
+    expect(api.get).toHaveBeenLastCalledWith('/admin/api/orders?date=2026-10-30&menu=10&offset=3')
 
     // Back to today: asked with no date, and the URL drops it.
-    api.get.mockResolvedValue(payload())
+    api.get.mockResolvedValue(payload({ menu: 10 }))
     await s().setDay('2026-10-31')
-    expect(api.get).toHaveBeenLastCalledWith('/admin/api/orders?kind=table')
-    expect(window.location.search).toBe('?kind=table')
+    expect(api.get).toHaveBeenLastCalledWith('/admin/api/orders?menu=10')
+    expect(window.location.search).toBe('?menu=10')
   })
 
   it('adopts the day the server answers, ignores a garbled or unchanged day, and drops a slow answer', async () => {
@@ -76,12 +76,20 @@ describe('useOrders', () => {
     expect(s().rows.value.map((r) => r.id)).toEqual([7])
   })
 
-  it('re-reads on a kind change', async () => {
+  it('re-reads on a menu-tab change', async () => {
     const s = host()
-    api.get.mockResolvedValue(payload({ rows: mk(2), total: 2 }))
-    await s().setKind('table')
-    expect(api.get).toHaveBeenCalledWith('/admin/api/orders?kind=table')
-    expect(window.location.search).toBe('?kind=table')
+    api.get.mockResolvedValue(payload({ menu: 10, rows: mk(2), total: 2 }))
+    await s().setMenu('10')
+    expect(api.get).toHaveBeenCalledWith('/admin/api/orders?menu=10')
+    expect(window.location.search).toBe('?menu=10')
+    expect(s().menu.value).toBe('10')
+
+    // A menu the server no longer offers as a tab comes back as "all", and the URL follows.
+    api.get.mockResolvedValue(payload({ menu: null }))
+    await s().setMenu('77')
+    expect(api.get).toHaveBeenLastCalledWith('/admin/api/orders?menu=77')
+    expect(s().menu.value).toBe('all')
+    expect(window.location.search).toBe('')
   })
 
   it('appends the next page on show more, by offset', async () => {

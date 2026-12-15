@@ -83,7 +83,7 @@ export function rowView(row) {
   }
 }
 
-export const emptyNote = (kind) => t(kind === 'all' || !kind ? 'orders.empty.all' : 'orders.empty.filtered')
+export const emptyNote = (menu) => t(menu === 'all' || !menu ? 'orders.empty.all' : 'orders.empty.filtered')
 export const moreLabel = (total, loaded, pageSize = PAGE_SIZE) =>
   t('orders.more', { n: Math.min(pageSize, Math.max(0, total - loaded)) })
 export const shownNote = (loaded, total) =>

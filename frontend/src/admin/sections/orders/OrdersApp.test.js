@@ -12,7 +12,7 @@ const mk = (n, start = 1) => Array.from({ length: n }, (_, i) => ({
 }))
 const kpis = { orders: 90, sales: 900, paidCount: 90, averageOrder: 10, unpaidCount: 0, notPaid: 0, voidedCount: 0 }
 const props = (o = {}) => ({
-  serverNow: '2026-10-31T21:30:00+02:00', date: '2026-10-31', today: '2026-10-31', minDate: '2026-01-01', kinds: [{ key: 'all', count: 90 }, { key: 'table', count: 80 }, { key: 'takeaway', count: 10 }],
+  serverNow: '2026-10-31T21:30:00+02:00', date: '2026-10-31', today: '2026-10-31', minDate: '2026-01-01', menu: null, menus: [{ id: null, name: null, count: 90 }, { id: 10, name: 'Default', count: 80 }, { id: 11, name: 'Take Out', count: 10 }],
   kpis, rows: mk(40), total: 90, limit: 40, offset: 0, ...o,
 })
 const params = () => Object.fromEntries(new URLSearchParams(window.location.search))
@@ -20,10 +20,12 @@ const params = () => Object.fromEntries(new URLSearchParams(window.location.sear
 describe('OrdersApp', () => {
   beforeEach(() => { api.get.mockReset(); api.delete.mockReset(); window.history.replaceState(null, '', '/admin/orders') })
 
-  it('renders KPI cards, kind tabs with counts and the table', () => {
+  it('renders KPI cards, a tab per active menu with its count, and the table', () => {
     const w = mount(OrdersApp, { props: props() })
     expect(w.findAll('[data-test="kpi"]')).toHaveLength(4)
-    expect(w.find('[data-test="kind-table"]').text()).toContain('80')
+    expect(w.find('[data-test="menu-10"]').text()).toContain('80')
+    expect(w.findAll('[role="tab"]').map((b) => b.text())).toEqual(['Όλες90', 'Default80', 'Take Out10'])
+    expect(w.find('[data-test="menu-all"]').attributes('aria-selected')).toBe('true')
     expect(w.findAll('[data-test="row"]')).toHaveLength(40)
   })
   it('shows the day between the arrows in the header, with no period presets or range inputs', () => {
@@ -81,11 +83,11 @@ describe('OrdersApp', () => {
     expect(api.get).toHaveBeenLastCalledWith('/admin/api/orders?date=2026-08-15')
     expect(w.find('[data-test="label"]').text()).toContain('15 Αυγούστου 2026')
   })
-  it('shows the empty state by kind', async () => {
+  it('shows the empty state by tab', async () => {
     const w = mount(OrdersApp, { props: props({ rows: [], total: 0 }) })
     expect(w.find('[data-test="empty"]').text()).toContain('Δεν καταγράφηκε')
-    api.get.mockResolvedValue({ ...props({ rows: [], total: 0 }) })
-    await w.find('[data-test="kind-table"]').trigger('click')
+    api.get.mockResolvedValue({ ...props({ menu: 10, rows: [], total: 0 }) })
+    await w.find('[data-test="menu-10"]').trigger('click')
     await flushPromises()
     expect(w.find('[data-test="empty"]').text()).toContain('Δοκιμάστε')
   })

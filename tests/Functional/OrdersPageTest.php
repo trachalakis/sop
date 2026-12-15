@@ -57,7 +57,7 @@ final class OrdersPageTest extends DatabaseTestCase
         $this->assertStringContainsString('<title>Παραγγελίες | ', $html);
         $this->assertSame(1, preg_match('/data-props="([^"]*)"/', $html, $m));
         $props = json_decode(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5), true);
-        $this->assertSame(['serverNow', 'date', 'today', 'minDate', 'kinds', 'kpis', 'rows', 'total', 'limit', 'offset'], array_keys($props));
+        $this->assertSame(['serverNow', 'date', 'today', 'minDate', 'menu', 'menus', 'kpis', 'rows', 'total', 'limit', 'offset'], array_keys($props));
         $this->assertSame($props['today'], $props['date']);
     }
 

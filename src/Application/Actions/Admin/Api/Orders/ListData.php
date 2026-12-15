@@ -9,12 +9,13 @@ use Application\Services\ReportPeriod;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
+use Domain\Repositories\MenusRepository;
 use Domain\Repositories\OrdersRepository;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
 /**
- * `GET /admin/api/orders?date=&kind=&offset=` - the back-office Orders list: ONE trading day's orders (owner,
+ * `GET /admin/api/orders?date=&menu=&offset=` - the back-office Orders list: ONE trading day's orders (owner,
  * 2026-12-13: no ranges - the page follows the back-office Reservations page, a day with previous / next arrows).
  * {@see self::payload()} is the one builder: the page action and every fetch answer it, so first paint and a refresh
  * cannot disagree.
@@ -24,12 +25,18 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * the trading day too, so at 02:30 it is still yesterday's calendar date. A day is
  * clamped into [minDate, today], where `minDate` is the trading day of the earliest order in the database (today when
  * there is none) - no order exists outside that span. A missing or garbled date opens today - never a 422.
+ *
+ * The tabs are the ACTIVE menus (owner, 2026-12-15; they replaced All / Tables / Take-away): `menus` lists "all"
+ * (`id` null) and then each active menu by name with its count for the day, and `?menu=<id>` keeps the orders that
+ * have at least one line from that menu - Reports' rule, so a mixed order shows under both menus and the counts can
+ * add up to more than "all". An order whose lines are all from a menu that is no longer active shows under "all"
+ * only. An unknown, inactive or garbled `menu` is "all".
  */
 final class ListData
 {
     public const LIMIT = 100;
 
-    public function __construct(private OrdersRepository $orders)
+    public function __construct(private OrdersRepository $orders, private MenusRepository $menus)
     {
     }
 
@@ -46,13 +53,13 @@ final class ListData
 
         return $this->payload(
             $str('date'),
-            $str('kind'),
+            $str('menu'),
             $offset !== null && ctype_digit($offset) && strlen($offset) < 9 ? (int) $offset : 0,
             $now
         );
     }
 
-    public function payload(?string $date, ?string $kind, ?int $offset = 0, ?DateTimeInterface $now = null): array
+    public function payload(?string $date, ?string $menu, ?int $offset = 0, ?DateTimeInterface $now = null): array
     {
         $zone = new DateTimeZone(ReportPeriod::TIMEZONE);
         $nowAthens = $now === null
@@ -68,23 +75,31 @@ final class ListData
         $start = new DateTimeImmutable($day . ' 05:00:00', $zone);
         $end = $start->modify('+1 day');
 
-        $kind = in_array($kind, ['table', 'takeaway'], true) ? $kind : null;
+        // The tabs: every ACTIVE menu, by name. `?menu=` is one of their ids; anything else is the "all" tab.
+        $names = [];
+        foreach ($this->menus->findBy(['isActive' => true], ['name' => 'asc', 'id' => 'asc']) as $active) {
+            $names[$active->getId()] = $active->getName();
+        }
+        $menuId = $menu !== null && ctype_digit($menu) && strlen($menu) < 10 && isset($names[(int) $menu]) ? (int) $menu : null;
         $offset = max(0, $offset ?? 0);
 
-        $agg = $this->orders->summaryAggregate($start, $end, $kind);
-        $counts = $this->orders->kindCounts($start, $end);
-        $rows = $this->orders->summaryRows($start, $end, $kind, self::LIMIT, $offset);
+        $agg = $this->orders->summaryAggregate($start, $end, $menuId);
+        $counts = $this->orders->menuCounts($start, $end, array_keys($names));
+        $rows = $this->orders->summaryRows($start, $end, $menuId, self::LIMIT, $offset);
 
         return [
             'serverNow' => $nowAthens->format(DATE_ATOM),
             'date' => $day,
             'today' => $today,
             'minDate' => $floor,
-            'kinds' => [
-                ['key' => 'all', 'count' => $counts['all']],
-                ['key' => 'table', 'count' => $counts['table']],
-                ['key' => 'takeaway', 'count' => $counts['takeaway']],
-            ],
+            'menu' => $menuId,
+            'menus' => array_merge(
+                [['id' => null, 'name' => null, 'count' => $counts['all']]],
+                array_map(
+                    static fn(int $id): array => ['id' => $id, 'name' => $names[$id], 'count' => $counts['menus'][$id] ?? 0],
+                    array_keys($names)
+                )
+            ),
             'kpis' => [
                 'orders' => $agg['orders'],
                 'sales' => round($agg['sales'], 2),
