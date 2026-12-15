@@ -95,6 +95,17 @@ function add() {
   const first = roles.value[0]
   if (first) rota.openNew(first.id, null)
 }
+const picker = ref(null)
+function openPicker() {
+  const el = picker.value
+  if (!el) return
+  // showPicker() needs a user gesture (this click) and is missing in old browsers, where focus + click still opens it.
+  try {
+    if (typeof el.showPicker === 'function') { el.showPicker(); return }
+  } catch { /* fall through */ }
+  el.focus()
+  el.click()
+}
 function pick(event) {
   const value = event.target.value
   if (DAY.test(value)) rota.goTo(value)
@@ -103,18 +114,23 @@ function pick(event) {
 </script>
 
 <template>
-  <BoHeader :title="t('rota.title')" :summary="summary" />
-
-  <div class="bo-rota-bar" data-test="daybar">
-    <div class="bo-rota-bar__nav" role="group" :aria-label="t('rota.day.aria')">
-      <button type="button" class="bo-btn bo-btn--outline bo-btn--icon" data-test="prev" :aria-label="t('rota.day.prev')" @click="rota.goPrev"><BoIcon name="chevron-left" /></button>
-      <span class="bo-rota-bar__label" data-test="label">{{ day.label }}</span>
-      <button type="button" class="bo-btn bo-btn--outline bo-btn--icon" data-test="next" :aria-label="t('rota.day.next')" @click="rota.goNext"><BoIcon name="chevron-right" /></button>
-    </div>
-    <button v-if="!isToday" type="button" class="bo-btn bo-btn--outline" data-test="to-today" @click="rota.goToday">{{ t('rota.day.today') }}</button>
-    <input type="date" class="bo-rota-bar__picker" data-test="picker" :aria-label="t('rota.day.pick')" :value="day.key" @change="pick">
-    <button type="button" class="bo-btn bo-btn--primary bo-rota-bar__add" data-test="add" :disabled="!roles.length" @click="add">{{ t('rota.add') }}</button>
-  </div>
+  <!-- The day controls sit at the top, beside the title, and are the Orders / Reservations ones: previous and next
+       arrows with the day's name between them, which opens the native date picker. No today button, no date field. -->
+  <BoHeader :title="t('rota.title')" :summary="summary">
+    <template #actions>
+      <div class="bo-rota-bar" data-test="daybar">
+        <div class="bo-rota-bar__nav" role="group" :aria-label="t('rota.day.aria')">
+          <button type="button" class="bo-btn bo-btn--outline bo-btn--icon" data-test="prev" :aria-label="t('rota.day.prev')" @click="rota.goPrev"><BoIcon name="chevron-left" /></button>
+          <span class="bo-rota-bar__daywrap">
+            <button type="button" class="bo-rota-bar__label" data-test="label" :title="t('rota.day.pick')" @click="openPicker">{{ day.label }}</button>
+            <input ref="picker" type="date" class="bo-rota-bar__picker" data-test="picker" tabindex="-1" aria-hidden="true" :value="day.key" @change="pick">
+          </span>
+          <button type="button" class="bo-btn bo-btn--outline bo-btn--icon" data-test="next" :aria-label="t('rota.day.next')" @click="rota.goNext"><BoIcon name="chevron-right" /></button>
+        </div>
+        <button type="button" class="bo-btn bo-btn--primary" data-test="add" :disabled="!roles.length" @click="add">{{ t('rota.add') }}</button>
+      </div>
+    </template>
+  </BoHeader>
 
   <div class="bo-rota-body">
     <div v-if="failed" class="bo-rota-notice" role="alert" data-test="failed">

@@ -24,6 +24,23 @@ beforeEach(() => {
 afterEach(() => { document.body.innerHTML = '' })
 
 describe('RotaApp', () => {
+  it('puts the day controls at the top beside the title: arrows, the day\'s name as the date picker, and Add', async () => {
+    const w = mountApp()
+    const bar = w.find('.bo-header__actions [data-test="daybar"]')
+    expect(bar.exists()).toBe(true)
+    expect(bar.findAll('button').map((b) => b.attributes('data-test'))).toEqual(['prev', 'label', 'next', 'add'])
+    expect(w.find('[data-test="to-today"]').exists()).toBe(false)
+    const label = bar.find('[data-test="label"]')
+    expect(label.attributes('title')).toBe('Επιλογή ημερομηνίας')
+    const picker = bar.find('[data-test="picker"]')
+    expect(picker.attributes('aria-hidden')).toBe('true')
+    const showPicker = vi.fn()
+    picker.element.showPicker = showPicker
+    await label.trigger('click')
+    expect(showPicker).toHaveBeenCalledTimes(1)
+    expect(api.get).not.toHaveBeenCalled()
+  })
+
   it('draws one row per schedulable role, in the payload order, with «Κανείς» where nobody is on', () => {
     const w = mountApp()
     expect(rowNames(w)).toEqual(['Σερβιτόρος', 'Μπαρ', 'Κουζίνα'])

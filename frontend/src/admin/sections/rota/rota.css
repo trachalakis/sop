@@ -1,6 +1,5 @@
 /* The Rota section. Values are the B12 mockup's; colours come from the design tokens (styles/tokens.css). */
-.bo-rota-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 20px 28px 14px; background: var(--bo-surface); border-bottom: 1px solid var(--bo-border); }
-.bo-rota-bar__add { margin-left: auto; }
+.bo-rota-bar { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
 .bo-rota-body { flex: 1; min-height: 0; box-sizing: border-box; padding: 18px 28px 28px; display: flex; flex-direction: column; gap: 16px; }
 .bo-rota-notice { padding: 12px 14px; border-radius: var(--bo-radius-btn); background: var(--bo-amber-bg); color: var(--bo-amber-text); font-size: 13px; font-weight: 700; }
 
@@ -58,15 +57,21 @@
 .bo-rota-confirm { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px; background: var(--bo-red-bg); color: var(--bo-red-ink); }
 
 @media (max-width: 820px) {
-  .bo-rota-bar, .bo-rota-body { padding-left: 16px; padding-right: 16px; }
+  .bo-rota-body { padding-left: 16px; padding-right: 16px; }
+  .bo-rota-bar { flex: 1 1 100%; justify-content: flex-start; }
+  .bo-rota-bar__nav { flex: 1 1 100%; }
+  .bo-rota-bar__daywrap { flex: 1; min-width: 0; }
+  .bo-rota-bar__label { flex: 1; min-width: 0; font-size: 15px; }
   .bo-rota-axis, .bo-rota-row { grid-template-columns: 96px minmax(0, 1fr); }
   .bo-rota-row__label { padding: 8px; }
 }
 
 /* Day bar, range tabs, the now line and the draft preview (Task 5). */
 .bo-rota-bar__nav { display: flex; align-items: center; gap: 8px; }
-.bo-rota-bar__label { min-width: 190px; text-align: center; font-family: var(--bo-font-title); font-size: 18px; font-weight: 700; }
-.bo-rota-bar__picker { min-height: 40px; box-sizing: border-box; padding: 0 10px; border-radius: var(--bo-radius-btn); border: 1px solid var(--bo-input-border); background: var(--bo-surface); color: var(--bo-ink); font-family: inherit; font-size: 13px; }
+.bo-rota-bar__daywrap { position: relative; display: flex; }
+.bo-rota-bar__label { min-width: 230px; height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid transparent; background: transparent; text-align: center; font: inherit; font-size: 16px; font-weight: 700; color: var(--bo-ink); cursor: pointer; }
+.bo-rota-bar__label:hover, .bo-rota-bar__label:focus-visible { border-color: var(--bo-input-border); background: var(--bo-chip, #f3f4f6); }
+.bo-rota-bar__picker { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .bo-rota-tools { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .bo-rota-now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bo-red); opacity: 0.5; pointer-events: none; }
 .bo-rota-block.is-preview { pointer-events: none; opacity: 0.85; }
