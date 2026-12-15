@@ -19,6 +19,8 @@ const props = defineProps({
   // The role names the code reads. Each role in `data.roles` already carries `reserved`, which is what the screens use;
   // the list is declared so the page's prop set matches what the page action sends.
   reservedRoles: { type: Array, default: () => [] },
+  // Whether the signed-in person is the owner: nobody else may create, change or delete a manager (the server refuses it too).
+  canManageManagers: { type: Boolean, default: true },
 })
 
 const {
@@ -186,6 +188,7 @@ async function onToggle({ permissionId, roleName, on }) {
     :person="currentPerson"
     :roles="roles"
     :is-self="isSelf"
+    :can-manage-managers="canManageManagers"
     :busy="busy"
     :field-errors="personFields"
     :refusal="personRefusal"

@@ -66,7 +66,8 @@ final class StaffPageTest extends DatabaseTestCase
         $this->assertStringContainsString('id="bo-app"', $html);
         $this->assertStringContainsString('<title>Προσωπικό | Test Site</title>', $html);
         $this->assertMatchesRegularExpression('#assets/sections/staff-[^"]+\.js#', $html);
-        $this->assertSame(['data', 'selected', 'currentUserId', 'reservedRoles'], array_keys($props));
+        $this->assertSame(['data', 'selected', 'currentUserId', 'reservedRoles', 'canManageManagers'], array_keys($props));
+        $this->assertFalse($props['canManageManagers'], 'nobody is signed in here, so nobody is the owner');
         $this->assertSame(['people', 'roles', 'permissions', 'summary'], array_keys($props['data']));
         $this->assertNull($props['selected']);
         $this->assertNull($props['currentUserId']);

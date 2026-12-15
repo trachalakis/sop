@@ -812,10 +812,9 @@ final class StaffApiTest extends ApiTestCase
         $this->assertSame(404, $this->update($boss->getId(), ['name' => 'Renamed'], $manager->getId())->getStatusCode());
         $this->assertSame(404, $this->delete($boss->getId(), $manager->getId())->getStatusCode());
         $this->assertSame('The Boss', $this->fresh($boss)->getFullName());
-        // ...while the manager is ordinary staff: listed, editable, and the role is one anybody can be given.
+        // ...while the manager is staff: on the list, and the role is on the role list.
         $this->assertNotNull($this->byId($this->listPayload()['people'], $manager->getId()));
         $this->assertContains('manager', array_column($this->listPayload()['roles'], 'name'));
-        $this->assertSame(200, $this->update($manager->getId(), ['name' => 'Manager Renamed'], $session)->getStatusCode());
 
         // The role is never handed out: naming it is naming a role that does not exist.
         $plain = StaffEntitiesTest::makeUser($this->em, 'Plain Person', $this->email(), [$cook]);
@@ -826,6 +825,59 @@ final class StaffApiTest extends ApiTestCase
         $create = $this->create($this->newPerson(['roleIds' => [$owner->getId()]]), $session);
         $this->assertSame(422, $create->getStatusCode());
         $this->assertSame(StaffGuards::ROLE_UNKNOWN, $this->json($create)['error']['fields']['roleIds']);
+    }
+
+    public function test_only_the_owner_creates_changes_or_deletes_a_manager(): void
+    {
+        $managerRole = $this->roleNamed('manager', 'Manager');
+        $cook = StaffEntitiesTest::makeRole($this->em, $this->unique('cook'), 'Cook');
+        $owner = StaffEntitiesTest::makeUser($this->em, 'The Boss', $this->email(), [$this->roleNamed('owner', 'Owner')]);
+        $me = StaffEntitiesTest::makeUser($this->em, 'Manager Me', $this->email(), [$managerRole]);
+        $colleague = StaffEntitiesTest::makeUser($this->em, 'Manager Colleague', $this->email(), [$managerRole, $cook]);
+        $plain = StaffEntitiesTest::makeUser($this->em, 'Plain Cook', $this->email(), [$cook]);
+        $both = [$managerRole->getId(), $cook->getId()];
+
+        // A manager (and anybody else who is not the owner) is refused every write on another manager...
+        foreach ([$me->getId(), $plain->getId(), null] as $session) {
+            foreach ([['name' => 'Renamed'], ['isActive' => false], ['roleIds' => [$cook->getId()]], ['roleIds' => $both]] as $body) {
+                $response = $this->update($colleague->getId(), $body, $session);
+                $this->assertSame(409, $response->getStatusCode(), json_encode([$session, $body]));
+                $this->assertSame(StaffGuards::MANAGER_PERSON, $this->json($response)['error']['message']);
+            }
+            $this->assertSame(StaffGuards::MANAGER_PERSON, $this->assertRefused($this->delete($colleague->getId(), $session), $colleague));
+            // ...and may not hand the role out, to an existing person or a new one.
+            $grant = $this->update($plain->getId(), ['roleIds' => $both], $session);
+            $this->assertSame(409, $grant->getStatusCode());
+            $this->assertSame(StaffGuards::MANAGER_ROLE, $this->json($grant)['error']['message']);
+            $create = $this->create($this->newPerson(['roleIds' => [$managerRole->getId()]]), $session);
+            $this->assertSame(409, $create->getStatusCode());
+            $this->assertSame(StaffGuards::MANAGER_ROLE, $this->json($create)['error']['message']);
+        }
+        $colleague = $this->fresh($colleague);
+        $this->assertSame(['Manager Colleague', true], [$colleague->getFullName(), $colleague->getIsActive()]);
+        $this->assertSame(2, $this->rowCount('user_roles', $colleague->getId()));
+        $this->assertSame(1, $this->rowCount('user_roles', $plain->getId()));
+
+        // A manager's own account stays theirs to edit, as long as the role stays where it is.
+        $this->assertSame(200, $this->update($me->getId(), ['name' => 'Me Renamed'], $me->getId())->getStatusCode());
+        $this->assertSame(200, $this->update($me->getId(), ['roleIds' => $both], $me->getId())->getStatusCode());
+        $drop = $this->update($me->getId(), ['roleIds' => [$cook->getId()]], $me->getId());
+        $this->assertSame(409, $drop->getStatusCode());
+        $this->assertSame(StaffGuards::MANAGER_ROLE, $this->json($drop)['error']['message']);
+        $this->assertSame(2, $this->rowCount('user_roles', $me->getId()));
+        // Everybody who is not a manager is a manager's to run as before.
+        $this->assertSame(200, $this->update($plain->getId(), ['name' => 'Cook Renamed', 'roleIds' => []], $me->getId())->getStatusCode());
+        $this->assertSame(201, $this->create($this->newPerson(['roleIds' => [$cook->getId()]]), $me->getId())->getStatusCode());
+
+        // The owner does all of it.
+        $boss = $owner->getId();
+        $this->assertSame(200, $this->update($colleague->getId(), ['name' => 'Colleague Renamed'], $boss)->getStatusCode());
+        $this->assertSame(200, $this->update($colleague->getId(), ['roleIds' => [$cook->getId()]], $boss)->getStatusCode());
+        $this->assertSame(200, $this->update($plain->getId(), ['roleIds' => [$managerRole->getId()]], $boss)->getStatusCode());
+        $created = $this->create($this->newPerson(['roleIds' => [$managerRole->getId()]]), $boss);
+        $this->assertSame(201, $created->getStatusCode());
+        $this->assertSame(200, $this->delete($this->json($created)['person']['id'], $boss)->getStatusCode());
+        $this->assertSame(200, $this->delete($plain->getId(), $boss)->getStatusCode());
     }
 
     public function test_the_write_summary_matches_the_list_summary(): void

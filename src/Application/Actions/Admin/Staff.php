@@ -45,6 +45,8 @@ final class Staff
                 'selected' => $selected,
                 'currentUserId' => $this->support->sessionUserId(),
                 'reservedRoles' => Role::RESERVED_NAMES,
+                // Only the owner appoints, changes or removes managers; the drawer locks itself for everybody else.
+                'canManageManagers' => $this->support->sessionIsOwner(),
             ],
         ]);
     }

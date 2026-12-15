@@ -10,6 +10,8 @@ const props = defineProps({
   roles: { type: Array, required: true },
   // The signed-in person: they can be neither deactivated nor deleted.
   isSelf: { type: Boolean, default: false },
+  // False for everybody but the owner: a manager is then read-only (unless it is yourself), and the manager role cannot be given or taken away.
+  canManageManagers: { type: Boolean, default: true },
   busy: { type: Boolean, default: false },
   // {field: message} from a 422, rendered under the field it names.
   fieldErrors: { type: Object, default: () => ({}) },
@@ -101,7 +103,15 @@ const missing = computed(() => {
   return list
 })
 const hint = computed(() => (missing.value.length ? t('staff.missing', { list: missing.value.join(', ') }) : ''))
-const canSave = computed(() => missing.value.length === 0 && !props.busy)
+const canSave = computed(() => missing.value.length === 0 && !props.busy && !managerLocked.value)
+
+// Managers are the owner's to appoint. The server refuses the same writes; this only keeps the form from offering them.
+const managerRoleId = computed(() => props.roles.find((r) => r.name === 'manager')?.id ?? null)
+const holdsManager = computed(() => managerRoleId.value !== null && !!props.person && (props.person.roleIds || []).includes(managerRoleId.value))
+/** Somebody else's manager account, seen by anyone but the owner: nothing about it can be saved or deleted. */
+const managerLocked = computed(() => !props.canManageManagers && holdsManager.value && !props.isSelf)
+/** The manager chip itself is the owner's to press, on anybody's form. */
+const roleLocked = (role) => !props.canManageManagers && role.id === managerRoleId.value
 
 const errorOf = (key) => (edited.value[key] ? '' : (props.fieldErrors && props.fieldErrors[key]) || '')
 const touch = (key) => { edited.value = { ...edited.value, [key]: true } }
@@ -137,6 +147,7 @@ function newPin() {
 }
 
 function toggleRole(id) {
+  if (id === managerRoleId.value && !props.canManageManagers) return
   const ids = draft.value.roleIds
   draft.value.roleIds = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]
   touch('roleIds')
@@ -190,7 +201,7 @@ function save() {
 
       <BoField :label="t('staff.drawer.roles')" :hint="plain(t('staff.drawer.rolesHint'))" :error="errorOf('roleIds')" for="staff-roles">
         <div id="staff-roles" class="bo-role-grid" role="group" :aria-label="t('staff.drawer.roles')" :aria-describedby="describedBy('roleIds', 'staff-roles', true)">
-          <button v-for="role in roles" :key="role.id" type="button" class="bo-radio-card" :class="{ 'is-on': draft.roleIds.includes(role.id) }" :aria-pressed="draft.roleIds.includes(role.id) ? 'true' : 'false'" :data-test="`role-${role.id}`" @click="toggleRole(role.id)">
+          <button v-for="role in roles" :key="role.id" type="button" class="bo-radio-card" :class="{ 'is-on': draft.roleIds.includes(role.id) }" :aria-pressed="draft.roleIds.includes(role.id) ? 'true' : 'false'" :disabled="roleLocked(role)" :data-test="`role-${role.id}`" @click="toggleRole(role.id)">
             <span class="bo-radio-card__dot" />
             <span class="bo-radio-card__text">
               <span class="bo-radio-card__title">{{ role.label }}</span>
@@ -238,12 +249,15 @@ function save() {
 
     <template #footer>
       <!-- In the footer, not the scrolling body: a refusal must be on screen beside the button that caused it. -->
+      <div v-if="managerLocked" class="bo-confirm bo-drawer__refusal" data-test="manager-locked">
+        <span class="bo-confirm__title">{{ t('staff.drawer.managerLocked') }}</span>
+      </div>
       <div v-if="alertText" class="bo-confirm bo-drawer__refusal" role="alert" data-test="refusal">
         <span class="bo-confirm__title">{{ alertText }}</span>
       </div>
       <BoConfirmInline v-if="confirming" :title="t('staff.drawer.deleteAsk', { name: savedName })" :confirm-label="t('common.delete')" :keep-label="t('common.keep')" :busy="busy" @confirm="emit('delete', person.id)" @keep="confirming = false" />
       <template v-else>
-        <button v-if="!isNew && !isSelf" type="button" class="bo-btn bo-btn--danger-outline" data-test="delete" :disabled="busy" @click="confirming = true"><BoIcon name="trash" :size="16" />{{ t('common.delete') }}</button>
+        <button v-if="!isNew && !isSelf && !managerLocked" type="button" class="bo-btn bo-btn--danger-outline" data-test="delete" :disabled="busy" @click="confirming = true"><BoIcon name="trash" :size="16" />{{ t('common.delete') }}</button>
         <span id="staff-save-hint" class="bo-drawer__footer-hint" data-test="hint">{{ hint }}</span>
         <button type="button" class="bo-btn bo-btn--outline" data-test="close" @click="emit('close')">{{ isNew ? t('common.cancel') : t('common.close') }}</button>
         <button type="button" class="bo-btn bo-btn--primary" data-test="save" :disabled="!canSave" :aria-describedby="hint ? 'staff-save-hint' : undefined" @click="save">{{ t('common.save') }}</button>

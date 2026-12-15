@@ -13,6 +13,8 @@ final class StaffGuards
 {
     public const EMAIL_TAKEN = 'Υπάρχει ήδη άτομο με αυτό το email';
     public const ROLE_UNKNOWN = 'Κάποιος από τους ρόλους δεν υπάρχει';
+    public const MANAGER_PERSON = 'Μόνο ο ιδιοκτήτης μπορεί να αλλάξει ή να διαγράψει έναν διαχειριστή';
+    public const MANAGER_ROLE = 'Μόνο ο ιδιοκτήτης μπορεί να δώσει ή να αφαιρέσει τον ρόλο του διαχειριστή';
 
     /**
      * Looks up the submitted roles and checks the email is free, so a form shows every field error at once.
@@ -60,7 +62,8 @@ final class StaffGuards
     /**
      * The Greek refusal when this save would lock the signed-in person out of the back office, or null.
      *
-     * One rule: nobody may deactivate themselves. (The owner is not reachable from this API at all — see
+     * Two rules: nobody may deactivate themselves, and only the owner touches a manager (refuseManagerWrite).
+     * (The owner is not reachable from this API at all — see
      * StaffApiSupport — so the old "last active owner" rules have nothing left to guard.)
      *
      * @param array $data parsed input; only `isActive` matters here
@@ -72,13 +75,43 @@ final class StaffGuards
         if ($deactivates && $user->getId() === $support->sessionUserId()) {
             return 'Δεν μπορείτε να απενεργοποιήσετε τον δικό σας λογαριασμό';
         }
+        return self::refuseManagerWrite($user, $data, $support);
+    }
+
+    /**
+     * The Greek refusal when somebody other than the owner touches a manager, or null.
+     *
+     * Managers are the owner's to appoint: only the owner creates, changes or deletes a person holding the
+     * `manager` role, and only the owner gives the role or takes it away — from anybody, themselves included.
+     * A manager may still edit their OWN account (name, password, ...), as long as the role stays where it is.
+     *
+     * @param User|null $current the person being edited; null on create
+     * @param array $data parsed input; only `roleIds` matters here
+     */
+    public static function refuseManagerWrite(?User $current, array $data, StaffApiSupport $support): ?string
+    {
+        if ($support->sessionIsOwner()) {
+            return null;
+        }
+        $isManager = $current !== null && StaffApiSupport::isManager($current);
+        if ($isManager && $current->getId() !== $support->sessionUserId()) {
+            return self::MANAGER_PERSON;
+        }
+        if (array_key_exists('roleIds', $data)) {
+            $roles = $support->rolesById($data['roleIds']);
+            // An unknown role is a validation error answered before this runs; nothing to refuse here.
+            if ($roles !== null && StaffApiSupport::holds($roles, Role::MANAGER) !== $isManager) {
+                return self::MANAGER_ROLE;
+            }
+        }
         return null;
     }
 
     /**
      * The Greek refusal when this person cannot be deleted, or null when nothing stands in the way.
      *
-     * Two rules, in this order: nobody deletes themselves, and nobody with history is deleted. The history
+     * Three rules, in this order: nobody deletes themselves, only the owner deletes a manager, and nobody with
+     * history is deleted. The history
      * rule is a count, not a catch: `orders` has no foreign key at all, so only a check beforehand stops a
      * delete orphaning orders.
      *
@@ -88,6 +121,9 @@ final class StaffGuards
     {
         if ($user->getId() === $support->sessionUserId()) {
             return 'Δεν μπορείτε να διαγράψετε τον δικό σας λογαριασμό';
+        }
+        if (StaffApiSupport::isManager($user) && !$support->sessionIsOwner()) {
+            return self::MANAGER_PERSON;
         }
         return self::blockedBy($blockers);
     }

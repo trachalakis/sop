@@ -159,12 +159,34 @@ final class StaffApiSupport
 
     public static function isOwner(User $user): bool
     {
-        foreach ($user->getRoles() as $role) {
-            if ($role->getName() === self::OWNER) {
+        return self::holds($user->getRoles(), self::OWNER);
+    }
+
+    public static function isManager(User $user): bool
+    {
+        return self::holds($user->getRoles(), Role::MANAGER);
+    }
+
+    /** @param iterable<Role> $roles */
+    public static function holds(iterable $roles, string $name): bool
+    {
+        foreach ($roles as $role) {
+            if ($role->getName() === $name) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Whether the signed-in person is the owner — the only one who may create, change or delete a manager, or
+     * give or take away the manager role. Read from the database, not the session copy, so it is today's truth.
+     */
+    public function sessionIsOwner(): bool
+    {
+        $id = $this->sessionUserId();
+        $user = $id === null ? null : $this->users->find($id);
+        return $user !== null && self::isOwner($user);
     }
 
     /**

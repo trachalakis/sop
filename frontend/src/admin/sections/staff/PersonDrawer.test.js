@@ -25,6 +25,48 @@ afterEach(() => { if (wrapper) wrapper.unmount(); wrapper = null })
 
 const saved = (w) => w.emitted('save')
 
+describe('PersonDrawer: managers are the owner\'s to appoint', () => {
+  const withManager = [...roles, { id: 4, name: 'manager', label: 'Διαχειριστής', minimumManHours: 0, peopleCount: 1, reserved: true }]
+  const manager = () => maria({ roleIds: [4, 2] })
+
+  it('for the owner nothing is locked: a manager is edited and deleted, and the role is given like any other', async () => {
+    const w = mountDrawer({ roles: withManager, person: manager(), canManageManagers: true })
+    expect(w.find('[data-test="manager-locked"]').exists()).toBe(false)
+    expect(w.find('[data-test="delete"]').exists()).toBe(true)
+    expect(w.find('[data-test="save"]').attributes('disabled')).toBeUndefined()
+    await w.find('[data-test="role-4"]').trigger('click')
+    await w.find('[data-test="save"]').trigger('click')
+    expect(saved(w)[0][0].roleIds).toEqual([2])
+  })
+
+  it('for anybody else another manager is read-only: a notice, no delete, no save', () => {
+    const w = mountDrawer({ roles: withManager, person: manager(), canManageManagers: false })
+    expect(w.find('[data-test="manager-locked"]').text()).toBe('Μόνο ο ιδιοκτήτης μπορεί να αλλάξει ή να διαγράψει έναν διαχειριστή')
+    expect(w.find('[data-test="delete"]').exists()).toBe(false)
+    expect(w.find('[data-test="save"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('a manager still edits their own account, but cannot take the role off', async () => {
+    const w = mountDrawer({ roles: withManager, person: manager(), canManageManagers: false, isSelf: true })
+    expect(w.find('[data-test="manager-locked"]').exists()).toBe(false)
+    expect(w.find('[data-test="role-4"]').attributes('disabled')).toBeDefined()
+    await w.find('[data-test="role-4"]').trigger('click')
+    await w.find('[data-test="save"]').trigger('click')
+    expect(saved(w)[0][0].roleIds).toEqual([2, 4])
+  })
+
+  it('nobody but the owner can give the role: the chip is locked on a plain person and on a new one', async () => {
+    for (const person of [maria(), null]) {
+      const w = mountDrawer({ roles: withManager, person, canManageManagers: false })
+      expect(w.find('[data-test="role-4"]').attributes('disabled')).toBeDefined()
+      expect(w.find('[data-test="role-2"]').attributes('disabled')).toBeUndefined()
+      expect(w.find('[data-test="manager-locked"]').exists()).toBe(false)
+      w.unmount()
+    }
+    wrapper = null
+  })
+})
+
 describe('PersonDrawer: an existing person', () => {
   it('opens with every field filled from the person', () => {
     const w = mountDrawer()

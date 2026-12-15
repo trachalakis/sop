@@ -30,6 +30,11 @@ final class CreatePerson
             return JsonResponse::error($response, 422, 'validation', 'Μη έγκυρα στοιχεία', $errors);
         }
 
+        $refusal = StaffGuards::refuseManagerWrite(null, $data, $this->support);
+        if ($refusal !== null) {
+            return JsonResponse::error($response, 409, 'conflict', $refusal);
+        }
+
         $user = PersonInput::create($data, $rolesById);
         $this->support->em()->persist($user);
         $this->support->flush();
