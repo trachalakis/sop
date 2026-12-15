@@ -222,7 +222,7 @@ describe('AttendanceApp', () => {
       expect(api.get).toHaveBeenCalledTimes(1)
 
       api.get.mockResolvedValue(payload())
-      await w.find('[data-test="to-today"]').trigger('click')
+      await w.find('[data-test="next"]').trigger('click')
       await flushPromises()
       expect(api.get).toHaveBeenCalledTimes(2)
       expect(api.get).toHaveBeenLastCalledWith(BASE)

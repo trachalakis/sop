@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { BoHeader, BoIcon, BoModal, BoToast } from '../../components/index.js'
 import { plural, t } from '../../lib/i18n.js'
-import { duration, money } from './attendance.js'
+import { athensTime, duration, money } from './attendance.js'
 import DayBar from './DayBar.vue'
 import DayTable from './DayTable.vue'
 import EditDialog from './EditDialog.vue'
@@ -13,7 +13,7 @@ import { useAttendance } from './useAttendance.js'
  * `GET /admin/api/attendance` payload the page was rendered with; `useAttendance` owns the state, the URL (`?day=`)
  * and the poll, and everything drawn here is read off the payload.
  *
- *  - READ-ONLY. The only things that act are the day bar (which day) and two links out, to Staff (the rate) and to
+ *  - The day bar (which day) sits in the header, beside the title. Two links lead out, to Staff (the rate) and to
  *    Timesheets (the correction of a forgotten check-out). Nothing on this page writes.
  *  - TIME is the payload's: hours are the server's `minutes`, the clock note is `serverNow`, and "today" is
  *    `day.today`. A manager's phone in another timezone, or with a wrong clock, shows the same figures.
@@ -34,6 +34,7 @@ const { data: page, failed, stale, editing, goTo, reload, openEdit, closeDialog,
 
 const day = computed(() => page.value.day)
 const rows = computed(() => page.value.rows || [])
+const clock = computed(() => (day.value.today && page.value.serverNow ? t('attendance.day.clockNow', { time: athensTime(page.value.serverNow) }) : ''))
 const missing = computed(() => (page.value.banner && page.value.banner.missing) || [])
 // How many shift rows carry an unusual-shift flag today (the payload's own count). Mirrors Timesheets' "needs a look".
 const flaggedCount = computed(() => page.value.flaggedCount || 0)
@@ -67,9 +68,10 @@ const timesheetsHref = computed(() => `/admin/timesheets?month=${day.value.key.s
 </script>
 
 <template>
+  <!-- The day controls sit at the top, beside the title, as on the Orders and Reservations pages. -->
   <BoHeader :title="t('attendance.title')" :summary="summary">
-    <template #below>
-      <DayBar :day="day" :server-now="page.serverNow" @go="goTo" />
+    <template #actions>
+      <DayBar :day="day" @go="goTo" />
     </template>
   </BoHeader>
 
@@ -80,6 +82,8 @@ const timesheetsHref = computed(() => `/admin/timesheets?month=${day.value.key.s
     </div>
     <div v-else-if="stale" class="bo-at-notice" role="status" data-test="stale">{{ t('attendance.stale') }}</div>
 
+    <!-- Today only: when the figures were read (the server's clock, never the browser's), since open shifts keep counting. -->
+    <p v-if="clock" class="bo-at-clock" data-test="clock">{{ clock }}</p>
 
     <div v-if="missing.length" class="bo-at-banner" role="status" data-test="banner">
       <BoIcon name="info" />

@@ -153,8 +153,11 @@ Output goes to `public/assets/admin/dist/` (gitignored). Twig reads the manifest
   a slow poll's answer after a navigation, and a failed poll shows a quiet stale notice (no toast); `?day=` is
   `useUrlState` (today = the empty key, read back from the answer). **No client clock** — every figure comes from
   the payload's `serverNow`/`minutes`, enforced by `clock.test.js`, which greps the section's sources for
-  `Date.now(`/`new Date()`/`performance.now(`. `DayBar` prev/next clamp to `[day.min, today]` with a date picker
-  clamped the same; `DayTable` reflows to one card per shift under 599.98px. **Sidebar** link «Ποιος δουλεύει»
+  `Date.now(`/`new Date()`/`performance.now(`. `DayBar` is **the Orders/Reservations day bar since 2026-12-15** — it sits in the header beside the title
+  (`BoHeader`'s `actions` slot, no row under the title), previous / next arrows with the day's name between them as a
+  button that opens the native date picker; the back-to-today button, the visible date field and the «Κλειστή ημέρα»
+  note are gone, and the live "Τώρα 21:40…" note moved to a line above the table, today only. Prev/next clamp to
+  `[day.min, today]` with the picker clamped the same; `DayTable` reflows to one card per shift under 599.98px. **Sidebar** link «Ποιος δουλεύει»
   (between Staff and Timesheets) carries a badge of people on shift now: `Globals` sets `attendanceBadge` via
   `ScansRepository::countOnShiftNow()` under the **same** sidebar-page guard as the print-queue badge (never on
   `/admin/api/*`, `/admin/graph-ql` or the device paths). **Permissions**:

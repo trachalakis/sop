@@ -1,9 +1,9 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import DayBar from './DayBar.vue'
-import { payload, pastPayload, SERVER_NOW } from './fixtures.js'
+import { payload, pastPayload } from './fixtures.js'
 
-const mountBar = (p = payload(), extra = {}) => mount(DayBar, { props: { day: p.day, serverNow: p.serverNow, ...extra } })
+const mountBar = (p = payload()) => mount(DayBar, { props: { day: p.day } })
 const input = (w) => w.find('[data-test="picker"]')
 // The date input reports a chosen day on `change`.
 const choose = async (w, value) => { input(w).element.value = value; await input(w).trigger('change') }
@@ -40,13 +40,26 @@ describe('DayBar', () => {
     expect(w.emitted('go')).toBeUndefined()
   })
 
-  it('offers Back to today only when the day on screen is not today, and goes to the server\'s today', async () => {
-    expect(mountBar().find('[data-test="to-today"]').exists()).toBe(false)
+  it('is the Orders page\'s bar: no back-to-today button, no separate date field, no clock', () => {
+    for (const w of [mountBar(), mountBar(pastPayload())]) {
+      expect(w.find('[data-test="to-today"]').exists()).toBe(false)
+      expect(w.find('[data-test="clock"]').exists()).toBe(false)
+      expect(w.findAll('button').map((b) => b.attributes('data-test'))).toEqual(['prev', 'label', 'next'])
+    }
+  })
+
+  it('the day\'s name is a button that opens the native date picker hidden under it', async () => {
     const w = mountBar(pastPayload())
-    const button = w.find('[data-test="to-today"]')
-    expect(button.text()).toBe('Πίσω στη σημερινή')
-    await button.trigger('click')
-    expect(w.emitted('go')).toEqual([['2026-11-05']])
+    const label = w.find('[data-test="label"]')
+    expect(label.element.tagName).toBe('BUTTON')
+    expect(label.attributes('title')).toBe('Επιλογή ημερομηνίας')
+    expect(input(w).attributes('aria-hidden')).toBe('true')
+    expect(input(w).attributes('tabindex')).toBe('-1')
+    const showPicker = vi.fn()
+    input(w).element.showPicker = showPicker
+    await label.trigger('click')
+    expect(showPicker).toHaveBeenCalledTimes(1)
+    expect(w.emitted('go')).toBeUndefined()
   })
 
   it('clamps the date picker to the days on record', async () => {
@@ -67,16 +80,5 @@ describe('DayBar', () => {
     await choose(w, '')
     expect(w.emitted('go')).toBeUndefined()
     expect(input(w).element.value).toBe('2026-11-04')
-  })
-
-  it('reads the clock from the payload\'s serverNow on the Athens clock, not the browser\'s', () => {
-    // 19:40 UTC is 21:40 in Athens in November
-    const w = mountBar(payload(), { serverNow: '2026-11-05T19:40:00+00:00' })
-    expect(w.find('[data-test="clock"]').text()).toBe('Τώρα 21:40 · οι ανοιχτές βάρδιες συνεχίζουν να μετράνε')
-    expect(SERVER_NOW).toContain('21:40')
-  })
-
-  it('says Closed day for a past day', () => {
-    expect(mountBar(pastPayload()).find('[data-test="clock"]').text()).toBe('Κλειστή ημέρα')
   })
 })

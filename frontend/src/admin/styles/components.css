@@ -1051,13 +1051,14 @@
 }
 
 /* ===== Who's working (design B10) ===== */
-.bo-at-bar { width: 100%; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-bottom: 18px; }
-.bo-at-bar__nav { display: flex; align-items: center; gap: 4px; }
-.bo-at-bar__nav .bo-btn--icon { width: 40px; height: 40px; }
+.bo-at-bar { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
+.bo-at-bar__nav { display: flex; align-items: center; gap: 8px; }
 .bo-at-bar__nav .bo-btn:disabled { background: var(--bo-surface); color: var(--bo-input-border-strong); }
-.bo-at-bar__label { min-width: 190px; text-align: center; font-size: 16px; font-weight: 700; }
-.bo-at-bar__picker { min-height: 40px; box-sizing: border-box; padding: 0 10px; border-radius: var(--bo-radius-btn); border: 1px solid var(--bo-input-border); background: var(--bo-surface); color: var(--bo-ink); font-size: 14px; }
-.bo-at-bar__clock { margin-left: auto; font-size: 13px; color: var(--bo-ink-3); }
+.bo-at-bar__daywrap { position: relative; display: flex; }
+.bo-at-bar__label { min-width: 230px; height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid transparent; background: transparent; text-align: center; font: inherit; font-size: 16px; font-weight: 700; color: var(--bo-ink); cursor: pointer; }
+.bo-at-bar__label:hover, .bo-at-bar__label:focus-visible { border-color: var(--bo-input-border); background: var(--bo-chip, #f3f4f6); }
+.bo-at-bar__picker { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+.bo-at-clock { margin: 0; font-size: 13px; color: var(--bo-ink-3); }
 
 .bo-at-page { flex: 1; min-height: 0; box-sizing: border-box; padding: 20px 28px 28px; display: flex; flex-direction: column; gap: 16px; }
 .bo-at-notice { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--bo-radius-btn); background: var(--bo-amber-bg); color: var(--bo-amber-text); font-size: 13px; font-weight: 700; }
@@ -1117,16 +1118,15 @@
 
 @media (max-width: 899.98px) {
   .bo-at-page { padding: 16px; }
-  .bo-at-bar__clock { margin-left: 0; }
 }
 
 /* Phone: the table stops being a table. One card per person's shift: who and the status on top, then the four
    figures two by two, each with its own label (the cells carry `data-label`; the column head is hidden). */
 @media (max-width: 599.98px) {
-  .bo-at-bar { gap: 8px; }
-  .bo-at-bar__nav { width: 100%; }
-  .bo-at-bar__label { flex: 1; min-width: 0; }
-  .bo-at-bar__picker { flex: 1; min-width: 0; }
+  .bo-at-bar { flex: 1 1 100%; }
+  .bo-at-bar__nav { flex: 1 1 100%; }
+  .bo-at-bar__daywrap { flex: 1; min-width: 0; }
+  .bo-at-bar__label { flex: 1; min-width: 0; font-size: 15px; }
   .bo-at-scroll { overflow-x: visible; }
   .bo-at-grid { min-width: 0; }
   .bo-at-grid--head { display: none; }
