@@ -304,7 +304,7 @@ describe('SuppliesApp', () => {
     expect(w.find('[data-test="cat-name"]').exists()).toBe(false)
     await w.find('[data-test="cat-settings"]').trigger('click')
     expect(w.find('[data-test="cat-name"]').element.value).toBe('Λαχανικά')
-    expect(w.find('[data-test="footer-count"]').text()).toBe('2 προμήθειες')
+    expect(w.find('[data-test="delete-blocked"]').text()).toBe('Μετακινήστε ή διαγράψτε πρώτα τις προμήθειες')
     await w.find('[data-test="cat-name"]').setValue('Γαλακτοκομικά')
     api.put.mockRejectedValueOnce(new ApiError(409, 'conflict', 'Υπάρχει ήδη', { name: 'Υπάρχει ήδη κατηγορία με αυτό το όνομα' }))
     await w.find('.bo-drawer [data-test="save"]').trigger('click')

@@ -14,11 +14,14 @@ function mountDrawer(over = {}) {
 afterEach(() => { if (wrapper) wrapper.unmount(); wrapper = null })
 
 describe('GroupDrawer', () => {
-  it('opens on the category: its name in the box, the count in the footer', () => {
-    const w = mountDrawer({ count: 4 })
+  it('opens on the category: its name in the box, and Delete at the bottom beside Cancel and Save', () => {
+    const w = mountDrawer()
     expect(w.find('[data-test="cat-name"]').element.value).toBe('Λαχανικά')
     expect(w.find('.bo-drawer').text()).toContain('Κατηγορία προμηθειών')
-    expect(w.find('[data-test="footer-count"]').text()).toBe('4 προμήθειες')
+    expect(w.find('[data-test="footer-count"]').text()).toBe('0 προμήθειες')
+    const footer = w.find('[data-test="save"]').element.parentElement
+    expect([...footer.querySelectorAll('button')].map((b) => b.dataset.test)).toEqual(['delete', 'close', 'save'])
+    expect(w.find('[data-test="delete"]').text()).toBe('Διαγραφή')
   })
 
   it('renames with the trimmed name and closes', async () => {
@@ -73,6 +76,7 @@ describe('GroupDrawer', () => {
     await w.find('[data-test="delete"]').trigger('click')
     expect(onDelete).not.toHaveBeenCalled()
     expect(w.find('[data-test="cat-confirm"]').text()).toContain('Διαγραφή της κενής κατηγορίας «Λαχανικά»;')
+    expect(w.find('[data-test="save"]').exists()).toBe(false) // the question takes the footer over
     await w.find('[data-test="cat-confirm"] .bo-btn--danger').trigger('click')
     await flushPromises()
     expect(onDelete).toHaveBeenCalledWith(10)

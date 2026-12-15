@@ -72,21 +72,19 @@ async function remove() {
         <input id="supply-cat-name" v-model="name" class="bo-input bo-input--strong" data-test="cat-name" maxlength="128" :aria-invalid="nameError ? 'true' : 'false'" @input="nameError = ''" />
       </BoField>
 
-      <div class="bo-stack" style="gap: 6px">
-        <div class="bo-row">
-          <button v-if="!confirming" type="button" class="bo-btn bo-btn--danger-outline" data-test="delete" :disabled="!canDelete" @click="confirming = true"><BoIcon name="trash" :size="16" />{{ t('supplies.cat.delete') }}</button>
-          <span v-if="count > 0" class="bo-field__hint" data-test="delete-blocked">{{ t('supplies.cats.deleteBlocked') }}</span>
-        </div>
-        <BoConfirmInline v-if="confirming" data-test="cat-confirm" :title="t('supplies.cats.confirmDelete', { name: group.name })" :confirm-label="t('common.delete')" :keep-label="t('common.keep')" :busy="busy" @confirm="remove" @keep="confirming = false" />
-      </div>
-
       <span v-if="errorText" class="bo-field__hint" style="color: var(--bo-red-text)" data-test="error">{{ errorText }}</span>
     </form>
 
+    <!-- Delete sits at the bottom, beside Cancel and Save (the Staff drawer's footer); its confirmation takes the footer over. -->
     <template #footer>
-      <span class="bo-drawer__footer-hint" data-test="footer-count">{{ plural('supplies.summary.supplies', count) }}</span>
-      <button type="button" class="bo-btn bo-btn--outline" data-test="close" @click="emit('close')">{{ t('common.cancel') }}</button>
-      <button type="button" class="bo-btn bo-btn--primary" data-test="save" :disabled="!canSave" @click="save">{{ t('common.save') }}</button>
+      <BoConfirmInline v-if="confirming" data-test="cat-confirm" :title="t('supplies.cats.confirmDelete', { name: group.name })" :confirm-label="t('common.delete')" :keep-label="t('common.keep')" :busy="busy" @confirm="remove" @keep="confirming = false" />
+      <template v-else>
+        <button type="button" class="bo-btn bo-btn--danger-outline" data-test="delete" :disabled="!canDelete" @click="confirming = true"><BoIcon name="trash" :size="16" />{{ t('common.delete') }}</button>
+        <span v-if="count > 0" class="bo-drawer__footer-hint" data-test="delete-blocked">{{ t('supplies.cats.deleteBlocked') }}</span>
+        <span v-else class="bo-drawer__footer-hint" data-test="footer-count">{{ plural('supplies.summary.supplies', count) }}</span>
+        <button type="button" class="bo-btn bo-btn--outline" data-test="close" @click="emit('close')">{{ t('common.cancel') }}</button>
+        <button type="button" class="bo-btn bo-btn--primary" data-test="save" :disabled="!canSave" @click="save">{{ t('common.save') }}</button>
+      </template>
     </template>
   </BoDrawer>
 </template>
