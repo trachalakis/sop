@@ -24,11 +24,8 @@ final class ListStaff
     /** Everything the staff page needs; also the page action's `data` prop. */
     public function payload(): array
     {
-        // Fetch-join so every person's roles come with the people in one query.
-        /** @var User[] $users */
-        $users = $this->support->em()
-            ->createQuery('SELECT u, r FROM ' . User::class . ' u LEFT JOIN u.roles r')
-            ->getResult();
+        // Everyone but the owner, who is not staff: see StaffApiSupport.
+        $users = $this->support->people();
         $activity = $this->support->activity();
         $blockers = $this->support->blockersByUser();
 

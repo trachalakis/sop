@@ -18,7 +18,7 @@ final class DeletePerson
 
     public function __invoke(Request $request, Response $response, array $args = []): Response
     {
-        $user = $this->support->users()->find(RouteId::of($args));
+        $user = $this->support->findPerson(RouteId::of($args));
         if ($user === null) {
             return JsonResponse::error($response, 404, 'not_found', 'Το άτομο δεν βρέθηκε');
         }
@@ -35,7 +35,7 @@ final class DeletePerson
             return JsonResponse::error($response, 409, 'conflict', 'Το άτομο έχει καταχωρημένο ιστορικό — απενεργοποιήστε τον/την αντί να διαγραφεί');
         }
         return JsonResponse::ok($response, [
-            'summary' => StaffApiSupport::summary($this->support->users()->findAll(), $this->support->activity()),
+            'summary' => StaffApiSupport::summary($this->support->people(), $this->support->activity()),
         ]);
     }
 }

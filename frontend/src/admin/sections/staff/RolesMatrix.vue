@@ -16,20 +16,18 @@ const props = defineProps({
 })
 const emit = defineEmits(['toggle'])
 
-// owner is never stored in a row: the middleware lets it through before it reads any (and the server refuses the name).
+// The owner has no column: the role is hard-wired, opens everything and is never stored in a row, so the server does not list it.
+// Should a list ever carry it, it is still left out here (and never reported as a ghost name).
 const OWNER = 'owner'
 
-/** The owner's column first, then the others as the server listed them. */
+/** One column per role, as the server listed them. */
 const columns = computed(() => {
-  const owner = props.roles.filter((r) => r.name === OWNER)
-  const rest = props.roles.filter((r) => r.name !== OWNER)
   const granted = new Set(props.permissions.flatMap((p) => p.roleNames || []))
-  return [...owner, ...rest].map((role) => ({
+  return props.roles.filter((r) => r.name !== OWNER).map((role) => ({
     role,
-    locked: role.name === OWNER,
     zero: !(role.peopleCount > 0),
     // People hold the role but no permission row names it: the column is all off, and that is the true state, so the header says so.
-    noGrants: role.name !== OWNER && role.peopleCount > 0 && !granted.has(role.name),
+    noGrants: role.peopleCount > 0 && !granted.has(role.name),
   }))
 })
 
@@ -37,7 +35,7 @@ const groups = computed(() => groupPermissions(props.permissions))
 
 /*
  * The switch never moves ahead of the server: a pending cell keeps showing what the server last said, and says it is waiting.
- * Not `disabled` (that would drop keyboard focus and look like the locked owner column); `aria-disabled` tells assistive technology the press is ignored.
+ * Not `disabled` (that would drop keyboard focus); `aria-disabled` tells assistive technology the press is ignored.
  */
 const keyOf = (permissionId, roleName) => `${permissionId}:${roleName}`
 const isOn = (row, roleName) => (row.roleNames || []).includes(roleName)
@@ -48,7 +46,6 @@ const knownNames = computed(() => new Set(props.roles.map((r) => r.name)))
 const ghostsOf = (row) => (row.roleNames || []).filter((name) => name !== OWNER && !knownNames.value.has(name))
 
 function toggle(row, column, on) {
-  if (column.locked) return
   if (isPending(row, column.role.name)) return // the cell is showing that it is waiting, and a second press would only repeat the first
   emit('toggle', { permissionId: row.id, roleName: column.role.name, on })
 }
@@ -62,8 +59,7 @@ function toggle(row, column, on) {
         <span v-for="col in columns" :key="col.role.id" class="bo-matrix__col" :class="{ 'is-zero': col.zero }" role="columnheader" :data-test="`head-${col.role.name}`">
           <span class="bo-matrix__role" data-test="role-label">{{ col.role.label }}</span>
           <span class="bo-matrix__count" data-test="count">{{ plural('staff.roles.people', col.role.peopleCount) }}</span>
-          <span v-if="col.locked" class="bo-matrix__note" data-test="always">{{ t('staff.roles.always') }}</span>
-          <span v-else-if="col.noGrants" class="bo-matrix__note" data-test="no-grants">{{ t('staff.roles.noGrants') }}</span>
+          <span v-if="col.noGrants" class="bo-matrix__note" data-test="no-grants">{{ t('staff.roles.noGrants') }}</span>
         </span>
       </div>
       <div v-for="group in groups" :key="group.name" role="rowgroup">
@@ -77,12 +73,11 @@ function toggle(row, column, on) {
           <span v-for="col in columns" :key="col.role.id" class="bo-matrix__cell" role="cell">
             <BoSwitch
               class="bo-matrix__switch"
-              :class="{ 'is-pending': !col.locked && isPending(row, col.role.name) }"
-              :model-value="col.locked || isOn(row, col.role.name)"
-              :disabled="col.locked"
+              :class="{ 'is-pending': isPending(row, col.role.name) }"
+              :model-value="isOn(row, col.role.name)"
               :aria-label="`${row.label} — ${col.role.label}`"
-              :aria-busy="!col.locked && isPending(row, col.role.name) ? 'true' : undefined"
-              :aria-disabled="!col.locked && isPending(row, col.role.name) ? 'true' : undefined"
+              :aria-busy="isPending(row, col.role.name) ? 'true' : undefined"
+              :aria-disabled="isPending(row, col.role.name) ? 'true' : undefined"
               :data-test="`cell-${row.id}-${col.role.name}`"
               @update:model-value="toggle(row, col, $event)"
             />

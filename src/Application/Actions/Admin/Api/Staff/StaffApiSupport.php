@@ -9,6 +9,7 @@ use Application\Serializers\PermissionRowSerializer;
 use Application\Serializers\PersonSerializer;
 use Application\Serializers\RoleRefSerializer;
 use Application\Services\PermissionCatalog;
+use Application\Services\PermissionRule;
 use Closure;
 use Doctrine\ORM\EntityManager;
 use Domain\Entities\Role;
@@ -19,9 +20,20 @@ use Domain\Repositories\ScansRepository;
 use Domain\Repositories\UserPermissionsRepository;
 use Domain\Repositories\UsersRepository;
 
-/** Repositories, lookups and the flush+cache-clear step shared by the staff API actions. */
+/**
+ * Repositories, lookups and the flush+cache-clear step shared by the staff API actions.
+ *
+ * **The owner is not staff** (2026-12-15): the `owner` role is hard-wired — held by the account the install was
+ * set up with, never granted or taken away from a screen. So this API does not know the role or the people holding
+ * it: they are absent from every list and count it answers, a write naming one of them is a 404, and a person's
+ * `roleIds` naming the role is an unknown role. `people()`, `findPerson()`, `findRole()` and `rolesById()` are the
+ * four places that say so; every action reads through them.
+ */
 final class StaffApiSupport
 {
+    /** The hard-wired role this API hides. */
+    public const OWNER = PermissionRule::OWNER;
+
     /** The blocker counts of a person nothing points at: the one shape, shared by every caller that needs it. */
     public const NO_BLOCKERS = ['scans' => 0, 'orders' => 0, 'tokens' => 0];
 
@@ -105,11 +117,54 @@ final class StaffApiSupport
         if (count($found) !== count($ids)) {
             return null;
         }
+        foreach ($found as $role) {
+            // The owner role is never handed out here, so to this API it is not a role at all.
+            if ($role->getName() === self::OWNER) {
+                return null;
+            }
+        }
         $byId = [];
         foreach ($ids as $id) {
             $byId[$id] = $found[$id];
         }
         return $byId;
+    }
+
+    /**
+     * Everybody the Staff page knows: every user except the owner, roles fetch-joined in the one query.
+     *
+     * @return User[]
+     */
+    public function people(): array
+    {
+        $users = $this->em
+            ->createQuery('SELECT u, r FROM ' . User::class . ' u LEFT JOIN u.roles r')
+            ->getResult();
+        return array_values(array_filter($users, fn(User $u) => !self::isOwner($u)));
+    }
+
+    /** The person with this id as the Staff page knows them: null when there is none, or it is the owner. */
+    public function findPerson(?int $id): ?User
+    {
+        $user = $id === null ? null : $this->users->find($id);
+        return $user === null || self::isOwner($user) ? null : $user;
+    }
+
+    /** The role with this id as the Staff page knows it: null when there is none, or it is the owner role. */
+    public function findRole(?int $id): ?Role
+    {
+        $role = $id === null ? null : $this->roles->find($id);
+        return $role === null || $role->getName() === self::OWNER ? null : $role;
+    }
+
+    public static function isOwner(User $user): bool
+    {
+        foreach ($user->getRoles() as $role) {
+            if ($role->getName() === self::OWNER) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -169,7 +224,7 @@ final class StaffApiSupport
     }
 
     /**
-     * Every role as the page shows it, sorted by label (id breaks ties). The one list ListStaff and the role
+     * Every role as the page shows it — the owner role is not one of them — sorted by label (id breaks ties). The one list ListStaff and the role
      * write endpoints answer with.
      *
      * @param array<int, int>|null $counts from peopleCounts(); read here when the caller has none
@@ -180,7 +235,7 @@ final class StaffApiSupport
         $counts ??= $this->peopleCounts();
         $roles = array_map(
             fn(Role $r) => RoleRefSerializer::toArray($r, $counts[$r->getId()] ?? 0),
-            $this->roles->findAll()
+            array_values(array_filter($this->roles->findAll(), fn(Role $r) => $r->getName() !== self::OWNER))
         );
         $text = self::textComparison();
         usort($roles, fn(array $a, array $b) => $text($a['label'], $b['label']) ?: $a['id'] <=> $b['id']);
@@ -252,25 +307,10 @@ final class StaffApiSupport
     }
 
     /**
-     * Ids of the people holding the `owner` role, for "never remove the last one" checks.
-     *
-     * An inactive owner cannot sign in, so a guard protecting against lock-out passes `$activeOnly = true`.
-     *
-     * @return int[] ascending; includes inactive people unless $activeOnly
-     */
-    public function ownerIds(bool $activeOnly = false): array
-    {
-        $dql = 'SELECT u.id FROM ' . User::class . ' u JOIN u.roles r WHERE r.name = :name'
-            . ($activeOnly ? ' AND u.isActive = true' : '') . ' ORDER BY u.id';
-        $ids = $this->em->createQuery($dql)->setParameter('name', 'owner')->getSingleColumnResult();
-        return array_map('intval', $ids);
-    }
-
-    /**
      * The header counts: active people, active people on shift, and inactive people. The one rule the list
      * and the write endpoints share. An inactive person with an open scan is not counted as on shift.
      *
-     * @param User[] $users everyone
+     * @param User[] $users everyone on the page, from people()
      * @param array<int, array{at: \DateTimeImmutable, onShift: bool}> $activity from activity()
      * @return array{active: int, onShift: int, inactive: int}
      */
@@ -295,7 +335,7 @@ final class StaffApiSupport
         $activity = $this->activity();
         return [
             'person' => PersonSerializer::toArray($user, $activity[$user->getId()] ?? null, $this->blockers($user)),
-            'summary' => self::summary($this->users->findAll(), $activity),
+            'summary' => self::summary($this->people(), $activity),
         ];
     }
 

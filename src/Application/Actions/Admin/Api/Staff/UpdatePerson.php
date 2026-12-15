@@ -18,7 +18,7 @@ final class UpdatePerson
 
     public function __invoke(Request $request, Response $response, array $args = []): Response
     {
-        $user = $this->support->users()->find(RouteId::of($args));
+        $user = $this->support->findPerson(RouteId::of($args));
         if ($user === null) {
             return JsonResponse::error($response, 404, 'not_found', 'Το άτομο δεν βρέθηκε');
         }

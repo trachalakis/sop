@@ -20,7 +20,7 @@ final class UpdateRole
 
     public function __invoke(Request $request, Response $response, array $args = []): Response
     {
-        $role = $this->support->roles()->find(RouteId::of($args));
+        $role = $this->support->findRole(RouteId::of($args));
         if ($role === null) {
             return JsonResponse::error($response, 404, 'not_found', RoleGuards::NOT_FOUND);
         }

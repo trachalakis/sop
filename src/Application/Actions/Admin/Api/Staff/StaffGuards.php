@@ -58,39 +58,19 @@ final class StaffGuards
     }
 
     /**
-     * The Greek refusal when this save would lock the owner out of the back office, or null when it is fine.
+     * The Greek refusal when this save would lock the signed-in person out of the back office, or null.
      *
-     * Two rules: nobody may deactivate themselves or take `owner` off themselves, and the last ACTIVE
-     * owner keeps the role and stays active (an inactive owner cannot sign in, so does not count).
+     * One rule: nobody may deactivate themselves. (The owner is not reachable from this API at all — see
+     * StaffApiSupport — so the old "last active owner" rules have nothing left to guard.)
      *
-     * @param array $data parsed input; only `isActive` and `roleIds` matter here
+     * @param array $data parsed input; only `isActive` matters here
      */
     public static function refuseOnSave(User $user, array $data, StaffApiSupport $support): ?string
     {
-        // Both rules are about the transition, not the submitted value: resending the current state is a no-op.
+        // About the transition, not the submitted value: resending the current state is a no-op.
         $deactivates = ($data['isActive'] ?? true) === false && $user->getIsActive();
-        $dropsOwner = false;
-        if (array_key_exists('roleIds', $data)) {
-            $roles = $support->rolesById($data['roleIds']);
-            // An unknown role is a validation error answered before this runs; nothing to refuse here.
-            $dropsOwner = $roles !== null
-                && self::hasOwner($user->getRoles())
-                && !self::hasOwner($roles);
-        }
-
-        if ($user->getId() === $support->sessionUserId()) {
-            if ($deactivates) {
-                return 'Δεν μπορείτε να απενεργοποιήσετε τον δικό σας λογαριασμό';
-            }
-            if ($dropsOwner) {
-                return 'Δεν μπορείτε να αφαιρέσετε από τον εαυτό σας τον ρόλο του ιδιοκτήτη';
-            }
-        }
-
-        if (($deactivates || $dropsOwner) && self::isOnlyActiveOwner($user, $support)) {
-            return $deactivates
-                ? 'Το άτομο είναι ο τελευταίος ενεργός ιδιοκτήτης — δεν μπορεί να απενεργοποιηθεί'
-                : 'Το άτομο είναι ο τελευταίος ενεργός ιδιοκτήτης — δεν μπορεί να χάσει τον ρόλο του ιδιοκτήτη';
+        if ($deactivates && $user->getId() === $support->sessionUserId()) {
+            return 'Δεν μπορείτε να απενεργοποιήσετε τον δικό σας λογαριασμό';
         }
         return null;
     }
@@ -98,8 +78,7 @@ final class StaffGuards
     /**
      * The Greek refusal when this person cannot be deleted, or null when nothing stands in the way.
      *
-     * Three rules, in this order: nobody deletes themselves; the last ACTIVE owner stays (same count as
-     * `refuseOnSave`, an inactive owner cannot sign in); and nobody with history is deleted. The history
+     * Two rules, in this order: nobody deletes themselves, and nobody with history is deleted. The history
      * rule is a count, not a catch: `orders` has no foreign key at all, so only a check beforehand stops a
      * delete orphaning orders.
      *
@@ -109,9 +88,6 @@ final class StaffGuards
     {
         if ($user->getId() === $support->sessionUserId()) {
             return 'Δεν μπορείτε να διαγράψετε τον δικό σας λογαριασμό';
-        }
-        if (self::isOnlyActiveOwner($user, $support)) {
-            return 'Το άτομο είναι ο τελευταίος ενεργός ιδιοκτήτης — δεν μπορεί να διαγραφεί';
         }
         return self::blockedBy($blockers);
     }
@@ -139,22 +115,5 @@ final class StaffGuards
         $last = array_pop($clauses);
         $list = $clauses === [] ? $last : implode(', ', $clauses) . ' και ' . $last;
         return 'Έχει ' . $list . ' — απενεργοποιήστε τον/την αντί να διαγραφεί';
-    }
-
-    private static function isOnlyActiveOwner(User $user, StaffApiSupport $support): bool
-    {
-        $ids = $support->ownerIds(true);
-        return count($ids) === 1 && $ids[0] === $user->getId();
-    }
-
-    /** @param iterable<Role> $roles */
-    private static function hasOwner(iterable $roles): bool
-    {
-        foreach ($roles as $role) {
-            if ($role->getName() === 'owner') {
-                return true;
-            }
-        }
-        return false;
     }
 }

@@ -236,9 +236,30 @@ final class RolesApiTest extends ApiTestCase
         $this->assertSame(400, $this->update($role->getId(), null)->getStatusCode());
     }
 
+    /** The reserved roles the Roles tab lists: every one but the owner role, which this API does not know at all. */
+    private function listedReservedNames(): array
+    {
+        return array_values(array_diff(Role::RESERVED_NAMES, ['owner']));
+    }
+
+    public function test_the_owner_role_is_not_listed_and_cannot_be_written(): void
+    {
+        $owner = $this->realRole('owner');
+        $before = $this->snapshot();
+
+        $this->assertNotContains('owner', array_column($this->listPayload()['roles'], 'name'));
+        foreach ([['label' => 'Boss'], ['name' => $this->slug('renamed')], ['minimumManHours' => 5]] as $body) {
+            $response = $this->update($owner->getId(), $body);
+            $this->assertSame(404, $response->getStatusCode(), json_encode($body));
+            $this->assertSame('not_found', $this->json($response)['error']['code']);
+        }
+        $this->assertSame(404, $this->delete($owner->getId())->getStatusCode());
+        $this->assertSame($before, $this->snapshot());
+    }
+
     public function test_a_reserved_role_cannot_be_renamed_or_deleted(): void
     {
-        foreach (Role::RESERVED_NAMES as $name) {
+        foreach ($this->listedReservedNames() as $name) {
             $role = $this->realRole($name);
             $before = $this->snapshot();
 
@@ -259,7 +280,7 @@ final class RolesApiTest extends ApiTestCase
     public function test_a_reserved_role_is_refused_even_when_nothing_uses_it(): void
     {
         $conn = $this->em->getConnection();
-        foreach (Role::RESERVED_NAMES as $name) {
+        foreach ($this->listedReservedNames() as $name) {
             $id = $this->realRole($name)->getId();
             // Clear every blocker inside the test's transaction, so the reserved name is the only reason left.
             $conn->executeStatement('DELETE FROM user_roles WHERE role_id = ?', [$id]);
@@ -419,7 +440,8 @@ final class RolesApiTest extends ApiTestCase
         $this->assertSame(['roles', 'permissions'], array_keys($body));
         $this->assertNotContains($id, array_column($body['roles'], 'id'));
         $this->assertContains($keep->getId(), array_column($body['roles'], 'id'));
-        $this->assertCount(count($before['roles']) - 1, $body['roles']);
+        // The snapshot is the table, which holds the owner role too; the page lists every role but that one.
+        $this->assertCount(count($before['roles']) - 2, $body['roles']);
         $this->assertSame($this->listPayload()['roles'], $body['roles']);
         $this->assertSame($this->listPayload()['permissions'], $body['permissions']);
         $this->assertCount(count($before['permissions']), $body['permissions']);

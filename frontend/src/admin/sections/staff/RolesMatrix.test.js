@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import RolesMatrix from './RolesMatrix.vue'
 import { BoSwitch } from '../../components/index.js'
 
+// The server no longer lists the owner role; it is kept in this list to pin that the matrix would give it no column anyway.
 const roles = [
   { id: 2, name: 'waiter', label: 'Σερβιτόρος', minimumManHours: null, peopleCount: 1, reserved: true },
   { id: 1, name: 'owner', label: 'Ιδιοκτήτης', minimumManHours: null, peopleCount: 2, reserved: true },
@@ -53,16 +54,18 @@ describe('RolesMatrix', () => {
     expect(w.find('[data-test="row-21"] [data-test="label"]').text()).toBe('/brand/new/feature')
   })
 
-  it('heads one column per role with owner first and the rest in the order given', () => {
+  it('heads one column per role in the order given, and none for the owner', () => {
     const w = mountMatrix()
-    expect(w.findAll('[data-test^="head-"] [data-test="role-label"]').map((h) => h.text())).toEqual(['Ιδιοκτήτης', 'Σερβιτόρος', 'Υπεύθυνος', 'Ζεστή κουζίνα', 'Μπαρ'])
-    expect(w.findAll('[data-test="row-13"] [data-test^="cell-"]')).toHaveLength(5)
+    expect(w.findAll('[data-test^="head-"] [data-test="role-label"]').map((h) => h.text())).toEqual(['Σερβιτόρος', 'Υπεύθυνος', 'Ζεστή κουζίνα', 'Μπαρ'])
+    expect(w.findAll('[data-test="row-13"] [data-test^="cell-"]')).toHaveLength(4)
+    expect(w.find('[data-test="head-owner"]').exists()).toBe(false)
+    expect(w.find('[data-test$="-owner"]').exists()).toBe(false)
+    expect(w.find('[data-test="always"]').exists()).toBe(false)
   })
 
   it('counts the people of each role in the header through plural(), and mutes a role with nobody', () => {
     const w = mountMatrix()
     const head = (name) => w.find(`[data-test="head-${name}"]`)
-    expect(head('owner').find('[data-test="count"]').text()).toBe('2 άτομα')
     expect(head('waiter').find('[data-test="count"]').text()).toBe('1 άτομο')
     expect(head('warm_cuisine').find('[data-test="count"]').text()).toBe('12 άτομα')
     expect(head('manager').find('[data-test="count"]').text()).toBe('0 άτομα')
@@ -73,11 +76,10 @@ describe('RolesMatrix', () => {
   it('says so under a role that has people and that no permission grants, and nowhere else', () => {
     const w = mountMatrix()
     expect(w.find('[data-test="head-warm_cuisine"] [data-test="no-grants"]').text()).toBe('Καμία άδεια')
-    // waiter is granted a row, owner is granted everything, and bar has nobody (nothing to explain)
+    // waiter is granted a row, and bar has nobody (nothing to explain)
     expect(w.find('[data-test="head-waiter"] [data-test="no-grants"]').exists()).toBe(false)
     expect(w.find('[data-test="head-manager"] [data-test="no-grants"]').exists()).toBe(false)
     expect(w.find('[data-test="head-bar"] [data-test="no-grants"]').exists()).toBe(false)
-    expect(w.find('[data-test="head-owner"] [data-test="no-grants"]').exists()).toBe(false)
     expect(w.findAll('[data-test="no-grants"]')).toHaveLength(1)
   })
 
@@ -87,7 +89,7 @@ describe('RolesMatrix', () => {
     expect(c.attributes('role')).toBe('switch')
     expect(c.attributes('aria-label')).toBe('Παραγγελίες — Σερβιτόρος')
     expect(cell(w, 12, 'warm_cuisine').attributes('aria-label')).toBe('GraphQL API — Ζεστή κουζίνα')
-    expect(cell(w, 11, 'owner').attributes('aria-label')).toBe('/something/new — Ιδιοκτήτης')
+    expect(cell(w, 11, 'bar').attributes('aria-label')).toBe('/something/new — Μπαρ')
     for (const el of w.findAll('[data-test^="cell-"]')) expect(el.attributes('aria-label')).toMatch(/ — /)
   })
 
@@ -103,24 +105,6 @@ describe('RolesMatrix', () => {
     expect(cell(w, 13, 'warm_cuisine').attributes('aria-checked')).toBe('false')
     expect(cell(w, 12, 'waiter').attributes('aria-checked')).toBe('false')
     expect(cell(w, 11, 'manager').attributes('aria-checked')).toBe('false')
-  })
-
-  it('shows the owner column checked and disabled in every row, whatever the row holds', () => {
-    const w = mountMatrix()
-    for (const id of [11, 12, 13, 14]) {
-      const c = cell(w, id, 'owner')
-      expect(c.attributes('aria-checked')).toBe('true')
-      expect(c.attributes('disabled')).toBeDefined()
-    }
-  })
-
-  it('emits nothing for the owner column, even when a switch reports a change', async () => {
-    const w = mountMatrix()
-    await cell(w, 12, 'owner').trigger('click')
-    const sw = w.findAllComponents(BoSwitch).find((c) => c.attributes('data-test') === 'cell-12-owner')
-    sw.vm.$emit('update:modelValue', false)
-    await w.vm.$nextTick()
-    expect(w.emitted('toggle')).toBeUndefined()
   })
 
   it('emits one toggle with the whole payload when a cell that is off is clicked', async () => {
@@ -139,7 +123,7 @@ describe('RolesMatrix', () => {
     const ghost = perm({ id: 31, label: 'Παλιά άδεια', roleNames: ['manager', 'deleted_role'] })
     const w = mountMatrix({ permissions: [ghost] })
     expect(w.find('[data-test="row-31"] [data-test="label"]').text()).toBe('Παλιά άδεια')
-    expect(w.findAll('[data-test="row-31"] [data-test^="cell-"]')).toHaveLength(5) // the ghost gets no column of its own
+    expect(w.findAll('[data-test="row-31"] [data-test^="cell-"]')).toHaveLength(4) // the ghost gets no column of its own
     expect(w.find('[data-test="row-31"] [data-test="ghost"]').text()).toBe('Ρόλος που δεν υπάρχει πια: deleted_role')
     expect(cell(w, 31, 'manager').attributes('aria-checked')).toBe('true')
     await cell(w, 31, 'waiter').trigger('click')
@@ -190,7 +174,7 @@ describe('RolesMatrix', () => {
       expect(c.attributes('aria-busy')).toBe('true')
       expect(c.attributes('aria-disabled')).toBe('true') // the press is ignored, and a screen reader is told so
       expect(c.classes()).toContain('is-pending')
-      expect(c.attributes('disabled')).toBeUndefined() // keyboard focus must survive, and it must not look like the locked column
+      expect(c.attributes('disabled')).toBeUndefined() // keyboard focus must survive, and it must not look switched off
     })
 
     it('marks only the cells the page lists, and nothing else as waiting', () => {
@@ -220,12 +204,6 @@ describe('RolesMatrix', () => {
       expect(cell(w, 12, 'waiter').classes()).not.toContain('is-pending')
       expect(cell(w, 13, 'warm_cuisine').classes()).toContain('is-pending')
       expect(cell(w, 13, 'warm_cuisine').attributes('aria-checked')).toBe('false')
-    })
-
-    it('does not mark the locked owner cell as pending even if a key for it is listed', () => {
-      const w = mountMatrix({ pending: ['12:owner'] })
-      expect(cell(w, 12, 'owner').classes()).not.toContain('is-pending')
-      expect(cell(w, 12, 'owner').attributes('aria-disabled')).toBeUndefined()
     })
 
     it('says the whole matrix is busy to assistive technology while any write is in flight', async () => {
