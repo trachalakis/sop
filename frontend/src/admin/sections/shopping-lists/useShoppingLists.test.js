@@ -1,64 +1,89 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
+import { nextTick } from 'vue'
 
 vi.mock('../../lib/api.js', () => ({ api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
 
 import { api } from '../../lib/api.js'
 import { useShoppingLists } from './useShoppingLists.js'
 
-const mk = (n, start = 1) => Array.from({ length: n }, (_, i) => ({
-  id: start + i, date: '2026-12-01', dateLabel: 'Τρι 1 Δεκ', itemCount: 3, totalCost: 10, hasUnknown: false,
-}))
-const payload = (o = {}) => ({ rows: mk(50), total: 90, limit: 50, offset: 0, ...o })
-
-function host(props = payload()) {
-  let state
-  mount(defineComponent({ setup() { state = useShoppingLists(props); return () => h('div') } }))
-  return () => state
-}
+const day = (o = {}) => ({
+  serverNow: '2026-12-10T09:00:00+02:00', date: '2026-12-10', dateLabel: 'Πέμπτη 10 Δεκεμβρίου', today: '2026-12-10',
+  minDate: '2026-11-05', maxDate: '2026-12-10', list: null, ...o,
+})
+const params = () => Object.fromEntries(new URLSearchParams(window.location.search))
 
 describe('useShoppingLists', () => {
   beforeEach(() => { api.get.mockReset(); window.history.replaceState(null, '', '/admin/shopping-lists') })
 
-  it('holds the props and does not fetch on mount', () => {
-    const s = host()
-    expect(s().rows.value).toHaveLength(50)
-    expect(s().hasMore.value).toBe(true)
+  it('opens on the payload it was rendered with, today as the empty URL key', () => {
+    const s = useShoppingLists(day())
+    expect(s.data.value.date).toBe('2026-12-10')
+    expect(s.isToday.value).toBe(true)
+    expect(params()).toEqual({})
     expect(api.get).not.toHaveBeenCalled()
   })
 
-  it('appends the next page on show more, by offset', async () => {
-    const s = host()
-    api.get.mockResolvedValue(payload({ rows: mk(40, 51), offset: 50 }))
-    await s().showMore()
-    expect(api.get).toHaveBeenCalledWith('/admin/api/shopping-lists?offset=50')
-    expect(s().rows.value).toHaveLength(90)
-    expect(s().rows.value[50].id).toBe(51)
-    expect(s().hasMore.value).toBe(false)
+  it('a page rendered on another day keeps that day in the URL', async () => {
+    const s = useShoppingLists(day({ date: '2026-12-08' }))
+    await nextTick() // the URL is written on the next tick
+    expect(s.isToday.value).toBe(false)
+    expect(params()).toEqual({ date: '2026-12-08' })
   })
 
-  it('opens the detail by ?list= and a 404 clears it', async () => {
-    const s = host()
-    api.get.mockResolvedValueOnce({ id: 7, dateLabel: 'Τρι 1 Δεκ', notes: null, groups: [], total: 0, hasUnknown: false })
-    await s().openList(7)
-    expect(api.get).toHaveBeenCalledWith('/admin/api/shopping-lists/7')
-    expect(s().detail.value.id).toBe(7)
-    expect(window.location.search).toBe('?list=7')
-    api.get.mockRejectedValueOnce({ status: 404, message: 'x' })
-    await s().openList(8)
-    await flushPromises()
-    expect(s().detail.value).toBe(null)
-    expect(s().listId.value).toBe(null)
-    expect(window.location.search).toBe('')
+  it('asks for another day, applies the answer and writes the day to the URL', async () => {
+    api.get.mockResolvedValueOnce(day({ date: '2026-12-09', list: { id: 3, groups: [], total: 0, hasUnknown: false } }))
+    const s = useShoppingLists(day())
+    await s.setDay('2026-12-09')
+    expect(api.get).toHaveBeenCalledWith('/admin/api/shopping-lists?date=2026-12-09')
+    expect(s.data.value.date).toBe('2026-12-09')
+    expect(s.data.value.list.id).toBe(3)
+    expect(params()).toEqual({ date: '2026-12-09' })
   })
 
-  it('fetches the detail on mount when ?list= is already set', async () => {
-    window.history.replaceState(null, '', '/admin/shopping-lists?list=4')
-    api.get.mockResolvedValue({ id: 4, dateLabel: 'Τρι 1 Δεκ', notes: null, groups: [], total: 0, hasUnknown: false })
-    const s = host()
-    await flushPromises()
-    expect(api.get).toHaveBeenCalledWith('/admin/api/shopping-lists/4')
-    expect(s().detail.value.id).toBe(4)
+  it('asks for today with no date, so the server says which day today is', async () => {
+    api.get.mockResolvedValueOnce(day())
+    const s = useShoppingLists(day({ date: '2026-12-08' }))
+    await s.setDay('2026-12-10')
+    expect(api.get).toHaveBeenCalledWith('/admin/api/shopping-lists')
+    expect(params()).toEqual({})
+  })
+
+  it('follows the day the server answered when it clamps the asked one', async () => {
+    api.get.mockResolvedValueOnce(day({ date: '2026-11-05' }))
+    const s = useShoppingLists(day())
+    await s.setDay('2020-01-01')
+    expect(s.data.value.date).toBe('2026-11-05')
+    expect(params()).toEqual({ date: '2026-11-05' })
+  })
+
+  it('does nothing for the day already on screen or a garbled one', async () => {
+    const s = useShoppingLists(day())
+    await s.setDay('2026-12-10')
+    await s.setDay('nope')
+    await s.setDay('')
+    expect(api.get).not.toHaveBeenCalled()
+  })
+
+  it('a failed read keeps the day on screen and says so', async () => {
+    api.get.mockRejectedValueOnce(new Error('boom'))
+    const s = useShoppingLists(day())
+    await s.setDay('2026-12-09')
+    expect(s.failed.value).toBe(true)
+    expect(s.loading.value).toBe(false)
+    expect(s.data.value.date).toBe('2026-12-10')
+    expect(params()).toEqual({})
+  })
+
+  it('drops a slow answer when a later day was asked meanwhile', async () => {
+    let first
+    api.get.mockImplementationOnce(() => new Promise((resolve) => { first = resolve }))
+    api.get.mockResolvedValueOnce(day({ date: '2026-12-08' }))
+    const s = useShoppingLists(day())
+    const slow = s.setDay('2026-12-09')
+    await s.setDay('2026-12-08')
+    first(day({ date: '2026-12-09' }))
+    await slow
+    expect(s.data.value.date).toBe('2026-12-08')
+    expect(params()).toEqual({ date: '2026-12-08' })
   })
 })

@@ -41,7 +41,6 @@ use Application\Actions\Admin\Api\Orders\DeleteOrder as ApiDeleteOrder;
 use Application\Actions\Admin\Api\Orders\ListData as ApiListOrders;
 use Application\Actions\Admin\Api\Orders\ShowOrder as ApiShowOrder;
 use Application\Actions\Admin\Api\ShoppingLists\ListData as ApiListShoppingLists;
-use Application\Actions\Admin\Api\ShoppingLists\ShowList as ApiShowShoppingList;
 use Application\Actions\Admin\Api\Predict\ExcludeDay as ApiExcludePredictDay;
 use Application\Actions\Admin\Api\Predict\IncludeDay as ApiIncludePredictDay;
 use Application\Actions\Admin\Api\Predict\ListData as ApiListPredict;
@@ -311,9 +310,8 @@ return function (App $app, $container) {
         $group->get('/api/orders/{id:[0-9]+}', ApiShowOrder::class);
         $group->delete('/api/orders/{id:[0-9]+}', ApiDeleteOrder::class);
 
-        // JSON API — Shopping Lists (read only; the page at /admin/shopping-lists).
+        // JSON API — Shopping Lists (read only; one day's list, ?date=; the page at /admin/shopping-lists).
         $group->get('/api/shopping-lists', ApiListShoppingLists::class);
-        $group->get('/api/shopping-lists/{id:[0-9]+}', ApiShowShoppingList::class);
 
         // JSON API — Rota (the page at /admin/rota). Matched by the stored path `admin/api/rota` (an unanchored
         // regex), so the write routes that join this block need no permission row of their own.

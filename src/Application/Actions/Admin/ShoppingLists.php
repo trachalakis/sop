@@ -10,8 +10,8 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use Slim\Views\Twig;
 
 /**
- * The back-office Shopping Lists page (read-only): the Vue shell with the index API's own first page as props, so
- * first paint and the first fetch cannot disagree. A manager's historical view over the buying app's lists.
+ * The back-office Shopping Lists page (read-only): the Vue shell with the API's own payload for `?date=` as props
+ * (today by default), so first paint and the first fetch cannot disagree. One day's list from the buying app.
  */
 final class ShoppingLists
 {
@@ -27,7 +27,7 @@ final class ShoppingLists
             'section' => 'shopping-lists',
             'pageTitle' => 'Λίστες αγορών',
             'activeNavLink' => 'shopping-lists',
-            'props' => $this->data->payload(0),
+            'props' => $this->data->payloadFromQuery($request->getQueryParams()),
         ]);
     }
 }

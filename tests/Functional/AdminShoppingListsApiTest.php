@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace Tests\Functional;
 
 use Application\Actions\Admin\Api\ShoppingLists\ListData;
-use Application\Actions\Admin\Api\ShoppingLists\ShowList;
 use Application\Actions\Admin\ShoppingLists;
-use Application\Serializers\ShoppingListAdminSerializer;
 use DateTimeImmutable;
 use Domain\Entities\ShoppingList;
 use Domain\Entities\ShoppingListEntry;
@@ -26,10 +24,11 @@ use Tests\Support\DatabaseTestCase;
 use Twig\Loader\ArrayLoader;
 
 /**
- * The back-office (read-only) Shopping Lists index + detail (spec 2026-12-07).
+ * The back-office (read-only) Shopping Lists page: ONE day's list, today by default (2026-12-15; it was an index of
+ * lists with a detail drawer before).
  *
- * The suite runs against the live DB, so every fixture is seeded here and the index assertions are scoped to lists
- * dated in March 2031 — dates no real list can have, so they sort to the very top of the newest-first page.
+ * The suite runs against the live DB, so every fixture is seeded here on days in March 2031 — dates no real list
+ * can have, and later than any, so they are also the page's `maxDate`.
  * Everything is priced at the entry's RECORDED `unit_cost`, never the supply's current price.
  */
 final class AdminShoppingListsApiTest extends DatabaseTestCase
@@ -82,73 +81,103 @@ final class AdminShoppingListsApiTest extends DatabaseTestCase
         return $list;
     }
 
-    /** @return array<int, array<string, mixed>> seeded summary rows by list id */
-    private function rowsById(array $rows): array
+    /** The day payload as the page and the API build it, "now" pinned so today is 2031-03-10 (Athens). */
+    private function day(?string $date, string $now = '2031-03-10 12:00:00'): array
     {
-        $out = [];
-        foreach ($rows as $row) {
-            $out[$row['id']] = $row;
-        }
-
-        return $out;
+        return $this->container->get(ListData::class)->payload($date, new DateTimeImmutable($now, new \DateTimeZone('Europe/Athens')));
     }
 
-    // ---------------------------------------------------------------- summaryPage
+    // ---------------------------------------------------------------- the day
 
-    public function test_summary_page_is_newest_first_with_item_count_snapshot_total_and_has_unknown(): void
-    {
-        $group = $this->group();
-        $x = $this->supply($group, 'X');
-        $y = $this->supply($group, 'Y');
-        $z = $this->supply($group, 'Z');
-
-        // 07: two known lines (3.00 + 6.00) and one null-cost line -> unknown, excluded from the sum.
-        $seven = $this->makeList('2031-03-07', [[$x, 2.0, 1.50], [$y, 3.0, 2.00], [$z, 5.0, null]]);
-        $six = $this->makeList('2031-03-06', [[$x, 1.0, 4.00]]);
-        $five = $this->makeList('2031-03-05', []); // empty list
-
-        $page = $this->repo()->summaryPage(50, 0);
-        $ids = array_column($page['rows'], 'id');
-
-        // The three 2031 lists are the newest in the whole DB and come first, newest date first.
-        $this->assertSame([$seven->getId(), $six->getId(), $five->getId()], array_slice($ids, 0, 3));
-        $this->assertSame((int) $this->em->getConnection()->fetchOne('SELECT COUNT(*) FROM shopping_lists'), $page['total']);
-
-        $by = $this->rowsById($page['rows']);
-        $this->assertSame(3, $by[$seven->getId()]['itemCount']);
-        $this->assertEqualsWithDelta(9.00, $by[$seven->getId()]['totalCost'], 0.0001, 'null-cost line excluded from the sum');
-        $this->assertTrue($by[$seven->getId()]['hasUnknown']);
-
-        $this->assertSame(1, $by[$six->getId()]['itemCount']);
-        $this->assertEqualsWithDelta(4.00, $by[$six->getId()]['totalCost'], 0.0001);
-        $this->assertFalse($by[$six->getId()]['hasUnknown']);
-
-        $this->assertSame(0, $by[$five->getId()]['itemCount']);
-        $this->assertEqualsWithDelta(0.0, $by[$five->getId()]['totalCost'], 0.0001);
-        $this->assertFalse($by[$five->getId()]['hasUnknown'], 'an empty list is not "unknown"');
-    }
-
-    public function test_summary_page_paginates_by_limit_and_offset(): void
+    public function test_the_payload_is_one_day_today_by_default_with_the_days_that_can_be_opened(): void
     {
         $group = $this->group();
         $s = $this->supply($group, 'S');
-        $seven = $this->makeList('2031-03-07', [[$s, 1.0, 1.0]]);
-        $six = $this->makeList('2031-03-06', [[$s, 1.0, 1.0]]);
-        $five = $this->makeList('2031-03-05', [[$s, 1.0, 1.0]]);
+        $list = $this->makeList('2031-03-10', [[$s, 2.0, 3.00]]);
+        $earliest = (string) $this->em->getConnection()->fetchOne('SELECT MIN(date)::text FROM shopping_lists');
 
-        $first = $this->repo()->summaryPage(2, 0);
-        $this->assertCount(2, $first['rows'], 'the limit caps the page');
-        $this->assertSame([$seven->getId(), $six->getId()], array_column($first['rows'], 'id'));
+        $payload = $this->day(null);
 
-        $second = $this->repo()->summaryPage(2, 2);
-        $this->assertSame($five->getId(), $second['rows'][0]['id'], 'offset skips the first page');
-
-        $this->assertSame($first['total'], $second['total'], 'total is the whole count, independent of the page');
+        $this->assertSame(['serverNow', 'date', 'dateLabel', 'today', 'minDate', 'maxDate', 'list'], array_keys($payload));
+        $this->assertSame('2031-03-10', $payload['date']);
+        $this->assertSame('2031-03-10', $payload['today']);
+        $this->assertSame('Δευτέρα 10 Μαρτίου', $payload['dateLabel']);
+        $this->assertSame('2031-03-10T12:00:00+02:00', $payload['serverNow']);
+        $this->assertSame($earliest, $payload['minDate'], 'the earliest list on record');
+        $this->assertSame('2031-03-10', $payload['maxDate'], 'today, since no list is later');
+        $this->assertSame($list->getId(), $payload['list']['id']);
+        $this->assertEqualsWithDelta(6.00, $payload['list']['total'], 0.0001);
     }
 
-    // ---------------------------------------------------------------- ShowList / serializer
+    public function test_a_day_with_no_list_answers_null_and_another_day_answers_its_own_list(): void
+    {
+        $group = $this->group();
+        $s = $this->supply($group, 'S');
+        $seventh = $this->makeList('2031-03-07', [[$s, 1.0, 2.00]]);
 
-    public function test_show_list_groups_by_preferred_supplier_prices_at_unit_cost_and_excludes_unknowns(): void
+        $this->assertNull($this->day(null)['list'], 'nothing was listed for today');
+        $this->assertNull($this->day('2031-03-08')['list']);
+        $this->assertSame('2031-03-08', $this->day('2031-03-08')['date']);
+
+        $payload = $this->day('2031-03-07');
+        $this->assertSame('2031-03-07', $payload['date']);
+        $this->assertSame('Παρασκευή 7 Μαρτίου', $payload['dateLabel']);
+        $this->assertSame($seventh->getId(), $payload['list']['id']);
+        $this->assertSame('2031-03-10', $payload['today'], 'today does not move with the day on screen');
+    }
+
+    public function test_tomorrows_list_started_after_noon_can_be_opened_and_nothing_later(): void
+    {
+        $group = $this->group();
+        $s = $this->supply($group, 'S');
+        $tomorrow = $this->makeList('2031-03-11', [[$s, 1.0, 2.00]]);
+
+        $payload = $this->day('2031-03-11');
+        $this->assertSame('2031-03-11', $payload['maxDate'], 'the latest list is later than today');
+        $this->assertSame('2031-03-11', $payload['date']);
+        $this->assertSame($tomorrow->getId(), $payload['list']['id']);
+
+        $this->assertSame('2031-03-11', $this->day('2031-06-01')['date'], 'a later day is clamped to the last one');
+    }
+
+    public function test_a_garbled_or_out_of_range_date_never_fails(): void
+    {
+        $min = $this->day(null)['minDate'];
+
+        foreach (['', 'abc', '2031-02-30', '2031-3-7', "2031-03-07\n", '07/03/2031'] as $bad) {
+            $this->assertSame('2031-03-10', $this->day($bad)['date'], json_encode($bad) . ' opens today');
+        }
+        $this->assertSame($min, $this->day('1990-01-01')['date'], 'an earlier day is clamped to the first one');
+        $data = $this->container->get(ListData::class);
+        $this->assertSame($data->payload(null)['today'], $data->payloadFromQuery(['date' => ['x']])['date'], 'a non-string date opens today');
+    }
+
+    public function test_the_list_is_priced_at_the_snapshot_cost_not_the_current_price(): void
+    {
+        $group = $this->group();
+        $s = $this->supply($group, 'S');
+        $this->em->getConnection()->executeStatement('UPDATE supplies SET price = 1000 WHERE id = ?', [$s->getId()]);
+        $this->makeList('2031-03-07', [[$s, 2.0, 3.00]]); // recorded 3.00/unit, current price 1000
+
+        $this->assertEqualsWithDelta(6.00, $this->day('2031-03-07')['list']['total'], 0.0001, 'recorded cost, not current price');
+    }
+
+    public function test_the_date_bounds_are_the_first_and_last_listed_days(): void
+    {
+        $group = $this->group();
+        $s = $this->supply($group, 'S');
+        $this->makeList('2031-03-07', [[$s, 1.0, 1.0]]);
+        $this->makeList('2031-03-09', [[$s, 1.0, 1.0]]);
+
+        $bounds = $this->repo()->dateBounds();
+        $this->assertSame('2031-03-09', $bounds['max']);
+        $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}$/', $bounds['min']);
+        $this->assertLessThanOrEqual('2031-03-07', $bounds['min']);
+    }
+
+    // ---------------------------------------------------------------- the list's detail
+
+    public function test_the_list_groups_by_preferred_supplier_prices_at_unit_cost_and_excludes_unknowns(): void
     {
         $group = $this->group();
         $alpha = $this->supplier('Alpha');
@@ -167,7 +196,7 @@ final class AdminShoppingListsApiTest extends DatabaseTestCase
             [$n2, 1.0, null],  // unknown -> no-supplier subtotal 2.00, hasUnknown
         ], 'σημείωση');
 
-        $detail = $this->container->get(ShowList::class)->payload($list->getId());
+        $detail = $this->day('2031-03-07')['list'];
 
         $this->assertSame($list->getId(), $detail['id']);
         $this->assertSame('2031-03-07', $detail['date']);
@@ -208,63 +237,19 @@ final class AdminShoppingListsApiTest extends DatabaseTestCase
         $this->assertTrue($detail['hasUnknown']);
     }
 
-    public function test_show_list_is_null_and_404_for_an_unknown_id(): void
-    {
-        $unknownId = (int) $this->em->getConnection()->fetchOne('SELECT COALESCE(MAX(id), 0) + 1000000 FROM shopping_lists');
-
-        $this->assertNull($this->container->get(ShowList::class)->payload($unknownId));
-
-        $request = (new ServerRequestFactory())->createServerRequest('GET', '/admin/api/shopping-lists/' . $unknownId);
-        $response = $this->container->get(ShowList::class)($request, new Response(), ['id' => (string) $unknownId]);
-        $this->assertSame(404, $response->getStatusCode());
-        $body = json_decode((string) $response->getBody(), true);
-        $this->assertSame('not_found', $body['error']['code']);
-    }
-
     public function test_an_empty_list_detail_has_no_groups_and_a_zero_total(): void
     {
-        $list = $this->makeList('2031-03-05', []);
-        $detail = $this->container->get(ShowList::class)->payload($list->getId());
+        $this->makeList('2031-03-05', []);
+        $detail = $this->day('2031-03-05')['list'];
 
         $this->assertSame([], $detail['groups']);
         $this->assertEqualsWithDelta(0.0, $detail['total'], 0.0001);
         $this->assertFalse($detail['hasUnknown']);
     }
 
-    // ---------------------------------------------------------------- ListData
-
-    public function test_list_data_first_page_shape_and_bad_offset_becomes_zero(): void
-    {
-        $data = $this->container->get(ListData::class);
-
-        $payload = $data->payloadFromQuery([]);
-        $this->assertSame(['rows', 'total', 'limit', 'offset'], array_keys($payload));
-        $this->assertSame(ListData::LIMIT, $payload['limit']);
-        $this->assertSame(0, $payload['offset']);
-        if ($payload['rows'] !== []) {
-            $this->assertSame(['id', 'date', 'dateLabel', 'itemCount', 'totalCost', 'hasUnknown'], array_keys($payload['rows'][0]));
-        }
-
-        $this->assertSame(0, $data->payloadFromQuery(['offset' => 'abc'])['offset'], 'a garbled offset opens the first page');
-        $this->assertSame(0, $data->payloadFromQuery(['offset' => '-4'])['offset']);
-        $this->assertSame(5, $data->payloadFromQuery(['offset' => '5'])['offset']);
-    }
-
-    public function test_list_data_index_rows_price_at_the_snapshot_cost(): void
-    {
-        $group = $this->group();
-        $s = $this->supply($group, 'S');
-        $this->em->getConnection()->executeStatement('UPDATE supplies SET price = 1000 WHERE id = ?', [$s->getId()]);
-        $list = $this->makeList('2031-03-07', [[$s, 2.0, 3.00]]); // recorded 3.00/unit, current price 1000
-
-        $rows = $this->rowsById($this->container->get(ListData::class)->payload(0)['rows']);
-        $this->assertEqualsWithDelta(6.00, $rows[$list->getId()]['totalCost'], 0.0001, 'recorded cost, not current price');
-        $this->assertSame('Παρασκευή 7 Μαρτίου', $rows[$list->getId()]['dateLabel']);
-    }
-
     // ---------------------------------------------------------------- the page action
 
-    public function test_page_action_passes_the_first_page_as_props(): void
+    public function test_page_action_passes_the_days_payload_as_props(): void
     {
         $group = $this->group();
         $s = $this->supply($group, 'S');
@@ -282,7 +267,8 @@ final class AdminShoppingListsApiTest extends DatabaseTestCase
         };
 
         $action = new ShoppingLists($twig, $this->container->get(ListData::class));
-        $request = (new ServerRequestFactory())->createServerRequest('GET', '/admin/shopping-lists');
+        $request = (new ServerRequestFactory())->createServerRequest('GET', '/admin/shopping-lists')
+            ->withQueryParams(['date' => '2031-03-07']);
         $action($request, new Response());
 
         $this->assertSame('admin/bo_skeleton.twig', $twig->captured['template']);
@@ -290,12 +276,17 @@ final class AdminShoppingListsApiTest extends DatabaseTestCase
         $this->assertSame('shopping-lists', $data['section']);
         $this->assertSame('shopping-lists', $data['activeNavLink']);
         $this->assertSame('Λίστες αγορών', $data['pageTitle']);
-        $this->assertEquals($this->container->get(ListData::class)->payload(0), $data['props'], 'props == the index first page');
+        $props = $data['props'];
+        $expected = $this->container->get(ListData::class)->payload('2031-03-07');
+        unset($props['serverNow'], $expected['serverNow']);
+        $this->assertEquals($expected, $props, 'props == the API payload for the asked day');
+        $this->assertSame('2031-03-07', $props['date']);
+        $this->assertNotNull($props['list']);
     }
 
     // ---------------------------------------------------------------- routes
 
-    public function test_the_three_read_routes_resolve(): void
+    public function test_the_read_routes_resolve_and_the_old_detail_route_is_gone(): void
     {
         $container = $GLOBALS['test_container'];
         AppFactory::setContainer($container);
@@ -303,8 +294,12 @@ final class AdminShoppingListsApiTest extends DatabaseTestCase
         (require __DIR__ . '/../../app/routes.php')($app, $container);
         $resolver = $app->getRouteResolver();
 
-        foreach (['/admin/shopping-lists', '/admin/api/shopping-lists', '/admin/api/shopping-lists/42'] as $path) {
+        foreach (['/admin/shopping-lists', '/admin/api/shopping-lists'] as $path) {
             $this->assertSame(RoutingResults::FOUND, $resolver->computeRoutingResults($path, 'GET')->getRouteStatus(), $path);
         }
+        $this->assertSame(
+            RoutingResults::NOT_FOUND,
+            $resolver->computeRoutingResults('/admin/api/shopping-lists/42', 'GET')->getRouteStatus()
+        );
     }
 }

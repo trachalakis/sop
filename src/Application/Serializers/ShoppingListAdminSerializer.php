@@ -28,26 +28,6 @@ use Domain\Entities\Supplier;
 final class ShoppingListAdminSerializer
 {
     /**
-     * One index row from a {@see \Domain\Repositories\ShoppingListsRepository::summaryPage()} row.
-     *
-     * @param array{id: int, date: string, itemCount: int, totalCost: float, hasUnknown: bool} $row
-     * @return array{id: int, date: string, dateLabel: string, itemCount: int, totalCost: float, hasUnknown: bool}
-     */
-    public static function indexRow(array $row): array
-    {
-        $date = new DateTimeImmutable($row['date']);
-
-        return [
-            'id' => $row['id'],
-            'date' => $date->format('Y-m-d'),
-            'dateLabel' => ShoppingListSerializer::dateLabel($date),
-            'itemCount' => $row['itemCount'],
-            'totalCost' => ShoppingListSerializer::money($row['totalCost']),
-            'hasUnknown' => $row['hasUnknown'],
-        ];
-    }
-
-    /**
      * The detail of one list: its entries grouped by preferred supplier (null-preferred last), priced at the
      * recorded `unitCost`.
      *

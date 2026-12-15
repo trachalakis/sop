@@ -3,42 +3,50 @@ import { api } from '../../lib/api.js'
 import { errorMessage } from '../../lib/errors.js'
 import { useToast } from '../../lib/toast.js'
 import { useUrlState } from '../../lib/urlState.js'
-import { BASE } from './shoppingLists.js'
+import { BASE, DAY } from './shoppingLists.js'
+
+const FIELDS = ['serverNow', 'date', 'dateLabel', 'today', 'minDate', 'maxDate', 'list']
+
+function payloadOf(source) {
+  const out = {}
+  for (const key of FIELDS) out[key] = source[key] === undefined ? null : source[key]
+  return out
+}
 
 /**
- * State of the back-office Shopping Lists page (read-only). `props` is the `GET /admin/api/shopping-lists` payload the
- * page rendered with (offset 0, newest-first). The URL holds `?list=<id>`; a row click opens the per-list detail
- * drawer, fetched by id. "Show more" appends the next offset page. There are no writes — dates come from the payload,
- * so there is no client clock.
+ * State of the back-office Shopping Lists page (read-only): ONE day's list. `props` is the
+ * `GET /admin/api/shopping-lists` payload the page rendered with. The URL holds `?date=`, today being the empty key;
+ * the server decides what an unusable day opens (it clamps into `[minDate, maxDate]`) and the answer is read back.
+ * There are no writes and no client clock: "today" and day arithmetic come from the payload's day keys.
  */
 export function useShoppingLists(props) {
-  const total = ref(props.total || 0)
-  const limit = ref(props.limit || 0)
-  const rows = ref(Array.isArray(props.rows) ? [...props.rows] : [])
-  const url = useUrlState(['list'])
+  const data = ref(payloadOf(props))
+  const url = useUrlState(['date'])
   const { show } = useToast()
   const loading = ref(false)
   const failed = ref(false)
-  const detail = ref(null)
-  const detailLoading = ref(false)
 
   let seq = 0
-  let detailSeq = 0
 
-  const listId = computed(() => (/^\d+$/.test(url.list.value || '') ? url.list.value : null))
-  const hasMore = computed(() => rows.value.length < (total.value || 0))
+  const isToday = computed(() => !!data.value.date && data.value.date === data.value.today)
 
-  async function showMore() {
-    if (loading.value || !hasMore.value) return
+  /** Makes the URL say what the answer is for. Today is the empty key. */
+  function adopt() {
+    const d = data.value
+    if (!d.date) return
+    url.date.value = d.date === d.today ? null : d.date
+  }
+
+  async function load(day) {
     const mine = ++seq
     loading.value = true
     try {
-      const answer = await api.get(`${BASE}?offset=${rows.value.length}`)
+      // Today is asked with no `date`, so a page left open past midnight follows the server's today.
+      const answer = await api.get(day && DAY.test(day) && day !== data.value.today ? `${BASE}?date=${day}` : BASE)
       if (mine !== seq) return
-      total.value = answer.total || 0
-      limit.value = answer.limit || limit.value
-      rows.value = [...rows.value, ...(answer.rows || [])]
+      data.value = payloadOf(answer)
       failed.value = false
+      adopt()
     } catch (e) {
       if (mine !== seq) return
       failed.value = true
@@ -48,39 +56,12 @@ export function useShoppingLists(props) {
     }
   }
 
-  function closeList() {
-    detailSeq++
-    url.list.value = null
-    detail.value = null
-    detailLoading.value = false
+  function setDay(day) {
+    if (!DAY.test(day || '') || day === data.value.date) return Promise.resolve()
+    return load(day)
   }
 
-  async function loadDetail(id) {
-    const mine = ++detailSeq
-    detailLoading.value = true
-    try {
-      const answer = await api.get(`${BASE}/${id}`)
-      if (mine !== detailSeq) return
-      detail.value = answer
-    } catch (e) {
-      if (mine !== detailSeq) return
-      if (e && e.status === 404) closeList()
-      else show(errorMessage(e))
-    } finally {
-      if (mine === detailSeq) detailLoading.value = false
-    }
-  }
+  adopt()
 
-  function openList(id) {
-    url.list.value = String(id)
-    detail.value = null
-    return loadDetail(id)
-  }
-
-  if (listId.value) loadDetail(listId.value)
-
-  return {
-    rows, total, limit, loading, failed, detail, detailLoading, listId, hasMore,
-    showMore, openList, closeList,
-  }
+  return { data, loading, failed, isToday, setDay }
 }

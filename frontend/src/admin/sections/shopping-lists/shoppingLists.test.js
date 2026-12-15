@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { money, costText, moreLabel, shownNote, itemsText } from './shoppingLists.js'
+import { money, costText, itemsText, itemCount, shiftDay, dayFullOf } from './shoppingLists.js'
 
 describe('shopping-lists helpers', () => {
   it('formats money el-GR with a comma, "—" for null', () => {
@@ -14,18 +14,25 @@ describe('shopping-lists helpers', () => {
     expect(costText(10, true)).toBe('≥ €10,00')
   })
 
-  it('counts the next page for "show more"', () => {
-    expect(moreLabel(90, 50)).toContain('40')
-    expect(moreLabel(55, 50)).toContain('5')
-  })
-
-  it('tells how many of how many are shown', () => {
-    expect(shownNote(50, 90)).toContain('90')
-    expect(shownNote(3, 3)).toContain('3')
-  })
-
   it('pluralises the item count', () => {
-    expect(itemsText(1)).toContain('1')
-    expect(itemsText(4)).toContain('4')
+    expect(itemsText(1)).toBe('1 είδος')
+    expect(itemsText(4)).toBe('4 είδη')
+  })
+
+  it('counts a list\'s lines over all its supplier groups', () => {
+    expect(itemCount({ groups: [{ items: [1, 2] }, { items: [3] }] })).toBe(3)
+    expect(itemCount({ groups: [] })).toBe(0)
+    expect(itemCount(null)).toBe(0)
+  })
+
+  it('moves a day key by whole calendar days, across months and years', () => {
+    expect(shiftDay('2026-12-01', -1)).toBe('2026-11-30')
+    expect(shiftDay('2026-12-31', 1)).toBe('2027-01-01')
+    expect(shiftDay('2026-03-29', 1)).toBe('2026-03-30') // the clock-change day is still one day
+  })
+
+  it('names a day in Greek from its key alone', () => {
+    expect(dayFullOf('2026-11-05')).toBe('Πέμπτη 5 Νοεμβρίου 2026')
+    expect(dayFullOf('nope')).toBe('')
   })
 })
