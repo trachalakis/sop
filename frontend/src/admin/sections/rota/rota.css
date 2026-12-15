@@ -73,6 +73,7 @@
 .bo-rota-bar__label:hover, .bo-rota-bar__label:focus-visible { border-color: var(--bo-input-border); background: var(--bo-chip, #f3f4f6); }
 .bo-rota-bar__picker { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .bo-rota-tools { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.bo-rota-tools__add { margin-left: auto; }
 .bo-rota-now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bo-red); opacity: 0.5; pointer-events: none; }
 .bo-rota-block.is-preview { pointer-events: none; opacity: 0.85; }
 .bo-rota-empty__title { font-size: 15px; font-weight: 700; color: var(--bo-ink); }

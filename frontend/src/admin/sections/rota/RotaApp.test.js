@@ -24,11 +24,13 @@ beforeEach(() => {
 afterEach(() => { document.body.innerHTML = '' })
 
 describe('RotaApp', () => {
-  it('puts the day controls at the top beside the title: arrows, the day\'s name as the date picker, and Add', async () => {
+  it('puts the day controls at the top beside the title (arrows, the day\'s name as the date picker) and Add in the row above the grid', async () => {
     const w = mountApp()
     const bar = w.find('.bo-header__actions [data-test="daybar"]')
     expect(bar.exists()).toBe(true)
-    expect(bar.findAll('button').map((b) => b.attributes('data-test'))).toEqual(['prev', 'label', 'next', 'add'])
+    expect(bar.findAll('button').map((b) => b.attributes('data-test'))).toEqual(['prev', 'label', 'next'])
+    expect(w.find('.bo-rota-tools [data-test="add"]').exists()).toBe(true)
+    expect(w.find('.bo-header [data-test="add"]').exists()).toBe(false)
     expect(w.find('[data-test="to-today"]').exists()).toBe(false)
     const label = bar.find('[data-test="label"]')
     expect(label.attributes('title')).toBe('Επιλογή ημερομηνίας')

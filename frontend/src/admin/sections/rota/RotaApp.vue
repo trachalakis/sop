@@ -115,7 +115,8 @@ function pick(event) {
 
 <template>
   <!-- The day controls sit at the top, beside the title, and are the Orders / Reservations ones: previous and next
-       arrows with the day's name between them, which opens the native date picker. No today button, no date field. -->
+       arrows with the day's name between them, which opens the native date picker. No today button, no date field.
+       «Add shift» is not here: it sits in the row above the grid. -->
   <BoHeader :title="t('rota.title')" :summary="summary">
     <template #actions>
       <div class="bo-rota-bar" data-test="daybar">
@@ -127,7 +128,6 @@ function pick(event) {
           </span>
           <button type="button" class="bo-btn bo-btn--outline bo-btn--icon" data-test="next" :aria-label="t('rota.day.next')" @click="rota.goNext"><BoIcon name="chevron-right" /></button>
         </div>
-        <button type="button" class="bo-btn bo-btn--primary" data-test="add" :disabled="!roles.length" @click="add">{{ t('rota.add') }}</button>
       </div>
     </template>
   </BoHeader>
@@ -144,6 +144,7 @@ function pick(event) {
         <span><span class="bo-rota-legend__swatch is-scheduled" />{{ t('rota.legend.scheduled') }}</span>
         <span><span class="bo-rota-legend__swatch is-open" />{{ t('rota.legend.open') }}</span>
       </div>
+      <button type="button" class="bo-btn bo-btn--primary bo-rota-tools__add" data-test="add" :disabled="!roles.length" @click="add">{{ t('rota.add') }}</button>
     </div>
 
     <RotaGrid
