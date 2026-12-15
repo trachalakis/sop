@@ -46,6 +46,20 @@ describe('AttendanceApp', () => {
       expect(w.find('[data-test="label"]').text()).toBe('Πέμπτη 5 Νοεμβρίου 2026')
     })
 
+    it('puts the day controls at the top, beside the title, and nothing under it', () => {
+      const w = mountApp()
+      expect(w.find('.bo-header__actions [data-test="daybar"]').exists()).toBe(true)
+      expect(w.find('.bo-header__row--tabs').exists()).toBe(false)
+      expect(w.find('.bo-at-page [data-test="daybar"]').exists()).toBe(false)
+    })
+
+    it('says when the figures were read on today only, from the server clock on the Athens clock', () => {
+      // 19:40 UTC is 21:40 in Athens in November
+      const live = mountApp({ ...payload(), serverNow: '2026-11-05T19:40:00+00:00' })
+      expect(live.find('.bo-at-page [data-test="clock"]').text()).toBe('Τώρα 21:40 · οι ανοιχτές βάρδιες συνεχίζουν να μετράνε')
+      expect(mountApp(pastPayload()).find('[data-test="clock"]').exists()).toBe(false)
+    })
+
     it('says so when nobody is on shift, and counts a single person and shift in the singular', () => {
       const one = payload({
         summary: { people: 1, shifts: 1, minutes: 60, pay: 8.5, onNow: 0 },
