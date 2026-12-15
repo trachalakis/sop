@@ -227,7 +227,6 @@ if (active.value) runSearch()
           </span>
           <button type="button" class="bo-btn bo-btn--outline bo-btn--icon" data-test="next" :aria-label="t('bookings.day.next')" @click="go(shift(date, 1))"><BoIcon name="chevron-right" /></button>
         </div>
-        <span v-if="isToday" class="rv-today" data-test="is-today">{{ t('bookings.day.isToday') }}</span>
       </div>
     </header>
     <div class="rv-body">

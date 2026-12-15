@@ -133,7 +133,7 @@ describe('ReservationsApp', () => {
   it('moves to the next and the previous day and keeps the day in the URL', async () => {
     api.get.mockResolvedValueOnce(day('2026-12-14', [row({ id: 9, name: 'Αύριο' })]))
     const w = mount(ReservationsApp, { props: props() })
-    expect(w.find('[data-test="is-today"]').exists()).toBe(true)
+    expect(w.find('[data-test="is-today"]').exists()).toBe(false) // no «Σήμερα» label: the day's name says it
     await w.find('[data-test="next"]').trigger('click')
     await flushPromises()
     expect(api.get).toHaveBeenLastCalledWith('/admin/api/reservations?date=2026-12-14')

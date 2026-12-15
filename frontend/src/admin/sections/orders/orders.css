@@ -9,7 +9,6 @@
 .ord-daywrap { position: relative; display: flex; }
 .ord-daylabel { min-width: 230px; height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid transparent; background: transparent; text-align: center; font: inherit; font-size: 16px; font-weight: 700; color: var(--bo-ink); cursor: pointer; }
 .ord-daylabel:hover, .ord-daylabel:focus-visible { border-color: var(--bo-input-border); background: var(--bo-chip, #f3f4f6); }
-.ord-today { font-size: 13px; font-weight: 700; color: var(--bo-accent-dark); }
 .ord-picker { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .ord-card.is-loading { opacity: 0.6; }
 .ord-pills { display: flex; gap: 6px; flex-wrap: wrap; }

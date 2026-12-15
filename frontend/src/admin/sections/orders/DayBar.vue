@@ -34,7 +34,6 @@ function pick(event) {
 
 <template>
   <div class="ord-bar" data-test="daybar">
-    <span v-if="date === today" class="ord-today" data-test="is-today">{{ t('orders.day.isToday') }}</span>
     <div class="ord-nav" role="group" :aria-label="t('orders.day.aria')">
       <button type="button" class="bo-btn bo-btn--outline bo-btn--icon" data-test="prev" :disabled="!canPrev" :aria-label="t('orders.day.prev')" @click="emit('go', shiftDay(date, -1))"><BoIcon name="chevron-left" /></button>
       <span class="ord-daywrap">

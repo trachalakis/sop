@@ -9,7 +9,6 @@
 .rv-day { position: relative; display: flex; }
 .rv-daylabel { min-width: 230px; height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid transparent; background: transparent; text-align: center; font: inherit; font-size: 16px; font-weight: 700; color: var(--bo-ink); cursor: pointer; }
 .rv-daylabel:hover, .rv-daylabel:focus-visible { border-color: var(--bo-input-border); background: var(--bo-chip, #f3f4f6); }
-.rv-today { order: -1; font-size: 13px; font-weight: 700; color: var(--bo-accent-dark); }
 .rv-picker { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .rv-card.is-loading { opacity: 0.6; }
 .rv-body { flex: 1; padding: 20px 28px 28px; display: flex; flex-direction: column; gap: 14px; }
@@ -56,7 +55,6 @@
   .rv-daylabel { min-width: 0; flex: 1; font-size: 15px; }
   .rv-bar { margin-left: 0; flex: 1 1 100%; }
   .rv-nav { flex: 1 1 100%; }
-  .rv-today { order: 0; }
   .rv-body { padding: 14px 16px 24px; }
   .rv-search { max-width: none; }
   .rv-table.is-found .rv-grid { grid-template-columns: 92px minmax(0, 1fr) auto; }

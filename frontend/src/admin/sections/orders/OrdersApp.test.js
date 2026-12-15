@@ -34,7 +34,7 @@ describe('OrdersApp', () => {
     expect(w.find('[data-test="daybar"] [role="group"]').findAll('[data-test="prev"], [data-test="label"], [data-test="next"]').map((e) => e.attributes('data-test')))
       .toEqual(['prev', 'label', 'next'])
     expect(w.find('[data-test="label"]').text()).toBe('Σάββατο 31 Οκτωβρίου 2026')
-    expect(w.find('[data-test="is-today"]').exists()).toBe(true)
+    expect(w.find('[data-test="is-today"]').exists()).toBe(false) // no «Σήμερα» label: the day's name says it
     expect(w.find('[data-test="next"]').attributes('disabled')).toBeDefined() // no orders after today
     expect(w.find('[data-test="prev"]').attributes('disabled')).toBeUndefined()
     expect(w.findAll('[data-test^="preset-"], [data-test="from"], [data-test="to"]')).toHaveLength(0)
@@ -57,7 +57,7 @@ describe('OrdersApp', () => {
     await flushPromises()
     expect(api.get).toHaveBeenLastCalledWith('/admin/api/orders')
     expect(params().date).toBeUndefined()
-    expect(w.find('[data-test="is-today"]').exists()).toBe(true)
+    expect(w.find('[data-test="is-today"]').exists()).toBe(false) // no «Σήμερα» label: the day's name says it
   })
   it('the previous arrow stops at the day of the first order', () => {
     const w = mount(OrdersApp, { props: props({ date: '2026-01-01' }) })
