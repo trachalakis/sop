@@ -511,7 +511,7 @@ final class ReportsApiTest extends ApiTestCase
         $this->assertEquals(['gross' => 0.0, 'items' => 0], $vat['unrated']);
     }
 
-    public function test_a_line_with_no_copy_falls_back_to_the_rate_its_item_names_today(): void
+    public function test_a_line_with_no_copy_stays_without_a_rate_whatever_its_item_is_given_later(): void
     {
         $bread = $this->itemAt(null, 'Bread');
         $olives = $this->itemAt(null, 'Olives');
@@ -523,17 +523,23 @@ final class ReportsApiTest extends ApiTestCase
         $this->assertSame([], $before['rows']);
         $this->assertEquals(['gross' => 133.0, 'items' => 2], $before['unrated']);
 
-        // The owner gives one of them its rate afterwards: its past sales are read at that rate.
+        // The owner gives one of them its rate afterwards: what was already sold stays "no rate"...
         $food = $this->rate('Food', 13, 9001);
         $bread->setVatRate($food);
         $this->em->flush();
 
         $after = $this->ok(self::RANGE)['overview']['vat'];
+        $this->assertSame([], $after['rows'], 'the item\'s rate of today is never read for a past sale');
+        $this->assertEquals(['gross' => 133.0, 'items' => 2], $after['unrated']);
+
+        // ...and only what is sold from then on counts under the rate.
+        $this->seed('2026-02-16 14:00', 11.3, null, false, 0, $bread);
+        $later = $this->ok(self::RANGE)['overview']['vat'];
         $this->assertEquals(
-            [[$food->getId(), 13.0, 113.0, 100.0, 13.0]],
-            array_map(fn(array $r) => [$r['id'], $r['rate'], $r['gross'], $r['net'], $r['vat']], $after['rows'])
+            [[$food->getId(), 13.0, 11.3, 10.0, 1.3]],
+            array_map(fn(array $r) => [$r['id'], $r['rate'], $r['gross'], $r['net'], $r['vat']], $later['rows'])
         );
-        $this->assertEquals(['gross' => 20.0, 'items' => 1], $after['unrated']);
+        $this->assertEquals(['gross' => 133.0, 'items' => 2], $later['unrated']);
     }
 
     public function test_a_period_with_no_sales_has_an_empty_vat_section_and_the_waiters_view_has_none(): void

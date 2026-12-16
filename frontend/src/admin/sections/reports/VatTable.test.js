@@ -36,7 +36,7 @@ describe('VatTable', () => {
 
   it('says apart what was sold without a rate, and where to set one', () => {
     const w = mountTable({ unrated: { gross: 412.5, items: 37 } })
-    expect(w.find('[data-test="vat-unrated"]').text()).toContain('Χωρίς συντελεστή: €412,50 από 37 προϊόντα — δεν υπολογίζεται ΦΠΑ.')
+    expect(w.find('[data-test="vat-unrated"]').text()).toContain('Χωρίς συντελεστή όταν πουλήθηκαν: €412,50 από 37 προϊόντα — δεν υπολογίζεται ΦΠΑ.')
     expect(w.find('[data-test="vat-menus"]').attributes('href')).toBe('/admin/menus')
     expect(w.findAll('[data-test="vat-row"]')).toHaveLength(3) // never a 0% row
     const one = mountTable({ unrated: { gross: 5, items: 1 } })

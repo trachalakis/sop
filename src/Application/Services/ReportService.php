@@ -276,12 +276,11 @@ final class ReportService
      * categories' total for the same period and menu chip.
      *
      * **Which rate.** An order line keeps the percentage its item was sold at (`order_entries.vat_percent`, copied
-     * by `OrderEntry::setMenuItem()`), and that copy is what counts: re-pricing a rate, deleting it, or moving the
-     * item to another rate does not restate a line that has one. A line with **no copy** -- every line written
-     * before 2026-12-16, and any sold while its item named no rate -- falls back to the rate its item names
-     * **today**, so history can still be read once the owner has given the items their rates; that part does move
-     * with the item. A line with neither has no VAT to compute: its sales are published apart, as `unrated`, never
-     * as 0%.
+     * by `OrderEntry::setMenuItem()`), and that copy is the ONLY thing read: re-pricing a rate, deleting it, or
+     * moving the item to another rate restates nothing. A line with **no copy** -- every line written before
+     * 2026-12-16, and any sold while its item named no rate -- has no VAT to compute, whatever rate its item has
+     * been given since (owner, 2026-12-16: older sales are "no rate", not the current rate): its sales are
+     * published apart, as `unrated`, never as 0%.
      *
      * **Menu prices include VAT**, so a rate's sales are the GROSS figure: `net = gross / (1 + rate / 100)` and
      * `vat = gross - net`, each rounded to the cent **per row** (a report's summary, not a per-line fiscal
@@ -303,14 +302,12 @@ final class ReportService
         $line = ReportSql::lineTotal('ve');
         $sql = "WITH scoped AS MATERIALIZED (
                 SELECT
-                    CASE WHEN ve.vat_percent IS NOT NULL THEN ve.vat_rate_id ELSE vm.vat_rate_id END AS rate_id,
-                    COALESCE(ve.vat_percent, now_rate.rate) AS percent,
-                    vm.id AS item_id,
+                    CASE WHEN ve.vat_percent IS NOT NULL THEN ve.vat_rate_id END AS rate_id,
+                    ve.vat_percent AS percent,
+                    ve.menu_item_id AS item_id,
                     {$line} AS total
                 FROM order_entries ve
                 JOIN orders vo ON vo.id = ve.order_id
-                JOIN menu_items vm ON vm.id = ve.menu_item_id
-                LEFT JOIN vat_rates now_rate ON now_rate.id = vm.vat_rate_id
                 WHERE {$this->inWindow('vo')} AND {$this->matchesMenu('vo')}
             ),
             totals AS (
