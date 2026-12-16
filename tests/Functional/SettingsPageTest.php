@@ -33,7 +33,9 @@ final class SettingsPageTest extends DatabaseTestCase
         $this->assertStringContainsString('id="bo-app"', $html);
         $this->assertSame(1, preg_match('/data-props="([^"]*)"/', $html, $m));
         $props = json_decode(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5), true);
-        $this->assertSame($this->container->get(ListSettings::class)->payload(), $props);
+        // Through JSON, as the props travel: a VAT rate of 13.0 is the number 13 on the page.
+        $payload = json_decode(json_encode($this->container->get(ListSettings::class)->payload(), JSON_UNESCAPED_UNICODE), true);
+        $this->assertEquals($payload, $props);
         $this->assertArrayHasKey('reservations', $props['sections']);
         $this->assertMatchesRegularExpression('#<script type="module" src="/assets/admin/dist/assets/sections/settings-[^"]+\.js"#', $html);
         $this->assertStringContainsString('<title>Ρυθμίσεις | ', $html);

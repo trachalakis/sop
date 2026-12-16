@@ -673,6 +673,16 @@ export default {
       // The grid's guests follow the same covers rule as sales per guest.
       guestsNote: 'Στους πελάτες μετρούν μόνο τα τραπέζια με φαγητό',
     },
+    vat: {
+      title: 'ΦΠΑ',
+      note: 'Οι τιμές του μενού περιλαμβάνουν ΦΠΑ. Υπολογίζεται με τον συντελεστή που έχει σήμερα κάθε προϊόν.',
+      table: 'ΦΠΑ ανά συντελεστή',
+      columns: { rate: 'Συντελεστής', gross: 'Πωλήσεις με ΦΠΑ', net: 'Καθαρή αξία', vat: 'ΦΠΑ' },
+      total: 'Σύνολο',
+      empty: 'Δεν υπάρχουν πωλήσεις με συντελεστή ΦΠΑ σε αυτή την περίοδο.',
+      unrated: { one: 'Χωρίς συντελεστή: {amount} από {n} προϊόν — δεν υπολογίζεται ΦΠΑ.', other: 'Χωρίς συντελεστή: {amount} από {n} προϊόντα — δεν υπολογίζεται ΦΠΑ.' },
+      setRates: 'Ορίστε συντελεστή στα προϊόντα από τα Μενού',
+    },
     categories: {
       title: 'Πωλήσεις ανά κατηγορία',
       // The API publishes every section; the screen shows seven and gathers the rest under this label.

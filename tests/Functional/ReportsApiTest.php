@@ -326,7 +326,7 @@ final class ReportsApiTest extends ApiTestCase
         $this->seed('2026-02-16 12:00', 10.0, $maria, true, 2);
 
         $this->assertSame(
-            ['kpis', 'hours', 'categories', 'waiters', 'cancellations', 'openTables'],
+            ['kpis', 'hours', 'categories', 'waiters', 'cancellations', 'openTables', 'vat'],
             array_keys($this->ok(self::RANGE)['overview'])
         );
 
@@ -336,6 +336,107 @@ final class ReportsApiTest extends ApiTestCase
             ['id', 'name', 'kpis', 'hours', 'pace', 'categories', 'cancellations', 'openTables'],
             array_keys($waiters['selected'])
         );
+    }
+
+    // ---------------------------------------------------------------- VAT
+
+    /** An item of the test's own section that names a VAT rate (or none). */
+    private function itemAt(?\Domain\Entities\VatRate $rate, string $name): MenuItem
+    {
+        $this->food();
+        $item = MenuEntitiesTest::makeItem($this->em, $this->section, $name . ' ' . bin2hex(random_bytes(3)));
+        $item->setVatRate($rate);
+        $this->em->flush();
+
+        return $item;
+    }
+
+    private function rate(string $name, float $percent, int $position): \Domain\Entities\VatRate
+    {
+        $rate = new \Domain\Entities\VatRate($name . ' ' . bin2hex(random_bytes(3)), $percent, $position);
+        $this->em->persist($rate);
+        $this->em->flush();
+
+        return $rate;
+    }
+
+    public function test_the_vat_section_splits_each_rates_sales_into_net_and_vat_and_reconciles_with_the_categories(): void
+    {
+        $maria = $this->waiter('Maria');
+        // Positions are far past any real rate's, and reversed against creation, to pin the owner's order.
+        $food = $this->rate('Food', 13, 9002);
+        $drinks = $this->rate('Drinks', 24, 9001);
+        $steak = $this->itemAt($food, 'Steak');
+        $soup = $this->itemAt($food, 'Soup');
+        $wine = $this->itemAt($drinks, 'Wine');
+        $bread = $this->itemAt(null, 'Bread');
+        $olives = $this->itemAt(null, 'Olives');
+
+        $this->seed('2026-02-16 12:00', 100.0, $maria, true, 2, $steak);
+        $this->seed('2026-02-16 13:00', 13.0, $maria, true, 2, $soup);
+        $this->seed('2026-02-16 14:00', 62.0, $maria, true, 2, $wine);
+        $this->seed('2026-02-17 01:00', 62.0, null, false, 0, $wine);
+        $this->seed('2026-02-16 15:00', 30.0, $maria, true, 2, $bread);
+        $this->seed('2026-02-16 16:00', 20.0, $maria, true, 2, $olives);
+        $this->seed('2026-02-16 17:00', 20.0, $maria, true, 2, $olives);
+
+        $overview = $this->ok(self::RANGE)['overview'];
+        $vat = $overview['vat'];
+
+        $this->assertSame(['rows', 'totals', 'unrated'], array_keys($vat));
+        $this->assertSame([$drinks->getId(), $food->getId()], array_column($vat['rows'], 'id'), 'the owner\'s order, not the money\'s');
+        $this->assertSame(['id', 'name', 'rate', 'gross', 'net', 'vat'], array_keys($vat['rows'][0]));
+        $this->assertSame($drinks->getName(), $vat['rows'][0]['name']);
+        $this->assertEquals(
+            [[24.0, 124.0, 100.0, 24.0], [13.0, 113.0, 100.0, 13.0]],
+            array_map(fn(array $r) => [$r['rate'], $r['gross'], $r['net'], $r['vat']], $vat['rows'])
+        );
+        $this->assertEquals(['gross' => 237.0, 'net' => 200.0, 'vat' => 37.0], $vat['totals']);
+        $this->assertEquals(['gross' => 70.0, 'items' => 2], $vat['unrated'], 'sold with no rate: said apart, never as 0%');
+
+        // Every line is under a rate or under none, so the two add up to what the categories panel totals.
+        $this->assertEqualsWithDelta(
+            array_sum(array_column($overview['categories'], 'sales')),
+            $vat['totals']['gross'] + $vat['unrated']['gross'],
+            0.0001
+        );
+    }
+
+    public function test_vat_is_rounded_to_the_cent_per_rate_and_leaves_out_cancelled_orders_and_other_menus(): void
+    {
+        $maria = $this->waiter('Maria');
+        $food = $this->rate('Food', 13, 9001);
+        $steak = $this->itemAt($food, 'Steak');
+        $elsewhere = $this->otherMenuItem();
+        $elsewhere->setVatRate($this->rate('Elsewhere', 24, 9002));
+        $this->em->flush();
+
+        $this->seed('2026-02-16 12:00', 10.0, $maria, true, 2, $steak);
+        $this->seed('2026-02-16 13:00', 12.4, $maria, true, 2, $elsewhere);
+        $voided = $this->seed('2026-02-16 14:00', 500.0, $maria, true, 2, $steak);
+        $voided->cancel(new DateTimeImmutable('2026-02-16 14:05', new DateTimeZone('Europe/Athens')));
+        $this->em->flush();
+
+        $all = $this->ok(self::RANGE)['overview']['vat'];
+        // 10.00 at 13% is 8.8496 net: 8.85 and 1.15, which add back to the 10.00.
+        $this->assertEquals([[10.0, 8.85, 1.15], [12.4, 10.0, 2.4]], array_map(fn(array $r) => [$r['gross'], $r['net'], $r['vat']], $all['rows']));
+        $this->assertEquals(['gross' => 22.4, 'net' => 18.85, 'vat' => 3.55], $all['totals']);
+        $this->assertEquals(['gross' => 0.0, 'items' => 0], $all['unrated']);
+
+        $menu = (string) $this->section->getMenu()->getId();
+        $one = $this->ok(self::RANGE + ['menu' => $menu])['overview']['vat'];
+        $this->assertSame([$food->getId()], array_column($one['rows'], 'id'), 'the other menu\'s order is out');
+        $this->assertEquals(['gross' => 10.0, 'net' => 8.85, 'vat' => 1.15], $one['totals']);
+    }
+
+    public function test_a_period_with_no_sales_has_an_empty_vat_section_and_the_waiters_view_has_none(): void
+    {
+        $vat = $this->ok(['period' => 'custom', 'from' => '2019-01-07', 'to' => '2019-01-07'])['overview']['vat'];
+        $this->assertSame([], $vat['rows']);
+        $this->assertEquals(['gross' => 0.0, 'net' => 0.0, 'vat' => 0.0], $vat['totals']);
+        $this->assertEquals(['gross' => 0.0, 'items' => 0], $vat['unrated']);
+
+        $this->assertArrayNotHasKey('vat', $this->ok(self::RANGE + ['view' => 'waiters'])['waiters']);
     }
 
     // ---------------------------------------------------------------- the open tables (live)
@@ -657,9 +758,10 @@ final class ReportsApiTest extends ApiTestCase
             ];
         };
         $expected = [
-            'overview' => 7, 'waiters' => 6, 'asked' => 7,
-            'overview+menu' => 8, 'overview+waiter' => 8, 'overview+both' => 8, 'waiters+both' => 7,
-            'unknown menu' => 8,
+            // The overview is the service's 7 and the VAT section's one.
+            'overview' => 8, 'waiters' => 6, 'asked' => 7,
+            'overview+menu' => 9, 'overview+waiter' => 9, 'overview+both' => 9, 'waiters+both' => 7,
+            'unknown menu' => 9,
         ];
 
         $small = $queries();

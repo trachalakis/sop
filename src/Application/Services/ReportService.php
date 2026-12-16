@@ -269,6 +269,78 @@ final class ReportService
     }
 
     /**
+     * The VAT in the period's sales, by the rate each sold item names today.
+     *
+     * The same population and pricing as {@see categories()} -- the period's in-window order entries, each priced
+     * through `ReportSql::lineTotal()` -- regrouped by the item's VAT rate, so `rated.gross + unrated.gross` is
+     * the categories' total for the same period and menu chip.
+     *
+     * **Menu prices include VAT**, so a rate's sales are the GROSS figure: `net = gross / (1 + rate / 100)` and
+     * `vat = gross - net`, each rounded to the cent **per rate** (a report's summary, not a per-line fiscal
+     * computation), and the totals are the sums of those rounded rows so the table adds up on screen.
+     *
+     * Two things this is NOT. It is not a fiscal record: an order line stores no rate, so the rate is the one the
+     * item names NOW -- re-pricing a rate or moving an item to another one restates every past period. And an
+     * item with no rate has no VAT to compute: its sales are published apart, as `unrated`, never as 0%.
+     *
+     * Rows come in the owner's order (the Settings page's list); a rate nothing sold under is absent.
+     *
+     * @return array{
+     *     rows: list<array{id: int, name: string, rate: float, gross: float, net: float, vat: float}>,
+     *     totals: array{gross: float, net: float, vat: float},
+     *     unrated: array{gross: float, items: int}
+     * }
+     */
+    public function vat(ReportPeriod $period, ?int $menuId = null): array
+    {
+        $line = ReportSql::lineTotal('ve');
+        $sql = "WITH scoped AS MATERIALIZED (
+                SELECT vm.vat_rate_id AS rate_id, vm.id AS item_id, {$line} AS total
+                FROM order_entries ve
+                JOIN orders vo ON vo.id = ve.order_id
+                JOIN menu_items vm ON vm.id = ve.menu_item_id
+                WHERE {$this->inWindow('vo')} AND {$this->matchesMenu('vo')}
+            ),
+            totals AS (
+                SELECT rate_id, COALESCE(sum(total), 0::double precision) AS gross, count(DISTINCT item_id) AS items
+                FROM scoped GROUP BY rate_id
+            )
+            SELECT totals.rate_id, totals.gross, totals.items, vr.name, vr.rate, vr.position
+            FROM totals
+            LEFT JOIN vat_rates vr ON vr.id = totals.rate_id
+            ORDER BY vr.position ASC NULLS LAST, vr.id ASC";
+
+        $found = $this->connection->fetchAllAssociative($sql, $this->parameters($sql, $period, $menuId));
+
+        $rows = [];
+        $unrated = ['gross' => 0.0, 'items' => 0];
+        foreach ($found as $row) {
+            $gross = round((float) $row['gross'], 2);
+            if ($row['rate_id'] === null) {
+                $unrated = ['gross' => $gross, 'items' => (int) $row['items']];
+                continue;
+            }
+            $rate = (float) $row['rate'];
+            $net = round($gross / (1 + $rate / 100), 2);
+            $rows[] = [
+                'id' => (int) $row['rate_id'],
+                'name' => (string) $row['name'],
+                'rate' => $rate,
+                'gross' => $gross,
+                'net' => $net,
+                'vat' => round($gross - $net, 2),
+            ];
+        }
+        $sum = static fn(string $key): float => round(array_sum(array_column($rows, $key)), 2);
+
+        return [
+            'rows' => $rows,
+            'totals' => ['gross' => $sum('gross'), 'net' => $sum('net'), 'vat' => $sum('vat')],
+            'unrated' => $unrated,
+        ];
+    }
+
+    /**
      * What sold, by **menu item**: the Dashboard's ranking, biggest money first.
      *
      * The same population and pricing as {@see categories()} -- the period's in-window order entries, each

@@ -766,6 +766,17 @@
 .bo-rep-body.is-loading { opacity: 0.55; }
 /* Two panels side by side where there is room for both (320px each), stacked where there is not. `min(320px, 100%)` so a
    container narrower than one column cannot overflow it. */
+/* VAT by rate (reports overview) */
+.bo-vat__table { overflow-x: auto; }
+.bo-vat__inner { min-width: 460px; display: flex; flex-direction: column; }
+.bo-vat__grid { display: grid; grid-template-columns: minmax(160px, 1.6fr) repeat(3, minmax(96px, 1fr)); gap: 10px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--bo-divider); font-size: 14px; }
+.bo-vat__header { font-size: 12px; font-weight: 700; color: var(--bo-ink-3); text-transform: uppercase; letter-spacing: 0.4px; }
+.bo-vat__num { text-align: right; font-variant-numeric: tabular-nums; }
+.bo-vat__rate { color: var(--bo-ink-3); font-variant-numeric: tabular-nums; }
+.bo-vat__amount { font-weight: 700; }
+.bo-vat__total { border-bottom: none; border-top: 2px solid var(--bo-border); font-weight: 700; }
+.bo-vat__unrated { margin: 0; display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 13px; color: var(--bo-ink-3); }
+.bo-vat__unrated a { font-weight: 700; }
 .bo-rep-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px; align-items: start; }
 .bo-rep-note { margin: 0; font-size: 13px; line-height: 1.4; color: var(--bo-ink-3); }
 /* The menu the figures cover, as text for the paper. The controls that say it on the screen are hidden in print. */

@@ -17,9 +17,10 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * that was asked for. Everything it answers is `ReportService`'s; this class is the query string going in and the
  * two publishing rules coming out.
  *
- * Cost is fixed whatever the period holds: the overview is 7 statements, the per-waiter view 6, and a requested
- * waiter and/or menu adds exactly one more -- a single statement that checks every id given, as two `EXISTS`
- * columns when both are. So the overview with a menu or a waiter is 8, and the per-waiter view with a waiter 7.
+ * Cost is fixed whatever the period holds: the overview is 8 statements (the service's 7 and the VAT section's
+ * one), the per-waiter view 6, and a requested waiter and/or menu adds exactly one more -- a single statement that
+ * checks every id given, as two `EXISTS` columns when both are. So the overview with a menu or a waiter is 9, and
+ * the per-waiter view with a waiter 7.
  *
  * `filters.waiter` is the waiter the figures are *about*: it is null on the overview, which reports everybody,
  * whatever the query string carried (`ReportScope` drops it there, for this action and the CSV export alike).
@@ -90,6 +91,9 @@ final class ListReport
         } else {
             $overview = $this->reports->overview($period, $query['menuId']);
             $overview['cancellations'] = self::capped($overview['cancellations']);
+            // The VAT in the period's sales, by rate. Asked for here and not inside overview(): the Dashboard
+            // reads overview() on every poll and has no use for it.
+            $overview['vat'] = $this->reports->vat($period, $query['menuId']);
             $payload['overview'] = $overview;
         }
 

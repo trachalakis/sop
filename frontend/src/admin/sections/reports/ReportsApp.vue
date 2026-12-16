@@ -5,6 +5,7 @@ import { graphql, PRINTERS_QUERY } from '../../lib/billPrinter.js'
 import { t, plural } from '../../lib/i18n.js'
 import CancellationList from './CancellationList.vue'
 import CategoryBars from './CategoryBars.vue'
+import VatTable from './VatTable.vue'
 import HourChart from './HourChart.vue'
 import KpiRow from './KpiRow.vue'
 import OpenTables from './OpenTables.vue'
@@ -267,6 +268,7 @@ async function onChoosePrinter(printer) {
         <CategoryBars :rows="overview.categories" :title="t('reports.categories.title')" />
         <WaiterTable :rows="overview.waiters" @open="pickWaiter" />
       </div>
+      <VatTable v-if="overview.vat" :data="overview.vat" />
       <div class="bo-rep-pair">
         <CancellationList
           :rows="overview.cancellations.rows"
