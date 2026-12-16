@@ -58,7 +58,10 @@ final class VatRatesApiTest extends ApiTestCase
         $menu = MenuEntitiesTest::makeMenu($this->em, bin2hex(random_bytes(3)));
         $section = MenuEntitiesTest::makeSection($this->em, $menu, 'Grill');
 
-        return MenuEntitiesTest::makeItem($this->em, $section, 'Μπριζόλα', 12.5);
+        $item = MenuEntitiesTest::makeItem($this->em, $section, 'Μπριζόλα', 12.5);
+        $this->em->flush();
+
+        return $item;
     }
 
     private function update(MenuItem $item, array $body): array
