@@ -7,6 +7,7 @@ namespace Application\Actions\Admin\Api\Menus;
 use Doctrine\ORM\EntityManager;
 use Domain\Entities\Language;
 use Domain\Entities\Printer;
+use Domain\Entities\VatRate;
 use Domain\Repositories\LanguagesRepository;
 use Domain\Repositories\PrintersRepository;
 use Domain\Services\ApcuCache;
@@ -97,6 +98,26 @@ final class MenuApiSupport
         }
         $found = $this->printers->findBy(['id' => $ids]);
         return count($found) === count($ids) ? array_values($found) : null;
+    }
+
+    /**
+     * The VAT rates an item can be given, as the Menus page lists them: `[{id, name, rate}]` in the owner's order
+     * (they are defined on the Settings page).
+     *
+     * @return list<array{id: int, name: string, rate: float}>
+     */
+    public function vatRates(): array
+    {
+        return array_map(
+            static fn(VatRate $r): array => ['id' => $r->getId(), 'name' => $r->getName(), 'rate' => $r->getRate()],
+            $this->em->getRepository(VatRate::class)->findBy([], ['position' => 'ASC', 'id' => 'ASC'])
+        );
+    }
+
+    /** The stored rate with this id, or null. */
+    public function vatRateFor(int $id): ?VatRate
+    {
+        return $id > 0 && $id <= 2147483647 ? $this->em->getRepository(VatRate::class)->find($id) : null;
     }
 
     public function em(): EntityManager

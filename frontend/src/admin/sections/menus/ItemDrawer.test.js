@@ -23,6 +23,55 @@ const existing = {
   translations: { 2: { name: 'Χωριάτικη', description: 'Με φέτα' }, 1: { name: 'Greek salad', description: null } },
 }
 
+const vatRates = [{ id: 7, name: 'Φαγητό', rate: 13 }, { id: 8, name: 'Ποτά', rate: 24 }, { id: 9, name: 'Νησιά', rate: 9.5 }]
+
+describe('ItemDrawer: the VAT rate', () => {
+  const vat = (w) => w.find('[data-test="vat"]')
+
+  it('lists the rates the owner defined, with "no rate" first, and opens on the item\'s own', () => {
+    const { w } = mountDrawer({ vatRates, item: { ...existing, vatRateId: 8 } })
+    expect(vat(w).findAll('option').map((o) => o.text())).toEqual(['— Χωρίς συντελεστή —', 'Φαγητό · 13%', 'Ποτά · 24%', 'Νησιά · 9,5%'])
+    expect(vat(w).element.value).toBe('8')
+    expect(w.find('[data-test="vat-settings"]').exists()).toBe(false)
+  })
+
+  it('sends the chosen rate with the save, and null when it is cleared', async () => {
+    const { w, onSave } = mountDrawer({ vatRates, item: { ...existing, vatRateId: null } })
+    expect(vat(w).element.selectedIndex).toBe(0)
+    await vat(w).setValue(7)
+    await w.find('[data-test="save"]').trigger('click')
+    await flushPromises()
+    expect(onSave.mock.calls[0][0].vatRateId).toBe(7)
+
+    const second = mountDrawer({ vatRates, item: { ...existing, vatRateId: 7 } })
+    second.w.find('[data-test="vat"]').element.selectedIndex = 0
+    await second.w.find('[data-test="vat"]').trigger('change')
+    await second.w.find('[data-test="save"]').trigger('click')
+    await flushPromises()
+    expect(second.onSave.mock.calls[0][0].vatRateId).toBeNull()
+  })
+
+  it('a new item starts with no rate', () => {
+    const { w } = mountDrawer({ vatRates })
+    expect(vat(w).element.selectedIndex).toBe(0)
+  })
+
+  it('with no rates defined yet, says so and points at the Settings page', () => {
+    const { w } = mountDrawer({ vatRates: [] })
+    expect(vat(w).attributes('disabled')).toBeDefined()
+    expect(w.text()).toContain('Δεν έχουν οριστεί συντελεστές ΦΠΑ ακόμη.')
+    expect(w.find('[data-test="vat-settings"]').attributes('href')).toBe('/admin/settings')
+  })
+
+  it('shows a refused rate under the field', async () => {
+    const onSave = vi.fn().mockRejectedValue(Object.assign(new Error('x'), { status: 422, fields: { vatRateId: 'Άγνωστος συντελεστής ΦΠΑ' } }))
+    const { w } = mountDrawer({ vatRates, item: { ...existing, vatRateId: 7 }, onSave })
+    await w.find('[data-test="save"]').trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('Άγνωστος συντελεστής ΦΠΑ')
+  })
+})
+
 function mountDrawer(over = {}) {
   const handlers = { onSave: vi.fn().mockResolvedValue({}), onDelete: vi.fn().mockResolvedValue(undefined) }
   const w = mount(ItemDrawer, {
@@ -85,6 +134,7 @@ describe('ItemDrawer', () => {
       inStock: true,
       printerIds: [1, 2],
       optionGroups: [{ title: 'Ψήσιμο', isRequired: true, maxChoices: 1, choices: [{ name: 'Medium', price: 0 }] }],
+      vatRateId: null,
     })
     expect(Object.keys(body)).not.toContain('barcode')
     expect(w.emitted('close')).toHaveLength(1)

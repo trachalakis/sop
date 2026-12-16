@@ -22,6 +22,7 @@ final class CloneMenuItem
         $clone->setIsActive($menuItem->getIsActive());
         $clone->setInStock($menuItem->getInStock());
         $clone->setIsDrink($menuItem->getIsDrink());
+        $clone->setVatRate($menuItem->getVatRate());
         $clone->setMenuSection($menuItem->getMenuSection());
         $clone->setPosition($menuItem->getPosition());
         $clone->setPrice($menuItem->getPrice());

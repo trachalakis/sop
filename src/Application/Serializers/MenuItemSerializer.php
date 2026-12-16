@@ -32,6 +32,7 @@ final class MenuItemSerializer
             'inStock' => $item->getInStock(),
             'barcode' => $item->getBarcode(),
             'fiscalDepartment' => $item->getFiscalDepartment(),
+            'vatRateId' => $item->getVatRate()?->getId(),
             'isDrink' => $item->getIsDrink(),
             'trackAvailableQuantity' => $item->getTrackAvailableQuantity(),
             'availableQuantity' => $item->getAvailableQuantity(),

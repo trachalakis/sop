@@ -76,6 +76,17 @@ final class ItemInput
                 $data['fiscalDepartment'] = (int) $f;
             }
         }
+        // null (or '') clears the rate; whether the id names a stored rate is ItemWriter's question.
+        if (array_key_exists('vatRateId', $body)) {
+            $v = $body['vatRateId'];
+            if ($v === null || $v === '') {
+                $data['vatRateId'] = null;
+            } elseif ((is_int($v) || (is_string($v) && ctype_digit($v))) && (int) $v > 0 && (int) $v <= 2147483647) {
+                $data['vatRateId'] = (int) $v;
+            } else {
+                $errors['vatRateId'] = 'Άγνωστος συντελεστής ΦΠΑ';
+            }
+        }
         if (array_key_exists('printerIds', $body)) {
             $ids = IdList::parse($body['printerIds']);
             if ($ids === null) {

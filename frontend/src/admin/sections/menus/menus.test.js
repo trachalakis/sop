@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   langLabel, nameOf, normalize, tabNote, formatPrice, visibleItems, optionChips, itemSubline, languageSummary,
   catalogueText, insertItemInOrder, replaceSectionRun, sortMenus, summaryOf, sortItems, groupProblem, parsePrice,
-  itemDraft, itemDraftProblem, itemInput, sectionDraft, sectionInput, itemsMissingGroups, groupsFromApi,
+  itemDraft, itemDraftProblem, itemInput, sectionDraft, sectionInput, itemsMissingGroups, groupsFromApi, vatRateLabel,
 } from './menus.js'
 
 const languages = [{ id: 2, code: 'el_GR', name: 'Ελληνικά' }, { id: 1, code: 'en_EN', name: 'English' }]
@@ -197,7 +197,14 @@ describe('drafts', () => {
       inStock: true,
       printerIds: [1],
       optionGroups: [{ title: 'Σως', isRequired: false, maxChoices: 2, choices: [{ name: 'Τζατζίκι', price: 0 }] }],
+      vatRateId: null,
     })
+    // The VAT rate travels as an id, or null for none; an item from an older payload reads as none.
+    expect(itemInput({ ...draft, vatRateId: 7 }).vatRateId).toBe(7)
+    expect(itemDraft(item({ vatRateId: 7 }), { sectionId: 10, languages }).vatRateId).toBe(7)
+    expect(itemDraft(item(), { sectionId: 10, languages }).vatRateId).toBeNull()
+    expect(vatRateLabel({ id: 1, name: 'Φαγητό', rate: 13 })).toBe('Φαγητό · 13%')
+    expect(vatRateLabel({ id: 2, name: 'Νησιά', rate: 9.5 })).toBe('Νησιά · 9,5%')
     // Two printers, not one: every other case here uses a single printer, so a body that truncated the list to
     // its first entry would have looked right everywhere.
     draft.printerIds = [1, 2]

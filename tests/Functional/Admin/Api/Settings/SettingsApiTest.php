@@ -20,6 +20,9 @@ final class SettingsApiTest extends ApiTestCase
         parent::setUp();
         // Whatever the dev database holds; the test's transaction is rolled back.
         $this->em->getConnection()->executeStatement('DELETE FROM settings');
+        // The VAT rates are a section of the same payload (their own tests: VatRatesApiTest); none here.
+        $this->em->getConnection()->executeStatement('UPDATE menu_items SET vat_rate_id = NULL');
+        $this->em->getConnection()->executeStatement('DELETE FROM vat_rates');
         $this->em->clear();
     }
 
@@ -34,14 +37,14 @@ final class SettingsApiTest extends ApiTestCase
     {
         $response = $this->call(ListSettings::class, 'GET', '/admin/api/settings');
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertSame(['sections' => ['reservations' => SettingsSchema::defaults('reservations')]], $this->json($response));
+        $this->assertSame(['sections' => ['reservations' => SettingsSchema::defaults('reservations'), 'vat' => []]], $this->json($response));
     }
 
     public function test_a_save_stores_the_section_and_answers_the_list_payload(): void
     {
         [$status, $json] = $this->put('reservations', ['length' => '150', 'junk' => 1] + self::GOOD);
         $this->assertSame(200, $status);
-        $this->assertSame(['sections' => ['reservations' => self::GOOD]], $json);
+        $this->assertSame(['sections' => ['reservations' => self::GOOD, 'vat' => []]], $json);
 
         $this->em->clear();
         $this->assertSame(self::GOOD, $this->container->get(SettingsStore::class)->get('reservations'));

@@ -5,7 +5,7 @@
 import { computed, ref } from 'vue'
 import { t, plural } from '../../lib/i18n.js'
 import { api } from '../../lib/api.js'
-import { CARDS, TABS, changes, clone, dirtySections, initial, problems, rowProblems, span, tabStored } from './settings.js'
+import { CARDS, TABS, cardStored, changes, clone, dirtySections, initial, problems, rowProblems, span, tabStored } from './settings.js'
 
 const props = defineProps({ sections: { type: Object, default: () => ({}) } })
 const stored = Object.keys(props.sections)
@@ -48,6 +48,8 @@ const spanText = (h) => {
 }
 
 const errorOf = (fd) => errors.value[fd.g]?.[fd.k]
+// A list-shaped section (the VAT rates) reports its refusals per row: `<row>.<field>`, or `list` for the list itself.
+const rowError = (section, i, field) => errors.value[section]?.[`${i}.${field}`]
 
 function touched() { toast.value = ''; errors.value = {}; failure.value = '' }
 function pick(id) { tab.value = id; toast.value = '' }
@@ -102,7 +104,7 @@ function discard() {
     <div class="st-body">
       <section v-for="c in cards" :key="c.id" class="st-card" :data-test="`card-${c.id}`">
         <div class="st-cardhead">
-          <h2>{{ t(`settings.cards.${c.id}.title`) }}</h2>
+          <h2>{{ t(`settings.cards.${c.id}.title`) }}<span v-if="isPreview && cardStored(c, stored)" class="st-saved" data-test="card-stored">{{ t('settings.cardStored') }}</span></h2>
           <span v-if="t(`settings.cards.${c.id}.note`)" class="st-note">{{ t(`settings.cards.${c.id}.note`) }}</span>
         </div>
 
@@ -155,16 +157,22 @@ function discard() {
 
         <div v-if="c.rows === 'vat'" class="st-rows">
           <div class="st-vrow st-rowhead"><span>{{ t('settings.vat.name') }}</span><span>{{ t('settings.vat.rate') }}</span><span></span></div>
-          <div v-for="(r, i) in now.vat" :key="i" class="st-vrow" data-test="vat-row">
-            <input v-model="r.name" class="st-input" :aria-label="t('settings.vat.name')" @input="touched">
-            <div class="st-rate">
-              <input v-model="r.rate" type="number" class="st-input st-ratein" :aria-label="t('settings.vat.rate')" @input="touched">
-              <span class="st-pct">%</span>
+          <span v-if="!now.vat.length" class="st-note" data-test="vat-empty">{{ t('settings.vat.empty') }}</span>
+          <div v-for="(r, i) in now.vat" :key="i" class="st-cwrap st-vwrap" data-test="vat-row">
+            <div class="st-vrow">
+              <input v-model="r.name" class="st-input" :class="{ 'is-bad': rowError('vat', i, 'name') }" maxlength="64" :aria-label="t('settings.vat.name')" data-test="vat-name" @input="touched">
+              <div class="st-rate">
+                <input v-model.number="r.rate" type="number" min="0" max="100" step="0.01" class="st-input st-ratein" :class="{ 'is-bad': rowError('vat', i, 'rate') }" :aria-label="t('settings.vat.rate')" data-test="vat-rate" @input="touched">
+                <span class="st-pct">%</span>
+              </div>
+              <button type="button" class="st-bin" :aria-label="`${t('settings.remove')} ${r.name}`" data-test="vat-remove" @click="drop('vat', i)">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"></path></svg></button>
             </div>
-            <button type="button" class="st-bin" :aria-label="`${t('settings.remove')} ${r.name}`" data-test="vat-remove" @click="drop('vat', i)">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"></path></svg></button>
+            <span v-if="rowError('vat', i, 'name')" class="st-bad" data-test="vat-name-error">{{ t(`settings.errors.${rowError('vat', i, 'name')}`) }}</span>
+            <span v-if="rowError('vat', i, 'rate')" class="st-bad" data-test="vat-rate-error">{{ t(`settings.errors.${rowError('vat', i, 'rate')}`) }}</span>
           </div>
-          <button type="button" class="st-add" data-test="vat-add" @click="add('vat', { name: '', rate: '13' })">{{ t('settings.vat.add') }}</button>
+          <span v-if="errors.vat?.list" class="st-bad" data-test="vat-list-error">{{ t(`settings.errors.${errors.vat.list}`) }}</span>
+          <button type="button" class="st-add" data-test="vat-add" @click="add('vat', { name: '', rate: 13 })">{{ t('settings.vat.add') }}</button>
         </div>
 
         <div v-if="c.rows === 'zones'" class="st-rows">

@@ -24,11 +24,13 @@ function restorePositions(current, positions, applies = () => true) {
   return current.map((x) => (positions.has(x.id) && applies(x) ? { ...x, position: positions.get(x.id) } : x))
 }
 
-/** State and API calls for the Menus page. props = { list: {menus, languages, printers, defaultLanguageId}, menu: detail|null } */
+/** State and API calls for the Menus page. props = { list: {menus, languages, printers, defaultLanguageId, vatRates}, menu: detail|null } */
 export function useMenus(props) {
   const menus = ref(sortMenus(props.list.menus))
   const languages = props.list.languages
   const printers = props.list.printers
+  // The VAT rates an item can be given (defined on the Settings page); absent from an old payload means none.
+  const vatRates = props.list.vatRates || []
   const defaultLanguageId = props.list.defaultLanguageId
   const menu = ref(props.menu ? clone(props.menu) : null)
   const url = useUrlState(['menu', 'cat', 'item'])
@@ -319,7 +321,7 @@ export function useMenus(props) {
   }
 
   return {
-    menus, languages, printers, defaultLanguageId, menu, menuId, loading, busy, catId, itemId, selectedIds,
+    menus, languages, printers, vatRates, defaultLanguageId, menu, menuId, loading, busy, catId, itemId, selectedIds,
     sections, items, sectionNames, currentSection, visible, canReorder, openItem, countBySection, liveCount, totalItems, allVisibleSelected,
     selectMenu, selectCat, toggleSelect, toggleSelectAll, clearSelection,
     setInStock, saveItem, deleteItem, setStock, moveItem,

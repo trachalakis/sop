@@ -59,6 +59,7 @@ final class Menus
                     'languages' => LanguageSerializer::collection($languages),
                     'printers' => PrinterRefSerializer::collection($this->support->activePrinters()),
                     'defaultLanguageId' => $this->support->defaultId(),
+                    'vatRates' => $this->support->vatRates(),
                 ],
                 'menu' => $detail,
             ],

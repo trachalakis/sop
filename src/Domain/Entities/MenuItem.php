@@ -57,6 +57,11 @@ class MenuItem
     #[ORM\Column(type: 'integer', name: 'fiscal_department', nullable: true)]
     private ?int $fiscalDepartment = null;
 
+    /** The VAT rate this item is sold at, one of the rates listed on the Settings page; null until one is chosen. */
+    #[ORM\ManyToOne(targetEntity: VatRate::class)]
+    #[ORM\JoinColumn(name: 'vat_rate_id', referencedColumnName: 'id', nullable: true)]
+    private ?VatRate $vatRate = null;
+
     #[ORM\Column(type: 'boolean', name: 'is_drink')]
     private bool $isDrink;
 
@@ -245,6 +250,16 @@ class MenuItem
     public function setBarcode(?string $barcode): void
     {
         $this->barcode = $barcode;
+    }
+
+    public function getVatRate(): ?VatRate
+    {
+        return $this->vatRate;
+    }
+
+    public function setVatRate(?VatRate $vatRate): void
+    {
+        $this->vatRate = $vatRate;
     }
 
     public function setFiscalDepartment(?int $fiscalDepartment): void

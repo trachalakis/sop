@@ -2,7 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import { BoDrawer, BoField, BoSegmented, BoToggleRow, BoConfirmInline, BoIcon } from '../../components/index.js'
 import { t } from '../../lib/i18n.js'
-import { itemDraft, itemDraftProblem, itemInput, nameOf, printerNames, sectionDefaultIds } from './menus.js'
+import { itemDraft, itemDraftProblem, itemInput, nameOf, printerNames, sectionDefaultIds, vatRateLabel } from './menus.js'
 import TranslationsFields from './TranslationsFields.vue'
 import PrinterChips from './PrinterChips.vue'
 import OptionGroupsEditor from './OptionGroupsEditor.vue'
@@ -16,6 +16,8 @@ const props = defineProps({
   languages: { type: Array, required: true },
   defaultLanguageId: { type: Number, default: null },   // null only when the languages table is empty
   printers: { type: Array, required: true },
+  // The VAT rates the owner listed on the Settings page: [{id, name, rate}]. An item names one of them, or none.
+  vatRates: { type: Array, default: () => [] },
   busy: { type: Boolean, default: false },
   onSave: { type: Function, required: true },
   onDelete: { type: Function, required: true },
@@ -132,6 +134,14 @@ async function remove() {
           <BoSegmented v-model="draft.priceUnit" :options="unitOptions" />
         </div>
       </BoField>
+
+      <BoField :label="t('menus.item.vat')" :error="fieldErrors.vatRateId || ''" :hint="vatRates.length === 0 ? t('menus.item.vatNone') : ''" for="item-vat">
+        <select id="item-vat" v-model="draft.vatRateId" class="bo-input" data-test="vat" :disabled="vatRates.length === 0 && draft.vatRateId === null">
+          <option :value="null">{{ t('menus.item.vatUnset') }}</option>
+          <option v-for="r in vatRates" :key="r.id" :value="r.id">{{ vatRateLabel(r) }}</option>
+        </select>
+      </BoField>
+      <div v-if="vatRates.length === 0" class="bo-links"><a href="/admin/settings" data-test="vat-settings">{{ t('menus.item.vatSettings') }}</a></div>
 
       <BoToggleRow v-model="draft.isActive" :title="t('menus.item.active')" :description="t('menus.item.activeHint')" data-test="active" />
       <BoToggleRow v-model="draft.inStock" :title="t('menus.item.inStock')" :description="t('menus.item.inStockHint')" data-test="in-stock" />

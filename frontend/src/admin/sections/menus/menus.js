@@ -211,7 +211,7 @@ export function itemDraft(item, { sectionId, languages }) {
   if (!item) {
     return {
       id: null, sectionId, translations: translationsDraft(null, languages, true), price: '', priceUnit: 'item',
-      isActive: true, inStock: true, printerIds: [], optionGroups: [],
+      isActive: true, inStock: true, printerIds: [], optionGroups: [], vatRateId: null,
     }
   }
   return {
@@ -219,6 +219,8 @@ export function itemDraft(item, { sectionId, languages }) {
     priceUnit: item.priceUnit || 'item', isActive: !!item.isActive, inStock: !!item.inStock,
     printerIds: [...(item.printerIds || [])],
     optionGroups: groupsFromApi(item.optionGroups),
+    // One of the VAT rates listed on the Settings page, or null for none.
+    vatRateId: item.vatRateId ?? null,
   }
 }
 
@@ -248,8 +250,12 @@ export function itemInput(draft) {
     // (ruling 17), and a flag that blanked this list on save would have been that fiction in the data.
     printerIds: [...draft.printerIds],
     optionGroups: groupsToInput(draft.optionGroups),
+    vatRateId: draft.vatRateId ?? null,
   }
 }
+
+/** "Φαγητό · 13%": a VAT rate as the item drawer lists it. The percentage keeps its decimals only when it has any. */
+export const vatRateLabel = (rate) => `${rate.name} · ${String(rate.rate).replace('.', ',')}%`
 
 /* ---------- section drafts ---------- */
 

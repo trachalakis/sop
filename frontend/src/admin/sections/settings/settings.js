@@ -1,5 +1,6 @@
 // Pure helpers for the Settings page. The page edits ONE document made of groups. A group the server stores (a
-// "section" of `SettingsSchema`, arriving in the page props — today only `reservations`) is saved for real; every
+// "section" of `SettingsSchema`, arriving in the page props — today `reservations`, and `vat`, the one list-shaped
+// section: the VAT rates, rows of their own on the server) is saved for real; every
 // other group is still LAYOUT ONLY: the sample data below, held in the browser (owner decision 2026-12-13).
 //
 // To make another group real: add its section to the PHP `SettingsSchema`, give its cards here that group name, and
@@ -9,7 +10,7 @@ export const TABS = ['shop', 'money', 'bill', 'reservations', 'apps', 'custom']
 
 export const KEY_OK = /^[a-z][a-z0-9_]*$/
 
-/** The sample values of the groups that are not stored yet: shop, hours[7], money, vat[], bill, apps, zones[], custom[]. */
+/** The sample values of the groups that are not stored yet: shop, hours[7], money, bill, apps, zones[], custom[]. */
 export function sample() {
   return {
     shop: { name: '', legal: '', tax: '', street: '', town: 'Χανιά', post: '73100', phone: '+30 28210 00000', email: 'hello@example.com' },
@@ -23,12 +24,8 @@ export function sample() {
       { on: true, from: '12:00', to: '00:30' },
     ],
     money: { currency: 'EUR', incVat: true, rounding: 'none', service: false, servicePct: '10', serviceWho: 'big', tips: 'shared', cardTip: true },
-    vat: [
-      { name: 'Φαγητό', rate: '13' },
-      { name: 'Αναψυκτικά & καφές', rate: '13' },
-      { name: 'Μπίρα, κρασί & ποτά', rate: '24' },
-      { name: 'Οτιδήποτε άλλο', rate: '24' },
-    ],
+    // Stored (the server's `sections.vat`, a list of {id, name, rate}); empty only when a payload carries none.
+    vat: [],
     bill: { header: '', footer: 'Ευχαριστούμε! Thank you — see you again.', legal: 'Δεν αποτελεί φορολογική απόδειξη.', vatBreak: true, perFamily: false, copies: '1', prefix: 'A-', next: '1041', reset: 'day' },
     apps: { prep: '20', taReset: 'day', driverCash: true, freeTable: true },
     zones: [
@@ -52,9 +49,13 @@ export const initial = (sections = {}) => ({ ...sample(), ...clone(sections) })
 /** The stored sections that differ from their last saved copy, by name. */
 export const dirtySections = (now, base, stored) => stored.filter((name) => changes(now[name], base[name]) > 0)
 
-/** A tab is real when every card on it is plain fields of stored groups; otherwise it is still a preview. */
+/** A card is real when it is a stored list (its `rows` name is a stored section) or plain fields of stored groups. */
+export const cardStored = (c, stored) =>
+  c.rows ? stored.includes(c.rows) : (c.fields ?? []).length > 0 && c.fields.every((fd) => stored.includes(fd.g))
+
+/** A tab is real when every card on it is; otherwise it is still (at least partly) a preview. Link-only cards hold nothing. */
 export const tabStored = (tab, stored) =>
-  CARDS[tab].every((c) => !c.rows && (c.fields ?? []).every((fd) => stored.includes(fd.g)))
+  CARDS[tab].every((c) => (!c.rows && !(c.fields ?? []).length) || cardStored(c, stored))
 
 function flat(o, prefix, out) {
   for (const k of Object.keys(o)) {

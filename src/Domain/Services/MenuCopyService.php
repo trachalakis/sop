@@ -113,6 +113,7 @@ final class MenuCopyService
         $existing->setIsActive($source->getIsActive());
         $existing->setInStock($source->getInStock());
         $existing->setIsDrink($source->getIsDrink());
+        $existing->setVatRate($source->getVatRate());
         $existing->setTrackAvailableQuantity($source->getTrackAvailableQuantity());
 
         // Routing is deliberately NOT copied onto an item that already exists. It is not menu content - it says

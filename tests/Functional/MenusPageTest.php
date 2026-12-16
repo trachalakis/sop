@@ -44,7 +44,7 @@ final class MenusPageTest extends DatabaseTestCase
         $this->assertStringContainsString('<title>Μενού | Test Site</title>', $html);
         $this->assertMatchesRegularExpression('#assets/sections/menus-[^"]+\.js#', $html);
         $this->assertSame(['list', 'menu'], array_keys($props));
-        $this->assertSame(['menus', 'languages', 'printers', 'defaultLanguageId'], array_keys($props['list']));
+        $this->assertSame(['menus', 'languages', 'printers', 'defaultLanguageId', 'vatRates'], array_keys($props['list']));
         $this->assertSame($this->defaultLanguageId(), $props['list']['defaultLanguageId']);
         $this->assertSame($b->getId(), $props['menu']['id']);
         $this->assertCount(1, $props['menu']['items']);

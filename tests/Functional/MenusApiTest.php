@@ -23,7 +23,7 @@ final class MenusApiTest extends ApiTestCase
         $this->em->flush();
 
         $data = $this->json($this->call(ListMenus::class, 'GET', '/admin/api/menus'));
-        $this->assertSame(['menus', 'languages', 'printers', 'defaultLanguageId'], array_keys($data));
+        $this->assertSame(['menus', 'languages', 'printers', 'defaultLanguageId', 'vatRates'], array_keys($data));
         $this->assertSame($this->defaultLanguageId(), $data['defaultLanguageId'], 'the default is a row, named by its id');
         $codes = array_column($data['languages'], 'code');
         $this->assertContains($this->defaultLanguage()->getLocale(), $codes, 'code is the full locale');

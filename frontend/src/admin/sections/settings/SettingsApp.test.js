@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount as vueMount } from '@vue/test-utils'
 import SettingsApp from './SettingsApp.vue'
-import { CARDS, TABS, changes, dirtySections, initial, problems, rowProblems, sample, span, tabStored } from './settings.js'
+import { CARDS, TABS, cardStored, changes, dirtySections, initial, problems, rowProblems, sample, span, tabStored } from './settings.js'
 import { api, ApiError } from '../../lib/api.js'
 import el from '../../messages/el.js'
 
 const find = (w, id) => w.find(`[data-test="${id}"]`)
-// What the server sends as page props: the stored sections.
-const SECTIONS = { reservations: { length: 120, first: '12:00', last: '23:00', slot: 15, ahead: 60, hold: 15 } }
+// What the server sends as page props: the stored sections. `vat` is the one list: the VAT rates, rows with ids.
+const VAT = [{ id: 1, name: 'Φαγητό', rate: 13 }, { id: 2, name: 'Ποτά', rate: 24 }]
+const SECTIONS = { reservations: { length: 120, first: '12:00', last: '23:00', slot: 15, ahead: 60, hold: 15 }, vat: VAT }
 const mount = () => vueMount(SettingsApp, { props: { sections: JSON.parse(JSON.stringify(SECTIONS)) } })
 
 beforeEach(() => { vi.restoreAllMocks() })
@@ -209,8 +210,8 @@ describe('SettingsApp', () => {
     const w = mount()
     await find(w, 'tab-money').trigger('click')
     await find(w, 'vat-add').trigger('click')
-    expect(w.findAll('[data-test="vat-row"]')).toHaveLength(5)
-    await w.findAll('[data-test="vat-remove"]')[4].trigger('click')
+    expect(w.findAll('[data-test="vat-row"]')).toHaveLength(3)
+    await w.findAll('[data-test="vat-remove"]')[2].trigger('click')
     expect(find(w, 'savebar').exists()).toBe(false)
 
     await find(w, 'tab-apps').trigger('click')
@@ -240,5 +241,85 @@ describe('SettingsApp', () => {
     await keys[3].setValue('parking')
     expect(find(w, 'savebar').classes()).not.toContain('is-blocked')
     expect(find(w, 'save').attributes('disabled')).toBeUndefined()
+  })
+})
+
+describe('SettingsApp: the VAT rates are stored', () => {
+  const rows = (w) => w.findAll('[data-test="vat-row"]')
+  const openMoney = async () => { const w = mount(); await find(w, 'tab-money').trigger('click'); return w }
+
+  it('shows the stored rates, marks the card as saved on a tab that is otherwise a preview', async () => {
+    const w = await openMoney()
+    expect(rows(w).map((r) => [r.find('[data-test="vat-name"]').element.value, r.find('[data-test="vat-rate"]').element.value])).toEqual([['Φαγητό', '13'], ['Ποτά', '24']])
+    expect(find(w, 'preview').exists()).toBe(true) // currency and service on this tab are still samples
+    expect(w.find('[data-test="card-vat"] [data-test="card-stored"]').text()).toBe('Αποθηκεύεται')
+    expect(w.find('[data-test="card-currency"] [data-test="card-stored"]').exists()).toBe(false)
+    expect(cardStored(CARDS.money[1], ['reservations', 'vat'])).toBe(true)
+    expect(cardStored(CARDS.money[0], ['reservations', 'vat'])).toBe(false)
+    expect(tabStored('money', ['reservations', 'vat'])).toBe(false)
+    expect(tabStored('reservations', ['reservations', 'vat'])).toBe(true)
+  })
+
+  it('saves the whole list: stored rows keep their ids, a new one has none, and the answer replaces the list', async () => {
+    const answer = { sections: { ...SECTIONS, vat: [{ id: 1, name: 'Φαγητό', rate: 13 }, { id: 2, name: 'Ποτά', rate: 24 }, { id: 3, name: 'Νησιά', rate: 9.5 }] } }
+    const put = vi.spyOn(api, 'put').mockResolvedValue(answer)
+    const w = await openMoney()
+    await find(w, 'vat-add').trigger('click')
+    await rows(w)[2].find('[data-test="vat-name"]').setValue('Νησιά')
+    await rows(w)[2].find('[data-test="vat-rate"]').setValue('9.5')
+    await find(w, 'save').trigger('click')
+    await flushPromises()
+    expect(put).toHaveBeenCalledTimes(1)
+    expect(put).toHaveBeenCalledWith('/admin/api/settings/vat', [{ id: 1, name: 'Φαγητό', rate: 13 }, { id: 2, name: 'Ποτά', rate: 24 }, { name: 'Νησιά', rate: 9.5 }])
+    expect(find(w, 'toast').text()).toBe(el.settings.toast.saved)
+    expect(find(w, 'savebar').exists()).toBe(false)
+    // The new row now carries the id the server gave it, so a second save updates it instead of adding another.
+    await rows(w)[2].find('[data-test="vat-rate"]').setValue('9')
+    await find(w, 'save').trigger('click')
+    await flushPromises()
+    expect(put.mock.calls[1][1][2]).toEqual({ id: 3, name: 'Νησιά', rate: 9 })
+  })
+
+  it('removing a rate sends the list without it', async () => {
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ sections: { ...SECTIONS, vat: [{ id: 2, name: 'Ποτά', rate: 24 }] } })
+    const w = await openMoney()
+    await w.findAll('[data-test="vat-remove"]')[0].trigger('click')
+    await find(w, 'save').trigger('click')
+    await flushPromises()
+    expect(put).toHaveBeenCalledWith('/admin/api/settings/vat', [{ id: 2, name: 'Ποτά', rate: 24 }])
+    expect(rows(w)).toHaveLength(1)
+  })
+
+  it('shows a refused row under that row and keeps the edit', async () => {
+    vi.spyOn(api, 'put').mockRejectedValue(new ApiError(422, 'validation', 'x', { '1.name': 'duplicate', '0.rate': 'too_large' }))
+    const w = await openMoney()
+    await rows(w)[1].find('[data-test="vat-name"]').setValue('φαγητό')
+    await find(w, 'save').trigger('click')
+    await flushPromises()
+    expect(rows(w)[1].find('[data-test="vat-name-error"]').text()).toBe('Υπάρχει ήδη συντελεστής με αυτό το όνομα')
+    expect(rows(w)[0].find('[data-test="vat-rate-error"]').text()).toBe('Η τιμή είναι πολύ μεγάλη')
+    expect(rows(w)[0].find('[data-test="vat-name-error"]').exists()).toBe(false)
+    expect(rows(w)[1].find('[data-test="vat-name"]').element.value).toBe('φαγητό')
+    expect(find(w, 'dirty').text()).toBe(el.settings.invalid)
+  })
+
+  it('says why a rate still used by menu items cannot be removed, and keeps it removable later', async () => {
+    const sentence = 'Ο συντελεστής «Φαγητό» χρησιμοποιείται από 12 προϊόντα — αλλάξτε τον συντελεστή τους πρώτα'
+    vi.spyOn(api, 'put').mockRejectedValue(new ApiError(409, 'conflict', sentence))
+    const w = await openMoney()
+    await w.findAll('[data-test="vat-remove"]')[0].trigger('click')
+    await find(w, 'save').trigger('click')
+    await flushPromises()
+    expect(find(w, 'dirty').text()).toBe(el.settings.failed.replace('{message}', sentence))
+    expect(find(w, 'save').attributes('disabled')).toBeUndefined()
+  })
+
+  it('with no rates yet, says so and offers to add the first', async () => {
+    const w = vueMount(SettingsApp, { props: { sections: { ...JSON.parse(JSON.stringify(SECTIONS)), vat: [] } } })
+    await find(w, 'tab-money').trigger('click')
+    expect(find(w, 'vat-empty').text()).toBe('Δεν έχει οριστεί κανένας συντελεστής ακόμη.')
+    await find(w, 'vat-add').trigger('click')
+    expect(rows(w)).toHaveLength(1)
+    expect(find(w, 'vat-empty').exists()).toBe(false)
   })
 })

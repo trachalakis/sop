@@ -19,7 +19,7 @@ const props = defineProps({
 })
 
 const {
-  menus, languages, printers, defaultLanguageId, menu, menuId, loading, busy, catId, itemId, selectedIds,
+  menus, languages, printers, vatRates, defaultLanguageId, menu, menuId, loading, busy, catId, itemId, selectedIds,
   sections, items, sectionNames, currentSection, visible, canReorder, openItem, countBySection, liveCount, totalItems,
   selectMenu, selectCat, toggleSelect, toggleSelectAll, clearSelection,
   saveItem, deleteItem, setStock, moveItem,
@@ -129,6 +129,7 @@ function onMenuSubmit(input) {
     :languages="languages"
     :default-language-id="defaultLanguageId"
     :printers="printers"
+    :vat-rates="vatRates"
     :busy="busy"
     :on-save="saveItem"
     :on-delete="deleteItem"

@@ -28,6 +28,7 @@ final class ListMenus
             'languages' => LanguageSerializer::collection($this->support->languages()),
             'printers' => PrinterRefSerializer::collection($this->support->activePrinters()),
             'defaultLanguageId' => $this->support->defaultId(),
+            'vatRates' => $this->support->vatRates(),
         ]);
     }
 }
