@@ -81,7 +81,7 @@ async function addGroup(name) {
   if (group) selectCat(group.id)
 }
 
-// The category whose settings drawer is open (the gear on its row); the drawer renames and deletes it.
+// The category whose settings drawer is open (the pencil on its row); the drawer renames and deletes it.
 const groupDrawerId = ref(null)
 const drawerGroup = computed(() => groups.value.find((g) => g.id === groupDrawerId.value) || null)
 </script>

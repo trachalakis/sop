@@ -30,7 +30,7 @@ describe('CategoryPane', () => {
     expect(w.emitted('select')[1]).toEqual([null])
   })
 
-  it('selects once per activation of a row button and the gear does not select', async () => {
+  it('selects once per activation of a row button and the pencil does not select', async () => {
     const w = mount(CategoryPane, { props: { sections, counts: { 10: 4, 20: 1 }, total: 5, selectedId: 20, busy: false, defaultLanguageId: 2 } })
     const main = w.find('[data-test="cat-10"] .bo-cats__row-main')
     expect(main.attributes('aria-pressed')).toBe('false')

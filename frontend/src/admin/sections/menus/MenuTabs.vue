@@ -21,7 +21,7 @@ const tabs = computed(() => props.menus.map((m) => ({
       <template #note="{ tab }">{{ tab.note }}</template>
     </BoTabs>
     <div class="bo-tabs-row__actions">
-      <button v-if="modelValue !== null" type="button" class="bo-btn bo-btn--ghost bo-btn--icon" data-test="menu-settings" :aria-label="t('menus.settings')" :disabled="busy" @click="emit('settings')"><BoIcon name="gear" /></button>
+      <button v-if="modelValue !== null" type="button" class="bo-btn bo-btn--ghost bo-btn--icon" data-test="menu-settings" :aria-label="t('menus.settings')" :disabled="busy" @click="emit('settings')"><BoIcon name="pencil" /></button>
     </div>
   </div>
 </template>

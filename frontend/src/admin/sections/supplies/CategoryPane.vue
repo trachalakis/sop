@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { BoReorder, BoChip, BoIcon } from '../../components/index.js'
 import { t } from '../../lib/i18n.js'
 
-// The Menus page's category pane, for supply groups: the selected row carries its own tools (move up / down and a gear
+// The Menus page's category pane, for supply groups: the selected row carries its own tools (move up / down and a pencil
 // that opens the category's drawer, where it is renamed or deleted).
 defineProps({
   groups: { type: Array, required: true },
@@ -46,7 +46,7 @@ function add() {
         </button>
         <span v-if="g.id === selectedId" class="bo-cats__tools">
           <BoReorder :up-disabled="busy || index === 0" :down-disabled="busy || index === groups.length - 1" :up-label="t('supplies.cats.moveUp')" :down-label="t('supplies.cats.moveDown')" @up="emit('move', g.id, -1)" @down="emit('move', g.id, 1)" />
-          <button type="button" class="bo-btn bo-btn--ghost bo-btn--icon" data-test="cat-settings" :aria-label="t('supplies.cats.settings')" :disabled="busy" @click.stop="emit('settings', g.id)"><BoIcon name="gear" :size="16" /></button>
+          <button type="button" class="bo-btn bo-btn--ghost bo-btn--icon" data-test="cat-settings" :aria-label="t('supplies.cats.settings')" :disabled="busy" @click.stop="emit('settings', g.id)"><BoIcon name="pencil" :size="16" /></button>
         </span>
       </div>
     </div>
@@ -54,7 +54,7 @@ function add() {
     <div class="bo-cats--chips">
       <BoChip filter :tone="selectedId === null ? 'on' : 'default'" @click="emit('select', null)">{{ t('supplies.cats.all') }} · {{ total }}</BoChip>
       <BoChip v-for="g in groups" :key="g.id" filter :tone="g.id === selectedId ? 'on' : 'default'" @click="emit('select', g.id)">{{ g.name }} · {{ counts[g.id] || 0 }}</BoChip>
-      <button v-if="selectedId !== null" type="button" class="bo-btn bo-btn--ghost bo-btn--icon" data-test="cat-settings-narrow" :aria-label="t('supplies.cats.settings')" :disabled="busy" @click="emit('settings', selectedId)"><BoIcon name="gear" :size="16" /></button>
+      <button v-if="selectedId !== null" type="button" class="bo-btn bo-btn--ghost bo-btn--icon" data-test="cat-settings-narrow" :aria-label="t('supplies.cats.settings')" :disabled="busy" @click="emit('settings', selectedId)"><BoIcon name="pencil" :size="16" /></button>
     </div>
 
     <form class="bo-cats__add" @submit.prevent="add">

@@ -10,7 +10,7 @@ const groups = [
 const base = { groups, counts: { 10: 4, 30: 1 }, total: 5, selectedId: 10, busy: false }
 const mountPane = (props = {}) => mount(CategoryPane, { props: { ...base, ...props } })
 
-// The same pane as the Menus page's categories: tools sit on the selected row, the gear opens the category's drawer.
+// The same pane as the Menus page's categories: tools sit on the selected row, the pencil opens the category's drawer.
 describe('CategoryPane', () => {
   it('lists categories with counts, marks the selection and shows tools only on the selected row', async () => {
     const w = mountPane({ selectedId: 20 })
@@ -26,20 +26,21 @@ describe('CategoryPane', () => {
     expect(w.find('[data-test="cat-20"]').find('.bo-reorder').exists()).toBe(true)
     expect(w.find('[data-test="cat-20"] [data-test="cat-settings"]').attributes('aria-label')).toBe('Ρυθμίσεις κατηγορίας')
     expect(w.findAll('[data-test="cat-settings"]')).toHaveLength(1)
+    expect(w.find('[data-test="cat-settings"] svg').html()).toContain('M4 20h4l10-10-4-4L4 16z') // the pencil, the back office's one edit icon
     await w.setProps({ selectedId: null })
     expect(w.find('[data-test="cat-settings"]').exists()).toBe(false)
     expect(w.find('.bo-reorder').exists()).toBe(false)
     expect(w.find('[data-test="cat-all"]').classes()).toContain('is-selected')
   })
 
-  it('has no rename or delete of its own: those live in the drawer the gear opens', () => {
+  it('has no rename or delete of its own: those live in the drawer the pencil opens', () => {
     const w = mountPane()
     for (const hook of ['cat-rename', 'cat-delete', 'rename-input', 'cat-confirm', 'cat-tools']) {
       expect(w.find(`[data-test="${hook}"]`).exists()).toBe(false)
     }
   })
 
-  it('selects once per activation of a row button; moving and the gear do not select', async () => {
+  it('selects once per activation of a row button; moving and the pencil do not select', async () => {
     const w = mountPane()
     const main = w.find('[data-test="cat-30"] .bo-cats__row-main')
     expect(main.attributes('aria-pressed')).toBe('false')
@@ -65,7 +66,7 @@ describe('CategoryPane', () => {
     expect(busy.find('[data-test="cat-settings"]').attributes('disabled')).toBeDefined()
   })
 
-  it('offers the gear beside the chip row too, for the selected category only', async () => {
+  it('offers the pencil beside the chip row too, for the selected category only', async () => {
     const w = mountPane({ selectedId: 30 })
     await w.find('.bo-cats--chips [data-test="cat-settings-narrow"]').trigger('click')
     expect(w.emitted('settings')).toEqual([[30]])

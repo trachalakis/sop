@@ -226,7 +226,7 @@ describe('MenusApp', () => {
     expect(api.post).toHaveBeenCalledWith('/admin/api/sections/10/copy', { targetMenuIds: [7], overwrite: false })
   })
 
-  it('creates a menu and switches to its tab; the gear edits the current menu', async () => {
+  it('creates a menu and switches to its tab; the pencil edits the current menu', async () => {
     const w = mountApp()
     await w.find('[data-test="menu-create"]').trigger('click')
     await w.find('[data-test="menu-name"]').setValue('Brunch')

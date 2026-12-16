@@ -46,7 +46,7 @@ function add() {
         </button>
         <span v-if="s.id === selectedId" class="bo-cats__tools">
           <BoReorder :up-disabled="busy || index === 0" :down-disabled="busy || index === sections.length - 1" :up-label="t('menus.cats.moveUp')" :down-label="t('menus.cats.moveDown')" @up="emit('move', s.id, -1)" @down="emit('move', s.id, 1)" />
-          <button type="button" class="bo-btn bo-btn--ghost bo-btn--icon" data-test="cat-settings" :aria-label="t('menus.cats.settings')" :disabled="busy" @click.stop="emit('settings', s.id)"><BoIcon name="gear" :size="16" /></button>
+          <button type="button" class="bo-btn bo-btn--ghost bo-btn--icon" data-test="cat-settings" :aria-label="t('menus.cats.settings')" :disabled="busy" @click.stop="emit('settings', s.id)"><BoIcon name="pencil" :size="16" /></button>
         </span>
       </div>
     </div>
@@ -54,7 +54,7 @@ function add() {
     <div class="bo-cats--chips">
       <BoChip filter :tone="selectedId === null ? 'on' : 'default'" @click="emit('select', null)">{{ t('menus.cats.all') }} · {{ total }}</BoChip>
       <BoChip v-for="s in sections" :key="s.id" filter :tone="s.id === selectedId ? 'on' : 'default'" @click="emit('select', s.id)">{{ nameOf(s, defaultLanguageId) }} · {{ counts[s.id] || 0 }}</BoChip>
-      <button v-if="selectedId !== null" type="button" class="bo-btn bo-btn--ghost bo-btn--icon" data-test="cat-settings-narrow" :aria-label="t('menus.cats.settings')" :disabled="busy" @click="emit('settings', selectedId)"><BoIcon name="gear" :size="16" /></button>
+      <button v-if="selectedId !== null" type="button" class="bo-btn bo-btn--ghost bo-btn--icon" data-test="cat-settings-narrow" :aria-label="t('menus.cats.settings')" :disabled="busy" @click="emit('settings', selectedId)"><BoIcon name="pencil" :size="16" /></button>
     </div>
 
     <form class="bo-cats__add" @submit.prevent="add">

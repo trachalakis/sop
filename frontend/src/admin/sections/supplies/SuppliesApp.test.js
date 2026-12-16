@@ -299,7 +299,7 @@ describe('SuppliesApp', () => {
     expect(byName).toEqual({ Γάλα: 'Χωρίς προμηθευτή', Ντομάτες: 'Χωρίς προμηθευτή', 'Τυρί φέτα': 'Βουνό' })
   })
 
-  it('the gear on the selected category opens its drawer, where a rename conflict shows under the name', async () => {
+  it('the pencil on the selected category opens its drawer, where a rename conflict shows under the name', async () => {
     const w = mountApp()
     await w.find('[data-test="cat-1"]').trigger('click')
     expect(w.find('[data-test="cat-name"]').exists()).toBe(false)

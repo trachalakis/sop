@@ -3,7 +3,7 @@ import { ref, computed, watch } from 'vue'
 import { BoDrawer, BoField, BoConfirmInline, BoIcon } from '../../components/index.js'
 import { t, plural } from '../../lib/i18n.js'
 
-// A supply category's settings, opened by the gear on its row (the Menus page's category drawer, cut down to what a
+// A supply category's settings, opened by the pencil on its row (the Menus page's category drawer, cut down to what a
 // supply group has: a name, and a delete that only an empty category gets).
 const props = defineProps({
   open: { type: Boolean, default: false },
