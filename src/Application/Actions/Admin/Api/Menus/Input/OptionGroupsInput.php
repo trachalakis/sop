@@ -42,7 +42,9 @@ final class OptionGroupsInput
                     return ['groups' => [], 'error' => sprintf('Η επιλογή «%s» είναι πολύ μεγάλη', mb_substr($name, 0, 20))];
                 }
                 $price = $c['price'] ?? 0;
-                if (!is_numeric($price) || !is_finite((float) $price) || (float) $price < 0 || (float) $price > 100000) {
+                // A choice may take money OFF the item («μισή μερίδα» −3,50, «Take away» −0,50): 15 live extras do,
+                // and refusing them made their items unsaveable, since every save resends the whole list.
+                if (!is_numeric($price) || !is_finite((float) $price) || abs((float) $price) > 100000) {
                     return ['groups' => [], 'error' => sprintf('Η επιλογή «%s» έχει μη έγκυρη τιμή', $name)];
                 }
                 $choices[] = ['name' => $name, 'price' => round((float) $price, 2)];

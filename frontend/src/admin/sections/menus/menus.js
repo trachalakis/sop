@@ -52,6 +52,16 @@ export function parsePrice(text) {
   return Number(s.replace(',', '.'))
 }
 
+/**
+ * A choice's price: like parsePrice, but it may be negative — a choice can take money OFF the item («μισή μερίδα»
+ * −3,50). The typographic minus (−) a phone keyboard or a paste may give is read as a minus.
+ */
+export function parseChoicePrice(text) {
+  const s = String(text ?? '').trim().replace('−', '-')
+  if (!/^-?\d+([.,]\d{1,2})?$/.test(s)) return null
+  return Number(s.replace(',', '.'))
+}
+
 export function printerNames(ids, printers) {
   return (ids || []).map((id) => (printers.find((p) => p.id === id) || {}).name).filter(Boolean).join(', ')
 }
@@ -181,7 +191,7 @@ export function groupsFromApi(groups) {
 export function groupsToInput(groups) {
   return groups.map((g) => ({
     title: g.title.trim(), isRequired: !!g.isRequired, maxChoices: Number(g.maxChoices) || 1,
-    choices: g.choices.filter((c) => c.name.trim() !== '').map((c) => ({ name: c.name.trim(), price: parsePrice(c.price === '' ? '0' : c.price) ?? 0 })),
+    choices: g.choices.filter((c) => c.name.trim() !== '').map((c) => ({ name: c.name.trim(), price: parseChoicePrice(c.price === '' ? '0' : c.price) ?? 0 })),
   }))
 }
 
@@ -191,7 +201,7 @@ export function groupProblem(groups) {
     if (!g.title || g.title.trim() === '') return 'title'
     const named = g.choices.filter((c) => c.name && c.name.trim() !== '')
     if (named.length === 0) return 'choice'
-    if (named.some((c) => c.price !== '' && parsePrice(c.price) === null)) return 'choice'
+    if (named.some((c) => c.price !== '' && parseChoicePrice(c.price) === null)) return 'choice'
   }
   return null
 }

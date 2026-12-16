@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   langLabel, nameOf, normalize, tabNote, formatPrice, visibleItems, optionChips, itemSubline, languageSummary,
   catalogueText, insertItemInOrder, replaceSectionRun, sortMenus, summaryOf, sortItems, groupProblem, parsePrice,
-  itemDraft, itemDraftProblem, itemInput, sectionDraft, sectionInput, itemsMissingGroups, groupsFromApi, vatRateLabel,
+  itemDraft, itemDraftProblem, itemInput, sectionDraft, sectionInput, itemsMissingGroups, groupsFromApi, vatRateLabel, parseChoicePrice, groupsToInput,
 } from './menus.js'
 
 const languages = [{ id: 2, code: 'el_GR', name: 'Ελληνικά' }, { id: 1, code: 'en_EN', name: 'English' }]
@@ -161,6 +161,18 @@ describe('drafts', () => {
     expect(groupProblem([{ title: 'Μέγεθος', choices: [{ name: ' ', price: '' }] }])).toBe('choice')
     expect(groupProblem([{ title: 'Μέγεθος', choices: [{ name: 'Μεγάλο', price: 'x' }] }])).toBe('choice')
     expect(groupProblem([{ title: 'Μέγεθος', choices: [{ name: 'Μεγάλο', price: '1,5' }] }])).toBeNull()
+    // A choice may take money OFF the item (a half portion at −3,50): it is valid, and it survives a save.
+    expect(groupProblem([{ title: 'Έξτρα', choices: [{ name: 'μισή μερίδα', price: '-3,50' }] }])).toBeNull()
+    expect(groupProblem([{ title: 'Έξτρα', choices: [{ name: 'μισή μερίδα', price: '−3.5' }] }])).toBeNull()
+    expect(groupProblem([{ title: 'Έξτρα', choices: [{ name: 'μισή μερίδα', price: '--3' }] }])).toBe('choice')
+    expect(parseChoicePrice('-3,50')).toBe(-3.5)
+    expect(parseChoicePrice('−0.5')).toBe(-0.5)
+    expect(parseChoicePrice('2')).toBe(2)
+    expect(parseChoicePrice('-')).toBeNull()
+    expect(parsePrice('-3,50')).toBeNull() // the ITEM's own price is still never negative
+    const stored = groupsFromApi([{ title: 'Έξτρα', isRequired: false, maxChoices: 1, choices: [{ name: 'μισή μερίδα', price: -3.5 }] }])
+    expect(stored[0].choices[0].price).toBe('-3,50')
+    expect(groupsToInput(stored)[0].choices).toEqual([{ name: 'μισή μερίδα', price: -3.5 }])
   })
 
   it('itemDraft starts new items from the category and copies existing ones', () => {

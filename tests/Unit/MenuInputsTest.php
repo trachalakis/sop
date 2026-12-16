@@ -30,11 +30,19 @@ final class MenuInputsTest extends TestCase
     public function test_option_groups_reject_bad_shapes(): void
     {
         $this->assertNotNull(OptionGroupsInput::parse('nope')['error']);
+        // A choice may take money off the item (a half portion): 15 live extras are negative, and refusing them
+        // made their items unsaveable. Only a number out of all proportion is refused, either way.
+        $half = OptionGroupsInput::parse([['title' => 'Έξτρα', 'choices' => [['name' => 'μισή μερίδα', 'price' => -3.5], ['name' => 'Take away', 'price' => '-0.50']]]]);
+        $this->assertNull($half['error']);
+        $this->assertSame([-3.5, -0.5], array_column($half['groups'][0]['choices'], 'price'));
+        foreach ([-100000.01, 100000.01, 'abc', INF] as $bad) {
+            $this->assertNotNull(OptionGroupsInput::parse([['title' => 'X', 'choices' => [['name' => 'a', 'price' => $bad]]]])['error'], var_export($bad, true));
+        }
         $this->assertNotNull(OptionGroupsInput::parse([['title' => 'X', 'choices' => []]])['error'], 'group without choices');
         $this->assertNotNull(OptionGroupsInput::parse([['title' => '', 'choices' => [['name' => 'a', 'price' => 0]]]])['error'], 'empty title');
         $this->assertNotNull(OptionGroupsInput::parse([['title' => 'X', 'maxChoices' => 0, 'choices' => [['name' => 'a', 'price' => 0]]]])['error'], 'maxChoices < 1');
         $this->assertNotNull(OptionGroupsInput::parse([['title' => 'X', 'maxChoices' => 11, 'choices' => [['name' => 'a', 'price' => 0]]]])['error'], 'maxChoices > 10');
-        $this->assertNotNull(OptionGroupsInput::parse([['title' => 'X', 'choices' => [['name' => 'a', 'price' => -1]]]])['error'], 'negative price');
+        $this->assertNull(OptionGroupsInput::parse([['title' => 'X', 'choices' => [['name' => 'a', 'price' => -1]]]])['error'], 'a negative price is a discount, not an error');
         $this->assertNotNull(OptionGroupsInput::parse([['title' => 'X', 'choices' => [['name' => 'a', 'price' => '1e400']]]])['error'], 'non-finite price');
         $this->assertSame([], OptionGroupsInput::parse([])['groups']);
     }

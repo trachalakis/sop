@@ -64,6 +64,27 @@ final class ItemsApiTest extends ApiTestCase
         $this->assertArrayHasKey('price', $this->json($bad)['error']['fields']);
     }
 
+    public function test_an_item_whose_extra_takes_money_off_can_be_saved(): void
+    {
+        // Live item 1195 («Κρητική σαλάτα») carries «μισή μερίδα» at -3.50 and could not be saved at all: every
+        // save resends the whole list of choices, and a negative price was refused.
+        [, $section] = $this->sectionWithDefault();
+        $groups = [['title' => 'Έξτρα', 'isRequired' => false, 'maxChoices' => 1, 'choices' => [['name' => 'μισή μερίδα', 'price' => -3.5], ['name' => 'Take away', 'price' => -0.5]]]];
+        $create = $this->call(CreateItem::class, 'POST', '/admin/api/sections/' . $section->getId() . '/items', [
+            'translations' => [$this->defaultLanguageId() => ['name' => 'Κρητική σαλάτα']], 'price' => 11.5, 'priceUnit' => 'item', 'optionGroups' => $groups,
+        ], ['id' => (string) $section->getId()]);
+        $this->assertSame(201, $create->getStatusCode(), (string) $create->getBody());
+        $item = $this->json($create)['item'];
+        $this->assertEquals([-3.5, -0.5], array_column($item['optionGroups'][0]['choices'], 'price'));
+
+        // Change something else and send the choices back exactly as they were read.
+        $update = $this->call(UpdateItem::class, 'PUT', '/admin/api/items/' . $item['id'], ['price' => 12, 'optionGroups' => $item['optionGroups']], ['id' => (string) $item['id']]);
+        $this->assertSame(200, $update->getStatusCode(), (string) $update->getBody());
+        $saved = $this->json($update)['item'];
+        $this->assertEquals(12.0, $saved['price']);
+        $this->assertEquals([-3.5, -0.5], array_column($saved['optionGroups'][0]['choices'], 'price'));
+    }
+
     public function test_update_partial_groups_replacement_printers_and_move(): void
     {
         [$menu, $section] = $this->sectionWithDefault();
