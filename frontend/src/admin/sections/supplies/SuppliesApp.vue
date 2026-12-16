@@ -66,6 +66,16 @@ function addNew(kind) {
   openNew(kind)
 }
 
+/**
+ * Choosing another category from the pane brings the page back to the top: the list that follows is a different one,
+ * and after a long scroll it would otherwise open somewhere in its middle (or past its end).
+ */
+function pickCat(id) {
+  const changed = id !== selectedGroupId.value
+  selectCat(id)
+  if (changed && typeof window.scrollTo === 'function') window.scrollTo({ top: 0 })
+}
+
 async function addGroup(name) {
   const group = await createGroup(name)
   if (group) selectCat(group.id)
@@ -89,7 +99,7 @@ const drawerGroup = computed(() => groups.value.find((g) => g.id === groupDrawer
 
   <div class="bo-page">
     <div v-if="tab === 'supplies'" class="bo-page--pane">
-      <CategoryPane :groups="sortedGroups" :counts="countsByGroup" :total="supplies.length" :selected-id="selectedGroupId" :busy="busy" @select="selectCat" @move="moveGroup" @settings="groupDrawerId = $event" @add="addGroup" />
+      <CategoryPane :groups="sortedGroups" :counts="countsByGroup" :total="supplies.length" :selected-id="selectedGroupId" :busy="busy" @select="pickCat" @move="moveGroup" @settings="groupDrawerId = $event" @add="addGroup" />
 
       <div class="bo-stack">
       <section class="bo-card">

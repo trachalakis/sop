@@ -61,6 +61,7 @@ describe('SuppliesApp', () => {
     vi.clearAllMocks()
     document.body.innerHTML = ''
     window.history.replaceState(null, '', '/admin/supplies')
+    window.scrollTo = vi.fn() // jsdom has none; choosing a category scrolls the page to the top
     useToast().message.value = ''
   })
 
@@ -339,6 +340,23 @@ describe('SuppliesApp', () => {
     expect(params()).toEqual({ cat: '2' })
     expect(w.find('[data-test="cat-2"]').classes()).toContain('is-selected')
     expect(names(w)).toEqual(['Γάλα', 'Τυρί φέτα'])
+  })
+
+  it('choosing another category scrolls the page back to the top; the one already chosen does not', async () => {
+    const scrollTo = window.scrollTo
+    const w = mountApp()
+    await w.find('[data-test="cat-2"]').trigger('click')
+    expect(scrollTo).toHaveBeenCalledTimes(1)
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 0 })
+    await w.find('[data-test="cat-2"]').trigger('click')
+    expect(scrollTo).toHaveBeenCalledTimes(1)
+    await w.find('[data-test="cat-all"]').trigger('click')
+    expect(scrollTo).toHaveBeenCalledTimes(2)
+    // Moving a category or opening its settings is not a change of list.
+    await w.find('[data-test="cat-1"]').trigger('click')
+    scrollTo.mockClear()
+    await w.find('[data-test="cat-settings"]').trigger('click')
+    expect(scrollTo).not.toHaveBeenCalled()
   })
 
   it('the add-cat button creates a category and selects it', async () => {
