@@ -100,6 +100,7 @@ final class MoveLine
                 $copy->setOrderEntryGroup($group);
                 $copy->setMenuItem($line->getMenuItem());
                 $copy->setMenuItemPrice($line->getMenuItemPrice());
+                $copy->copyVatFrom($line);
                 $copy->setQuantity($quantity);
                 $copy->setWeight($line->getWeight());
                 $copy->setNotes($line->getNotes());

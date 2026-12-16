@@ -429,6 +429,113 @@ final class ReportsApiTest extends ApiTestCase
         $this->assertEquals(['gross' => 10.0, 'net' => 8.85, 'vat' => 1.15], $one['totals']);
     }
 
+    public function test_an_order_line_keeps_the_vat_it_was_sold_at(): void
+    {
+        $food = $this->rate('Food', 13, 9001);
+        $steak = $this->itemAt($food, 'Steak');
+        $bread = $this->itemAt(null, 'Bread');
+
+        $sold = $this->seed('2026-02-16 12:00', 113.0, null, false, 0, $steak)->getOrderEntries()[0];
+        $plain = $this->seed('2026-02-16 13:00', 5.0, null, false, 0, $bread)->getOrderEntries()[0];
+
+        $this->assertSame(13.0, $sold->getVatPercent());
+        $this->assertSame($food->getId(), $sold->getVatRate()?->getId());
+        $this->assertNull($plain->getVatPercent());
+        $this->assertNull($plain->getVatRate());
+        $this->assertSame(
+            ['13.00', $food->getId()],
+            array_values($this->em->getConnection()->fetchAssociative('SELECT vat_percent, vat_rate_id FROM order_entries WHERE id = ?', [$sold->getId()]))
+        );
+
+        // A line split off another keeps THAT line's VAT, whatever the item says by then.
+        $steak->setVatRate($this->rate('Drinks', 24, 9002));
+        $split = new OrderEntry();
+        $split->setMenuItem($steak);
+        $this->assertSame(24.0, $split->getVatPercent(), 'a fresh line takes the item\'s rate of the moment');
+        $split->copyVatFrom($sold);
+        $this->assertSame(13.0, $split->getVatPercent());
+        $this->assertSame($food->getId(), $split->getVatRate()?->getId());
+        $split->copyVatFrom($plain);
+        $this->assertNull($split->getVatPercent());
+    }
+
+    public function test_the_report_counts_a_sale_at_the_rate_it_was_sold_at_whatever_happened_to_the_rate_since(): void
+    {
+        $food = $this->rate('Food', 13, 9001);
+        $drinks = $this->rate('Drinks', 24, 9002);
+        $steak = $this->itemAt($food, 'Steak');
+
+        $this->seed('2026-02-16 12:00', 113.0, null, false, 0, $steak);
+
+        // Afterwards: the rate is re-priced, and the item is moved to another rate altogether.
+        $food->setRate(17);
+        $steak->setVatRate($drinks);
+        $this->em->flush();
+        $this->seed('2026-02-16 13:00', 124.0, null, false, 0, $steak);
+
+        $vat = $this->ok(self::RANGE)['overview']['vat'];
+        $this->assertEquals(
+            [[$food->getId(), 13.0, 113.0, 100.0, 13.0], [$drinks->getId(), 24.0, 124.0, 100.0, 24.0]],
+            array_map(fn(array $r) => [$r['id'], $r['rate'], $r['gross'], $r['net'], $r['vat']], $vat['rows']),
+            'the first sale stays at 13% under Food; only the second is Drinks'
+        );
+
+        // A rate re-priced inside the period is two rows under the one name, each at its own percentage.
+        $soup = $this->itemAt($food, 'Soup');
+        $this->seed('2026-02-16 14:00', 117.0, null, false, 0, $soup);
+        $rows = $this->ok(self::RANGE)['overview']['vat']['rows'];
+        $this->assertEquals(
+            [[$food->getId(), 13.0, 113.0], [$food->getId(), 17.0, 117.0], [$drinks->getId(), 24.0, 124.0]],
+            array_map(fn(array $r) => [$r['id'], $r['rate'], $r['gross']], $rows)
+        );
+        $this->assertSame([$food->getName(), $food->getName()], [$rows[0]['name'], $rows[1]['name']]);
+    }
+
+    public function test_a_deleted_rate_leaves_its_percentage_on_the_lines_it_was_sold_at(): void
+    {
+        $food = $this->rate('Food', 13, 9001);
+        $steak = $this->itemAt($food, 'Steak');
+        $entry = $this->seed('2026-02-16 12:00', 113.0, null, false, 0, $steak)->getOrderEntries()[0];
+
+        $steak->setVatRate(null);
+        $this->em->flush();
+        $this->em->getConnection()->executeStatement('DELETE FROM vat_rates WHERE id = ?', [$food->getId()]);
+
+        $this->assertSame(
+            ['13.00', null],
+            array_values($this->em->getConnection()->fetchAssociative('SELECT vat_percent, vat_rate_id FROM order_entries WHERE id = ?', [$entry->getId()])),
+            'the rate is gone, the percentage is not'
+        );
+        $vat = $this->ok(self::RANGE)['overview']['vat'];
+        $this->assertEquals([['id' => null, 'name' => '', 'rate' => 13.0, 'gross' => 113.0, 'net' => 100.0, 'vat' => 13.0]], $vat['rows']);
+        $this->assertEquals(['gross' => 0.0, 'items' => 0], $vat['unrated']);
+    }
+
+    public function test_a_line_with_no_copy_falls_back_to_the_rate_its_item_names_today(): void
+    {
+        $bread = $this->itemAt(null, 'Bread');
+        $olives = $this->itemAt(null, 'Olives');
+        // Sold while neither item named a rate: the state of every line written before the rates existed.
+        $this->seed('2026-02-16 12:00', 113.0, null, false, 0, $bread);
+        $this->seed('2026-02-16 13:00', 20.0, null, false, 0, $olives);
+
+        $before = $this->ok(self::RANGE)['overview']['vat'];
+        $this->assertSame([], $before['rows']);
+        $this->assertEquals(['gross' => 133.0, 'items' => 2], $before['unrated']);
+
+        // The owner gives one of them its rate afterwards: its past sales are read at that rate.
+        $food = $this->rate('Food', 13, 9001);
+        $bread->setVatRate($food);
+        $this->em->flush();
+
+        $after = $this->ok(self::RANGE)['overview']['vat'];
+        $this->assertEquals(
+            [[$food->getId(), 13.0, 113.0, 100.0, 13.0]],
+            array_map(fn(array $r) => [$r['id'], $r['rate'], $r['gross'], $r['net'], $r['vat']], $after['rows'])
+        );
+        $this->assertEquals(['gross' => 20.0, 'items' => 1], $after['unrated']);
+    }
+
     public function test_a_period_with_no_sales_has_an_empty_vat_section_and_the_waiters_view_has_none(): void
     {
         $vat = $this->ok(['period' => 'custom', 'from' => '2019-01-07', 'to' => '2019-01-07'])['overview']['vat'];

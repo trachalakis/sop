@@ -50,6 +50,19 @@ describe('VatTable', () => {
     expect(w.find('[data-test="vat-unrated"]').exists()).toBe(true)
   })
 
+  it('a rate re-priced inside the period is two rows, and a rate since deleted is its percentage alone', () => {
+    const w = mountTable({
+      rows: [
+        { id: 1, name: 'Φαγητό', rate: 13, gross: 113, net: 100, vat: 13 },
+        { id: 1, name: 'Φαγητό', rate: 17, gross: 117, net: 100, vat: 17 },
+        { id: null, name: '', rate: 24, gross: 124, net: 100, vat: 24 },
+      ],
+      totals: { gross: 354, net: 300, vat: 54 },
+    })
+    expect(w.findAll('[data-test="vat-row"]').map((r) => r.find('[data-test="vat-name"]').text())).toEqual(['Φαγητό 13%', 'Φαγητό 17%', '24%'])
+    expect(w.find('[data-test="vat-note"]').text()).toContain('όταν πουλήθηκε')
+  })
+
   it('is a table to a screen reader', () => {
     const w = mountTable()
     expect(w.find('[role="table"]').attributes('aria-label')).toBe('ΦΠΑ ανά συντελεστή')

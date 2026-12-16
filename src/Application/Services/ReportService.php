@@ -269,24 +269,31 @@ final class ReportService
     }
 
     /**
-     * The VAT in the period's sales, by the rate each sold item names today.
+     * The VAT in the period's sales, by the rate each line was sold at.
      *
      * The same population and pricing as {@see categories()} -- the period's in-window order entries, each priced
-     * through `ReportSql::lineTotal()` -- regrouped by the item's VAT rate, so `rated.gross + unrated.gross` is
-     * the categories' total for the same period and menu chip.
+     * through `ReportSql::lineTotal()` -- regrouped by VAT rate, so `totals.gross + unrated.gross` is the
+     * categories' total for the same period and menu chip.
+     *
+     * **Which rate.** An order line keeps the percentage its item was sold at (`order_entries.vat_percent`, copied
+     * by `OrderEntry::setMenuItem()`), and that copy is what counts: re-pricing a rate, deleting it, or moving the
+     * item to another rate does not restate a line that has one. A line with **no copy** -- every line written
+     * before 2026-12-16, and any sold while its item named no rate -- falls back to the rate its item names
+     * **today**, so history can still be read once the owner has given the items their rates; that part does move
+     * with the item. A line with neither has no VAT to compute: its sales are published apart, as `unrated`, never
+     * as 0%.
      *
      * **Menu prices include VAT**, so a rate's sales are the GROSS figure: `net = gross / (1 + rate / 100)` and
-     * `vat = gross - net`, each rounded to the cent **per rate** (a report's summary, not a per-line fiscal
+     * `vat = gross - net`, each rounded to the cent **per row** (a report's summary, not a per-line fiscal
      * computation), and the totals are the sums of those rounded rows so the table adds up on screen.
      *
-     * Two things this is NOT. It is not a fiscal record: an order line stores no rate, so the rate is the one the
-     * item names NOW -- re-pricing a rate or moving an item to another one restates every past period. And an
-     * item with no rate has no VAT to compute: its sales are published apart, as `unrated`, never as 0%.
-     *
-     * Rows come in the owner's order (the Settings page's list); a rate nothing sold under is absent.
+     * A row is a rate **at a percentage**: a rate re-priced inside the period is two rows under the one name. Rows
+     * come in the owner's order (the Settings page's list), then by percentage; a rate that has since been deleted
+     * keeps its row, last, with `id` null and an empty name (the percentage is the label). A rate nothing sold
+     * under is absent.
      *
      * @return array{
-     *     rows: list<array{id: int, name: string, rate: float, gross: float, net: float, vat: float}>,
+     *     rows: list<array{id: ?int, name: string, rate: float, gross: float, net: float, vat: float}>,
      *     totals: array{gross: float, net: float, vat: float},
      *     unrated: array{gross: float, items: int}
      * }
@@ -295,20 +302,25 @@ final class ReportService
     {
         $line = ReportSql::lineTotal('ve');
         $sql = "WITH scoped AS MATERIALIZED (
-                SELECT vm.vat_rate_id AS rate_id, vm.id AS item_id, {$line} AS total
+                SELECT
+                    CASE WHEN ve.vat_percent IS NOT NULL THEN ve.vat_rate_id ELSE vm.vat_rate_id END AS rate_id,
+                    COALESCE(ve.vat_percent, now_rate.rate) AS percent,
+                    vm.id AS item_id,
+                    {$line} AS total
                 FROM order_entries ve
                 JOIN orders vo ON vo.id = ve.order_id
                 JOIN menu_items vm ON vm.id = ve.menu_item_id
+                LEFT JOIN vat_rates now_rate ON now_rate.id = vm.vat_rate_id
                 WHERE {$this->inWindow('vo')} AND {$this->matchesMenu('vo')}
             ),
             totals AS (
-                SELECT rate_id, COALESCE(sum(total), 0::double precision) AS gross, count(DISTINCT item_id) AS items
-                FROM scoped GROUP BY rate_id
+                SELECT rate_id, percent, COALESCE(sum(total), 0::double precision) AS gross, count(DISTINCT item_id) AS items
+                FROM scoped GROUP BY rate_id, percent
             )
-            SELECT totals.rate_id, totals.gross, totals.items, vr.name, vr.rate, vr.position
+            SELECT totals.rate_id, totals.percent, totals.gross, totals.items, vr.name
             FROM totals
             LEFT JOIN vat_rates vr ON vr.id = totals.rate_id
-            ORDER BY vr.position ASC NULLS LAST, vr.id ASC";
+            ORDER BY vr.position ASC NULLS LAST, vr.id ASC NULLS LAST, totals.percent ASC NULLS LAST";
 
         $found = $this->connection->fetchAllAssociative($sql, $this->parameters($sql, $period, $menuId));
 
@@ -316,15 +328,15 @@ final class ReportService
         $unrated = ['gross' => 0.0, 'items' => 0];
         foreach ($found as $row) {
             $gross = round((float) $row['gross'], 2);
-            if ($row['rate_id'] === null) {
+            if ($row['percent'] === null) {
                 $unrated = ['gross' => $gross, 'items' => (int) $row['items']];
                 continue;
             }
-            $rate = (float) $row['rate'];
+            $rate = (float) $row['percent'];
             $net = round($gross / (1 + $rate / 100), 2);
             $rows[] = [
-                'id' => (int) $row['rate_id'],
-                'name' => (string) $row['name'],
+                'id' => $row['rate_id'] === null ? null : (int) $row['rate_id'],
+                'name' => (string) ($row['name'] ?? ''),
                 'rate' => $rate,
                 'gross' => $gross,
                 'net' => $net,

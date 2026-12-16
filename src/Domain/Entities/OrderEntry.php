@@ -43,6 +43,20 @@ class OrderEntry
     #[ORM\Column(type: 'float', name: 'menu_item_price')]
     private float $menuItemPrice;
 
+    /**
+     * The VAT the line was sold at, copied from its item the moment the line is given the item ({@see setMenuItem()})
+     * — the way `menu_item_price` copies the price. `vatPercent` is the record: it does not move when the rate is
+     * re-priced, renamed or deleted, or when the item is later given another rate. `vatRate` says which rate it was,
+     * for its name (the column is ON DELETE SET NULL, so a deleted rate leaves the percentage behind). Both are null
+     * for a line whose item named no rate — and for every line written before 2026-12-16.
+     */
+    #[ORM\Column(type: 'decimal', precision: 5, scale: 2, name: 'vat_percent', nullable: true)]
+    private ?string $vatPercent = null;
+
+    #[ORM\ManyToOne(targetEntity: VatRate::class)]
+    #[ORM\JoinColumn(name: 'vat_rate_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
+    private ?VatRate $vatRate = null;
+
     #[ORM\Column(type: 'text', name: 'notes')]
     private string $notes;
 
@@ -201,9 +215,35 @@ class OrderEntry
     	$this->isPaid = $isPaid;
     }
 
+    /**
+     * Gives the line its item, and with it the item's VAT rate as it stands now. Every path that creates a line
+     * comes through here (the waiter app, take-away, staff meals, the GraphQL mutations), so none can forget the
+     * copy. A line split off another one then takes that line's own copy: {@see copyVatFrom()}.
+     */
     public function setMenuItem(MenuItem $menuItem): void
     {
     	$this->menuItem = $menuItem;
+        $rate = $menuItem->getVatRate();
+        $this->vatRate = $rate;
+        $this->vatPercent = $rate === null ? null : number_format($rate->getRate(), 2, '.', '');
+    }
+
+    /** The VAT percentage this line was sold at, or null when its item named no rate. */
+    public function getVatPercent(): ?float
+    {
+        return $this->vatPercent === null ? null : (float) $this->vatPercent;
+    }
+
+    public function getVatRate(): ?VatRate
+    {
+        return $this->vatRate;
+    }
+
+    /** A line split off `$line` was sold when `$line` was: it keeps that line's VAT, not the item's rate of today. */
+    public function copyVatFrom(OrderEntry $line): void
+    {
+        $this->vatRate = $line->vatRate;
+        $this->vatPercent = $line->vatPercent;
     }
 
     public function setMenuItemPrice(float $menuItemPrice): void
